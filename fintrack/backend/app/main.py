@@ -31,14 +31,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS configuration for local frontend development (Phase 2 readiness)
+# CORS configuration strictly for local frontend
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
     ],
     allow_credentials=True,
     allow_methods=["*"],

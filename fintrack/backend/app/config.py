@@ -9,6 +9,10 @@ DEFAULT_DB_PATH = DEFAULT_DATA_DIR / "fintrack.db"
 DEFAULT_IMPORTS_DIR = DEFAULT_DATA_DIR / "imports"
 
 # Resolve paths with environment variable overrides
+fintrack_db_env = os.getenv("FINTRACK_DB", "").lower().strip()
+if fintrack_db_env == "demo":
+    DEFAULT_DB_PATH = DEFAULT_DATA_DIR / "demo.db"
+
 DB_PATH = Path(os.getenv("FINTRACK_DB_PATH", str(DEFAULT_DB_PATH)))
 IMPORTS_DIR = Path(os.getenv("FINTRACK_IMPORTS_DIR", str(DEFAULT_IMPORTS_DIR)))
 

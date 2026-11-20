@@ -38,8 +38,14 @@ htmlcov/
 
 # Fintrack Database and Raw Imports (Private data)
 fintrack/backend/data/fintrack.db*
+fintrack/backend/data/demo.db*
 fintrack/backend/data/imports/*
 !fintrack/backend/data/imports/.gitkeep
+
+# Node modules
+node_modules/
+dist/
+.vite/
 
 # IDEs
 .idea/

@@ -131,6 +131,7 @@ class TransactionUpdate(BaseModel):
     is_transfer: Optional[bool] = None
     notes: Optional[str] = None
     merchant_norm: Optional[str] = None
+    always_categorize_merchant: Optional[bool] = False
 
 
 class TransactionResponse(TransactionBase):
@@ -158,6 +159,18 @@ class PaymentTypeBreakdown(BaseModel):
     count: int
 
 
+class DailySpendItem(BaseModel):
+    day: int
+    date: str
+    total_minor: int
+
+
+class MerchantSpendItem(BaseModel):
+    merchant_norm: str
+    total_minor: int
+    count: int
+
+
 class MonthlySummaryResponse(BaseModel):
     year: int
     month: int
@@ -167,8 +180,13 @@ class MonthlySummaryResponse(BaseModel):
     net_savings_minor: int
     savings_rate_pct: float
     transfers_total_minor: int
+    prev_month_expense_minor: int = 0
+    prev_month_income_minor: int = 0
+    prev_month_name: str = ""
     spending_by_category: List[CategorySpendBreakdown]
     spending_by_payment_type: List[PaymentTypeBreakdown]
+    daily_spending: List[DailySpendItem] = []
+    top_merchants: List[MerchantSpendItem] = []
     total_transactions_count: int
 
 

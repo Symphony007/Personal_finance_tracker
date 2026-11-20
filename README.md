@@ -4,13 +4,15 @@ A private, single-user finance and investment tracker built from scratch with Py
 
 ---
 
-## Architecture & Tech Stack (Phase 1)
+## Architecture & Tech Stack
 - **Backend**: Python 3.11+, FastAPI, Pydantic v2
 - **Database**: Pure SQLite via Python standard library `sqlite3` (WAL mode enabled, foreign keys enabled, row factory dictionary support, zero ORM)
-- **Storage Location**: `fintrack/backend/data/fintrack.db` (gitignored)
-- **Raw File Retention**: `fintrack/backend/data/imports/` (stores raw, unmodified statement files)
-- **Binding**: Strictly bound to `127.0.0.1:8000` by default for local security
-- **Testing**: `pytest`, `httpx`
+- **Frontend**: React 19, Vite, TypeScript, React Router, plain CSS with CSS variables (no Tailwind, no component library).
+- **Icons & Fonts**: `lucide-react` at 1.5px stroke, self-hosted `Geist` via `@fontsource/geist-sans` (no external CDNs).
+- **Storage Location**: `fintrack/backend/data/fintrack.db` (gitignored), or `data/demo.db` when running demo mode.
+- **Raw File Retention**: `fintrack/backend/data/imports/` (stores raw, unmodified statement files).
+- **Binding**: Strictly bound to `127.0.0.1:8000` by default; CORS restricted strictly to `http://localhost:5173` and `http://127.0.0.1:5173`.
+- **Testing**: `pytest`, `httpx` (24 passing test cases).
 
 ---
 
@@ -18,12 +20,15 @@ A private, single-user finance and investment tracker built from scratch with Py
 1. **Integer Minor Units**: Monetary values are stored as integers representing paise/cents (e.g., ₹12.50 = 1250 paise). Floating-point arithmetic for currency is strictly prohibited to eliminate rounding drift.
 2. **Client-Generated IDs**: Every transaction, account, category, and rule has a client-generated UUID/slug so future offline-first mobile sync is supported without migration.
 3. **Idempotent Imports**: Original files are saved byte-for-byte in `data/imports/`. Re-importing the same CSV statement skips existing records and creates zero duplicates.
-4. **Deduplication Engine**:
-   - Primary: Match on external reference (UTR / cheque / transaction ref).
-   - Secondary Fallback: Match on `(account_id, amount_minor, direction, ±2 day window, fuzzy merchant name similarity >= 0.85)`.
+4. **Deduplication Engine (Refined)**:
+   - Rows within the same import file are never matched against each other; only against records that existed before the import started.
+   - Each existing record can be matched by at most one incoming row (one-to-one).
+   - Micro-transactions (e.g., two identical ₹20 chai on the same day in one statement) are preserved.
+   - Primary matching: external reference (UTR / cheque / transaction ref).
+   - Secondary Fallback: `(account_id, amount_minor, direction, ±2 day window, fuzzy merchant name similarity >= 0.85)`.
 5. **Transfers Excluded from Spending**: Credit card payments, investment transfers (e.g. Zerodha, Groww), and self-transfers between accounts are flagged with `is_transfer = 1` and excluded from expense/income totals in monthly summaries.
 6. **Rules-First Categorization**: Merchant rules table is matched first (`exact`, `contains`, `regex`). Unmatched merchants are left uncategorized and exposed via an endpoint for easy user review.
-7. **Holdings Derived, Not Stored**: Schema includes `instruments`, `trades`, `prices`, `fx_rates`, and `budgets` for Phases 3–5.
+7. **Rule Creation from Edits**: Categorizing an uncategorized transaction with "Always use this for [merchant]" automatically creates a merchant rule for future transactions.
 
 ---
 
@@ -76,37 +81,59 @@ README.md
 
 ### 1. Prerequisites
 - Python 3.11 or higher
+- Node.js 18+ and npm
 - Git
 
-### 2. Create Virtual Environment & Install Dependencies
+### 2. Backend Setup & Dependencies
 
-**On Windows (PowerShell):**
+**Windows (PowerShell):**
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r fintrack/backend/requirements.txt
 ```
 
-**On Linux / macOS:**
+**Linux / macOS:**
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r fintrack/backend/requirements.txt
 ```
 
-### 3. Run the Development Server
-```bash
-uvicorn app.main:app --app-dir fintrack/backend --reload --host 127.0.0.1 --port 8000
+### 3. Seed Demo Data (3 Months of Realistic Indian Spending)
+```powershell
+python scripts/seed_demo.py
+```
+This initializes `data/demo.db` with 172 realistic transactions across September, October, and November 2026 (chai micro-transactions, salary, rent, SIP, Swiggy, DMart, Blinkit, Uber, and subscriptions).
+
+### 4. Run Development Servers
+
+**Terminal 1 — Backend (running on demo database):**
+```powershell
+$env:FINTRACK_DB="demo"; uvicorn app.main:app --app-dir fintrack/backend --reload --host 127.0.0.1 --port 8000
 ```
 
-Once running, interactive documentation is available at:
-- **Swagger UI**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-- **ReDoc**: [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
+*(To run on standard production `fintrack.db`, simply omit `$env:FINTRACK_DB="demo"`).*
+
+**Terminal 2 — Frontend:**
+```powershell
+cd fintrack/frontend
+npm install
+npm run dev
+```
+
+Open [http://127.0.0.1:5173/](http://127.0.0.1:5173/) in your browser.
 
 ---
 
-## Running the Test Suite
-Run the full pytest suite (20 tests covering money handling, dedupe, importers, DB constraints, and API flows):
+## Keyboard Shortcuts
+- Press **`N`** anywhere to open the **Quick Add** sheet.
+- In Quick Add: type amount, hit **`Enter`** to save instantly, or **`Esc`** to dismiss. Adding consecutive cash transactions takes under 5 seconds.
+
+---
+
+## Running the Backend Test Suite
+Run the full pytest suite (24 passing tests covering deduplication, one-to-one matching, rule creation from edit, extended summary, CSV imports, and integer minor units):
 ```bash
 pytest -v fintrack/backend/tests
 ```

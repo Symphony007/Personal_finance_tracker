@@ -1,6 +1,7 @@
 """API routes for transactions management."""
 from datetime import datetime, timezone
 from typing import List, Optional
+import uuid
 from fastapi import APIRouter, HTTPException, Query, status
 
 from app.db import get_db
@@ -295,6 +296,27 @@ def update_transaction(txn_id: str, updates: TransactionUpdate) -> TransactionRe
             """,
             (cat_id, 1 if is_trf else 0, notes, m_norm, txn_id),
         )
+
+        # Rule creation from an edit if requested
+        if updates.always_categorize_merchant and cat_id and m_norm:
+            existing_rule = conn.execute(
+                "SELECT id FROM merchant_rules WHERE pattern = ? AND match_type = 'contains'",
+                (m_norm,),
+            ).fetchone()
+            if existing_rule:
+                conn.execute(
+                    "UPDATE merchant_rules SET category_id = ?, priority = 50 WHERE id = ?",
+                    (cat_id, existing_rule["id"]),
+                )
+            else:
+                new_rule_id = f"rule_{uuid.uuid4().hex[:12]}"
+                conn.execute(
+                    """
+                    INSERT INTO merchant_rules (id, pattern, match_type, category_id, priority)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (new_rule_id, m_norm, "contains", cat_id, 50),
+                )
 
     return get_transaction(txn_id)
 

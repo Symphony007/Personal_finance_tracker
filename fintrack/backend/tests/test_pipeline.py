@@ -150,3 +150,75 @@ def test_deduplication_fallback_window_and_fuzzy():
     assert len(unique) == 2
     assert len(dups) == 1
     assert dups[0][0].amount_minor == 125000
+
+
+def test_deduplication_two_identical_rows_without_reference_kept():
+    """
+    Acceptance Criterion (Phase 2):
+    Rows within the same import file are never matched against each other;
+    two identical rows (same account, amount, merchant, date, no reference number) in one file are both kept.
+    """
+    existing = []  # No prior DB records
+
+    row1 = NormalizedTransaction(
+        account_id="acc_1",
+        ts=datetime(2026, 11, 10, 10, 0, tzinfo=timezone.utc),
+        amount_minor=2000,  # ₹20 chai
+        direction="debit",
+        merchant_raw="LOCAL CHAI TAPRI",
+        merchant_norm="CHAI TAPRI",
+        external_ref=None,
+    )
+    row2 = NormalizedTransaction(
+        account_id="acc_1",
+        ts=datetime(2026, 11, 10, 10, 0, tzinfo=timezone.utc),
+        amount_minor=2000,  # Another ₹20 chai on same day
+        direction="debit",
+        merchant_raw="LOCAL CHAI TAPRI",
+        merchant_norm="CHAI TAPRI",
+        external_ref=None,
+    )
+
+    unique, duplicates = deduplicate_transactions([row1, row2], existing)
+    assert len(unique) == 2
+    assert len(duplicates) == 0
+
+
+def test_deduplication_one_to_one_matching():
+    """
+    Each existing record can be matched by at most one incoming row (one-to-one).
+    If DB has 1 matching record, only ONE incoming identical row is flagged duplicate;
+    the second row is preserved.
+    """
+    existing = [
+        {
+            "id": "existing_chai_1",
+            "account_id": "acc_1",
+            "ts": "2026-11-10T10:00:00+00:00",
+            "amount_minor": 2000,
+            "direction": "debit",
+            "merchant_norm": "CHAI TAPRI",
+            "external_ref": None,
+        }
+    ]
+    row1 = NormalizedTransaction(
+        account_id="acc_1",
+        ts=datetime(2026, 11, 10, 10, 0, tzinfo=timezone.utc),
+        amount_minor=2000,
+        direction="debit",
+        merchant_raw="LOCAL CHAI TAPRI",
+        merchant_norm="CHAI TAPRI",
+        external_ref=None,
+    )
+    row2 = NormalizedTransaction(
+        account_id="acc_1",
+        ts=datetime(2026, 11, 10, 10, 0, tzinfo=timezone.utc),
+        amount_minor=2000,
+        direction="debit",
+        merchant_raw="LOCAL CHAI TAPRI",
+        merchant_norm="CHAI TAPRI",
+        external_ref=None,
+    )
+    unique, duplicates = deduplicate_transactions([row1, row2], existing)
+    assert len(unique) == 1
+    assert len(duplicates) == 1

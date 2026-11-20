@@ -140,51 +140,54 @@ def deduplicate_transactions(
     """
     Separate candidates into unique vs duplicate transactions.
     
+    Rules (Phase 2):
+    1. Rows within the same import file are NEVER matched against each other;
+       only against records that existed before the import started.
+    2. Each existing record can be matched by at most one incoming row (one-to-one).
+    3. Matching priority:
+       - External ref (UTR/cheque) first
+       - Fallback to (account, amount, direction, date within window_days, fuzzy merchant >= threshold)
+    
     Returns:
         (unique_candidates, list_of_(duplicate_candidate, duplicate_reason))
     """
-    # Build lookups from existing records
-    # 1. External ref map: (account_id, external_ref) -> record
-    ref_map: Dict[Tuple[str, str], dict] = {}
-    # 2. Account list for window/fuzzy matching
-    account_records: Dict[str, List[dict]] = {}
+    # Track existing record IDs that have already been matched to an incoming row (1-to-1)
+    matched_existing_ids: set[str] = set()
 
-    for row in existing_records:
-        rec = dict(row)
-        acct = rec["account_id"]
-        ext_ref = rec.get("external_ref")
-        if ext_ref and ext_ref.strip():
-            ref_map[(acct, ext_ref.strip())] = rec
-
-        account_records.setdefault(acct, []).append(rec)
+    # Pre-parse existing records
+    parsed_existing: List[dict] = []
+    for r in existing_records:
+        rec = dict(r)
+        rec_dt = datetime.fromisoformat(rec["ts"].replace("Z", "+00:00"))
+        rec["_dt"] = rec_dt
+        parsed_existing.append(rec)
 
     unique: List[NormalizedTransaction] = []
     duplicates: List[Tuple[NormalizedTransaction, str]] = []
-
-    # Also keep track of transactions added within this current import batch
-    batch_ref_map: Dict[Tuple[str, str], NormalizedTransaction] = {}
-    batch_records: Dict[str, List[NormalizedTransaction]] = {}
 
     for txn in candidates:
         is_dup = False
         dup_reason = ""
 
-        # Step 1: External ref matching (UTR / Reference number)
+        # Step 1: External ref matching (UTR / Reference number) against unmatched existing records
         if txn.external_ref and txn.external_ref.strip():
-            ref_key = (txn.account_id, txn.external_ref.strip())
-            if ref_key in ref_map:
-                is_dup = True
-                dup_reason = f"Duplicate external_ref '{txn.external_ref}' in DB (id={ref_map[ref_key]['id']})"
-            elif ref_key in batch_ref_map:
-                is_dup = True
-                dup_reason = f"Duplicate external_ref '{txn.external_ref}' within current batch"
+            target_ref = txn.external_ref.strip()
+            for rec in parsed_existing:
+                if rec["id"] in matched_existing_ids:
+                    continue
+                if rec["account_id"] == txn.account_id and rec.get("external_ref"):
+                    if rec["external_ref"].strip() == target_ref:
+                        is_dup = True
+                        dup_reason = f"Duplicate external_ref '{txn.external_ref}' in DB (id={rec['id']})"
+                        matched_existing_ids.add(rec["id"])
+                        break
 
         # Step 2: Fallback matching (account, amount, direction, date window, fuzzy merchant)
-        # Note: If BOTH candidate and existing record have distinct non-empty external references,
-        # they are distinct transactions (e.g. two separate UPI orders on same day with different UTRs).
         if not is_dup:
-            existing_for_acct = account_records.get(txn.account_id, [])
-            for rec in existing_for_acct:
+            for rec in parsed_existing:
+                if rec["id"] in matched_existing_ids:
+                    continue
+
                 # If both have different non-empty external references, they are distinct
                 if (
                     txn.external_ref
@@ -195,11 +198,8 @@ def deduplicate_transactions(
                 ):
                     continue
 
-                if rec["amount_minor"] == txn.amount_minor and rec["direction"] == txn.direction:
-                    # Parse timestamp
-                    rec_ts_str = rec["ts"]
-                    rec_dt = datetime.fromisoformat(rec_ts_str.replace("Z", "+00:00"))
-                    diff_seconds = abs((txn.ts - rec_dt).total_seconds())
+                if rec["account_id"] == txn.account_id and rec["amount_minor"] == txn.amount_minor and rec["direction"] == txn.direction:
+                    diff_seconds = abs((txn.ts - rec["_dt"]).total_seconds())
                     if diff_seconds <= window_days * 86400:
                         sim = calculate_similarity(txn.merchant_norm or "", rec.get("merchant_norm", ""))
                         if sim >= fuzzy_threshold:
@@ -208,37 +208,13 @@ def deduplicate_transactions(
                                 f"Fuzzy match with DB (id={rec['id']}, amount={rec['amount_minor']}, "
                                 f"similarity={sim:.2f}, days_diff={diff_seconds/86400:.1f})"
                             )
-                            break
-
-        # Check against previous items in this same batch
-        if not is_dup:
-            batch_for_acct = batch_records.get(txn.account_id, [])
-            for prev in batch_for_acct:
-                if (
-                    txn.external_ref
-                    and txn.external_ref.strip()
-                    and prev.external_ref
-                    and prev.external_ref.strip()
-                    and txn.external_ref.strip() != prev.external_ref.strip()
-                ):
-                    continue
-
-                if prev.amount_minor == txn.amount_minor and prev.direction == txn.direction:
-                    diff_seconds = abs((txn.ts - prev.ts).total_seconds())
-                    if diff_seconds <= window_days * 86400:
-                        sim = calculate_similarity(txn.merchant_norm or "", prev.merchant_norm or "")
-                        if sim >= fuzzy_threshold:
-                            is_dup = True
-                            dup_reason = f"Fuzzy match with previous item in batch (id={prev.id})"
+                            matched_existing_ids.add(rec["id"])
                             break
 
         if is_dup:
             duplicates.append((txn, dup_reason))
         else:
             unique.append(txn)
-            if txn.external_ref and txn.external_ref.strip():
-                batch_ref_map[(txn.account_id, txn.external_ref.strip())] = txn
-            batch_records.setdefault(txn.account_id, []).append(txn)
 
     return unique, duplicates
 

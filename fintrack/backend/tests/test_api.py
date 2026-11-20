@@ -218,3 +218,125 @@ def test_transaction_crud_and_filters(client: TestClient):
     # 5. Verify deletion
     get_resp = client.get(f"/api/transactions/{txn_id}")
     assert get_resp.status_code == 404
+
+
+def test_always_categorize_merchant_creates_rule(client: TestClient):
+    """
+    Acceptance Criterion (Phase 2):
+    Changing a category with "Always use this for [merchant]" categorizes future imports of that merchant.
+    """
+    # 1. Create a transaction for an unknown merchant
+    create_resp = client.post(
+        "/api/transactions",
+        json={
+            "account_id": "acc_cash_default",
+            "ts": "2026-11-20T10:00:00Z",
+            "amount_minor": 18000,
+            "currency": "INR",
+            "direction": "debit",
+            "merchant_raw": "MYSTERIOUS CAFE AND BAKERY",
+            "merchant_norm": "MYSTERIOUS CAFE",
+        },
+    )
+    assert create_resp.status_code == 201
+    txn_id = create_resp.json()["id"]
+
+    # 2. Update transaction with category and always_categorize_merchant = True
+    update_resp = client.put(
+        f"/api/transactions/{txn_id}",
+        json={
+            "category_id": "cat_restaurants",
+            "always_categorize_merchant": True,
+        },
+    )
+    assert update_resp.status_code == 200
+    assert update_resp.json()["category_id"] == "cat_restaurants"
+
+    # 3. Verify rule was created
+    rules_resp = client.get("/api/rules")
+    assert rules_resp.status_code == 200
+    rules = rules_resp.json()
+    rule = next((r for r in rules if r["pattern"] == "MYSTERIOUS CAFE"), None)
+    assert rule is not None
+    assert rule["category_id"] == "cat_restaurants"
+
+    # 4. Create another transaction with the same merchant without specifying category -> auto-categorized!
+    new_txn_resp = client.post(
+        "/api/transactions",
+        json={
+            "account_id": "acc_cash_default",
+            "ts": "2026-11-21T12:00:00Z",
+            "amount_minor": 22000,
+            "currency": "INR",
+            "direction": "debit",
+            "merchant_raw": "MYSTERIOUS CAFE DOWNTOWN",
+        },
+    )
+    assert new_txn_resp.status_code == 201
+    assert new_txn_resp.json()["category_id"] == "cat_restaurants"
+
+
+def test_monthly_summary_extended_features(client: TestClient):
+    """
+    Test extended summary: previous month comparison, daily distribution, and top 8 merchants.
+    """
+    # Add an expense in October
+    client.post(
+        "/api/transactions",
+        json={
+            "account_id": "acc_cash_default",
+            "ts": "2026-10-15T10:00:00Z",
+            "amount_minor": 450000,
+            "currency": "INR",
+            "direction": "debit",
+            "merchant_raw": "OCTOBER FEST SHOPPING",
+            "category_id": "cat_shopping",
+        },
+    )
+
+    # Add 2 expenses on specific days in November
+    client.post(
+        "/api/transactions",
+        json={
+            "account_id": "acc_cash_default",
+            "ts": "2026-11-05T10:00:00Z",
+            "amount_minor": 120000,
+            "currency": "INR",
+            "direction": "debit",
+            "merchant_raw": "TOP MERCHANT A",
+            "merchant_norm": "TOP MERCHANT A",
+            "category_id": "cat_shopping",
+        },
+    )
+    client.post(
+        "/api/transactions",
+        json={
+            "account_id": "acc_cash_default",
+            "ts": "2026-11-05T12:00:00Z",
+            "amount_minor": 80000,
+            "currency": "INR",
+            "direction": "debit",
+            "merchant_raw": "TOP MERCHANT B",
+            "merchant_norm": "TOP MERCHANT B",
+            "category_id": "cat_food",
+        },
+    )
+
+    summary_resp = client.get("/api/summary/monthly?year=2026&month=11")
+    assert summary_resp.status_code == 200
+    data = summary_resp.json()
+
+    # Check previous month totals
+    assert data["prev_month_expense_minor"] == 450000
+    assert data["prev_month_name"] == "October"
+
+    # Check daily spending array
+    assert len(data["daily_spending"]) == 30  # November has 30 days
+    day_5 = next(d for d in data["daily_spending"] if d["day"] == 5)
+    assert day_5["total_minor"] == 200000  # 120,000 + 80,000
+
+    # Check top merchants list
+    top_merchants = data["top_merchants"]
+    assert len(top_merchants) >= 2
+    assert top_merchants[0]["merchant_norm"] == "TOP MERCHANT A"
+    assert top_merchants[0]["total_minor"] == 120000
