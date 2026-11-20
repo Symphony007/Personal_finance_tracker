@@ -60,4 +60,4 @@ def health_check() -> dict:
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("app.main:app", host=HOST, port=PORT, reload=True)
+    uvicorn.run("app.main:app", host=config.HOST, port=config.PORT, reload=True)
