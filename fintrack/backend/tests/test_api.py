@@ -340,3 +340,37 @@ def test_monthly_summary_extended_features(client: TestClient):
     assert len(top_merchants) >= 2
     assert top_merchants[0]["merchant_norm"] == "TOP MERCHANT A"
     assert top_merchants[0]["total_minor"] == 120000
+
+
+def test_spa_frontend_serving_and_fallback(client: TestClient):
+    """
+    Verify single-process frontend serving:
+    - Root / serves index.html
+    - Client routes like /transactions and /import fall back to index.html
+    - Root static files like /favicon.svg are served directly
+    - Unmatched /api routes return 404 JSON, not HTML
+    """
+    # 1. Root /
+    root_resp = client.get("/")
+    assert root_resp.status_code == 200
+    assert "<html" in root_resp.text.lower()
+
+    # 2. Client-side route fallback (/transactions)
+    txn_route_resp = client.get("/transactions")
+    assert txn_route_resp.status_code == 200
+    assert "<html" in txn_route_resp.text.lower()
+
+    # 3. Client-side route fallback (/import)
+    import_route_resp = client.get("/import")
+    assert import_route_resp.status_code == 200
+    assert "<html" in import_route_resp.text.lower()
+
+    # 4. Static file directly (/favicon.svg)
+    fav_resp = client.get("/favicon.svg")
+    assert fav_resp.status_code == 200
+    assert "svg" in fav_resp.headers.get("content-type", "")
+
+    # 5. Non-existent API route must NOT return HTML fallback; it should 404
+    api_404_resp = client.get("/api/unknown_endpoint_xyz")
+    assert api_404_resp.status_code == 404
+    assert api_404_resp.json()["detail"] == "API route not found"

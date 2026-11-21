@@ -106,23 +106,34 @@ python scripts/seed_demo.py
 ```
 This initializes `data/demo.db` with 172 realistic transactions across September, October, and November 2026 (chai micro-transactions, salary, rent, SIP, Swiggy, DMart, Blinkit, Uber, and subscriptions).
 
-### 4. Run Development Servers
+### 4. Running the App
 
-**Terminal 1 — Backend (running on demo database):**
+#### Option A: Single-Process Mode (Daily Use)
+Builds the frontend and runs FastAPI as a single process serving both the web UI and API at `http://127.0.0.1:8000`:
 ```powershell
-$env:FINTRACK_DB="demo"; uvicorn app.main:app --app-dir fintrack/backend --reload --host 127.0.0.1 --port 8000
+.\build_and_run.ps1
 ```
+To run against the demo database:
+```powershell
+.\build_and_run.ps1 -Demo
+```
+Once started, open **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)** in your browser. Client-side navigation (`/`, `/transactions`, `/import`) is seamlessly handled with fallback to `index.html`.
 
-*(To run on standard production `fintrack.db`, simply omit `$env:FINTRACK_DB="demo"`).*
+#### Option B: Two-Process Mode (UI Development with Hot Reload)
+Keeps Vite's instant Hot Module Replacement (HMR) active:
+
+**Terminal 1 — Backend:**
+```powershell
+uvicorn app.main:app --app-dir fintrack/backend --reload --host 127.0.0.1 --port 8000
+```
+*(Or with `$env:FINTRACK_DB="demo"` for demo data)*
 
 **Terminal 2 — Frontend:**
 ```powershell
 cd fintrack/frontend
-npm install
 npm run dev
 ```
-
-Open [http://127.0.0.1:5173/](http://127.0.0.1:5173/) in your browser.
+Open **[http://127.0.0.1:5173/](http://127.0.0.1:5173/)** (API calls are automatically proxied to port 8000).
 
 ---
 

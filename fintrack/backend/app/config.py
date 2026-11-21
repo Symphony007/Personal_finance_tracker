@@ -20,6 +20,9 @@ IMPORTS_DIR = Path(os.getenv("FINTRACK_IMPORTS_DIR", str(DEFAULT_IMPORTS_DIR)))
 IMPORTS_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
+# Frontend distribution directory
+FRONTEND_DIST_DIR = Path(os.getenv("FINTRACK_FRONTEND_DIST", str(BACKEND_DIR.parent / "frontend" / "dist")))
+
 # Server binding (strictly local for security)
 HOST = os.getenv("FINTRACK_HOST", "127.0.0.1")
 PORT = int(os.getenv("FINTRACK_PORT", "8000"))

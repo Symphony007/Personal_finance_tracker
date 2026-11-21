@@ -1,8 +1,10 @@
 """Main FastAPI application entry point."""
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app import config
 from app.db import init_db
@@ -56,6 +58,32 @@ app.include_router(summary_router, prefix="/api")
 def health_check() -> dict:
     """Health status endpoint."""
     return {"status": "ok", "service": "fintrack-backend", "version": "1.0.0"}
+
+
+# Mount frontend static assets and SPA fallback
+assets_dir = config.FRONTEND_DIST_DIR / "assets"
+assets_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+async def serve_spa(full_path: str):
+    """Serve built frontend files with SPA fallback to index.html for client routes."""
+    if full_path.startswith("api/") or full_path == "api":
+        raise HTTPException(status_code=404, detail="API route not found")
+
+    if config.FRONTEND_DIST_DIR.exists():
+        candidate = config.FRONTEND_DIST_DIR / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(candidate)
+        index_file = config.FRONTEND_DIST_DIR / "index.html"
+        if index_file.is_file():
+            return FileResponse(index_file)
+
+    raise HTTPException(
+        status_code=404,
+        detail="Frontend not built. Run 'npm run build' in fintrack/frontend or use build_and_run.ps1.",
+    )
 
 
 if __name__ == "__main__":
