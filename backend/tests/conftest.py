@@ -1,5 +1,6 @@
 """Pytest fixtures for backend tests."""
 
+import gc
 import os
 import tempfile
 from pathlib import Path
@@ -23,9 +24,13 @@ def test_db() -> Generator[Path, None, None]:
 
     yield tmp_path
 
-    if tmp_path.exists():
-        tmp_path.unlink()
     os.environ.pop("FINTRACK_DB_PATH", None)
+    gc.collect()
+    try:
+        if tmp_path.exists():
+            tmp_path.unlink()
+    except PermissionError:
+        pass
 
 
 @pytest.fixture

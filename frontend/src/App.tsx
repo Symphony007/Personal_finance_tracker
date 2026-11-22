@@ -69,6 +69,34 @@ export const App: React.FC = () => {
     loadData(currentMonth);
   }, [currentMonth, loadData]);
 
+  // Keyboard shortcut: pressing N opens the add form from anywhere,
+  // but not while typing in an input, textarea, or select.
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "n" || e.key === "N") {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const target = e.target as HTMLElement | null;
+        if (target) {
+          const tag = target.tagName ? target.tagName.toLowerCase() : "";
+          if (
+            tag === "input" ||
+            tag === "textarea" ||
+            tag === "select" ||
+            target.isContentEditable
+          ) {
+            return;
+          }
+        }
+        if (!isTxModalOpen && !isCatModalOpen) {
+          e.preventDefault();
+          handleOpenAddTx();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isTxModalOpen, isCatModalOpen]);
+
   // Transaction Handlers
   const handleOpenAddTx = () => {
     setEditingTransaction(null);
@@ -168,6 +196,7 @@ export const App: React.FC = () => {
 
       <TransactionList
         transactions={transactions}
+        categories={categories}
         onEdit={handleEditTx}
         onDelete={handleDeleteTransaction}
         onOpenAddModal={handleOpenAddTx}

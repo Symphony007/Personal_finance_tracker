@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Category,
   PaymentMethod,
@@ -18,6 +18,9 @@ interface TransactionFormModalProps {
   onOpenCategoryManager: () => void;
 }
 
+const STORAGE_LAST_CATEGORY = "fintrack_last_category_id";
+const STORAGE_LAST_PAYMENT_METHOD = "fintrack_last_payment_method";
+
 export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
   isOpen,
   onClose,
@@ -34,6 +37,15 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
     return `${y}-${m}-${d}`;
   };
 
+  const getYesterdayDate = () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const y = yesterday.getFullYear();
+    const m = (yesterday.getMonth() + 1).toString().padStart(2, "0");
+    const d = yesterday.getDate().toString().padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  };
+
   const [type, setType] = useState<TransactionType>("expense");
   const [amountStr, setAmountStr] = useState<string>("");
   const [categoryId, setCategoryId] = useState<string>("");
@@ -42,6 +54,8 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
   const [note, setNote] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  const amountInputRef = useRef<HTMLInputElement>(null);
 
   // Sync state when modal opens or initialData changes
   useEffect(() => {
@@ -53,17 +67,54 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
       setPaymentMethod(initialData.payment_method);
       setNote(initialData.note || "");
     } else {
-      setType("expense");
+      // New transaction: retrieve last used category and payment method from localStorage
       setAmountStr("");
       setDate(getTodayDate());
-      setPaymentMethod("UPI");
       setNote("");
-      // Pick first matching category if available
-      const matching = categories.filter((c) => c.type === "expense");
-      setCategoryId(matching.length > 0 ? matching[0].id : "");
+
+      // Payment method
+      const savedMethod = localStorage.getItem(STORAGE_LAST_PAYMENT_METHOD);
+      if (savedMethod === "Cash" || savedMethod === "UPI") {
+        setPaymentMethod(savedMethod);
+      } else {
+        setPaymentMethod("UPI");
+      }
+
+      // Category
+      const savedCatId = localStorage.getItem(STORAGE_LAST_CATEGORY);
+      const matchingSavedCat = savedCatId ? categories.find((c) => c.id === savedCatId) : null;
+      if (matchingSavedCat) {
+        setType(matchingSavedCat.type);
+        setCategoryId(matchingSavedCat.id);
+      } else {
+        // Fallback: default to expense and first expense category
+        setType("expense");
+        const matchingExpense = categories.filter((c) => c.type === "expense");
+        setCategoryId(matchingExpense.length > 0 ? matchingExpense[0].id : "");
+      }
     }
     setErrorMessage(null);
+
+    if (isOpen) {
+      // Focus amount field when form opens
+      setTimeout(() => {
+        amountInputRef.current?.focus();
+      }, 0);
+    }
   }, [initialData, isOpen, categories]);
+
+  // Esc closes the form
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   // When type changes and current category doesn't match new type, switch to first available
   const handleTypeChange = (newType: TransactionType) => {
@@ -79,43 +130,79 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
 
   const filteredCategories = categories.filter((c) => c.type === type);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const validateAndPrepare = (): TransactionInput | null => {
     setErrorMessage(null);
 
-    // Validate amount
     const paise = parseRupeesToPaise(amountStr);
     if (paise <= 0) {
       setErrorMessage("Please enter an amount greater than 0");
-      return;
+      return null;
     }
 
-    // Validate category
     if (!categoryId) {
       setErrorMessage("Please select a category");
-      return;
+      return null;
     }
 
-    // Validate date
     if (!date) {
       setErrorMessage("Please select a valid date");
-      return;
+      return null;
     }
+
+    return {
+      amount: paise,
+      type,
+      category_id: categoryId,
+      date,
+      payment_method: paymentMethod,
+      note: note.trim(),
+    };
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const payload = validateAndPrepare();
+    if (!payload) return;
 
     setIsSubmitting(true);
     try {
-      await onSave(
-        {
-          amount: paise,
-          type,
-          category_id: categoryId,
-          date,
-          payment_method: paymentMethod,
-          note: note.trim(),
-        },
-        initialData?.id
-      );
+      await onSave(payload, initialData?.id);
+      // Remember last category and payment method
+      localStorage.setItem(STORAGE_LAST_CATEGORY, categoryId);
+      localStorage.setItem(STORAGE_LAST_PAYMENT_METHOD, paymentMethod);
       onClose();
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage("Failed to save transaction");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSaveAndAddAnother = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    const payload = validateAndPrepare();
+    if (!payload) return;
+
+    setIsSubmitting(true);
+    try {
+      await onSave(payload, undefined);
+      // Remember last category and payment method
+      localStorage.setItem(STORAGE_LAST_CATEGORY, categoryId);
+      localStorage.setItem(STORAGE_LAST_PAYMENT_METHOD, paymentMethod);
+
+      // Clear amount and note; keep type, category, date, and payment method
+      setAmountStr("");
+      setNote("");
+      setErrorMessage(null);
+
+      // Re-focus amount field
+      setTimeout(() => {
+        amountInputRef.current?.focus();
+      }, 0);
     } catch (err: unknown) {
       if (err instanceof Error) {
         setErrorMessage(err.message);
@@ -174,6 +261,7 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
               <label htmlFor="tx-amount">Amount (₹)</label>
               <input
                 id="tx-amount"
+                ref={amountInputRef}
                 type="number"
                 step="0.01"
                 min="0.01"
@@ -181,7 +269,6 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
                 value={amountStr}
                 onChange={(e) => setAmountStr(e.target.value)}
                 required
-                autoFocus
               />
             </div>
             <div className="form-group">
@@ -227,16 +314,32 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
             </select>
           </div>
 
-          {/* Date */}
+          {/* Date with Today and Yesterday buttons */}
           <div className="form-group">
             <label htmlFor="tx-date">Date</label>
-            <input
-              id="tx-date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-            />
+            <div className="date-input-group">
+              <input
+                id="tx-date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setDate(getTodayDate())}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setDate(getYesterdayDate())}
+              >
+                Yesterday
+              </button>
+            </div>
           </div>
 
           {/* Note */}
@@ -261,6 +364,16 @@ export const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
             >
               Cancel
             </button>
+            {!initialData && (
+              <button
+                type="button"
+                className="btn"
+                onClick={handleSaveAndAddAnother}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? "Saving..." : "Save and add another"}
+              </button>
+            )}
             <button
               type="submit"
               className="btn btn-primary"

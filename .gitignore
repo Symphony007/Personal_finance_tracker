@@ -1,5 +1,6 @@
 # Database and data files
 data/
+backups/
 *.db
 *.sqlite
 *.sqlite3
