@@ -172,6 +172,10 @@ export function AppOpeningAnimation({ isReady, children }: AppOpeningAnimationPr
     ],
   }))
 
+  if (isFinished) {
+    return <View style={styles.root}>{children}</View>
+  }
+
   return (
     <View style={styles.root}>
       {/* Underlying App Screen with Spring Entrance */}

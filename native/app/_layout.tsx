@@ -3,8 +3,8 @@
  * Loads Geist fonts, handles Android BackHandler, and provides global providers.
  */
 
-import React, { useEffect, useState } from 'react'
-import { StyleSheet, View, BackHandler } from 'react-native'
+import React, { useEffect } from 'react'
+import { StyleSheet, BackHandler } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { Stack, useRouter, usePathname } from 'expo-router'
 import { useFonts } from 'expo-font'
@@ -18,35 +18,20 @@ import { TOKENS } from '../src/theme/tokens'
 import { SheetProvider } from '../src/components/SheetContext'
 import { AppOpeningAnimation } from '../src/components/AppOpeningAnimation'
 
-// Prevent native splash screen from auto hiding before fonts load
-SplashScreen.preventAutoHideAsync().catch(() => {})
-
 export default function RootLayout() {
   const router = useRouter()
   const pathname = usePathname()
 
-  const [fontTimeout, setFontTimeout] = useState(false)
-
-  const [fontsLoaded, fontError] = useFonts({
+  const [fontsLoaded] = useFonts({
     'Geist-Regular': require('../assets/fonts/Geist-Regular.otf'),
     'Geist-Medium': require('../assets/fonts/Geist-Medium.otf'),
     'Geist-SemiBold': require('../assets/fonts/Geist-SemiBold.otf'),
   })
 
+  // Unconditionally dismiss any native splash screen as soon as React mounts
   useEffect(() => {
-    // Safety fallback: Never let the app stay stuck on native splash screen
-    const timer = setTimeout(() => {
-      setFontTimeout(true)
-      SplashScreen.hideAsync().catch(() => {})
-    }, 1000)
-
-    if (fontsLoaded || fontError) {
-      clearTimeout(timer)
-      SplashScreen.hideAsync().catch(() => {})
-    }
-
-    return () => clearTimeout(timer)
-  }, [fontsLoaded, fontError])
+    SplashScreen.hideAsync().catch(() => {})
+  }, [fontsLoaded])
 
   // Android Back Button handling:
   // Only exit app if at root (Home), otherwise pop back
@@ -63,12 +48,6 @@ export default function RootLayout() {
     return () => subscription.remove()
   }, [pathname, router])
 
-  const isReady = fontsLoaded || !!fontError || fontTimeout
-
-  if (!isReady) {
-    return null
-  }
-
   return (
     <GestureHandlerRootView style={styles.container}>
       <SafeAreaProvider>
@@ -76,7 +55,7 @@ export default function RootLayout() {
           <ToastProvider>
             <SheetProvider>
               <StatusBar style="light" />
-              <AppOpeningAnimation isReady={fontsLoaded || !!fontError}>
+              <AppOpeningAnimation isReady={fontsLoaded}>
                 <Stack
                   screenOptions={{
                     headerShown: false,
