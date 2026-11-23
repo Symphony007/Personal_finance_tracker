@@ -6,9 +6,17 @@
  * Optimized for instant 0ms mount, zero layout churn, and rock-solid 120 FPS.
  */
 
-import React, { useMemo, useState, useCallback } from 'react'
+import React, { useMemo, useState, useCallback, useRef } from 'react'
 import { View, Text, StyleSheet, ScrollView, Modal, Pressable } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  withSpring,
+  Easing,
+} from 'react-native-reanimated'
+import * as Haptics from 'expo-haptics'
 import Svg, { Path } from 'react-native-svg'
 import { TOKENS, TABULAR_NUMS } from '../../src/theme/tokens'
 import { TopBar } from '../../src/components/TopBar'
@@ -128,17 +136,77 @@ const SpendingScreen = React.memo(function SpendingScreen() {
   const canGoPrev = safeIndex < availableMonths.length - 1
   const canGoNext = safeIndex > 0
 
+  // 3D Flip transition values for smooth month navigation
+  const isTransitioningRef = useRef(false)
+  const flipRotation = useSharedValue(0)
+  const flipTranslateX = useSharedValue(0)
+  const flipOpacity = useSharedValue(1)
+  const flipScale = useSharedValue(1)
+
+  const changeMonthWithFlip = useCallback(
+    (newKey: string, direction: 'prev' | 'next') => {
+      if (isTransitioningRef.current || newKey === selectedMonthKey) return
+      isTransitioningRef.current = true
+
+      try {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+      } catch {}
+
+      // Direction sign: 'prev' flips out to the right (+), 'next' flips out to the left (-)
+      const sign = direction === 'prev' ? 1 : -1
+
+      // Phase 1: Flip out current month with 3D perspective
+      flipRotation.value = withTiming(sign * 18, { duration: 130, easing: Easing.in(Easing.cubic) })
+      flipTranslateX.value = withTiming(sign * 32, { duration: 130, easing: Easing.in(Easing.cubic) })
+      flipOpacity.value = withTiming(0, { duration: 110 })
+      flipScale.value = withTiming(0.96, { duration: 130 })
+
+      setTimeout(() => {
+        // Swap month state
+        setSelectedMonthKey(newKey)
+
+        // Reset to incoming angle on the opposite side
+        flipRotation.value = -sign * 18
+        flipTranslateX.value = -sign * 32
+        flipOpacity.value = 0
+        flipScale.value = 0.96
+
+        // Phase 2: Velvety spring flip in
+        flipRotation.value = withSpring(0, { damping: 20, stiffness: 220, mass: 0.7 })
+        flipTranslateX.value = withSpring(0, { damping: 20, stiffness: 220, mass: 0.7 })
+        flipOpacity.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.quad) })
+        flipScale.value = withSpring(1, { damping: 20, stiffness: 220, mass: 0.7 })
+
+        setTimeout(() => {
+          isTransitioningRef.current = false
+        }, 220)
+      }, 130)
+    },
+    [selectedMonthKey, flipRotation, flipTranslateX, flipOpacity, flipScale]
+  )
+
   const handlePrevMonth = () => {
     if (canGoPrev) {
-      setSelectedMonthKey(availableMonths[safeIndex + 1].key)
+      changeMonthWithFlip(availableMonths[safeIndex + 1].key, 'prev')
     }
   }
 
   const handleNextMonth = () => {
     if (canGoNext) {
-      setSelectedMonthKey(availableMonths[safeIndex - 1].key)
+      changeMonthWithFlip(availableMonths[safeIndex - 1].key, 'next')
     }
   }
+
+  const flipAnimatedStyle = useAnimatedStyle(() => ({
+    flex: 1,
+    opacity: flipOpacity.value,
+    transform: [
+      { perspective: 1200 },
+      { translateX: flipTranslateX.value },
+      { rotateY: `${flipRotation.value}deg` },
+      { scale: flipScale.value },
+    ],
+  }))
 
   const selectedMonthExpenses = useMemo(
     () => expenses.filter((e) => e.date.startsWith(activeMonth.key)),
@@ -271,13 +339,15 @@ const SpendingScreen = React.memo(function SpendingScreen() {
         </ScalePressable>
       </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        removeClippedSubviews={true}
-      >
-        {/* Hero Card */}
+      {/* 3D Flippable Dashboard Content */}
+      <Animated.View style={[styles.flipContainer, flipAnimatedStyle]}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          removeClippedSubviews={true}
+        >
+          {/* Hero Card */}
         <View style={styles.heroCard}>
           <View style={styles.heroTopRow}>
             <View style={styles.heroTextContainer}>
@@ -506,60 +576,67 @@ const SpendingScreen = React.memo(function SpendingScreen() {
           )}
         </Section>
       </ScrollView>
+    </Animated.View>
 
-      {/* Month Selection Modal Bottom Sheet */}
-      <Modal
-        visible={monthPickerOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setMonthPickerOpen(false)}
-      >
-        <Pressable style={styles.pickerScrim} onPress={() => setMonthPickerOpen(false)}>
-          <View style={styles.pickerSheet}>
-            <View style={styles.pickerHandle} />
+    {/* Month Selection Modal Bottom Sheet */}
+    <Modal
+      visible={monthPickerOpen}
+      transparent
+      animationType="fade"
+      onRequestClose={() => setMonthPickerOpen(false)}
+    >
+      <Pressable style={styles.pickerScrim} onPress={() => setMonthPickerOpen(false)}>
+        <View style={styles.pickerSheet}>
+          <View style={styles.pickerHandle} />
 
-            <View style={styles.pickerHeader}>
-              <View>
-                <Text style={styles.pickerTitle}>Spending History</Text>
-                <Text style={styles.pickerSubtitle}>
-                  {profile.memberSince
-                    ? `Account registered ${new Date(profile.memberSince).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}`
-                    : 'All recorded months'}
-                </Text>
-              </View>
-
-              <ScalePressable
-                accessibilityRole="button"
-                accessibilityLabel="Close month picker"
-                onPress={() => setMonthPickerOpen(false)}
-                haptic="light"
-                style={styles.pickerCloseBtn}
-              >
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={TOKENS.colors.textMuted} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
-                  <Path d="M18 6L6 18M6 6l12 12" />
-                </Svg>
-              </ScalePressable>
+          <View style={styles.pickerHeader}>
+            <View>
+              <Text style={styles.pickerTitle}>Spending History</Text>
+              <Text style={styles.pickerSubtitle}>
+                {profile.memberSince
+                  ? `Account registered ${new Date(profile.memberSince).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}`
+                  : 'All recorded months'}
+              </Text>
             </View>
 
-            <ScrollView style={styles.pickerList} showsVerticalScrollIndicator={false}>
-              {availableMonths.map((m, idx) => {
-                const isSelected = m.key === activeMonth.key
-                const isCurrent = m.key === currentMonthKey
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel="Close month picker"
+              onPress={() => setMonthPickerOpen(false)}
+              haptic="light"
+              style={styles.pickerCloseBtn}
+            >
+              <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={TOKENS.colors.textMuted} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M18 6L6 18M6 6l12 12" />
+              </Svg>
+            </ScalePressable>
+          </View>
 
-                return (
-                  <ScalePressable
-                    key={m.key}
-                    onPress={() => {
-                      setSelectedMonthKey(m.key)
-                      setMonthPickerOpen(false)
-                    }}
-                    haptic="selection"
-                    style={[
-                      styles.pickerRow,
-                      idx > 0 && styles.rowBorder,
-                      isSelected && styles.pickerRowSelected,
-                    ]}
-                  >
+          <ScrollView style={styles.pickerList} showsVerticalScrollIndicator={false}>
+            {availableMonths.map((m, idx) => {
+              const isSelected = m.key === activeMonth.key
+              const isCurrent = m.key === currentMonthKey
+
+              return (
+                <ScalePressable
+                  key={m.key}
+                  onPress={() => {
+                    const targetIdx = availableMonths.findIndex((item) => item.key === m.key)
+                    const dir = targetIdx > safeIndex ? 'prev' : 'next'
+                    setMonthPickerOpen(false)
+                    if (m.key !== selectedMonthKey) {
+                      setTimeout(() => {
+                        changeMonthWithFlip(m.key, dir)
+                      }, 120)
+                    }
+                  }}
+                  haptic="selection"
+                  style={[
+                    styles.pickerRow,
+                    idx > 0 && styles.rowBorder,
+                    isSelected && styles.pickerRowSelected,
+                  ]}
+                >
                     <View style={styles.pickerRowLeft}>
                       <View style={styles.pickerRowTitleWrap}>
                         <Text style={[styles.pickerRowName, isSelected && styles.pickerRowNameActive]}>
@@ -600,6 +677,9 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: TOKENS.colors.canvas,
+  },
+  flipContainer: {
+    flex: 1,
   },
   scroll: {
     flex: 1,
