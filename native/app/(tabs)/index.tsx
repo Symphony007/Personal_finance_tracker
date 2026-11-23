@@ -18,6 +18,7 @@ import { ScalePressable } from '../../src/components/ScalePressable'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { useProfile, usePortfolio, useExpenses, useInsights } from '../../src/data/context'
 import { useSheets } from '../../src/components/SheetContext'
+import { useTabNavigation } from '../../src/components/TabNavigationContext'
 import { formatPaise } from '../../src/modules/money'
 import { calculateMonthlyTotal, calculateSameElapsedDaysComparison } from '../../src/modules/stats'
 import { netInvestedThisMonth } from '../../src/modules/portfolio'
@@ -30,6 +31,7 @@ export default function HomeScreen() {
   const { expenses } = useExpenses()
   const { insights } = useInsights()
   const { openAssetDetail } = useSheets()
+  const { goToTab } = useTabNavigation()
 
   const currentMonthKey = new Date().toISOString().slice(0, 7)
   const currentMonthSpent = useMemo(
@@ -132,7 +134,7 @@ export default function HomeScreen() {
           <ScalePressable
             accessibilityRole="button"
             accessibilityLabel="View insights"
-            onPress={() => router.push('/insights')}
+            onPress={() => goToTab ? goToTab(3) : router.push('/insights')}
             haptic="light"
             style={styles.teaserRow}
           >
@@ -158,7 +160,7 @@ export default function HomeScreen() {
             <ScalePressable
               accessibilityRole="button"
               accessibilityLabel="View spending"
-              onPress={() => router.push('/spending')}
+              onPress={() => goToTab ? goToTab(1) : router.push('/spending')}
               haptic="light"
               style={styles.quickLinkRow}
             >
@@ -182,7 +184,7 @@ export default function HomeScreen() {
             <ScalePressable
               accessibilityRole="button"
               accessibilityLabel="View portfolio"
-              onPress={() => router.push('/portfolio')}
+              onPress={() => goToTab ? goToTab(2) : router.push('/portfolio')}
               haptic="light"
               style={[styles.quickLinkRow, styles.quickLinkRowBorder]}
             >
@@ -225,7 +227,7 @@ export default function HomeScreen() {
           <Section
             title="Recent activity"
             action={
-              <ScalePressable onPress={() => router.push('/spending')} haptic="light">
+              <ScalePressable onPress={() => goToTab ? goToTab(1) : router.push('/spending')} haptic="light">
                 <Text style={styles.viewAllText}>View all</Text>
               </ScalePressable>
             }

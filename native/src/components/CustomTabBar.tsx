@@ -1,7 +1,6 @@
 /**
  * CustomTabBar component: Floating pill tab bar with 4 tabs and floating "+" action button.
- * Hardware-accelerated with zero bitmap blur overhead on Android, saving ~100MB RAM.
- * Derives active tab strictly from state.index and passes route.key to navigateToTab.
+ * Hardware-accelerated, zero bitmap overhead, supporting both React Navigation and standalone pagers.
  */
 
 import React from 'react'
@@ -13,31 +12,29 @@ import Svg, { Path } from 'react-native-svg'
 
 type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0]
 
-interface CustomTabBarProps extends BottomTabBarProps {
+export interface StandaloneTabBarProps {
+  activeTab: number
+  onSelectTab: (index: number) => void
   onFabPress: () => void
 }
 
-const TAB_ICONS: Record<string, React.ComponentType<{ active: boolean }>> = {
-  index: HomeIcon,
-  spending: SpendingIcon,
-  portfolio: PortfolioIcon,
-  insights: InsightsIcon,
-}
+export type CustomTabBarProps =
+  | (BottomTabBarProps & { onFabPress: () => void })
+  | StandaloneTabBarProps
 
-const TAB_DEFAULT_LABELS: Record<string, string> = {
-  index: 'Home',
-  spending: 'Spending',
-  portfolio: 'Portfolio',
-  insights: 'Insights',
-}
+const TABS_CONFIG = [
+  { key: 'index', name: 'Home', Icon: HomeIcon },
+  { key: 'spending', name: 'Spending', Icon: SpendingIcon },
+  { key: 'portfolio', name: 'Portfolio', Icon: PortfolioIcon },
+  { key: 'insights', name: 'Insights', Icon: InsightsIcon },
+]
 
-export const CustomTabBar = React.memo(function CustomTabBar({
-  state,
-  descriptors,
-  emitter,
-  navigateToTab,
-  onFabPress,
-}: CustomTabBarProps) {
+export const CustomTabBar = React.memo(function CustomTabBar(props: CustomTabBarProps) {
+  const isStandalone = 'activeTab' in props
+
+  const activeIndex = isStandalone ? props.activeTab : props.state.index
+  const onFabPress = props.onFabPress
+
   return (
     <View style={styles.tabBarWrapper} pointerEvents="box-none">
       {/* Floating Action Button (FAB) */}
@@ -52,42 +49,37 @@ export const CustomTabBar = React.memo(function CustomTabBar({
         <Text style={styles.fabText}>+</Text>
       </ScalePressable>
 
-      {/* Floating Glass Pill Container */}
+      {/* Floating Pill Container */}
       <View style={styles.pillContainer}>
-        {state.routes.map((route, index) => {
-          const isFocused = state.index === index
-          const descriptor = descriptors[route.key]
-          const options = descriptor?.options
-          const IconComponent = TAB_ICONS[route.name] ?? HomeIcon
-          const label = options?.title ?? TAB_DEFAULT_LABELS[route.name] ?? route.name
+        {TABS_CONFIG.map((tab, index) => {
+          const isFocused = activeIndex === index
+          const IconComponent = tab.Icon
+          const label = tab.name
 
-          const onPress = () => {
-            const event = emitter.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            })
-
-            if (!isFocused && !event.defaultPrevented) {
-              navigateToTab(route.key)
+          const handlePress = () => {
+            if (isStandalone) {
+              props.onSelectTab(index)
+            } else {
+              const route = props.state.routes[index]
+              if (!route) return
+              const event = props.emitter.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              })
+              if (!isFocused && !event.defaultPrevented) {
+                props.navigateToTab(route.key)
+              }
             }
-          }
-
-          const onLongPress = () => {
-            emitter.emit({
-              type: 'tabLongPress',
-              target: route.key,
-            })
           }
 
           return (
             <ScalePressable
-              key={route.key}
+              key={tab.key}
               accessibilityRole="button"
               accessibilityState={isFocused ? { selected: true } : {}}
-              accessibilityLabel={options?.tabBarAccessibilityLabel ?? label}
-              onPress={onPress}
-              onLongPress={onLongPress}
+              accessibilityLabel={label}
+              onPress={handlePress}
               haptic="selection"
               activeScale={0.95}
               style={[
