@@ -75,8 +75,10 @@ const SpendingScreen = React.memo(function SpendingScreen() {
 
     let curY = currentYear
     let curM = currentMonth
+    let count = 0
+    const limit = earliestMonthKey && earliestMonthKey <= currentMonthKey ? earliestMonthKey : currentMonthKey
 
-    while (true) {
+    while (count++ < 36) {
       const key = `${curY}-${String(curM).padStart(2, '0')}`
       const d = new Date(curY, curM - 1, 1)
       const name = d.toLocaleString('en', { month: 'long', year: 'numeric' })
@@ -85,7 +87,7 @@ const SpendingScreen = React.memo(function SpendingScreen() {
 
       list.push({ key, name, shortName, year: curY, month: curM, totalPaise })
 
-      if (key <= earliestMonthKey) break
+      if (key <= limit) break
 
       curM -= 1
       if (curM < 1) {
@@ -94,8 +96,19 @@ const SpendingScreen = React.memo(function SpendingScreen() {
       }
     }
 
-    return list
-  }, [currentYear, currentMonth, earliestMonthKey, expenses])
+    return list.length > 0
+      ? list
+      : [
+          {
+            key: currentMonthKey,
+            name: now.toLocaleString('en', { month: 'long', year: 'numeric' }),
+            shortName: now.toLocaleString('en', { month: 'short', year: 'numeric' }),
+            year: currentYear,
+            month: currentMonth,
+            totalPaise: 0,
+          },
+        ]
+  }, [currentYear, currentMonth, earliestMonthKey, expenses, currentMonthKey, now])
 
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(currentMonthKey)
 

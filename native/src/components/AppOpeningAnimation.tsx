@@ -65,6 +65,15 @@ export function AppOpeningAnimation({ isReady, children }: AppOpeningAnimationPr
     setIsFinished(true)
   }, [])
 
+  // Absolute safety timeout: Ensure the launch animation ALWAYS completes
+  // even if Reanimated UI thread frames drop or callbacks are missed
+  useEffect(() => {
+    const safetyTimer = setTimeout(() => {
+      setIsFinished(true)
+    }, 1100)
+    return () => clearTimeout(safetyTimer)
+  }, [])
+
   useEffect(() => {
     if (!isReady) return
 
@@ -94,30 +103,34 @@ export function AppOpeningAnimation({ isReady, children }: AppOpeningAnimationPr
     textTranslateY.value = withDelay(100, withSpring(0, LOGO_SPRING))
     textOpacity.value = withDelay(100, withTiming(1, { duration: 300 }))
 
-    // 3. Luxurious Curtain Unveil (starts at ~680ms)
-    // Logo scales gracefully up and dissolves
+    // 3. Luxurious Curtain Unveil (starts at ~650ms)
     logoScale.value = withDelay(
-      650,
-      withTiming(1.18, { duration: 340, easing: Easing.bezier(0.16, 1, 0.3, 1) })
+      620,
+      withTiming(1.18, { duration: 320, easing: Easing.bezier(0.16, 1, 0.3, 1) })
     )
-    logoOpacity.value = withDelay(650, withTiming(0, { duration: 280 }))
-    textOpacity.value = withDelay(650, withTiming(0, { duration: 240 }))
-    auraOpacity.value = withDelay(650, withTiming(0, { duration: 260 }))
+    logoOpacity.value = withDelay(620, withTiming(0, { duration: 260 }))
+    textOpacity.value = withDelay(620, withTiming(0, { duration: 220 }))
+    auraOpacity.value = withDelay(620, withTiming(0, { duration: 240 }))
 
     // App screen settles into full focus
-    appScale.value = withDelay(650, withSpring(1, APP_ENTRANCE_SPRING))
-    appTranslateY.value = withDelay(650, withSpring(0, APP_ENTRANCE_SPRING))
-    appOpacity.value = withDelay(650, withTiming(1, { duration: 380 }))
+    appScale.value = withDelay(620, withSpring(1, APP_ENTRANCE_SPRING))
+    appTranslateY.value = withDelay(620, withSpring(0, APP_ENTRANCE_SPRING))
+    appOpacity.value = withDelay(620, withTiming(1, { duration: 340 }))
 
     // Backdrop fades away completely
     overlayOpacity.value = withDelay(
-      680,
-      withTiming(0, { duration: 380, easing: Easing.out(Easing.quad) }, (finished) => {
-        if (finished) {
-          runOnJS(finishAnimation)()
-        }
+      640,
+      withTiming(0, { duration: 340, easing: Easing.out(Easing.quad) }, () => {
+        runOnJS(finishAnimation)()
       })
     )
+
+    // Fallback unmount trigger
+    const unmountTimer = setTimeout(() => {
+      finishAnimation()
+    }, 980)
+
+    return () => clearTimeout(unmountTimer)
   }, [isReady, finishAnimation])
 
   // Fast skip if tapped during opening

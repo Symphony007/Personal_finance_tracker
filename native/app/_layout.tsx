@@ -25,6 +25,8 @@ export default function RootLayout() {
   const router = useRouter()
   const pathname = usePathname()
 
+  const [fontTimeout, setFontTimeout] = useState(false)
+
   const [fontsLoaded, fontError] = useFonts({
     'Geist-Regular': require('../assets/fonts/Geist-Regular.otf'),
     'Geist-Medium': require('../assets/fonts/Geist-Medium.otf'),
@@ -32,9 +34,18 @@ export default function RootLayout() {
   })
 
   useEffect(() => {
+    // Safety fallback: Never let the app stay stuck on native splash screen
+    const timer = setTimeout(() => {
+      setFontTimeout(true)
+      SplashScreen.hideAsync().catch(() => {})
+    }, 1000)
+
     if (fontsLoaded || fontError) {
+      clearTimeout(timer)
       SplashScreen.hideAsync().catch(() => {})
     }
+
+    return () => clearTimeout(timer)
   }, [fontsLoaded, fontError])
 
   // Android Back Button handling:
@@ -52,7 +63,9 @@ export default function RootLayout() {
     return () => subscription.remove()
   }, [pathname, router])
 
-  if (!fontsLoaded && !fontError) {
+  const isReady = fontsLoaded || !!fontError || fontTimeout
+
+  if (!isReady) {
     return null
   }
 
