@@ -7,7 +7,7 @@
  */
 
 import React, { useMemo, useState, useCallback, useRef } from 'react'
-import { View, Text, StyleSheet, ScrollView, Modal, Pressable } from 'react-native'
+import { View, Text, StyleSheet, FlatList, ScrollView, Modal, Pressable } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Animated, {
   useSharedValue,
@@ -282,6 +282,212 @@ const SpendingScreen = React.memo(function SpendingScreen() {
     [updateExpense, learn]
   )
 
+  // Virtualized List: Flat list items with deterministic heights
+  type FlatSpendingItem =
+    | { type: 'header'; id: string; displayDate: string; totalDayPaise: number }
+    | { type: 'expense'; id: string; expense: Expense; isBorder: boolean }
+
+  const flatItems = useMemo<FlatSpendingItem[]>(() => {
+    const items: FlatSpendingItem[] = []
+    for (const group of dayGroups) {
+      items.push({
+        type: 'header',
+        id: `header-${group.date}`,
+        displayDate: group.displayDate,
+        totalDayPaise: group.totalDayPaise,
+      })
+      group.expenses.forEach((expense, idx) => {
+        items.push({
+          type: 'expense',
+          id: expense.id,
+          expense,
+          isBorder: idx > 0,
+        })
+      })
+    }
+    return items
+  }, [dayGroups])
+
+  const itemOffsets = useMemo(() => {
+    const offsets = new Float32Array(flatItems.length + 1)
+    let sum = 0
+    for (let i = 0; i < flatItems.length; i++) {
+      offsets[i] = sum
+      sum += flatItems[i].type === 'header' ? 36 : 60
+    }
+    offsets[flatItems.length] = sum
+    return offsets
+  }, [flatItems])
+
+  const getItemLayout = useCallback(
+    (_: any, index: number) => {
+      const isHeader = flatItems[index]?.type === 'header'
+      const length = isHeader ? 36 : 60
+      const offset = itemOffsets[index] ?? 0
+      return { length, offset, index }
+    },
+    [flatItems, itemOffsets]
+  )
+
+  const renderSpendingItem = useCallback(
+    ({ item }: { item: FlatSpendingItem }) => {
+      if (item.type === 'header') {
+        return (
+          <View style={styles.dayHeader}>
+            <Text style={styles.dayTitle}>{item.displayDate}</Text>
+            <Text style={styles.dayTotal}>{formatPaise(item.totalDayPaise)}</Text>
+          </View>
+        )
+      }
+      return (
+        <View style={styles.flatExpenseWrap}>
+          <SwipeableExpenseRow
+            expense={item.expense}
+            onPress={() => openAddExpense(item.expense)}
+            onDelete={() => handleDeleteExpense(item.expense)}
+            isBorder={item.isBorder}
+          />
+        </View>
+      )
+    },
+    [openAddExpense, handleDeleteExpense]
+  )
+
+  const renderListHeader = useCallback(() => (
+    <View>
+      {/* Hero Card */}
+      <View style={styles.heroCard}>
+        <View style={styles.heroTopRow}>
+          <View style={styles.heroTextContainer}>
+            <Text style={styles.heroLabel}>
+              {isCurrentMonth ? 'Spent this month' : `Total spent in ${activeMonth.shortName}`}
+            </Text>
+            <AnimatedPaiseText valuePaise={monthTotal} style={styles.heroAmount} />
+            {elapsedComparison.prevPeriodTotalPaise > 0 ? (
+              <View style={styles.deltaCapsule}>
+                <Text
+                  style={[
+                    styles.comparisonText,
+                    { color: elapsedComparison.isHigher ? TOKENS.colors.bad : TOKENS.colors.good },
+                  ]}
+                >
+                  {elapsedComparison.isHigher ? '↑' : '↓'}{' '}
+                  {Math.abs(Math.round(elapsedComparison.percentageDiff ?? 0))}%
+                </Text>
+                <Text style={styles.deltaCapsuleLabel}>
+                  {isCurrentMonth ? 'vs last month so far' : `vs ${prevMonthName} full month`}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          {budgetPaise > 0 && isCurrentMonth && (
+            <ProgressRing
+              percentage={budgetRatio}
+              label={`${Math.round(budgetRatio * 100)}%`}
+              size={56}
+            />
+          )}
+        </View>
+
+        {/* Cumulative Trend Chart with Touch-Scrubbing & Dashed Limit */}
+        <View style={styles.chartContainer}>
+          <TrendChart
+            currentSeries={cumulativeSeries.currentCumulativePaise}
+            prevSeries={cumulativeSeries.prevCumulativePaise}
+            maxVal={cumulativeSeries.maxCumulativePaise}
+            budgetPaise={isCurrentMonth ? budgetPaise : undefined}
+          />
+        </View>
+      </View>
+
+      {/* Small Spends Quiet Metric Card */}
+      <View style={styles.smallSpendsCard}>
+        <View style={styles.smallSpendsLeft}>
+          <Text style={styles.smallSpendsTitle}>Small spends (≤ ₹100)</Text>
+          <Text style={styles.smallSpendsSub}>
+            {smallSpends.count} transactions totaling {formatPaise(smallSpends.totalPaise)}
+          </Text>
+        </View>
+        <View style={styles.smallSpendsBadge}>
+          <Text style={styles.smallSpendsCount}>{smallSpends.count}</Text>
+        </View>
+      </View>
+
+      {/* Categories Section */}
+      {categoryTotals.length > 0 && (
+        <Section title="By category">
+          <View style={styles.categoryCard}>
+            <StackBar
+              parts={categoryTotals.map((c) => ({
+                key: c.category,
+                value: c.totalPaise,
+                color: TOKENS.colors.category[c.category] || TOKENS.colors.lime,
+              }))}
+            />
+
+            <View style={styles.categoryList}>
+              {categoryTotals.map((cat, idx) => {
+                const color = TOKENS.colors.category[cat.category] || TOKENS.colors.accent
+                return (
+                  <View
+                    key={cat.category}
+                    style={[styles.categoryRow, idx > 0 && styles.rowBorder]}
+                  >
+                    <View style={styles.catLeft}>
+                      <View style={styles.catNameRow}>
+                        <View style={[styles.catColorDot, { backgroundColor: color }]} />
+                        <Text style={styles.catName}>{cat.category}</Text>
+                      </View>
+                      <View style={styles.catBarTrack}>
+                        <View
+                          style={[
+                            styles.catBarFill,
+                            { width: `${Math.min(100, cat.percentage)}%`, backgroundColor: color },
+                          ]}
+                        />
+                      </View>
+                    </View>
+                    <View style={styles.catRight}>
+                      <DisplayAmount valuePaise={cat.totalPaise} size="base" />
+                      <Text style={styles.catPercent}>{Math.round(cat.percentage)}%</Text>
+                    </View>
+                  </View>
+                )
+              })}
+            </View>
+          </View>
+        </Section>
+      )}
+
+      {/* Transactions Section Header */}
+      <View style={styles.transactionsHeaderSection}>
+        <Text style={styles.sectionTitle}>
+          {isCurrentMonth ? 'Transactions' : `Transactions · ${activeMonth.shortName}`}
+        </Text>
+      </View>
+    </View>
+  ), [
+    isCurrentMonth,
+    activeMonth.shortName,
+    monthTotal,
+    elapsedComparison,
+    prevMonthName,
+    budgetPaise,
+    budgetRatio,
+    cumulativeSeries,
+    smallSpends,
+    categoryTotals,
+  ])
+
+  const renderListEmpty = useCallback(() => (
+    <View style={styles.emptyCard}>
+      <Text style={styles.emptyText}>
+        No expenses recorded for {activeMonth.name}.
+      </Text>
+    </View>
+  ), [activeMonth.name])
+
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       <TopBar title="Spending" sub={isCurrentMonth ? 'This month' : activeMonth.name} />
@@ -337,155 +543,24 @@ const SpendingScreen = React.memo(function SpendingScreen() {
         </ScalePressable>
       </View>
 
-      {/* 3D Flippable Dashboard Content */}
+      {/* Virtualized Month Content with In-Place Fade + Shift */}
       <Animated.View style={[styles.flipContainer, flipAnimatedStyle]}>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
+        <FlatList
+          data={flatItems}
+          keyExtractor={(item) => item.id}
+          renderItem={renderSpendingItem}
+          ListHeaderComponent={renderListHeader}
+          ListEmptyComponent={renderListEmpty}
+          ListFooterComponent={<View style={{ height: 110 }} />}
+          getItemLayout={getItemLayout}
+          initialNumToRender={12}
+          maxToRenderPerBatch={10}
+          windowSize={5}
           removeClippedSubviews={true}
-        >
-          {/* Hero Card */}
-        <View style={styles.heroCard}>
-          <View style={styles.heroTopRow}>
-            <View style={styles.heroTextContainer}>
-              <Text style={styles.heroLabel}>
-                {isCurrentMonth ? 'Spent this month' : `Total spent in ${activeMonth.shortName}`}
-              </Text>
-              <AnimatedPaiseText
-                valuePaise={monthTotal}
-                style={styles.heroAmount}
-              />
-              {elapsedComparison.prevPeriodTotalPaise > 0 ? (
-                <View style={styles.deltaCapsule}>
-                  <Text
-                    style={[
-                      styles.comparisonText,
-                      { color: elapsedComparison.isHigher ? TOKENS.colors.bad : TOKENS.colors.good },
-                    ]}
-                  >
-                    {elapsedComparison.isHigher ? '↑' : '↓'}{' '}
-                    {Math.abs(Math.round(elapsedComparison.percentageDiff ?? 0))}%
-                  </Text>
-                  <Text style={styles.deltaCapsuleLabel}>
-                    {isCurrentMonth ? 'vs last month so far' : `vs ${prevMonthName} full month`}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-
-            {budgetPaise > 0 && isCurrentMonth && (
-              <ProgressRing
-                percentage={budgetRatio}
-                label={`${Math.round(budgetRatio * 100)}%`}
-                size={56}
-              />
-            )}
-          </View>
-
-          {/* Cumulative Trend Chart with Touch-Scrubbing & Dashed Limit */}
-          <View style={styles.chartContainer}>
-            <TrendChart
-              currentSeries={cumulativeSeries.currentCumulativePaise}
-              prevSeries={cumulativeSeries.prevCumulativePaise}
-              maxVal={cumulativeSeries.maxCumulativePaise}
-              budgetPaise={isCurrentMonth ? budgetPaise : undefined}
-            />
-          </View>
-        </View>
-
-        {/* Small Spends Quiet Metric Card */}
-        <View style={styles.smallSpendsCard}>
-          <View style={styles.smallSpendsLeft}>
-            <Text style={styles.smallSpendsTitle}>Small spends (≤ ₹100)</Text>
-            <Text style={styles.smallSpendsSub}>
-              {smallSpends.count} transactions totaling {formatPaise(smallSpends.totalPaise)}
-            </Text>
-          </View>
-          <View style={styles.smallSpendsBadge}>
-            <Text style={styles.smallSpendsCount}>{smallSpends.count}</Text>
-          </View>
-        </View>
-
-        {/* Categories Section */}
-        {categoryTotals.length > 0 && (
-          <Section title="By category">
-            <View style={styles.categoryCard}>
-              <StackBar
-                parts={categoryTotals.map((c) => ({
-                  key: c.category,
-                  value: c.totalPaise,
-                  color: TOKENS.colors.category[c.category] || TOKENS.colors.lime,
-                }))}
-              />
-
-              <View style={styles.categoryList}>
-                {categoryTotals.map((cat, idx) => {
-                  const color = TOKENS.colors.category[cat.category] || TOKENS.colors.accent
-                  return (
-                    <View
-                      key={cat.category}
-                      style={[styles.categoryRow, idx > 0 && styles.rowBorder]}
-                    >
-                      <View style={styles.catLeft}>
-                        <View style={styles.catNameRow}>
-                          <View style={[styles.catColorDot, { backgroundColor: color }]} />
-                          <Text style={styles.catName}>{cat.category}</Text>
-                        </View>
-                        <View style={styles.catBarTrack}>
-                          <View
-                            style={[
-                              styles.catBarFill,
-                              { width: `${Math.min(100, cat.percentage)}%`, backgroundColor: color },
-                            ]}
-                          />
-                        </View>
-                      </View>
-                      <View style={styles.catRight}>
-                        <DisplayAmount valuePaise={cat.totalPaise} size="base" />
-                        <Text style={styles.catPercent}>{Math.round(cat.percentage)}%</Text>
-                      </View>
-                    </View>
-                  )
-                })}
-              </View>
-            </View>
-          </Section>
-        )}
-
-        {/* Transactions Section */}
-        <Section title={isCurrentMonth ? 'Transactions' : `Transactions · ${activeMonth.shortName}`}>
-          {dayGroups.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyText}>
-                No expenses recorded for {activeMonth.name}.
-              </Text>
-            </View>
-          ) : (
-            dayGroups.map((group) => (
-              <View key={group.date} style={styles.dayGroup}>
-                <View style={styles.dayHeader}>
-                  <Text style={styles.dayTitle}>{group.displayDate}</Text>
-                  <Text style={styles.dayTotal}>{formatPaise(group.totalDayPaise)}</Text>
-                </View>
-
-                <View style={styles.dayCard}>
-                  {group.expenses.map((expense, idx) => (
-                    <SwipeableExpenseRow
-                      key={expense.id}
-                      expense={expense}
-                      onPress={() => openAddExpense(expense)}
-                      onDelete={() => handleDeleteExpense(expense)}
-                      isBorder={idx > 0}
-                    />
-                  ))}
-                </View>
-              </View>
-            ))
-          )}
-        </Section>
-      </ScrollView>
-    </Animated.View>
+          showsVerticalScrollIndicator={false}
+          style={styles.scroll}
+        />
+      </Animated.View>
 
     {/* Month Selection Modal Bottom Sheet */}
     <Modal
@@ -864,12 +939,30 @@ const styles = StyleSheet.create({
     color: TOKENS.colors.text,
   },
   emptyCard: {
-    backgroundColor: '#121518',
-    borderRadius: 20,
+    backgroundColor: TOKENS.colors.s1,
+    borderRadius: TOKENS.radii.md,
     padding: 24,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: TOKENS.colors.hairline,
+    marginHorizontal: TOKENS.spacing.lg,
+    marginTop: 12,
+  },
+  flatExpenseWrap: {
+    marginHorizontal: TOKENS.spacing.lg,
+    backgroundColor: TOKENS.colors.s1,
+    overflow: 'hidden',
+  },
+  transactionsHeaderSection: {
+    paddingHorizontal: TOKENS.spacing.lg,
+    paddingTop: TOKENS.spacing.xl,
+    paddingBottom: TOKENS.spacing.xs,
+  },
+  sectionTitle: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 14,
+    color: TOKENS.colors.textSecondary,
+    letterSpacing: -0.1,
   },
   emptyText: {
     fontFamily: TOKENS.fonts.regular,

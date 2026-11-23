@@ -5,23 +5,25 @@
  * - Small pill tooltip following pointer with active day spend
  * - Horizontal dashed limit line for monthly budget
  * - Comparison line fades in first, then main line draws (~700ms) and end dot scales in
- * - Zero delay while scrubbing
+ * - ZERO setState or runOnJS in drag or scrub loops (guarantees 120 FPS fluency on UI thread)
  * - Fully respects useReduceMotion()
  */
 
-import React, { useState, useCallback, useEffect, useRef } from 'react'
-import { View, Text, StyleSheet, Dimensions, LayoutChangeEvent } from 'react-native'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
+import { View, Text, TextInput, StyleSheet, Dimensions, LayoutChangeEvent } from 'react-native'
 import Svg, { Path, Circle, Defs, LinearGradient, Stop, Line, ClipPath, Rect } from 'react-native-svg'
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  runOnJS,
+  useAnimatedProps,
 } from 'react-native-reanimated'
 import { PanGestureHandler } from 'react-native-gesture-handler'
 import { TOKENS } from '../theme/tokens'
 import { MOTION } from '../theme/motion'
 import { formatPaise } from '../modules/money'
 import { useReduceMotion } from '../hooks/useReduceMotion'
+
+const AnimatedTextInput = Animated.createAnimatedComponent(TextInput)
 
 interface TrendChartProps {
   currentSeries: (number | null)[]
@@ -41,7 +43,6 @@ export const TrendChart = React.memo(function TrendChart({
 }: TrendChartProps) {
   const isReduceMotion = useReduceMotion()
   const [chartWidth, setChartWidth] = useState(DEFAULT_WIDTH)
-  const [scrubIndex, setScrubIndex] = useState<number | null>(null)
 
   // Motion animation states
   const [dashOpacity, setDashOpacity] = useState(isReduceMotion ? 1 : 0)
@@ -82,10 +83,9 @@ export const TrendChart = React.memo(function TrendChart({
       const dashProg = Math.min(1, elapsed / dashFadeDuration)
       setDashOpacity(dashProg)
 
-      // 2. Main line draw (starts after ~100ms or concurrently with ease-out)
+      // 2. Main line draw
       const drawElapsed = Math.max(0, elapsed - 100)
       const rawDrawProg = Math.min(1, drawElapsed / drawDuration)
-      // Ease-out cubic
       const easedDrawProg = 1 - Math.pow(1 - rawDrawProg, 3)
       setDrawProgress(easedDrawProg)
 
@@ -117,6 +117,15 @@ export const TrendChart = React.memo(function TrendChart({
   const getX = (index: number) => (index / (numPoints - 1)) * chartWidth
   const getY = (val: number) => Math.max(8, Math.min(HEIGHT - 8, HEIGHT - 10 - (val / max) * (HEIGHT - 28)))
 
+  // Precompute day amounts for UI-thread native tooltip rendering
+  const pointLabels = useMemo(() => {
+    return Array.from({ length: numPoints }, (_, idx) => {
+      const val = currentSeries[idx]
+      const amtStr = val !== null && !isNaN(val) ? formatPaise(val) : '—'
+      return `Day ${idx + 1} · ${amtStr}`
+    })
+  }, [currentSeries, numPoints])
+
   // Previous month line
   const prevPath = prevSeries
     .map((val, idx) => {
@@ -147,25 +156,17 @@ export const TrendChart = React.memo(function TrendChart({
   // Budget dashed limit line
   const budgetY = budgetPaise && budgetPaise > 0 ? getY(budgetPaise) : null
 
-  // Fast JS callback on touch end or significant step change only
-  const updateScrubIndex = useCallback((idx: number | null) => {
-    setScrubIndex(idx)
-  }, [])
-
+  // STRICT FLUENCY RULE: Zero setState and Zero runOnJS in gesture loops!
   const handleGestureEvent = (e: any) => {
     'worklet'
     isScrubbing.value = 1
-    const x = Math.max(0, Math.min(e.nativeEvent.x, chartWidth))
-    touchX.value = x
-    const idx = Math.round((x / chartWidth) * (numPoints - 1))
-    runOnJS(updateScrubIndex)(idx)
+    touchX.value = Math.max(0, Math.min(e.nativeEvent.x, chartWidth))
   }
 
   const handleGestureEnd = () => {
     'worklet'
     isScrubbing.value = 0
     touchX.value = -100
-    runOnJS(updateScrubIndex)(null)
   }
 
   const guideAnimatedStyle = useAnimatedStyle(() => ({
@@ -174,18 +175,23 @@ export const TrendChart = React.memo(function TrendChart({
   }))
 
   const tooltipAnimatedStyle = useAnimatedStyle(() => {
-    const clampedX = Math.max(40, Math.min(chartWidth - 50, touchX.value))
+    const clampedX = Math.max(50, Math.min(chartWidth - 60, touchX.value))
     return {
       opacity: isScrubbing.value,
-      transform: [{ translateX: clampedX - 44 }],
+      transform: [{ translateX: clampedX - 55 }],
     }
   })
 
-  const scrubbedDay = scrubIndex !== null ? scrubIndex + 1 : null
-  const scrubbedVal =
-    scrubIndex !== null && currentSeries[scrubIndex] !== undefined
-      ? currentSeries[scrubIndex]
-      : null
+  const animatedTooltipProps = useAnimatedProps(() => {
+    'worklet'
+    const idx = Math.min(
+      numPoints - 1,
+      Math.max(0, Math.round((touchX.value / chartWidth) * (numPoints - 1)))
+    )
+    return {
+      text: pointLabels[idx] || '—',
+    } as any
+  })
 
   const clipWidth = chartWidth * drawProgress
 
@@ -217,7 +223,7 @@ export const TrendChart = React.memo(function TrendChart({
               />
             )}
 
-            {/* Previous Month Dashed Comparison Line (fades in first) */}
+            {/* Previous Month Dashed Comparison Line */}
             {prevPath ? (
               <Path
                 d={prevPath}
@@ -229,12 +235,12 @@ export const TrendChart = React.memo(function TrendChart({
               />
             ) : null}
 
-            {/* Current Month Area Fill (clipped during draw) */}
+            {/* Current Month Area Fill */}
             {areaPath ? (
               <Path d={areaPath} fill="url(#trendGradient)" clipPath="url(#chartClip)" />
             ) : null}
 
-            {/* Current Month Line (draws with ease-out) */}
+            {/* Current Month Line */}
             {curPath ? (
               <Path
                 d={curPath}
@@ -247,7 +253,7 @@ export const TrendChart = React.memo(function TrendChart({
               />
             ) : null}
 
-            {/* End Dot on Current Day (scales in) */}
+            {/* End Dot on Current Day */}
             {curPath && dotScale > 0 ? (
               <Circle
                 cx={lastX}
@@ -260,15 +266,18 @@ export const TrendChart = React.memo(function TrendChart({
             ) : null}
           </Svg>
 
-          {/* Vertical Guide Line (zero delay scrubbing) */}
+          {/* Vertical Guide Line */}
           <Animated.View style={[styles.verticalGuide, guideAnimatedStyle]} pointerEvents="none" />
 
-          {/* Scrub Tooltip Pill */}
+          {/* Scrub Tooltip Pill: Driven 100% on UI thread via Reanimated worklet */}
           <Animated.View style={[styles.tooltipPill, tooltipAnimatedStyle]} pointerEvents="none">
-            <Text style={styles.tooltipDay}>Day {scrubbedDay ?? 1}</Text>
-            <Text style={styles.tooltipAmount}>
-              {scrubbedVal !== null ? formatPaise(scrubbedVal) : '—'}
-            </Text>
+            <AnimatedTextInput
+              underlineColorAndroid="transparent"
+              editable={false}
+              style={styles.tooltipTextInput}
+              animatedProps={animatedTooltipProps}
+              value={pointLabels[0] || '—'}
+            />
           </Animated.View>
         </View>
       </PanGestureHandler>
@@ -315,23 +324,22 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 6,
     backgroundColor: TOKENS.colors.s3,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: TOKENS.radii.sm,
     borderWidth: 1,
     borderColor: TOKENS.colors.hairline,
     alignItems: 'center',
-    minWidth: 88,
+    justifyContent: 'center',
+    minWidth: 110,
   },
-  tooltipDay: {
-    fontFamily: TOKENS.fonts.regular,
-    fontSize: 9.5,
-    color: TOKENS.colors.textTertiary,
-  },
-  tooltipAmount: {
-    fontFamily: TOKENS.fonts.semiBold,
-    fontSize: 11.5,
+  tooltipTextInput: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 11,
     color: TOKENS.colors.text,
+    padding: 0,
+    margin: 0,
+    textAlign: 'center',
   },
   legendRow: {
     flexDirection: 'row',

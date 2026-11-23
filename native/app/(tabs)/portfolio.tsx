@@ -20,7 +20,56 @@ import { usePortfolio } from '../../src/data/context'
 import { useSheets } from '../../src/components/SheetContext'
 import { formatPaise } from '../../src/modules/money'
 import { formatUnits } from '../../src/modules/stats'
-import { AssetType, ASSET_TYPE_LABELS } from '../../src/modules/portfolio'
+import { AssetType, ASSET_TYPE_LABELS, Holding } from '../../src/modules/portfolio'
+
+interface HoldingRowProps {
+  holding: Holding
+  type: AssetType
+  onPress: () => void
+  isBorder: boolean
+}
+
+const HoldingRow = React.memo(
+  function HoldingRow({ holding, type, onPress, isBorder }: HoldingRowProps) {
+    const isSavings = holding.type === 'savings'
+    return (
+      <ScalePressable
+        onPress={onPress}
+        haptic="selection"
+        style={[styles.assetRow, isBorder && styles.rowBorder]}
+      >
+        <MonogramTile title={holding.name} category={type} size={36} />
+
+        <View style={styles.assetDetails}>
+          <Text style={styles.assetName} numberOfLines={2}>
+            {holding.name}
+          </Text>
+          {isSavings ? (
+            <Text style={styles.assetSub}>Liquid savings</Text>
+          ) : (
+            <Text style={styles.assetSub}>
+              {formatUnits(holding.units, holding.type === 'crypto')} · {formatPaise(holding.pricePaise)}
+            </Text>
+          )}
+        </View>
+
+        <View style={styles.assetRight}>
+          <Text style={styles.assetValue}>{formatPaise(holding.valuePaise)}</Text>
+          <View style={styles.deltaContainer}>
+            <Delta amountPaise={holding.gainPaise} percentage={holding.gainPercentage} />
+          </View>
+        </View>
+      </ScalePressable>
+    )
+  },
+  (prev, next) =>
+    prev.holding.id === next.holding.id &&
+    prev.holding.valuePaise === next.holding.valuePaise &&
+    prev.holding.gainPaise === next.holding.gainPaise &&
+    prev.holding.gainPercentage === next.holding.gainPercentage &&
+    prev.isBorder === next.isBorder &&
+    prev.type === next.type
+)
 
 const PortfolioScreen = React.memo(function PortfolioScreen() {
   const { holdings, totals, typeAllocation } = usePortfolio()
@@ -88,49 +137,15 @@ const PortfolioScreen = React.memo(function PortfolioScreen() {
                 }
               >
                 <View style={styles.assetCard}>
-                  {groupHoldings.map((h, idx) => {
-                    const isSavings = h.type === 'savings'
-                    return (
-                      <ScalePressable
-                        key={h.id}
-                        onPress={() => openAssetDetail(h)}
-                        haptic="selection"
-                        style={[
-                          styles.assetRow,
-                          idx > 0 && styles.rowBorder,
-                        ]}
-                      >
-                        <MonogramTile
-                          title={h.name}
-                          category={type}
-                          size={36}
-                        />
-
-                        <View style={styles.assetDetails}>
-                          <Text style={styles.assetName} numberOfLines={2}>
-                            {h.name}
-                          </Text>
-                          {isSavings ? (
-                            <Text style={styles.assetSub}>Liquid savings</Text>
-                          ) : (
-                            <Text style={styles.assetSub}>
-                              {formatUnits(h.units, h.type === 'crypto')} · {formatPaise(h.pricePaise)}
-                            </Text>
-                          )}
-                        </View>
-
-                        <View style={styles.assetRight}>
-                          <Text style={styles.assetValue}>{formatPaise(h.valuePaise)}</Text>
-                          <View style={styles.deltaContainer}>
-                            <Delta
-                              amountPaise={h.gainPaise}
-                              percentage={h.gainPercentage}
-                            />
-                          </View>
-                        </View>
-                      </ScalePressable>
-                    )
-                  })}
+                  {groupHoldings.map((h, idx) => (
+                    <HoldingRow
+                      key={h.id}
+                      holding={h}
+                      type={type}
+                      onPress={() => openAssetDetail(h)}
+                      isBorder={idx > 0}
+                    />
+                  ))}
                 </View>
               </Section>
             )
