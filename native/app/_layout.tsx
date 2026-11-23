@@ -1,0 +1,94 @@
+/**
+ * Root Application Layout.
+ * Loads Geist fonts, handles Android BackHandler, and provides global providers.
+ */
+
+import React, { useEffect, useState } from 'react'
+import { StyleSheet, View, BackHandler } from 'react-native'
+import { StatusBar } from 'expo-status-bar'
+import { Stack, useRouter, usePathname } from 'expo-router'
+import { useFonts } from 'expo-font'
+import * as SplashScreen from 'expo-splash-screen'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { DataProviderWrapper } from '../src/data/context'
+import { ToastProvider } from '../src/components/Toast'
+import { TOKENS } from '../src/theme/tokens'
+
+import { SheetProvider } from '../src/components/SheetContext'
+
+// Prevent native splash screen from auto hiding before fonts load
+SplashScreen.preventAutoHideAsync().catch(() => {})
+
+export default function RootLayout() {
+  const router = useRouter()
+  const pathname = usePathname()
+
+  const [fontsLoaded, fontError] = useFonts({
+    'Geist-Regular': require('../assets/fonts/Geist-Regular.otf'),
+    'Geist-Medium': require('../assets/fonts/Geist-Medium.otf'),
+    'Geist-SemiBold': require('../assets/fonts/Geist-SemiBold.otf'),
+  })
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync().catch(() => {})
+    }
+  }, [fontsLoaded, fontError])
+
+  // Android Back Button handling:
+  // Only exit app if at root (Home), otherwise pop back
+  useEffect(() => {
+    const onBackPress = () => {
+      if (pathname === '/' || pathname === '/index') {
+        return false // Allow default OS behavior (exit app)
+      }
+      router.back()
+      return true
+    }
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress)
+    return () => subscription.remove()
+  }, [pathname, router])
+
+  if (!fontsLoaded && !fontError) {
+    return null
+  }
+
+  return (
+    <GestureHandlerRootView style={styles.container}>
+      <SafeAreaProvider>
+        <DataProviderWrapper>
+          <ToastProvider>
+            <SheetProvider>
+              <StatusBar style="light" />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: TOKENS.colors.canvas },
+                  animation: 'fade',
+                }}
+              >
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen
+                  name="profile"
+                  options={{
+                    headerShown: false,
+                    animation: 'slide_from_right',
+                  }}
+                />
+              </Stack>
+            </SheetProvider>
+          </ToastProvider>
+        </DataProviderWrapper>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  )
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: TOKENS.colors.canvas,
+  },
+})
