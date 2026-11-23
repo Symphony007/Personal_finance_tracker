@@ -1,8 +1,12 @@
 /**
  * Home Screen.
- * Net worth hero card, asset allocation, insights teaser, quick navigation,
- * static demo prices, and recent activity.
- * Optimized for instant 0ms mount, zero layout churn, and rock-solid 120 FPS.
+ * Modern financial cockpit featuring:
+ * - Left avatar with greeting in TopBar
+ * - Hero Net Worth card with embedded neon-lime trend sparkline
+ * - 2-Column Split overview cards (Spent vs Invested)
+ * - Smart AI Financial Insights teaser card
+ * - Category-badged Recent Transactions
+ * - Zero lag, 120 FPS hardware acceleration
  */
 
 import React, { useMemo } from 'react'
@@ -16,13 +20,13 @@ import { StackBar } from '../../src/components/StackBar'
 import { Section } from '../../src/components/Section'
 import { ScalePressable } from '../../src/components/ScalePressable'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
+import { CategoryIcon } from '../../src/components/CategoryIcon'
 import { useProfile, usePortfolio, useExpenses, useInsights } from '../../src/data/context'
-import { useSheets } from '../../src/components/SheetContext'
 import { useTabNavigation } from '../../src/components/TabNavigationContext'
 import { formatPaise } from '../../src/modules/money'
 import { calculateMonthlyTotal, calculateSameElapsedDaysComparison } from '../../src/modules/stats'
 import { netInvestedThisMonth } from '../../src/modules/portfolio'
-import Svg, { Path } from 'react-native-svg'
+import Svg, { Path, Circle, Defs, LinearGradient, Stop } from 'react-native-svg'
 
 const HomeScreen = React.memo(function HomeScreen() {
   const router = useRouter()
@@ -30,7 +34,6 @@ const HomeScreen = React.memo(function HomeScreen() {
   const { holdings, totals, typeAllocation, transactions } = usePortfolio()
   const { expenses } = useExpenses()
   const { insights } = useInsights()
-  const { openAssetDetail } = useSheets()
   const { goToTab } = useTabNavigation()
 
   const currentMonthKey = new Date().toISOString().slice(0, 7)
@@ -54,12 +57,13 @@ const HomeScreen = React.memo(function HomeScreen() {
     return 'Good evening'
   }
 
-  // Combined recent activity (expenses + investment transactions)
+  // Combined recent activity with category metadata
   const recentActivity = useMemo(() => {
     const expItems = expenses.map((e) => ({
       id: e.id,
       title: e.note,
       sub: `${e.category} · ${e.method.toUpperCase()} · ${e.date}`,
+      category: e.category,
       amountPaise: -e.amountPaise,
       date: e.date,
       color: TOKENS.colors.category[e.category] || TOKENS.colors.lime,
@@ -73,6 +77,7 @@ const HomeScreen = React.memo(function HomeScreen() {
         id: t.id,
         title: asset?.name ?? 'Asset',
         sub: `${isSpent ? 'Invested' : 'Received'} · ${t.method.toUpperCase()} · ${t.date}`,
+        category: asset?.type ?? 'Investments',
         amountPaise: isSpent ? -t.amountPaise : t.amountPaise,
         date: t.date,
         color: TOKENS.colors.asset[asset?.type ?? 'savings'] || TOKENS.colors.textSubtle,
@@ -85,17 +90,12 @@ const HomeScreen = React.memo(function HomeScreen() {
       .slice(0, 6)
   }, [expenses, transactions, holdings])
 
-  // Non-savings holdings for Demo prices
-  const pricedHoldings = useMemo(
-    () => holdings.filter((h) => h.type !== 'savings').slice(0, 4),
-    [holdings]
-  )
-
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
+      {/* TopBar with left avatar, adjacent greeting, and right hamburger menu */}
       <TopBar
-        title={profile.name ? `${greeting()}, ${profile.name.split(' ')[0]}` : greeting()}
-        sub="You're on track, keep it up"
+        title={profile.name ? profile.name : 'Welcome'}
+        sub={greeting()}
       />
 
       <ScrollView
@@ -104,19 +104,51 @@ const HomeScreen = React.memo(function HomeScreen() {
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={true}
       >
-        {/* Net Worth Hero Card */}
+        {/* Net Worth Hero Card with Embedded Neon Sparkline */}
         <View style={styles.heroCard}>
-          <Text style={styles.heroLabel}>Your total net worth</Text>
+          <View style={styles.heroHeader}>
+            <Text style={styles.heroLabel}>Your total net worth</Text>
+            <View style={styles.activePill}>
+              <View style={styles.activeDot} />
+              <Text style={styles.activePillText}>Live</Text>
+            </View>
+          </View>
+
           <AnimatedPaiseText
             valuePaise={totals.valuePaise}
             style={styles.heroAmount}
           />
+
           <View style={styles.deltaRow}>
             <Delta amountPaise={totals.gainPaise} percentage={totals.gainPercentage} />
             <Text style={styles.heroDeltaSuffix}> all time</Text>
           </View>
 
-          {/* Allocation StackBar */}
+          {/* Embedded Neon-Lime Trend Sparkline Wave */}
+          <View style={styles.sparklineContainer}>
+            <Svg width="100%" height={52} viewBox="0 0 320 52" preserveAspectRatio="none">
+              <Defs>
+                <LinearGradient id="heroWaveGrad" x1="0" y1="0" x2="0" y2="52" gradientUnits="userSpaceOnUse">
+                  <Stop offset="0" stopColor={TOKENS.colors.lime} stopOpacity="0.22" />
+                  <Stop offset="1" stopColor={TOKENS.colors.lime} stopOpacity="0.0" />
+                </LinearGradient>
+              </Defs>
+              <Path
+                d="M0 40 C45 38, 80 44, 120 28 C160 12, 195 32, 235 18 C275 8, 295 14, 320 6 L320 52 L0 52 Z"
+                fill="url(#heroWaveGrad)"
+              />
+              <Path
+                d="M0 40 C45 38, 80 44, 120 28 C160 12, 195 32, 235 18 C275 8, 295 14, 320 6"
+                stroke={TOKENS.colors.lime}
+                strokeWidth="2.5"
+                fill="none"
+              />
+              <Circle cx="320" cy="6" r="3.5" fill={TOKENS.colors.lime} />
+              <Circle cx="320" cy="6" r="7.5" fill={TOKENS.colors.lime} fillOpacity="0.25" />
+            </Svg>
+          </View>
+
+          {/* Asset Allocation StackBar */}
           <View style={styles.stackBarContainer}>
             <StackBar
               parts={typeAllocation.map((a) => ({
@@ -128,102 +160,108 @@ const HomeScreen = React.memo(function HomeScreen() {
           </View>
         </View>
 
+        {/* 2-Column Split Overview Cards (Spent vs Invested) */}
+        <View style={styles.splitGrid}>
+          {/* Spent Card */}
+          <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel="View spending"
+            onPress={() => goToTab ? goToTab(1) : router.push('/spending')}
+            haptic="light"
+            style={styles.splitCard}
+          >
+            <View style={styles.splitCardHeader}>
+              <Text style={styles.splitCardLabel}>Spent this month</Text>
+              <View style={styles.splitArrowBtn}>
+                <Text style={styles.splitArrowText}>→</Text>
+              </View>
+            </View>
+            <Text style={styles.splitCardAmount}>{formatPaise(currentMonthSpent)}</Text>
+            <View style={styles.splitBadgeRow}>
+              {elapsedComparison.prevPeriodTotalPaise > 0 ? (
+                <View
+                  style={[
+                    styles.splitBadge,
+                    {
+                      backgroundColor: elapsedComparison.isHigher
+                        ? TOKENS.colors.badSubtle
+                        : TOKENS.colors.goodSubtle,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.splitBadgeText,
+                      { color: elapsedComparison.isHigher ? TOKENS.colors.bad : TOKENS.colors.good },
+                    ]}
+                  >
+                    {elapsedComparison.isHigher ? '↑' : '↓'}{' '}
+                    {Math.abs(Math.round(elapsedComparison.percentageDiff ?? 0))}%
+                  </Text>
+                </View>
+              ) : (
+                <View style={[styles.splitBadge, { backgroundColor: 'rgba(255, 255, 255, 0.06)' }]}>
+                  <Text style={[styles.splitBadgeText, { color: TOKENS.colors.textSubtle }]}>Normal pace</Text>
+                </View>
+              )}
+            </View>
+          </ScalePressable>
+
+          {/* Invested Card */}
+          <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel="View portfolio"
+            onPress={() => goToTab ? goToTab(2) : router.push('/portfolio')}
+            haptic="light"
+            style={styles.splitCard}
+          >
+            <View style={styles.splitCardHeader}>
+              <Text style={styles.splitCardLabel}>Savings & assets</Text>
+              <View style={styles.splitArrowBtn}>
+                <Text style={styles.splitArrowText}>→</Text>
+              </View>
+            </View>
+            <Text style={styles.splitCardAmount}>{formatPaise(totals.valuePaise)}</Text>
+            <View style={styles.splitBadgeRow}>
+              <View style={[styles.splitBadge, { backgroundColor: TOKENS.colors.limeSubtle }]}>
+                <Text style={[styles.splitBadgeText, { color: TOKENS.colors.lime }]}>
+                  {totals.gainPercentage >= 0 ? '+' : ''}{totals.gainPercentage.toFixed(1)}% all time
+                </Text>
+              </View>
+            </View>
+          </ScalePressable>
+        </View>
+
         {/* Lower Content Surface */}
         <View style={styles.contentCard}>
-          {/* Insights Teaser */}
+          {/* Smart AI Financial Insights Card */}
           <ScalePressable
             accessibilityRole="button"
             accessibilityLabel="View insights"
             onPress={() => goToTab ? goToTab(3) : router.push('/insights')}
             haptic="light"
-            style={styles.teaserRow}
+            style={styles.insightsCard}
           >
-            <View style={styles.teaserIcon}>
-              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={TOKENS.colors.lime} strokeWidth={1.8}>
-                <Path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
-              </Svg>
+            <View style={styles.insightsHeader}>
+              <View style={styles.insightsTagRow}>
+                <View style={styles.insightsIconWrap}>
+                  <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={TOKENS.colors.lime} strokeWidth={2}>
+                    <Path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+                  </Svg>
+                </View>
+                <Text style={styles.insightsTagText}>AI FINANCIAL INSIGHTS</Text>
+              </View>
+              <Text style={styles.arrowIcon}>›</Text>
             </View>
-            <View style={styles.teaserTextContainer}>
-              <Text style={styles.teaserTitle} numberOfLines={1}>
-                {insights?.notes[0]?.title ?? 'Spending insights ready'}
-              </Text>
-              <Text style={styles.teaserSub}>
-                {formatPaise(Math.max(0, currentMonthInvested))} invested this month
-              </Text>
-            </View>
-            <Text style={styles.arrowIcon}>›</Text>
+            <Text style={styles.insightsTitle} numberOfLines={2}>
+              {insights?.notes[0]?.title ?? 'Spending insights ready'}
+            </Text>
+            <Text style={styles.insightsSub}>
+              {formatPaise(Math.max(0, currentMonthInvested))} invested this month · Tap to explore
+            </Text>
           </ScalePressable>
 
-          {/* Quick Links Card */}
-          <View style={styles.quickLinks}>
-            {/* Spent Link */}
-            <ScalePressable
-              accessibilityRole="button"
-              accessibilityLabel="View spending"
-              onPress={() => goToTab ? goToTab(1) : router.push('/spending')}
-              haptic="light"
-              style={styles.quickLinkRow}
-            >
-              <Text style={styles.quickLinkLabel}>Spent this month</Text>
-              {elapsedComparison.prevPeriodTotalPaise > 0 ? (
-                <Text
-                  style={[
-                    styles.quickLinkDelta,
-                    { color: elapsedComparison.isHigher ? TOKENS.colors.bad : TOKENS.colors.good },
-                  ]}
-                >
-                  {elapsedComparison.isHigher ? '↑' : '↓'}
-                  {Math.abs(Math.round(elapsedComparison.percentageDiff ?? 0))}%
-                </Text>
-              ) : null}
-              <Text style={styles.quickLinkAmount}>{formatPaise(currentMonthSpent)}</Text>
-              <Text style={styles.arrowIcon}>›</Text>
-            </ScalePressable>
-
-            {/* Savings & Investments Link */}
-            <ScalePressable
-              accessibilityRole="button"
-              accessibilityLabel="View portfolio"
-              onPress={() => goToTab ? goToTab(2) : router.push('/portfolio')}
-              haptic="light"
-              style={[styles.quickLinkRow, styles.quickLinkRowBorder]}
-            >
-              <Text style={styles.quickLinkLabel}>Savings & investments</Text>
-              <Text style={styles.quickLinkAmount}>{formatPaise(totals.valuePaise)}</Text>
-              <Text style={styles.arrowIcon}>›</Text>
-            </ScalePressable>
-          </View>
-
-          {/* Demo Prices (NO live calls, static mock with Demo tag) */}
-          {pricedHoldings.length > 0 && (
-            <Section title="Demo prices">
-              <View style={styles.pricesCard}>
-                {pricedHoldings.map((h, idx) => (
-                  <ScalePressable
-                    key={h.id}
-                    onPress={() => openAssetDetail(h)}
-                    haptic="selection"
-                    style={[
-                      styles.priceRow,
-                      idx > 0 && styles.rowBorder,
-                    ]}
-                  >
-                    <Text style={styles.priceAssetName} numberOfLines={1}>
-                      {h.name}
-                    </Text>
-                    <View style={styles.priceRight}>
-                      <Text style={styles.priceAmount}>{formatPaise(h.pricePaise)}</Text>
-                      <View style={styles.demoTag}>
-                        <Text style={styles.demoTagText}>Demo</Text>
-                      </View>
-                    </View>
-                  </ScalePressable>
-                ))}
-              </View>
-            </Section>
-          )}
-
-          {/* Recent Activity */}
+          {/* Recent Activity with Category Icons */}
           <Section
             title="Recent activity"
             action={
@@ -241,11 +279,16 @@ const HomeScreen = React.memo(function HomeScreen() {
                     key={item.id}
                     style={[styles.activityRow, idx > 0 && styles.rowBorder]}
                   >
-                    <View style={[styles.avatarCircle, { backgroundColor: item.color }]}>
-                      <Text style={styles.avatarInitial}>
-                        {item.title.trim()[0]?.toUpperCase() ?? '?'}
-                      </Text>
+                    {/* Category Squircle Icon Badge */}
+                    <View style={[styles.categorySquircle, { backgroundColor: `${item.color}16` }]}>
+                      <CategoryIcon
+                        category={item.category}
+                        color={item.color}
+                        isInvestment={item.isInvestment}
+                        size={18}
+                      />
                     </View>
+
                     <View style={styles.activityDetails}>
                       <Text style={styles.activityTitle} numberOfLines={1}>
                         {item.title}
@@ -254,6 +297,7 @@ const HomeScreen = React.memo(function HomeScreen() {
                         {item.sub}
                       </Text>
                     </View>
+
                     <Text
                       style={[
                         styles.activityAmount,
@@ -283,48 +327,147 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 100, // Padding for floating tab bar
+    paddingBottom: 110,
   },
   heroCard: {
     marginHorizontal: TOKENS.spacing.lg,
-    backgroundColor: TOKENS.colors.cardElevated,
+    backgroundColor: 'rgba(21, 24, 28, 0.88)',
     borderRadius: 28,
-    padding: TOKENS.spacing.xl,
+    paddingHorizontal: TOKENS.spacing.xl,
+    paddingTop: TOKENS.spacing.xl,
+    paddingBottom: TOKENS.spacing.lg,
     borderWidth: 1,
-    borderColor: TOKENS.colors.cardBorder,
+    borderColor: 'rgba(255, 255, 255, 0.10)',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.55,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  heroHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   heroLabel: {
     fontFamily: TOKENS.fonts.medium,
     fontSize: TOKENS.fontSizes.xs,
     color: TOKENS.colors.textWhite45,
+    letterSpacing: 0.2,
+  },
+  activePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(200, 245, 66, 0.10)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 245, 66, 0.20)',
+  },
+  activeDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: TOKENS.colors.lime,
+    marginRight: 5,
+  },
+  activePillText: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 10,
+    color: TOKENS.colors.lime,
   },
   heroAmount: {
-    fontSize: TOKENS.fontSizes.hero,
-    lineHeight: TOKENS.lineHeights.hero,
+    fontSize: 36,
+    lineHeight: 44,
     color: TOKENS.colors.text,
-    letterSpacing: -0.5,
-    marginTop: 4,
+    letterSpacing: -0.6,
+    marginTop: 6,
   },
   deltaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 6,
+    marginTop: 4,
   },
   heroDeltaSuffix: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: TOKENS.fontSizes.xs,
     color: TOKENS.colors.textWhite45,
   },
+  sparklineContainer: {
+    marginTop: 10,
+    marginBottom: 4,
+    height: 52,
+    width: '100%',
+  },
   stackBarContainer: {
-    marginTop: TOKENS.spacing.lg,
+    marginTop: 6,
+  },
+  splitGrid: {
+    flexDirection: 'row',
+    marginHorizontal: TOKENS.spacing.lg,
+    marginTop: 14,
+    gap: 12,
+  },
+  splitCard: {
+    flex: 1,
+    backgroundColor: 'rgba(20, 23, 27, 0.85)',
+    borderRadius: 20,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  splitCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  splitCardLabel: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 11.5,
+    color: TOKENS.colors.textWhite60,
+  },
+  splitArrowBtn: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  splitArrowText: {
+    fontSize: 12,
+    color: TOKENS.colors.textMuted,
+    lineHeight: 14,
+  },
+  splitCardAmount: {
+    fontFamily: TOKENS.fonts.semiBold,
+    fontSize: 18,
+    lineHeight: 24,
+    color: TOKENS.colors.text,
+    ...TABULAR_NUMS,
+  },
+  splitBadgeRow: {
+    marginTop: 6,
+    flexDirection: 'row',
+  },
+  splitBadge: {
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  splitBadgeText: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 10.5,
   },
   contentCard: {
-    marginTop: TOKENS.spacing.xl,
+    marginTop: 16,
     backgroundColor: TOKENS.colors.surface,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
@@ -334,145 +477,88 @@ const styles = StyleSheet.create({
     paddingTop: TOKENS.spacing.xl,
     minHeight: 500,
   },
-  teaserRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: TOKENS.spacing.sm,
-    marginBottom: TOKENS.spacing.lg,
-    minHeight: 44,
-  },
-  teaserIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: TOKENS.radii.full,
-    backgroundColor: TOKENS.colors.limeSubtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: TOKENS.spacing.md,
-  },
-  teaserTextContainer: {
-    flex: 1,
-  },
-  teaserTitle: {
-    fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.sm,
-    color: TOKENS.colors.text,
-  },
-  teaserSub: {
-    fontFamily: TOKENS.fonts.regular,
-    fontSize: 11,
-    color: TOKENS.colors.textWhite45,
-    marginTop: 2,
-  },
-  arrowIcon: {
-    fontSize: 20,
-    color: TOKENS.colors.textWhite30,
-    marginLeft: TOKENS.spacing.sm,
-  },
-  quickLinks: {
-    backgroundColor: TOKENS.colors.surfaceRaised,
-    borderRadius: TOKENS.radii.lg,
+  insightsCard: {
+    backgroundColor: 'rgba(21, 24, 29, 0.90)',
+    borderRadius: 20,
+    padding: 16,
     borderWidth: 1,
-    borderColor: TOKENS.colors.border,
+    borderColor: 'rgba(200, 245, 66, 0.18)',
     marginBottom: TOKENS.spacing.xl,
-    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.4,
+    shadowRadius: 14,
+    elevation: 5,
   },
-  quickLinkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: TOKENS.spacing.lg,
-    minHeight: 52,
-  },
-  quickLinkRowBorder: {
-    borderTopWidth: 1,
-    borderTopColor: TOKENS.colors.borderSubtle,
-  },
-  quickLinkLabel: {
-    flex: 1,
-    fontFamily: TOKENS.fonts.regular,
-    fontSize: TOKENS.fontSizes.sm,
-    color: TOKENS.colors.text,
-  },
-  quickLinkDelta: {
-    fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.xs,
-    marginRight: TOKENS.spacing.sm,
-    ...TABULAR_NUMS,
-  },
-  quickLinkAmount: {
-    fontFamily: TOKENS.fonts.semiBold,
-    fontSize: TOKENS.fontSizes.sm,
-    color: TOKENS.colors.text,
-    ...TABULAR_NUMS,
-  },
-  pricesCard: {
-    backgroundColor: TOKENS.colors.surfaceRaised,
-    borderRadius: TOKENS.radii.lg,
-    borderWidth: 1,
-    borderColor: TOKENS.colors.border,
-    overflow: 'hidden',
-  },
-  priceRow: {
+  insightsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: TOKENS.spacing.lg,
-    minHeight: 48,
+    marginBottom: 8,
   },
-  priceAssetName: {
-    flex: 1,
-    fontFamily: TOKENS.fonts.regular,
-    fontSize: TOKENS.fontSizes.sm,
-    color: TOKENS.colors.text,
-    marginRight: TOKENS.spacing.md,
-  },
-  priceRight: {
+  insightsTagRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: TOKENS.spacing.xs,
   },
-  priceAmount: {
+  insightsIconWrap: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: TOKENS.colors.limeSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  insightsTagText: {
+    fontFamily: TOKENS.fonts.semiBold,
+    fontSize: 10.5,
+    letterSpacing: 1,
+    color: TOKENS.colors.lime,
+  },
+  arrowIcon: {
+    fontSize: 18,
+    color: TOKENS.colors.textWhite30,
+  },
+  insightsTitle: {
     fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.sm,
+    fontSize: 14,
+    lineHeight: 20,
     color: TOKENS.colors.text,
-    ...TABULAR_NUMS,
   },
-  demoTag: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-  },
-  demoTagText: {
-    fontFamily: TOKENS.fonts.medium,
-    fontSize: 9,
-    color: TOKENS.colors.textWhite60,
+  insightsSub: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: TOKENS.colors.textWhite45,
+    marginTop: 4,
   },
   activityCard: {
-    backgroundColor: TOKENS.colors.surfaceRaised,
-    borderRadius: TOKENS.radii.lg,
+    backgroundColor: 'rgba(21, 24, 28, 0.85)',
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: TOKENS.colors.border,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 4,
   },
   activityRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: TOKENS.spacing.lg,
-    minHeight: 54,
+    minHeight: 56,
   },
-  avatarCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: TOKENS.radii.full,
+  categorySquircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: TOKENS.spacing.md,
-  },
-  avatarInitial: {
-    fontFamily: TOKENS.fonts.semiBold,
-    fontSize: TOKENS.fontSizes.xs,
-    color: '#000000',
   },
   activityDetails: {
     flex: 1,
@@ -514,4 +600,3 @@ const styles = StyleSheet.create({
 })
 
 export default HomeScreen
-
