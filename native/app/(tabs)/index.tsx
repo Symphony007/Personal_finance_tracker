@@ -23,7 +23,7 @@ import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { MonogramTile } from '../../src/components/MonogramTile'
 import { DisplayAmount } from '../../src/components/DisplayAmount'
 import { TabSkeletonView } from '../../src/components/Skeleton'
-import { EyeIcon, EyeOffIcon, CloseIcon } from '../../src/icons'
+import { EyeIcon, EyeOffIcon, CloseIcon, ChevronIcon } from '../../src/icons'
 import { useProfile, usePortfolio, useExpenses, useInsights } from '../../src/data/context'
 import { useTabNavigation } from '../../src/components/TabNavigationContext'
 import { formatPaise } from '../../src/modules/money'
@@ -124,9 +124,9 @@ const HomeScreen = React.memo(function HomeScreen() {
             style={styles.eyeToggleBtn}
           >
             {isMasked ? (
-              <EyeOffIcon size={20} color={TOKENS.colors.textSecondary} />
+              <EyeOffIcon size={22} color={TOKENS.colors.textPrimary} />
             ) : (
-              <EyeIcon size={20} color={TOKENS.colors.textSecondary} />
+              <EyeIcon size={22} color={TOKENS.colors.textPrimary} />
             )}
           </ScalePressable>
         }
@@ -196,7 +196,10 @@ const HomeScreen = React.memo(function HomeScreen() {
             haptic="light"
             style={styles.quietStatCol}
           >
-            <Text style={styles.quietStatLabel}>Spent this month</Text>
+            <View style={styles.quietStatHeaderRow}>
+              <Text style={styles.quietStatLabel} numberOfLines={1}>Spent this month</Text>
+              <ChevronIcon size={12} color={TOKENS.colors.textTertiary} direction="right" />
+            </View>
             <DisplayAmount
               valuePaise={currentMonthSpent}
               masked={isMasked}
@@ -219,7 +222,10 @@ const HomeScreen = React.memo(function HomeScreen() {
             haptic="light"
             style={styles.quietStatCol}
           >
-            <Text style={styles.quietStatLabel}>Invested this month</Text>
+            <View style={styles.quietStatHeaderRow}>
+              <Text style={styles.quietStatLabel} numberOfLines={1}>Invested this month</Text>
+              <ChevronIcon size={12} color={TOKENS.colors.textTertiary} direction="right" />
+            </View>
             <DisplayAmount
               valuePaise={Math.max(0, currentMonthInvested)}
               masked={isMasked}
@@ -351,12 +357,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.1,
   },
   eyeToggleBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: TOKENS.radii.sm,
-    backgroundColor: TOKENS.colors.s2,
-    borderWidth: 1,
-    borderColor: TOKENS.colors.hairline,
+    padding: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -381,11 +382,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 14,
   },
+  quietStatHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
   quietStatLabel: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: TOKENS.fontSizes.xs,
     color: TOKENS.colors.textSecondary,
-    marginBottom: 4,
+    flexShrink: 1,
+    marginRight: 4,
   },
   quietStatSub: {
     fontFamily: TOKENS.fonts.regular,

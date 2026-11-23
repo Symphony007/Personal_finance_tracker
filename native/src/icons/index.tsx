@@ -332,6 +332,34 @@ export function CheckIcon({
   )
 }
 
+// 13. Default User Avatar Icon
+export function UserAvatarIcon({
+  size = 20,
+  color = TOKENS.colors.textPrimary,
+  strokeWidth = 1.75,
+}: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle
+        cx="12"
+        cy="8"
+        r="4"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M4.5 20c0-3.3 3.35-6 7.5-6s7.5 2.7 7.5 6"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  )
+}
+
 // Registry for developer Icon Sheet
 export const ICON_REGISTRY = [
   { id: 'tab-home', name: 'Tab Home', Component: TabHomeIcon, hasFilled: true },
@@ -346,4 +374,5 @@ export const ICON_REGISTRY = [
   { id: 'eye-off', name: 'Eye-Off Mask', Component: EyeOffIcon, hasFilled: false },
   { id: 'delete', name: 'Delete Destructive', Component: DeleteIcon, hasFilled: false },
   { id: 'check', name: 'Check Confirm', Component: CheckIcon, hasFilled: false },
+  { id: 'user-avatar', name: 'User Avatar', Component: UserAvatarIcon, hasFilled: false },
 ] as const

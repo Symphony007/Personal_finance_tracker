@@ -23,6 +23,7 @@ import { Section } from '../src/components/Section'
 import { ScalePressable } from '../src/components/ScalePressable'
 import { SwipeToConfirm } from '../src/components/SwipeToConfirm'
 import { IconSheetModal } from '../src/components/IconSheetModal'
+import { UserAvatarIcon } from '../src/icons'
 import { useToast } from '../src/components/Toast'
 import { useProfile, useExpenses, usePortfolio, useLearnedCategories, useDataProvider } from '../src/data/context'
 import { formatPaise, parsePaise, paiseToInputString } from '../src/modules/money'
@@ -121,7 +122,7 @@ export default function ProfileScreen() {
           {/* User Avatar & Name */}
           <View style={styles.avatarSection}>
             <View style={styles.avatarLarge}>
-              <Text style={styles.avatarLargeText}>{initial}</Text>
+              <UserAvatarIcon size={38} color={TOKENS.colors.textPrimary} />
             </View>
 
             {/* Demo Data Chip */}

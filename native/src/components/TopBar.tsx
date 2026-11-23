@@ -16,7 +16,7 @@ import { useProfile } from '../data/context'
 import { useSheets } from './SheetContext'
 import { useTabNavigation } from './TabNavigationContext'
 import { ScalePressable } from './ScalePressable'
-import { BackIcon, AddIcon, CloseIcon } from '../icons'
+import { BackIcon, AddIcon, CloseIcon, UserAvatarIcon } from '../icons'
 import Svg, { Path } from 'react-native-svg'
 
 interface TopBarProps {
@@ -91,7 +91,7 @@ export const TopBar = React.memo(function TopBar({ title, sub, rightAction }: To
             </View>
           ) : (
             <View style={styles.monogramTile}>
-              <Text style={styles.monogramText}>{initial}</Text>
+              <UserAvatarIcon size={20} color={TOKENS.colors.textPrimary} />
             </View>
           )}
         </ScalePressable>
@@ -175,7 +175,7 @@ export const TopBar = React.memo(function TopBar({ title, sub, rightAction }: To
               haptic="selection"
             >
               <View style={[styles.itemIconWrap, { backgroundColor: TOKENS.colors.s3 }]}>
-                <Text style={styles.profileItemMonogram}>{initial}</Text>
+                <UserAvatarIcon size={18} color={TOKENS.colors.textPrimary} />
               </View>
               <View style={styles.itemTextWrap}>
                 <Text style={styles.itemTitle}>Profile & settings</Text>

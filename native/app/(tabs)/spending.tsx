@@ -145,40 +145,48 @@ const SpendingScreen = React.memo(function SpendingScreen() {
 
   const isReduceMotion = useReduceMotion()
   const monthOpacity = useSharedValue(1)
+  const monthScale = useSharedValue(1)
   const monthTranslateY = useSharedValue(0)
-  const isTransitioningRef = useRef(false)
 
   const changeMonth = useCallback(
     (newKey: string) => {
-      if (isTransitioningRef.current || newKey === selectedMonthKey) return
-      isTransitioningRef.current = true
+      if (newKey === selectedMonthKey) return
 
       try {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
       } catch {}
 
       if (isReduceMotion) {
-        monthOpacity.value = withTiming(0, { duration: MOTION.durations.reducedFade / 2 }, () => {
-          runOnJS(setSelectedMonthKey)(newKey)
-          monthOpacity.value = withTiming(1, { duration: MOTION.durations.reducedFade / 2 }, () => {
-            isTransitioningRef.current = false
-          })
-        })
-      } else {
-        // In-place fade with 4px vertical shift
-        const halfDuration = MOTION.durations.monthFlip / 2
-        monthOpacity.value = withTiming(0, { duration: halfDuration, easing: MOTION.easings.easeOut })
-        monthTranslateY.value = withTiming(-4, { duration: halfDuration, easing: MOTION.easings.easeOut }, () => {
-          runOnJS(setSelectedMonthKey)(newKey)
-          monthTranslateY.value = 4
-          monthOpacity.value = withTiming(1, { duration: halfDuration, easing: MOTION.easings.easeOut })
-          monthTranslateY.value = withTiming(0, { duration: halfDuration, easing: MOTION.easings.easeOut }, () => {
-            isTransitioningRef.current = false
-          })
-        })
+        setSelectedMonthKey(newKey)
+        monthOpacity.value = 0.5
+        monthOpacity.value = withTiming(1, { duration: MOTION.durations.reducedFade })
+        return
       }
+
+      // Subtle fluid morphing animation: gentle scale bounce + directional vertical settle
+      const isGoingOlder = newKey < selectedMonthKey
+      monthOpacity.value = 0.55
+      monthScale.value = 0.982
+      monthTranslateY.value = isGoingOlder ? -8 : 8
+
+      setSelectedMonthKey(newKey)
+
+      monthOpacity.value = withTiming(1, {
+        duration: 320,
+        easing: MOTION.easings.easeOut,
+      })
+      monthScale.value = withSpring(1, {
+        damping: 22,
+        stiffness: 280,
+        mass: 0.65,
+      })
+      monthTranslateY.value = withSpring(0, {
+        damping: 22,
+        stiffness: 280,
+        mass: 0.65,
+      })
     },
-    [selectedMonthKey, isReduceMotion, monthOpacity, monthTranslateY]
+    [selectedMonthKey, isReduceMotion, monthOpacity, monthScale, monthTranslateY]
   )
 
   const handlePrevMonth = () => {
@@ -196,7 +204,10 @@ const SpendingScreen = React.memo(function SpendingScreen() {
   const flipAnimatedStyle = useAnimatedStyle(() => ({
     flex: 1,
     opacity: monthOpacity.value,
-    transform: [{ translateY: monthTranslateY.value }],
+    transform: [
+      { translateY: monthTranslateY.value },
+      { scale: monthScale.value },
+    ],
   }))
 
   const selectedMonthExpenses = useMemo(
