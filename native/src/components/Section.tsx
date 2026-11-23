@@ -16,7 +16,9 @@ export function Section({ title, action, children }: SectionProps) {
   return (
     <View style={styles.section}>
       <View style={styles.header}>
-        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
         {action}
       </View>
       <View style={styles.content}>{children}</View>
@@ -40,6 +42,8 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     letterSpacing: 0.2,
     color: TOKENS.colors.textWhite60,
+    flexShrink: 1,
+    marginRight: 8,
   },
   content: {
     width: '100%',

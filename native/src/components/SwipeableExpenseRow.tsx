@@ -163,7 +163,9 @@ export const SwipeableExpenseRow = React.memo(function SwipeableExpenseRow({
               </Text>
               <View style={styles.categoryRow}>
                 <View style={[styles.categoryDot, { backgroundColor: color }]} />
-                <Text style={styles.categoryName}>{expense.category}</Text>
+                <Text style={styles.categoryName} numberOfLines={1} ellipsizeMode="tail">
+                  {expense.category}
+                </Text>
               </View>
             </View>
 
@@ -215,6 +217,7 @@ const styles = StyleSheet.create({
     marginLeft: 12,
     marginRight: 10,
     justifyContent: 'center',
+    minWidth: 0,
   },
   title: {
     fontFamily: TOKENS.fonts.medium,
@@ -241,6 +244,7 @@ const styles = StyleSheet.create({
   rightGroup: {
     alignItems: 'flex-end',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   methodText: {
     fontFamily: TOKENS.fonts.regular,

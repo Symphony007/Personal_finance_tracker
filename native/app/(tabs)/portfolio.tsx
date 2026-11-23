@@ -47,16 +47,18 @@ const HoldingRow = React.memo(
             {holding.name}
           </Text>
           {isSavings ? (
-            <Text style={styles.assetSub}>Liquid savings</Text>
+            <Text style={styles.assetSub} numberOfLines={1}>
+              Liquid savings
+            </Text>
           ) : (
-            <Text style={styles.assetSub}>
+            <Text style={styles.assetSub} numberOfLines={1} ellipsizeMode="tail">
               {formatUnits(holding.units, holding.type === 'crypto')} · {formatPaise(holding.pricePaise)}
             </Text>
           )}
         </View>
 
         <View style={styles.assetRight}>
-          <Text style={styles.assetValue}>{formatPaise(holding.valuePaise)}</Text>
+          <Text style={styles.assetValue} numberOfLines={1}>{formatPaise(holding.valuePaise)}</Text>
           <View style={styles.deltaContainer}>
             <Delta amountPaise={holding.gainPaise} percentage={holding.gainPercentage} />
           </View>
@@ -158,7 +160,7 @@ const PortfolioScreen = React.memo(function PortfolioScreen() {
 
           <View style={styles.deltaRow}>
             <Delta amountPaise={totals.gainPaise} percentage={totals.gainPercentage} />
-            <Text style={styles.deltaSuffix}>
+            <Text style={styles.deltaSuffix} numberOfLines={1} ellipsizeMode="tail">
               {' '}
               on {formatPaise(totals.investedPaise)} invested
             </Text>
@@ -302,11 +304,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 6,
+    flexWrap: 'wrap',
   },
   deltaSuffix: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: TOKENS.fontSizes.xs,
     color: TOKENS.colors.textSecondary,
+    flexShrink: 1,
   },
   stackBarContainer: {
     marginTop: TOKENS.spacing.lg,
@@ -342,6 +346,7 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: 12,
     marginRight: 10,
+    minWidth: 0,
   },
   assetName: {
     fontFamily: TOKENS.fonts.medium,
@@ -360,6 +365,7 @@ const styles = StyleSheet.create({
   assetRight: {
     alignItems: 'flex-end',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   assetValue: {
     fontFamily: TOKENS.fonts.semiBold,

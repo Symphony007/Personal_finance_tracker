@@ -117,6 +117,7 @@ export const DisplayAmount = React.memo(function DisplayAmount({
   if (masked) {
     return (
       <Animated.Text
+        numberOfLines={1}
         style={[
           styles.row,
           {
@@ -148,6 +149,7 @@ export const DisplayAmount = React.memo(function DisplayAmount({
 
   return (
     <Animated.Text
+      numberOfLines={1}
       style={[
         styles.row,
         {

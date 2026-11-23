@@ -167,24 +167,24 @@ const InsightsScreen = React.memo(function InsightsScreen() {
             <Text style={styles.statTileLabel}>Priciest day</Text>
             {priciestDay ? (
               <>
-                <Text style={styles.statTilePrimary}>
+                <Text style={styles.statTilePrimary} numberOfLines={1} adjustsFontSizeToFit={true}>
                   {formatFriendlyDate(priciestDay.date, now)}
                 </Text>
-                <Text style={styles.statTileSecondary}>
+                <Text style={styles.statTileSecondary} numberOfLines={1}>
                   {formatPaise(priciestDay.totalPaise)}
                 </Text>
               </>
             ) : (
-              <Text style={styles.statTileSecondary}>No spends yet</Text>
+              <Text style={styles.statTileSecondary} numberOfLines={1}>No spends yet</Text>
             )}
           </View>
 
           <View style={styles.statTile}>
-            <Text style={styles.statTileLabel}>Small spends (≤ ₹100)</Text>
-            <Text style={styles.statTilePrimary}>
+            <Text style={styles.statTileLabel} numberOfLines={1}>Small spends (≤ ₹100)</Text>
+            <Text style={styles.statTilePrimary} numberOfLines={1} adjustsFontSizeToFit={true}>
               {smallSpends.count} payments
             </Text>
-            <Text style={styles.statTileSecondary}>
+            <Text style={styles.statTileSecondary} numberOfLines={1}>
               {formatPaise(smallSpends.totalPaise)} total
             </Text>
           </View>
@@ -238,7 +238,9 @@ const InsightsScreen = React.memo(function InsightsScreen() {
                       <View style={[styles.catDot, { backgroundColor: color }]} />
                       <View style={styles.catInfo}>
                         <View style={styles.catHeader}>
-                          <Text style={styles.catName}>{row.category}</Text>
+                          <Text style={styles.catName} numberOfLines={1} ellipsizeMode="tail">
+                            {row.category}
+                          </Text>
                           <Text style={styles.catAmount}>{formatPaise(row.currentMonthPaise)}</Text>
                         </View>
                         <View style={styles.barTrack}>
@@ -329,12 +331,13 @@ const styles = StyleSheet.create({
   legendRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
     marginTop: TOKENS.spacing.sm,
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginRight: TOKENS.spacing.md,
     gap: 6,
   },
   legendBox: {
@@ -467,6 +470,7 @@ const styles = StyleSheet.create({
   },
   catInfo: {
     flex: 1,
+    minWidth: 0,
   },
   catHeader: {
     flexDirection: 'row',
@@ -478,11 +482,14 @@ const styles = StyleSheet.create({
     fontFamily: TOKENS.fonts.medium,
     fontSize: 13,
     color: TOKENS.colors.text,
+    flexShrink: 1,
+    marginRight: 6,
   },
   catAmount: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: 12.5,
     color: TOKENS.colors.textSecondary,
+    flexShrink: 0,
     ...TABULAR_NUMS,
   },
   barTrack: {
@@ -498,6 +505,7 @@ const styles = StyleSheet.create({
   catDeltaWrap: {
     marginLeft: 8,
     alignItems: 'flex-end',
+    flexShrink: 0,
   },
   pctBadge: {
     paddingHorizontal: 7,

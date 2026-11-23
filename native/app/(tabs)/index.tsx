@@ -203,7 +203,7 @@ const HomeScreen = React.memo(function HomeScreen() {
               size="lg"
               weight="semiBold"
             />
-            <Text style={styles.quietStatSub}>
+            <Text style={styles.quietStatSub} numberOfLines={1} ellipsizeMode="tail">
               {elapsedComparison.prevPeriodTotalPaise > 0
                 ? `${elapsedComparison.isHigher ? '↑' : '↓'} ${Math.abs(Math.round(elapsedComparison.percentageDiff ?? 0))}% vs same period`
                 : 'On track'}
@@ -226,7 +226,7 @@ const HomeScreen = React.memo(function HomeScreen() {
               size="lg"
               weight="semiBold"
             />
-            <Text style={styles.quietStatSub}>
+            <Text style={styles.quietStatSub} numberOfLines={1} ellipsizeMode="tail">
               {currentMonthInvested > 0 ? 'Active SIPs' : 'No investments'}
             </Text>
           </ScalePressable>
@@ -299,7 +299,7 @@ const HomeScreen = React.memo(function HomeScreen() {
                       </Text>
                       <View style={styles.categorySubRow}>
                         <View style={[styles.categoryColorDot, { backgroundColor: item.color }]} />
-                        <Text style={styles.activityCategoryName}>{item.category}</Text>
+                        <Text style={styles.activityCategoryName} numberOfLines={1}>{item.category}</Text>
                       </View>
                     </View>
 
@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
   },
   quietStatCol: {
     flex: 1,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 14,
   },
   quietStatLabel: {
@@ -481,8 +481,9 @@ const styles = StyleSheet.create({
   allocationLegendRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     marginTop: 10,
-    gap: 14,
+    gap: 12,
   },
   legendItem: {
     flexDirection: 'row',
@@ -560,8 +561,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 32,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.05)',
-    paddingHorizontal: TOKENS.spacing.xl,
-    paddingTop: TOKENS.spacing.xl,
+    paddingHorizontal: TOKENS.spacing.lg,
+    paddingTop: TOKENS.spacing.lg,
     minHeight: 500,
   },
   observationCard: {
@@ -616,7 +617,7 @@ const styles = StyleSheet.create({
   activityRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     minHeight: 56,
   },
   categorySquircle: {
@@ -631,8 +632,9 @@ const styles = StyleSheet.create({
   },
   activityDetails: {
     flex: 1,
-    marginLeft: 12,
-    marginRight: TOKENS.spacing.md,
+    marginLeft: 10,
+    marginRight: 8,
+    minWidth: 0,
   },
   activityTitle: {
     fontFamily: TOKENS.fonts.medium,
@@ -654,10 +656,12 @@ const styles = StyleSheet.create({
     fontFamily: TOKENS.fonts.regular,
     fontSize: 12,
     color: TOKENS.colors.textSecondary,
+    flexShrink: 1,
   },
   activityRight: {
     alignItems: 'flex-end',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   activityMethod: {
     fontFamily: TOKENS.fonts.regular,

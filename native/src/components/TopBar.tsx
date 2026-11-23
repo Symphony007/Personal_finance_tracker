@@ -204,6 +204,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     marginRight: TOKENS.spacing.sm,
+    minWidth: 0,
   },
   avatarButton: {
     marginRight: 12,
@@ -236,6 +237,7 @@ const styles = StyleSheet.create({
   textContainer: {
     justifyContent: 'center',
     flex: 1,
+    minWidth: 0,
   },
   subText: {
     fontFamily: TOKENS.fonts.regular,

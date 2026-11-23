@@ -69,6 +69,7 @@ export const AnimatedPaiseText = React.memo(function AnimatedPaiseText({
 
   return (
     <Text
+      numberOfLines={1}
       {...rest}
       style={[
         TABULAR_NUMS,

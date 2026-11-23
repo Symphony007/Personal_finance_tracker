@@ -175,15 +175,11 @@ export const CustomTabBar = React.memo(function CustomTabBar(props: CustomTabBar
                   color={isFocused ? TOKENS.colors.accent : TOKENS.colors.textSecondary}
                   filled={isFocused}
                 />
-                <Text
-                  style={[
-                    styles.tabLabel,
-                    isFocused ? styles.tabLabelFocused : styles.tabLabelMuted,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {label}
-                </Text>
+                {isFocused && (
+                  <Text style={styles.tabLabelFocused} numberOfLines={1}>
+                    {label}
+                  </Text>
+                )}
               </ScalePressable>
             )
           })}
@@ -251,14 +247,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    minHeight: 40,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    minHeight: 38,
     borderRadius: TOKENS.radii.full,
     gap: 6,
     zIndex: 2,
   },
-  tabItemFocused: {},
+  tabItemFocused: {
+    paddingHorizontal: 13,
+  },
   tabLabel: {
     fontFamily: TOKENS.fonts.medium,
     fontSize: 12.5,

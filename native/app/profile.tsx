@@ -143,19 +143,27 @@ export default function ProfileScreen() {
           {/* Summary Statistics Grid */}
           <View style={styles.statsGrid}>
             <View style={styles.gridItem}>
-              <Text style={styles.gridValue}>{expenses.length}</Text>
+              <Text style={styles.gridValue} numberOfLines={1} adjustsFontSizeToFit={true}>
+                {expenses.length}
+              </Text>
               <Text style={styles.gridLabel}>Expenses</Text>
             </View>
             <View style={styles.gridItem}>
-              <Text style={styles.gridValue}>{assets.length}</Text>
+              <Text style={styles.gridValue} numberOfLines={1} adjustsFontSizeToFit={true}>
+                {assets.length}
+              </Text>
               <Text style={styles.gridLabel}>Assets</Text>
             </View>
             <View style={styles.gridItem}>
-              <Text style={styles.gridValue}>{formatPaise(totals.valuePaise)}</Text>
+              <Text style={styles.gridValue} numberOfLines={1} adjustsFontSizeToFit={true}>
+                {formatPaise(totals.valuePaise)}
+              </Text>
               <Text style={styles.gridLabel}>Net worth</Text>
             </View>
             <View style={styles.gridItem}>
-              <Text style={styles.gridValue}>{Object.keys(learned).length}</Text>
+              <Text style={styles.gridValue} numberOfLines={1} adjustsFontSizeToFit={true}>
+                {Object.keys(learned).length}
+              </Text>
               <Text style={styles.gridLabel}>Learned</Text>
             </View>
           </View>
@@ -476,6 +484,7 @@ const styles = StyleSheet.create({
   switchTextContainer: {
     flex: 1,
     marginRight: TOKENS.spacing.md,
+    minWidth: 0,
   },
   rowTitle: {
     fontFamily: TOKENS.fonts.medium,
@@ -505,6 +514,7 @@ const styles = StyleSheet.create({
   actionDetails: {
     flex: 1,
     marginRight: TOKENS.spacing.md,
+    minWidth: 0,
   },
   actionTitle: {
     fontFamily: TOKENS.fonts.medium,
@@ -521,6 +531,7 @@ const styles = StyleSheet.create({
     fontFamily: TOKENS.fonts.medium,
     fontSize: 11.5,
     color: TOKENS.colors.lime,
+    flexShrink: 0,
   },
   actionBadgeBad: {
     fontFamily: TOKENS.fonts.medium,
@@ -549,5 +560,6 @@ const styles = StyleSheet.create({
     fontFamily: TOKENS.fonts.regular,
     fontSize: 10.5,
     color: TOKENS.colors.textWhite30,
+    flexShrink: 0,
   },
 })

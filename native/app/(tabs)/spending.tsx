@@ -371,11 +371,12 @@ const SpendingScreen = React.memo(function SpendingScreen() {
                     styles.comparisonText,
                     { color: elapsedComparison.isHigher ? TOKENS.colors.bad : TOKENS.colors.good },
                   ]}
+                  numberOfLines={1}
                 >
                   {elapsedComparison.isHigher ? '↑' : '↓'}{' '}
                   {Math.abs(Math.round(elapsedComparison.percentageDiff ?? 0))}%
                 </Text>
-                <Text style={styles.deltaCapsuleLabel}>
+                <Text style={styles.deltaCapsuleLabel} numberOfLines={1} ellipsizeMode="tail">
                   {isCurrentMonth ? 'vs last month so far' : `vs ${prevMonthName} full month`}
                 </Text>
               </View>
@@ -405,8 +406,8 @@ const SpendingScreen = React.memo(function SpendingScreen() {
       {/* Small Spends Quiet Metric Card */}
       <View style={styles.smallSpendsCard}>
         <View style={styles.smallSpendsLeft}>
-          <Text style={styles.smallSpendsTitle}>Small spends (≤ ₹100)</Text>
-          <Text style={styles.smallSpendsSub}>
+          <Text style={styles.smallSpendsTitle} numberOfLines={1}>Small spends (≤ ₹100)</Text>
+          <Text style={styles.smallSpendsSub} numberOfLines={1} ellipsizeMode="tail">
             {smallSpends.count} transactions totaling {formatPaise(smallSpends.totalPaise)}
           </Text>
         </View>
@@ -438,7 +439,7 @@ const SpendingScreen = React.memo(function SpendingScreen() {
                     <View style={styles.catLeft}>
                       <View style={styles.catNameRow}>
                         <View style={[styles.catColorDot, { backgroundColor: color }]} />
-                        <Text style={styles.catName}>{cat.category}</Text>
+                        <Text style={styles.catName} numberOfLines={1} ellipsizeMode="tail">{cat.category}</Text>
                       </View>
                       <View style={styles.catBarTrack}>
                         <View
@@ -524,7 +525,7 @@ const SpendingScreen = React.memo(function SpendingScreen() {
           haptic="selection"
           style={styles.monthPill}
         >
-          <Text style={styles.monthPillText}>{activeMonth.name}</Text>
+          <Text style={styles.monthPillText} numberOfLines={1} ellipsizeMode="tail">{activeMonth.name}</Text>
           {isCurrentMonth ? (
             <View style={styles.currentMonthBadge}>
               <Text style={styles.currentMonthBadgeText}>CURRENT</Text>
@@ -728,6 +729,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.05)',
+    maxWidth: '100%',
   },
   comparisonText: {
     fontFamily: TOKENS.fonts.medium,
@@ -739,6 +741,7 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     color: TOKENS.colors.textWhite45,
     marginLeft: 5,
+    flexShrink: 1,
   },
   chartContainer: {
     marginTop: TOKENS.spacing.xs,
@@ -791,6 +794,7 @@ const styles = StyleSheet.create({
   catLeft: {
     flex: 1,
     marginRight: TOKENS.spacing.md,
+    minWidth: 0,
   },
   catNameRow: {
     flexDirection: 'row',
@@ -807,6 +811,7 @@ const styles = StyleSheet.create({
     fontFamily: TOKENS.fonts.medium,
     fontSize: 13.5,
     color: TOKENS.colors.textPrimary,
+    flexShrink: 1,
   },
   catBarTrack: {
     height: 3,
@@ -821,6 +826,7 @@ const styles = StyleSheet.create({
   catRight: {
     alignItems: 'flex-end',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   catPercent: {
     fontFamily: TOKENS.fonts.regular,
@@ -1177,6 +1183,7 @@ const styles = StyleSheet.create({
   },
   smallSpendsLeft: {
     flex: 1,
+    minWidth: 0,
   },
   smallSpendsTitle: {
     fontFamily: TOKENS.fonts.medium,
@@ -1197,6 +1204,8 @@ const styles = StyleSheet.create({
     borderRadius: TOKENS.radii.full,
     borderWidth: 1,
     borderColor: TOKENS.colors.hairline,
+    flexShrink: 0,
+    marginLeft: 8,
   },
   smallSpendsCount: {
     fontFamily: TOKENS.fonts.semiBold,

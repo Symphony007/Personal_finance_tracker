@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useCallback, useMemo } from 'react'
-import { View, StyleSheet, Dimensions } from 'react-native'
+import { View, StyleSheet, useWindowDimensions } from 'react-native'
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -25,8 +25,6 @@ import SpendingScreen from '../../app/(tabs)/spending'
 import PortfolioScreen from '../../app/(tabs)/portfolio'
 import InsightsScreen from '../../app/(tabs)/insights'
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window')
-
 const SPRING_CONFIG = {
   damping: 26,
   stiffness: 260,
@@ -34,6 +32,7 @@ const SPRING_CONFIG = {
 }
 
 export function SwipeableTabsPager() {
+  const { width: SCREEN_WIDTH } = useWindowDimensions()
   const [activeTab, setActiveTab] = useState(0)
   const { openAddExpense, openAddAsset } = useSheets()
 
@@ -58,7 +57,7 @@ export function SwipeableTabsPager() {
         Haptics.selectionAsync()
       } catch {}
     },
-    [activeIndex, translateX]
+    [activeIndex, translateX, SCREEN_WIDTH]
   )
 
   const handleFabPress = useCallback(() => {
@@ -123,17 +122,17 @@ export function SwipeableTabsPager() {
     <TabNavigationContext.Provider value={contextValue}>
       <View style={styles.container}>
         <GestureDetector gesture={panGesture}>
-          <Animated.View style={[styles.pagerRow, animatedStyle]}>
-            <View style={styles.page}>
+          <Animated.View style={[styles.pagerRow, { width: SCREEN_WIDTH * 4 }, animatedStyle]}>
+            <View style={[styles.page, { width: SCREEN_WIDTH }]}>
               <HomeScreen />
             </View>
-            <View style={styles.page}>
+            <View style={[styles.page, { width: SCREEN_WIDTH }]}>
               <SpendingScreen />
             </View>
-            <View style={styles.page}>
+            <View style={[styles.page, { width: SCREEN_WIDTH }]}>
               <PortfolioScreen />
             </View>
-            <View style={styles.page}>
+            <View style={[styles.page, { width: SCREEN_WIDTH }]}>
               <InsightsScreen />
             </View>
           </Animated.View>
@@ -157,11 +156,9 @@ const styles = StyleSheet.create({
   },
   pagerRow: {
     flexDirection: 'row',
-    width: SCREEN_WIDTH * 4,
     flex: 1,
   },
   page: {
-    width: SCREEN_WIDTH,
     flex: 1,
   },
 })
