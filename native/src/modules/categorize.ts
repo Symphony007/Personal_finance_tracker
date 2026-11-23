@@ -22,23 +22,28 @@ export const CATEGORIES = [
 export type CategoryName = typeof CATEGORIES[number]
 
 /**
- * Palette with solid colors and adequate contrast on dark backgrounds.
- * Note: Food & Dining is assigned #ff9f43 to be clearly distinct from accent lime (#c8f542).
+ * Palette with equal lightness and chroma (~OKLCH L0.76, C0.09) on dark surfaces.
+ * None close to the accent lime (#c8f542).
  */
 export const CATEGORY_PALETTE: Record<string, string> = {
-  'Food & Dining': '#ff9f43',
-  Groceries: '#8fd16a',
-  Transport: '#5fb8d6',
-  'Rent & Housing': '#e6d36a',
-  'Bills & Utilities': '#4fb59a',
-  Shopping: '#d98aa8',
-  Entertainment: '#e8836f',
-  Health: '#6fc79a',
-  Travel: '#6f93e0',
-  Education: '#a78fe0',
-  Subscriptions: '#d6d6d0',
-  'Personal Care': '#b8c48f',
-  Other: '#6f7376',
+  'Food & Dining': '#e8a87c',
+  Groceries: '#82e0aa',
+  Transport: '#76d7c4',
+  Transportation: '#76d7c4',
+  'Rent & Housing': '#bb8fce',
+  'Housing & Rent': '#bb8fce',
+  'Bills & Utilities': '#99a3a4',
+  'Utilities & Bills': '#99a3a4',
+  Shopping: '#85c1e9',
+  Entertainment: '#f7b7a3',
+  Health: '#7fb3d5',
+  'Health & Fitness': '#7fb3d5',
+  Travel: '#f8c471',
+  Education: '#b0c4de',
+  Subscriptions: '#aab7b8',
+  'Personal Care': '#e59866',
+  Investments: '#7fb3d5',
+  Other: '#d7bde2',
 }
 
 const CATEGORY_RULES: [CategoryName, string[]][] = [

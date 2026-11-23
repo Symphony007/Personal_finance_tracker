@@ -26,7 +26,8 @@ import { TrendChart } from '../../src/components/TrendChart'
 import { ProgressRing } from '../../src/components/ProgressRing'
 import { ScalePressable } from '../../src/components/ScalePressable'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
-import { CategoryIcon } from '../../src/components/CategoryIcon'
+import { MonogramTile } from '../../src/components/MonogramTile'
+import { DisplayAmount } from '../../src/components/DisplayAmount'
 import { useExpenses, useProfile, useLearnedCategories } from '../../src/data/context'
 import { useSheets } from '../../src/components/SheetContext'
 import { useToast } from '../../src/components/Toast'
@@ -428,18 +429,28 @@ const SpendingScreen = React.memo(function SpendingScreen() {
 
               <View style={styles.categoryList}>
                 {categoryTotals.map((cat, idx) => {
-                  const color = TOKENS.colors.category[cat.category] || TOKENS.colors.lime
+                  const color = TOKENS.colors.category[cat.category] || TOKENS.colors.accent
                   return (
                     <View
                       key={cat.category}
                       style={[styles.categoryRow, idx > 0 && styles.rowBorder]}
                     >
-                      <View style={[styles.catSquircle, { backgroundColor: `${color}14` }]}>
-                        <CategoryIcon category={cat.category} color={color} size={15} />
+                      <View style={styles.catLeft}>
+                        <View style={styles.catNameRow}>
+                          <View style={[styles.catColorDot, { backgroundColor: color }]} />
+                          <Text style={styles.catName}>{cat.category}</Text>
+                        </View>
+                        <View style={styles.catBarTrack}>
+                          <View
+                            style={[
+                              styles.catBarFill,
+                              { width: `${Math.min(100, cat.percentage)}%`, backgroundColor: color },
+                            ]}
+                          />
+                        </View>
                       </View>
-                      <Text style={styles.catName}>{cat.category}</Text>
-                      <Text style={styles.catAmount}>{formatPaise(cat.totalPaise)}</Text>
-                      <View style={styles.percentBadge}>
+                      <View style={styles.catRight}>
+                        <DisplayAmount valuePaise={cat.totalPaise} size="base" />
                         <Text style={styles.catPercent}>{Math.round(cat.percentage)}%</Text>
                       </View>
                     </View>
@@ -469,106 +480,34 @@ const SpendingScreen = React.memo(function SpendingScreen() {
                 <View style={styles.dayCard}>
                   {group.expenses.map((expense, idx) => {
                     const color =
-                      TOKENS.colors.category[expense.category] || TOKENS.colors.lime
-                    const isRecatOpen = editingCategoryId === expense.id
+                      TOKENS.colors.category[expense.category] || TOKENS.colors.accent
 
                     return (
-                      <View key={expense.id}>
-                        <View style={[styles.expenseRow, idx > 0 && styles.rowBorder]}>
-                          <View style={[styles.catSquircleExpense, { backgroundColor: `${color}14` }]}>
-                            <CategoryIcon category={expense.category} color={color} size={17} />
-                          </View>
+                      <ScalePressable
+                        key={expense.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Edit ${expense.note}`}
+                        onPress={() => openAddExpense(expense)}
+                        haptic="light"
+                        style={[styles.expenseRow, idx > 0 && styles.rowBorder]}
+                      >
+                        <MonogramTile title={expense.note} category={expense.category} size={36} />
 
-                          <View style={styles.expenseDetails}>
-                            <Text style={styles.expenseTitle} numberOfLines={1}>
-                              {expense.note}
-                            </Text>
-                            <ScalePressable
-                              onPress={() =>
-                                setEditingCategoryId(isRecatOpen ? null : expense.id)
-                              }
-                              haptic="light"
-                              style={styles.subButton}
-                            >
-                              <Text style={styles.expenseSub}>
-                                {expense.category} · {expense.method.toUpperCase()}
-                              </Text>
-                            </ScalePressable>
-                          </View>
-
-                          <Text style={styles.expenseAmount}>
-                            -{formatPaise(expense.amountPaise)}
+                        <View style={styles.expenseDetails}>
+                          <Text style={styles.expenseTitle} numberOfLines={1}>
+                            {expense.note}
                           </Text>
-
-                          {/* Refined Vector Edit Action */}
-                          <ScalePressable
-                            accessibilityRole="button"
-                            accessibilityLabel="Edit expense"
-                            onPress={() => openAddExpense(expense)}
-                            haptic="selection"
-                            style={styles.actionBtn}
-                          >
-                            <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={TOKENS.colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                              <Path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
-                            </Svg>
-                          </ScalePressable>
-
-                          {/* Refined Vector Delete Action */}
-                          <ScalePressable
-                            accessibilityRole="button"
-                            accessibilityLabel="Delete expense"
-                            onPress={() => handleDeleteExpense(expense)}
-                            haptic="medium"
-                            style={styles.actionBtn}
-                          >
-                            <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={TOKENS.colors.textSubtle} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                              <Path d="M18 6L6 18M6 6l12 12" />
-                            </Svg>
-                          </ScalePressable>
+                          <View style={styles.expenseCategoryRow}>
+                            <View style={[styles.categoryColorDot, { backgroundColor: color }]} />
+                            <Text style={styles.expenseCategoryText}>{expense.category}</Text>
+                          </View>
                         </View>
 
-                        {/* Inline Category Correction Drawer */}
-                        {isRecatOpen && (
-                          <View style={styles.recatDrawer}>
-                            <Text style={styles.recatHint}>
-                              Correct category (will remember):
-                            </Text>
-                            <View style={styles.recatChipsRow}>
-                              {CATEGORIES.map((cat) => {
-                                const isCurrent = expense.category === cat
-                                const chipColor =
-                                  TOKENS.colors.category[cat] || TOKENS.colors.lime
-                                return (
-                                  <ScalePressable
-                                    key={cat}
-                                    onPress={() => handleRecategorize(expense, cat)}
-                                    haptic="selection"
-                                    style={[
-                                      styles.recatChip,
-                                      isCurrent && {
-                                        backgroundColor: chipColor,
-                                        borderColor: chipColor,
-                                      },
-                                    ]}
-                                  >
-                                    <Text
-                                      style={[
-                                        styles.recatChipText,
-                                        isCurrent && {
-                                          color: '#000000',
-                                          fontFamily: TOKENS.fonts.semiBold,
-                                        },
-                                      ]}
-                                    >
-                                      {cat}
-                                    </Text>
-                                  </ScalePressable>
-                                )
-                              })}
-                            </View>
-                          </View>
-                        )}
-                      </View>
+                        <View style={styles.expenseRight}>
+                          <DisplayAmount valuePaise={-expense.amountPaise} size="base" />
+                          <Text style={styles.expenseMethodText}>{expense.method.toUpperCase()}</Text>
+                        </View>
+                      </ScalePressable>
                     )
                   })}
                 </View>
@@ -797,40 +736,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
   },
-  catSquircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
+  catLeft: {
+    flex: 1,
     marginRight: TOKENS.spacing.md,
+  },
+  catNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
+  },
+  catColorDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   catName: {
-    flex: 1,
     fontFamily: TOKENS.fonts.medium,
     fontSize: 13.5,
-    color: TOKENS.colors.text,
+    color: TOKENS.colors.textPrimary,
   },
-  catAmount: {
-    fontFamily: TOKENS.fonts.semiBold,
-    fontSize: 13.5,
-    color: TOKENS.colors.text,
-    marginRight: TOKENS.spacing.md,
-    ...TABULAR_NUMS,
+  catBarTrack: {
+    height: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderRadius: 1.5,
+    overflow: 'hidden',
   },
-  percentBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    minWidth: 36,
-    alignItems: 'center',
+  catBarFill: {
+    height: '100%',
+    borderRadius: 1.5,
+  },
+  catRight: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
   catPercent: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: 11,
-    color: TOKENS.colors.textWhite45,
-    ...TABULAR_NUMS,
+    color: TOKENS.colors.textSecondary,
+    marginTop: 2,
   },
   dayGroup: {
     marginBottom: TOKENS.spacing.lg,
@@ -878,27 +822,39 @@ const styles = StyleSheet.create({
   },
   expenseDetails: {
     flex: 1,
-    marginRight: 8,
+    marginLeft: 12,
+    marginRight: TOKENS.spacing.md,
   },
   expenseTitle: {
     fontFamily: TOKENS.fonts.medium,
     fontSize: 14,
-    color: TOKENS.colors.text,
+    color: TOKENS.colors.textPrimary,
   },
-  subButton: {
-    paddingVertical: 2,
+  expenseCategoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 3,
   },
-  expenseSub: {
+  categoryColorDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  expenseCategoryText: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: 11.5,
-    color: TOKENS.colors.textWhite45,
+    fontSize: 12,
+    color: TOKENS.colors.textSecondary,
   },
-  expenseAmount: {
-    fontFamily: TOKENS.fonts.semiBold,
-    fontSize: 14,
-    color: TOKENS.colors.text,
-    marginRight: 4,
-    ...TABULAR_NUMS,
+  expenseRight: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  expenseMethodText: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 11,
+    color: TOKENS.colors.textTertiary,
+    marginTop: 2,
   },
   actionBtn: {
     width: 36,

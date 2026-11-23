@@ -21,6 +21,9 @@ import { TOKENS, TABULAR_NUMS } from '../src/theme/tokens'
 import { TopBar } from '../src/components/TopBar'
 import { Section } from '../src/components/Section'
 import { ScalePressable } from '../src/components/ScalePressable'
+import { SwipeToConfirm } from '../src/components/SwipeToConfirm'
+import { IconSheetModal } from '../src/components/IconSheetModal'
+import { useToast } from '../src/components/Toast'
 import { useProfile, useExpenses, usePortfolio, useLearnedCategories, useDataProvider } from '../src/data/context'
 import { formatPaise, parsePaise, paiseToInputString } from '../src/modules/money'
 
@@ -34,6 +37,8 @@ export default function ProfileScreen() {
   const [budgetInput, setBudgetInput] = useState(
     profile.monthlyBudgetPaise > 0 ? paiseToInputString(profile.monthlyBudgetPaise) : ''
   )
+  const [iconSheetVisible, setIconSheetVisible] = useState(false)
+  const { showToast } = useToast()
 
   const handleNameChange = (name: string) => {
     updateProfile({ name })
@@ -81,6 +86,20 @@ export default function ProfileScreen() {
 
   const handleToggleReduceEffects = (value: boolean) => {
     updateProfile({ reduceEffects: value })
+  }
+
+  const handleToggleSimulateLoading = (value: boolean) => {
+    updateProfile({ simulateLoading: value })
+  }
+
+  const handleLoadStressTest = async () => {
+    const total = await provider.loadStressTestExpenses(2000)
+    showToast({ message: `Loaded 2,000 transactions (Total: ${total})` })
+  }
+
+  const handleConfirmedClear = async () => {
+    await provider.clearDemoData()
+    showToast({ message: 'Demo data wiped clean' })
   }
 
   const initial = profile.name ? profile.name.trim()[0]?.toUpperCase() : '?'
@@ -157,14 +176,61 @@ export default function ProfileScreen() {
             </View>
           </Section>
 
-          {/* Accessibility & Performance */}
-          <Section title="Display & motion">
+          {/* Developer Section */}
+          <Section title="Developer">
             <View style={styles.card}>
+              {/* Simulate loading */}
               <View style={styles.switchRow}>
+                <View style={styles.switchTextContainer}>
+                  <Text style={styles.rowTitle}>Simulate loading</Text>
+                  <Text style={styles.rowSub}>
+                    Shows skeleton shimmer placeholders across all screens to test loading feel.
+                  </Text>
+                </View>
+                <Switch
+                  value={Boolean(profile.simulateLoading)}
+                  onValueChange={handleToggleSimulateLoading}
+                  trackColor={{ false: 'rgba(255, 255, 255, 0.1)', true: TOKENS.colors.lime }}
+                  thumbColor="#ffffff"
+                />
+              </View>
+
+              {/* Load 2,000 transactions (stress test) */}
+              <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel="Load 2,000 transactions"
+                onPress={handleLoadStressTest}
+                haptic="medium"
+                style={[styles.actionRow, styles.rowBorder]}
+              >
+                <View style={styles.actionDetails}>
+                  <Text style={styles.actionTitle}>Load 2,000 transactions</Text>
+                  <Text style={styles.actionSub}>Stress-test 120 FPS virtualization with massive volume</Text>
+                </View>
+                <Text style={styles.actionBadgeLime}>Stress test</Text>
+              </ScalePressable>
+
+              {/* Icon Sheet */}
+              <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel="Open icon sheet"
+                onPress={() => setIconSheetVisible(true)}
+                haptic="light"
+                style={[styles.actionRow, styles.rowBorder]}
+              >
+                <View style={styles.actionDetails}>
+                  <Text style={styles.actionTitle}>Icon Sheet (12 SVGs)</Text>
+                  <Text style={styles.actionSub}>Inspect hand-drawn vector icons at 1x and 3x scale</Text>
+                </View>
+                <Text style={styles.actionBadgeLime}>Inspect</Text>
+              </ScalePressable>
+
+              {/* Reduce effects */}
+              <View style={[styles.switchRow, styles.rowBorder]}>
                 <View style={styles.switchTextContainer}>
                   <Text style={styles.rowTitle}>Reduce effects</Text>
                   <Text style={styles.rowSub}>
-                    Disables blurs, glows, and parallax for lightweight 60fps performance.
+                    Turns off rolling numbers, line draws, and shifts for simple 150ms fades.
                   </Text>
                 </View>
                 <Switch
@@ -174,46 +240,40 @@ export default function ProfileScreen() {
                   thumbColor="#ffffff"
                 />
               </View>
-            </View>
-          </Section>
 
-          {/* Demo Controls Section */}
-          <Section title="Demo controls">
-            <View style={styles.card}>
+              {/* Reset demo data */}
               <ScalePressable
                 accessibilityRole="button"
                 accessibilityLabel="Reset demo data"
                 onPress={handleResetDemoData}
                 haptic="medium"
-                style={styles.actionRow}
+                style={[styles.actionRow, styles.rowBorder]}
               >
                 <View style={styles.actionDetails}>
                   <Text style={styles.actionTitle}>Reset demo data</Text>
-                  <Text style={styles.actionSub}>Restores all mock data, transactions, and holdings</Text>
+                  <Text style={styles.actionSub}>Restores initial mock data and transactions</Text>
                 </View>
                 <Text style={styles.actionBadgeLime}>Reset</Text>
               </ScalePressable>
 
-              <ScalePressable
-                accessibilityRole="button"
-                accessibilityLabel="Clear demo data"
-                onPress={handleClearDemoData}
-                haptic="heavy"
-                style={[
-                  styles.actionRow,
-                  styles.rowBorder,
-                ]}
-              >
+              {/* Clear demo data (Swipe-to-confirm) */}
+              <View style={[styles.swipeRow, styles.rowBorder]}>
                 <View style={styles.actionDetails}>
-                  <Text style={[styles.actionTitle, { color: TOKENS.colors.bad }]}>
+                  <Text style={[styles.actionTitle, { color: TOKENS.colors.negative }]}>
                     Clear demo data
                   </Text>
                   <Text style={styles.actionSub}>
-                    Empties all lists to review empty states
+                    Swipe to wipe all transactions and assets for testing empty states
                   </Text>
                 </View>
-                <Text style={styles.actionBadgeBad}>Clear</Text>
-              </ScalePressable>
+                <View style={styles.swipeContainer}>
+                  <SwipeToConfirm
+                    label="Slide to wipe"
+                    confirmText="Wiped"
+                    onConfirm={handleConfirmedClear}
+                  />
+                </View>
+              </View>
             </View>
           </Section>
 
@@ -243,6 +303,11 @@ export default function ProfileScreen() {
           </Section>
         </Animated.View>
       </ScrollView>
+
+      <IconSheetModal
+        visible={iconSheetVisible}
+        onClose={() => setIconSheetVisible(false)}
+      />
     </SafeAreaView>
   )
 }
@@ -409,6 +474,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 14,
+  },
+  swipeRow: {
+    padding: 16,
+    gap: 12,
+  },
+  swipeContainer: {
+    width: '100%',
   },
   actionDetails: {
     flex: 1,

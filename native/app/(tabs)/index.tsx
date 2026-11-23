@@ -20,7 +20,8 @@ import { StackBar } from '../../src/components/StackBar'
 import { Section } from '../../src/components/Section'
 import { ScalePressable } from '../../src/components/ScalePressable'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
-import { CategoryIcon } from '../../src/components/CategoryIcon'
+import { MonogramTile } from '../../src/components/MonogramTile'
+import { DisplayAmount } from '../../src/components/DisplayAmount'
 import { useProfile, usePortfolio, useExpenses, useInsights } from '../../src/data/context'
 import { useTabNavigation } from '../../src/components/TabNavigationContext'
 import { formatPaise } from '../../src/modules/money'
@@ -62,11 +63,11 @@ const HomeScreen = React.memo(function HomeScreen() {
     const expItems = expenses.map((e) => ({
       id: e.id,
       title: e.note,
-      sub: `${e.category} · ${e.method.toUpperCase()} · ${formatFriendlyDate(e.date)}`,
       category: e.category,
+      method: e.method === 'upi' ? 'UPI' : 'Cash',
       amountPaise: -e.amountPaise,
       date: e.date,
-      color: TOKENS.colors.category[e.category] || TOKENS.colors.lime,
+      color: TOKENS.colors.category[e.category] || TOKENS.colors.accent,
       isInvestment: false,
     }))
 
@@ -76,8 +77,8 @@ const HomeScreen = React.memo(function HomeScreen() {
       return {
         id: t.id,
         title: asset?.name ?? 'Asset',
-        sub: `${isSpent ? 'Invested' : 'Received'} · ${t.method.toUpperCase()} · ${formatFriendlyDate(t.date)}`,
-        category: asset?.type ?? 'Investments',
+        category: asset?.type ? ASSET_TYPE_LABELS[asset.type] : 'Investments',
+        method: t.method === 'upi' ? 'UPI' : 'Cash',
         amountPaise: isSpent ? -t.amountPaise : t.amountPaise,
         date: t.date,
         color: TOKENS.colors.asset[asset?.type ?? 'savings'] || TOKENS.colors.textSubtle,
@@ -267,34 +268,27 @@ const HomeScreen = React.memo(function HomeScreen() {
                     key={item.id}
                     style={[styles.activityRow, idx > 0 && styles.rowBorder]}
                   >
-                    {/* Category Squircle Icon */}
-                    <View style={[styles.categorySquircle, { backgroundColor: `${item.color}14` }]}>
-                      <CategoryIcon
-                        category={item.category}
-                        color={item.color}
-                        isInvestment={item.isInvestment}
-                        size={17}
-                      />
-                    </View>
+                    <MonogramTile title={item.title} category={item.category} size={36} />
 
                     <View style={styles.activityDetails}>
                       <Text style={styles.activityTitle} numberOfLines={1}>
                         {item.title}
                       </Text>
-                      <Text style={styles.activitySub} numberOfLines={1}>
-                        {item.sub}
-                      </Text>
+                      <View style={styles.categorySubRow}>
+                        <View style={[styles.categoryColorDot, { backgroundColor: item.color }]} />
+                        <Text style={styles.activityCategoryName}>{item.category}</Text>
+                      </View>
                     </View>
 
-                    <Text
-                      style={[
-                        styles.activityAmount,
-                        item.amountPaise > 0 && { color: TOKENS.colors.good },
-                      ]}
-                    >
-                      {item.amountPaise > 0 ? '+' : ''}
-                      {formatPaise(item.amountPaise)}
-                    </Text>
+                    <View style={styles.activityRight}>
+                      <DisplayAmount
+                        valuePaise={item.amountPaise}
+                        showSign={item.amountPaise > 0}
+                        color={item.amountPaise > 0 ? TOKENS.colors.positive : TOKENS.colors.textPrimary}
+                        size="base"
+                      />
+                      <Text style={styles.activityMethod}>{item.method}</Text>
+                    </View>
                   </View>
                 ))
               )}
@@ -519,24 +513,39 @@ const styles = StyleSheet.create({
   },
   activityDetails: {
     flex: 1,
+    marginLeft: 12,
     marginRight: TOKENS.spacing.md,
   },
   activityTitle: {
     fontFamily: TOKENS.fonts.medium,
     fontSize: 14,
-    color: TOKENS.colors.text,
+    color: TOKENS.colors.textPrimary,
   },
-  activitySub: {
+  categorySubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 3,
+  },
+  categoryColorDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  activityCategoryName: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: 11.5,
-    color: TOKENS.colors.textWhite45,
-    marginTop: 2,
+    fontSize: 12,
+    color: TOKENS.colors.textSecondary,
   },
-  activityAmount: {
-    fontFamily: TOKENS.fonts.semiBold,
-    fontSize: 14.5,
-    color: TOKENS.colors.text,
-    ...TABULAR_NUMS,
+  activityRight: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  activityMethod: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 11,
+    color: TOKENS.colors.textTertiary,
+    marginTop: 2,
   },
   viewAllText: {
     fontFamily: TOKENS.fonts.medium,

@@ -1,0 +1,109 @@
+/**
+ * DisplayAmount component.
+ * Decimal-decoupled precision currency display:
+ * - Tabular numerals everywhere (zero layout jitter)
+ * - Whole rupees: large, Geist-Medium / SemiBold with slightly tight tracking
+ * - Paise decimals: ~55% scale, muted tertiary color
+ * - Rupee symbol: ~70% scale, baseline-aligned
+ * - Masked balance support: renders '₹ ••••••' when masked
+ */
+
+import React from 'react'
+import { Text, View, StyleSheet, TextStyle, StyleProp } from 'react-native'
+import { TOKENS, TABULAR_NUMS } from '../theme/tokens'
+
+export type DisplayAmountSize = 'sm' | 'base' | 'lg' | 'xl' | 'xxl' | 'hero'
+
+export interface DisplayAmountProps {
+  valuePaise: number
+  masked?: boolean
+  size?: DisplayAmountSize
+  color?: string
+  weight?: 'medium' | 'semiBold'
+  showSign?: boolean
+  style?: StyleProp<TextStyle>
+}
+
+const SIZE_SCALES: Record<
+  DisplayAmountSize,
+  { whole: number; symbol: number; paise: number; tracking: number }
+> = {
+  sm: { whole: 13, symbol: 10, paise: 8.5, tracking: -0.2 },
+  base: { whole: 15, symbol: 11, paise: 9.5, tracking: -0.3 },
+  lg: { whole: 17, symbol: 12.5, paise: 10.5, tracking: -0.4 },
+  xl: { whole: 20, symbol: 14.5, paise: 12, tracking: -0.5 },
+  xxl: { whole: 26, symbol: 18.5, paise: 14.5, tracking: -0.6 },
+  hero: { whole: 34, symbol: 24, paise: 19, tracking: -0.8 },
+}
+
+export const DisplayAmount = React.memo(function DisplayAmount({
+  valuePaise,
+  masked = false,
+  size = 'base',
+  color = TOKENS.colors.textPrimary,
+  weight = 'medium',
+  showSign = false,
+  style,
+}: DisplayAmountProps) {
+  const scale = SIZE_SCALES[size]
+  const fontFamily = weight === 'semiBold' ? TOKENS.fonts.semiBold : TOKENS.fonts.medium
+
+  if (masked) {
+    return (
+      <Text
+        style={[
+          styles.row,
+          {
+            color,
+            fontSize: scale.whole,
+            fontFamily,
+            letterSpacing: scale.tracking,
+          },
+          TABULAR_NUMS,
+          style,
+        ]}
+      >
+        <Text style={{ fontSize: scale.symbol, color: TOKENS.colors.textTertiary }}>₹ </Text>
+        <Text style={{ letterSpacing: 2 }}>••••••</Text>
+      </Text>
+    )
+  }
+
+  const isNegative = valuePaise < 0
+  const absPaise = Math.abs(Math.round(valuePaise))
+  const wholeRupees = Math.floor(absPaise / 100)
+  const paise = absPaise % 100
+
+  const formattedRupees = wholeRupees.toLocaleString('en-IN')
+  const formattedPaise = paise.toString().padStart(2, '0')
+
+  const sign = isNegative ? '-' : showSign && valuePaise > 0 ? '+' : ''
+
+  return (
+    <Text
+      style={[
+        styles.row,
+        {
+          color,
+          fontSize: scale.whole,
+          fontFamily,
+          letterSpacing: scale.tracking,
+        },
+        TABULAR_NUMS,
+        style,
+      ]}
+    >
+      {sign ? <Text style={{ fontSize: scale.symbol, color }}>{sign}</Text> : null}
+      <Text style={{ fontSize: scale.symbol, color: TOKENS.colors.textTertiary }}>₹</Text>
+      <Text style={{ fontSize: scale.whole, fontFamily, color }}>{formattedRupees}</Text>
+      <Text style={{ fontSize: scale.paise, color: TOKENS.colors.textMuted }}>.{formattedPaise}</Text>
+    </Text>
+  )
+})
+
+const styles = StyleSheet.create({
+  row: {
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+  },
+})

@@ -18,7 +18,12 @@ import Animated, {
 import type { Tabs } from 'expo-router'
 import { TOKENS } from '../theme/tokens'
 import { ScalePressable } from './ScalePressable'
-import Svg, { Path } from 'react-native-svg'
+import {
+  TabHomeIcon,
+  TabSpendingIcon,
+  TabPortfolioIcon,
+  TabInsightsIcon,
+} from '../icons'
 
 type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0]
 
@@ -182,46 +187,42 @@ const AnimatedTabItem = React.memo(function AnimatedTabItem({
 })
 
 function HomeIcon({ active }: { active: boolean }) {
-  const color = active ? TOKENS.colors.text : TOKENS.colors.textWhite45
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M3 9.5L12 3l9 6.5V20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.5z" />
-      <Path d="M9 22V12h6v10" />
-    </Svg>
+    <TabHomeIcon
+      size={19}
+      color={active ? TOKENS.colors.accent : TOKENS.colors.textSecondary}
+      filled={active}
+    />
   )
 }
 
 function SpendingIcon({ active }: { active: boolean }) {
-  const color = active ? TOKENS.colors.text : TOKENS.colors.textWhite45
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7z" />
-      <Path d="M2 11h20" />
-      <Path d="M6 15h3" />
-    </Svg>
+    <TabSpendingIcon
+      size={19}
+      color={active ? TOKENS.colors.accent : TOKENS.colors.textSecondary}
+      filled={active}
+    />
   )
 }
 
 function PortfolioIcon({ active }: { active: boolean }) {
-  const color = active ? TOKENS.colors.text : TOKENS.colors.textWhite45
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M12 2L2 7l10 5 10-5-10-5z" />
-      <Path d="M2 17l10 5 10-5" />
-      <Path d="M2 12l10 5 10-5" />
-    </Svg>
+    <TabPortfolioIcon
+      size={19}
+      color={active ? TOKENS.colors.accent : TOKENS.colors.textSecondary}
+      filled={active}
+    />
   )
 }
 
 function InsightsIcon({ active }: { active: boolean }) {
-  const color = active ? TOKENS.colors.text : TOKENS.colors.textWhite45
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M18 20V10" />
-      <Path d="M12 20V4" />
-      <Path d="M6 20v-6" />
-      <Path d="M2 20h20" />
-    </Svg>
+    <TabInsightsIcon
+      size={19}
+      color={active ? TOKENS.colors.accent : TOKENS.colors.textSecondary}
+      filled={active}
+    />
   )
 }
 
