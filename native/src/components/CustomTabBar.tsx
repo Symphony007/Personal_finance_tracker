@@ -1,32 +1,42 @@
 /**
  * CustomTabBar component: Floating pill tab bar with 4 tabs and floating "+" action button.
  * Matches prototype layout: Active tab displays label and icon; inactive tabs show icon only.
+ * Derives active tab strictly from state.index and passes route.key to navigateToTab.
  */
 
 import React from 'react'
 import { View, Text, StyleSheet, Pressable } from 'react-native'
-import { useRouter } from 'expo-router'
+import type { Tabs } from 'expo-router'
 import { TOKENS } from '../theme/tokens'
 import Svg, { Path } from 'react-native-svg'
 
-interface CustomTabBarProps {
-  state: { index: number; routes: { key: string; name: string }[] }
+type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0]
+
+interface CustomTabBarProps extends BottomTabBarProps {
   onFabPress: () => void
-  navigateToTab?: (routeKey: string) => void
-  navigation?: any
-  descriptors?: any
 }
 
-export function CustomTabBar({ state, onFabPress, navigateToTab }: CustomTabBarProps) {
-  const router = useRouter()
+const TAB_ICONS: Record<string, React.ComponentType<{ active: boolean }>> = {
+  index: HomeIcon,
+  spending: SpendingIcon,
+  portfolio: PortfolioIcon,
+  insights: InsightsIcon,
+}
 
-  const tabs: { name: string; path: '/' | '/spending' | '/portfolio' | '/insights'; label: string; icon: React.ComponentType<{ active: boolean }> }[] = [
-    { name: 'index', path: '/', label: 'Home', icon: HomeIcon },
-    { name: 'spending', path: '/spending', label: 'Spending', icon: SpendingIcon },
-    { name: 'portfolio', path: '/portfolio', label: 'Portfolio', icon: PortfolioIcon },
-    { name: 'insights', path: '/insights', label: 'Insights', icon: InsightsIcon },
-  ]
+const TAB_DEFAULT_LABELS: Record<string, string> = {
+  index: 'Home',
+  spending: 'Spending',
+  portfolio: 'Portfolio',
+  insights: 'Insights',
+}
 
+export function CustomTabBar({
+  state,
+  descriptors,
+  emitter,
+  navigateToTab,
+  onFabPress,
+}: CustomTabBarProps) {
   return (
     <View style={styles.tabBarWrapper} pointerEvents="box-none">
       {/* Floating Action Button (FAB) */}
@@ -41,27 +51,40 @@ export function CustomTabBar({ state, onFabPress, navigateToTab }: CustomTabBarP
 
       {/* Floating Pill Container */}
       <View style={styles.pillContainer}>
-        {tabs.map((tab, index) => {
+        {state.routes.map((route, index) => {
           const isFocused = state.index === index
-          const IconComponent = tab.icon
+          const descriptor = descriptors[route.key]
+          const options = descriptor?.options
+          const IconComponent = TAB_ICONS[route.name] ?? HomeIcon
+          const label = options?.title ?? TAB_DEFAULT_LABELS[route.name] ?? route.name
 
           const onPress = () => {
-            if (!isFocused) {
-              if (navigateToTab && state.routes[index]) {
-                navigateToTab(state.routes[index].name)
-              } else {
-                router.push(tab.path)
-              }
+            const event = emitter.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            })
+
+            if (!isFocused && !event.defaultPrevented) {
+              navigateToTab(route.key)
             }
+          }
+
+          const onLongPress = () => {
+            emitter.emit({
+              type: 'tabLongPress',
+              target: route.key,
+            })
           }
 
           return (
             <Pressable
-              key={tab.name}
+              key={route.key}
               accessibilityRole="button"
               accessibilityState={isFocused ? { selected: true } : {}}
-              accessibilityLabel={tab.label}
+              accessibilityLabel={options?.tabBarAccessibilityLabel ?? label}
               onPress={onPress}
+              onLongPress={onLongPress}
               style={({ pressed }) => [
                 styles.tabItem,
                 isFocused && styles.tabItemActive,
@@ -69,7 +92,7 @@ export function CustomTabBar({ state, onFabPress, navigateToTab }: CustomTabBarP
               ]}
             >
               <IconComponent active={isFocused} />
-              {isFocused && <Text style={styles.tabLabel}>{tab.label}</Text>}
+              {isFocused && <Text style={styles.tabLabel}>{label}</Text>}
             </Pressable>
           )
         })}
