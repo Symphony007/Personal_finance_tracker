@@ -1,0 +1,10 @@
+{
+  "description": "Track expenses, visualize spending, and get AI insights comparing your habits with savings and investments to make smarter financial decisions.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
