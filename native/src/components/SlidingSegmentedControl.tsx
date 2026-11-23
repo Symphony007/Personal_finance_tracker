@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   View,
   Text,
@@ -11,10 +11,13 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
+  withSequence,
+  withTiming,
 } from 'react-native-reanimated'
 import { ScalePressable } from './ScalePressable'
 import { TOKENS } from '../theme/tokens'
 import { MOTION } from '../theme/motion'
+import { useReduceMotion } from '../hooks/useReduceMotion'
 
 export interface SegmentOption<T extends string> {
   value: T
@@ -29,8 +32,8 @@ export interface SlidingSegmentedControlProps<T extends string> {
 }
 
 /**
- * Premium segmented toggle control with a sliding pill indicator.
- * Smoothly translates using spring physics underneath active tab item.
+ * Premium segmented toggle control with a sliding pill indicator that stretches slightly during transitions.
+ * Smoothly translates using spring physics (MOTION.springs.stretch) and respects useReduceMotion().
  */
 export function SlidingSegmentedControl<T extends string>({
   options,
@@ -38,6 +41,7 @@ export function SlidingSegmentedControl<T extends string>({
   onSelect,
   style,
 }: SlidingSegmentedControlProps<T>) {
+  const isReduceMotion = useReduceMotion()
   const [containerWidth, setContainerWidth] = useState(0)
   const pillOffset = useSharedValue(0)
   const pillWidth = useSharedValue(0)
@@ -54,14 +58,24 @@ export function SlidingSegmentedControl<T extends string>({
     }
   }
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (containerWidth > 0 && options.length > 0) {
       const itemWidth = (containerWidth - 6) / options.length
-      pillWidth.value = itemWidth
       const targetOffset = 3 + (activeIndex >= 0 ? activeIndex : 0) * itemWidth
-      pillOffset.value = withSpring(targetOffset, MOTION.springs.snappy)
+
+      if (isReduceMotion) {
+        pillWidth.value = itemWidth
+        pillOffset.value = withTiming(targetOffset, { duration: MOTION.durations.reducedFade })
+      } else {
+        // Stretch slightly during translation, then snap back cleanly
+        pillWidth.value = withSequence(
+          withTiming(itemWidth * 1.15, { duration: 90 }),
+          withSpring(itemWidth, MOTION.springs.stretch)
+        )
+        pillOffset.value = withSpring(targetOffset, MOTION.springs.stretch)
+      }
     }
-  }, [activeIndex, containerWidth, options.length, pillOffset, pillWidth])
+  }, [activeIndex, containerWidth, options.length, pillOffset, pillWidth, isReduceMotion])
 
   const pillAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: pillOffset.value }],
@@ -101,47 +115,45 @@ export function SlidingSegmentedControl<T extends string>({
 
 const styles = StyleSheet.create({
   container: {
-    height: 38,
-    backgroundColor: TOKENS.colors.surfaceRaised,
+    backgroundColor: TOKENS.colors.s1,
     borderRadius: TOKENS.radii.full,
     padding: 3,
-    position: 'relative',
-    justifyContent: 'center',
     borderWidth: 1,
-    borderColor: TOKENS.colors.borderSubtle,
+    borderColor: TOKENS.colors.hairline,
+    position: 'relative',
+    height: 38,
+    justifyContent: 'center',
   },
   pill: {
     position: 'absolute',
     top: 3,
     bottom: 3,
-    backgroundColor: TOKENS.colors.cardElevated,
+    left: 0,
+    backgroundColor: TOKENS.colors.s3,
     borderRadius: TOKENS.radii.full,
     borderWidth: 1,
-    borderColor: TOKENS.colors.cardBorder,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 3,
+    borderColor: TOKENS.colors.hairline,
   },
   tabsRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     width: '100%',
     height: '100%',
   },
   tabItem: {
     flex: 1,
-    justifyContent: 'center',
+    height: '100%',
     alignItems: 'center',
+    justifyContent: 'center',
     zIndex: 1,
   },
   tabText: {
-    fontSize: TOKENS.fontSizes.sm,
     fontFamily: TOKENS.fonts.medium,
-    color: TOKENS.colors.textMuted,
+    fontSize: 13,
+    color: TOKENS.colors.textSecondary,
   },
   tabTextActive: {
-    color: TOKENS.colors.text,
     fontFamily: TOKENS.fonts.semiBold,
+    color: TOKENS.colors.text,
   },
 })

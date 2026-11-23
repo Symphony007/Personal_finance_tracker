@@ -4,21 +4,24 @@
  * - Touch-scrubbing with vertical guide line (zero-lag UI thread worklet)
  * - Small pill tooltip following pointer with active day spend
  * - Horizontal dashed limit line for monthly budget
- * - Comparison line fades in, main line draws with end dot
- * - Zero setState in touch loops (120 FPS fluency)
+ * - Comparison line fades in first, then main line draws (~700ms) and end dot scales in
+ * - Zero delay while scrubbing
+ * - Fully respects useReduceMotion()
  */
 
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback, useEffect, useRef } from 'react'
 import { View, Text, StyleSheet, Dimensions, LayoutChangeEvent } from 'react-native'
-import Svg, { Path, Circle, Defs, LinearGradient, Stop, Line } from 'react-native-svg'
+import Svg, { Path, Circle, Defs, LinearGradient, Stop, Line, ClipPath, Rect } from 'react-native-svg'
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   runOnJS,
 } from 'react-native-reanimated'
-import { PanGestureHandler, GestureHandlerRootView } from 'react-native-gesture-handler'
-import { TOKENS, TABULAR_NUMS } from '../theme/tokens'
+import { PanGestureHandler } from 'react-native-gesture-handler'
+import { TOKENS } from '../theme/tokens'
+import { MOTION } from '../theme/motion'
 import { formatPaise } from '../modules/money'
+import { useReduceMotion } from '../hooks/useReduceMotion'
 
 interface TrendChartProps {
   currentSeries: (number | null)[]
@@ -36,11 +39,76 @@ export const TrendChart = React.memo(function TrendChart({
   maxVal,
   budgetPaise,
 }: TrendChartProps) {
+  const isReduceMotion = useReduceMotion()
   const [chartWidth, setChartWidth] = useState(DEFAULT_WIDTH)
   const [scrubIndex, setScrubIndex] = useState<number | null>(null)
 
+  // Motion animation states
+  const [dashOpacity, setDashOpacity] = useState(isReduceMotion ? 1 : 0)
+  const [drawProgress, setDrawProgress] = useState(isReduceMotion ? 1 : 0)
+  const [dotScale, setDotScale] = useState(isReduceMotion ? 1 : 0)
+
   const touchX = useSharedValue(-100)
   const isScrubbing = useSharedValue(0)
+
+  const animRef = useRef<number | null>(null)
+
+  const handleLayout = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width
+    if (w > 0) setChartWidth(w)
+  }
+
+  // Animation orchestrator: dashed line fades first, then main line draws, then dot scales
+  useEffect(() => {
+    if (isReduceMotion) {
+      setDashOpacity(1)
+      setDrawProgress(1)
+      setDotScale(1)
+      return
+    }
+
+    setDashOpacity(0)
+    setDrawProgress(0)
+    setDotScale(0)
+
+    const startTime = Date.now()
+    const dashFadeDuration = MOTION.durations.chartDashFade // 300ms
+    const drawDuration = MOTION.durations.chartDraw // 700ms
+
+    const animate = () => {
+      const elapsed = Date.now() - startTime
+
+      // 1. Dash fade
+      const dashProg = Math.min(1, elapsed / dashFadeDuration)
+      setDashOpacity(dashProg)
+
+      // 2. Main line draw (starts after ~100ms or concurrently with ease-out)
+      const drawElapsed = Math.max(0, elapsed - 100)
+      const rawDrawProg = Math.min(1, drawElapsed / drawDuration)
+      // Ease-out cubic
+      const easedDrawProg = 1 - Math.pow(1 - rawDrawProg, 3)
+      setDrawProgress(easedDrawProg)
+
+      // 3. Dot scale
+      if (rawDrawProg >= 0.85) {
+        const dotElapsed = drawElapsed - drawDuration * 0.85
+        const dotProg = Math.min(1, dotElapsed / 150)
+        setDotScale(dotProg)
+      }
+
+      if (rawDrawProg < 1 || dashProg < 1) {
+        animRef.current = requestAnimationFrame(animate)
+      } else {
+        setDotScale(1)
+      }
+    }
+
+    animRef.current = requestAnimationFrame(animate)
+
+    return () => {
+      if (animRef.current) cancelAnimationFrame(animRef.current)
+    }
+  }, [currentSeries, prevSeries, isReduceMotion])
 
   const validCurrent = currentSeries.filter((v): v is number => v !== null && !isNaN(v))
   const max = maxVal && maxVal > 0 ? maxVal : Math.max(...validCurrent, ...prevSeries, budgetPaise || 0, 100)
@@ -48,11 +116,6 @@ export const TrendChart = React.memo(function TrendChart({
   const numPoints = Math.max(currentSeries.length, 28)
   const getX = (index: number) => (index / (numPoints - 1)) * chartWidth
   const getY = (val: number) => Math.max(8, Math.min(HEIGHT - 8, HEIGHT - 10 - (val / max) * (HEIGHT - 28)))
-
-  const handleLayout = (e: LayoutChangeEvent) => {
-    const w = e.nativeEvent.layout.width
-    if (w > 0) setChartWidth(w)
-  }
 
   // Previous month line
   const prevPath = prevSeries
@@ -124,6 +187,8 @@ export const TrendChart = React.memo(function TrendChart({
       ? currentSeries[scrubIndex]
       : null
 
+  const clipWidth = chartWidth * drawProgress
+
   return (
     <View style={styles.wrapper} onLayout={handleLayout}>
       <PanGestureHandler onGestureEvent={handleGestureEvent} onEnded={handleGestureEnd}>
@@ -134,6 +199,9 @@ export const TrendChart = React.memo(function TrendChart({
                 <Stop offset="0%" stopColor={TOKENS.colors.accent} stopOpacity="0.20" />
                 <Stop offset="100%" stopColor={TOKENS.colors.accent} stopOpacity="0.0" />
               </LinearGradient>
+              <ClipPath id="chartClip">
+                <Rect x="0" y="0" width={clipWidth} height={HEIGHT} />
+              </ClipPath>
             </Defs>
 
             {/* Monthly Budget Dashed Limit Line */}
@@ -149,7 +217,7 @@ export const TrendChart = React.memo(function TrendChart({
               />
             )}
 
-            {/* Previous Month Dashed Comparison Line */}
+            {/* Previous Month Dashed Comparison Line (fades in first) */}
             {prevPath ? (
               <Path
                 d={prevPath}
@@ -157,13 +225,16 @@ export const TrendChart = React.memo(function TrendChart({
                 stroke={TOKENS.colors.textMuted}
                 strokeWidth={1.5}
                 strokeDasharray="3, 4"
+                opacity={dashOpacity}
               />
             ) : null}
 
-            {/* Current Month Area Fill */}
-            {areaPath ? <Path d={areaPath} fill="url(#trendGradient)" /> : null}
+            {/* Current Month Area Fill (clipped during draw) */}
+            {areaPath ? (
+              <Path d={areaPath} fill="url(#trendGradient)" clipPath="url(#chartClip)" />
+            ) : null}
 
-            {/* Current Month Line */}
+            {/* Current Month Line (draws with ease-out) */}
             {curPath ? (
               <Path
                 d={curPath}
@@ -172,15 +243,16 @@ export const TrendChart = React.memo(function TrendChart({
                 strokeWidth={2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
+                clipPath="url(#chartClip)"
               />
             ) : null}
 
-            {/* End Dot on Current Day */}
-            {curPath ? (
+            {/* End Dot on Current Day (scales in) */}
+            {curPath && dotScale > 0 ? (
               <Circle
                 cx={lastX}
                 cy={lastY}
-                r={4}
+                r={4 * dotScale}
                 fill={TOKENS.colors.accent}
                 stroke={TOKENS.colors.canvas}
                 strokeWidth={1.5}
@@ -188,7 +260,7 @@ export const TrendChart = React.memo(function TrendChart({
             ) : null}
           </Svg>
 
-          {/* Vertical Guide Line */}
+          {/* Vertical Guide Line (zero delay scrubbing) */}
           <Animated.View style={[styles.verticalGuide, guideAnimatedStyle]} pointerEvents="none" />
 
           {/* Scrub Tooltip Pill */}
@@ -241,30 +313,25 @@ const styles = StyleSheet.create({
   },
   tooltipPill: {
     position: 'absolute',
-    top: -6,
+    top: 6,
     backgroundColor: TOKENS.colors.s3,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: TOKENS.radii.sm,
     borderWidth: 1,
-    borderColor: TOKENS.colors.hairlineFocus,
+    borderColor: TOKENS.colors.hairline,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 4,
+    minWidth: 88,
   },
   tooltipDay: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: 9.5,
-    color: TOKENS.colors.textSecondary,
+    color: TOKENS.colors.textTertiary,
   },
   tooltipAmount: {
     fontFamily: TOKENS.fonts.semiBold,
-    fontSize: 11,
-    color: TOKENS.colors.textPrimary,
-    ...TABULAR_NUMS,
+    fontSize: 11.5,
+    color: TOKENS.colors.text,
   },
   legendRow: {
     flexDirection: 'row',
@@ -284,19 +351,20 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   legendIndicator: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 12,
+    height: 2,
+    borderRadius: 1,
   },
   legendDashedLine: {
     width: 12,
-    height: 2,
+    height: 1.5,
+    borderRadius: 1,
     backgroundColor: TOKENS.colors.textMuted,
   },
   legendLabel: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: 11,
-    color: TOKENS.colors.textSecondary,
+    color: TOKENS.colors.textTertiary,
   },
   budgetIndicator: {
     flexDirection: 'row',
@@ -304,7 +372,7 @@ const styles = StyleSheet.create({
   },
   budgetLabel: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: 10.5,
+    fontSize: 11,
     color: TOKENS.colors.textTertiary,
   },
 })

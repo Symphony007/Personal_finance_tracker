@@ -15,10 +15,13 @@ import Animated, {
   withTiming,
   withSpring,
   Easing,
+  runOnJS,
 } from 'react-native-reanimated'
 import * as Haptics from 'expo-haptics'
 import Svg, { Path } from 'react-native-svg'
 import { TOKENS, TABULAR_NUMS } from '../../src/theme/tokens'
+import { MOTION } from '../../src/theme/motion'
+import { useReduceMotion } from '../../src/hooks/useReduceMotion'
 import { TopBar } from '../../src/components/TopBar'
 import { StackBar } from '../../src/components/StackBar'
 import { Section } from '../../src/components/Section'
@@ -139,15 +142,13 @@ const SpendingScreen = React.memo(function SpendingScreen() {
   const canGoPrev = safeIndex < availableMonths.length - 1
   const canGoNext = safeIndex > 0
 
-  // 3D Flip transition values for smooth month navigation
+  const isReduceMotion = useReduceMotion()
+  const monthOpacity = useSharedValue(1)
+  const monthTranslateY = useSharedValue(0)
   const isTransitioningRef = useRef(false)
-  const flipRotation = useSharedValue(0)
-  const flipTranslateX = useSharedValue(0)
-  const flipOpacity = useSharedValue(1)
-  const flipScale = useSharedValue(1)
 
-  const changeMonthWithFlip = useCallback(
-    (newKey: string, direction: 'prev' | 'next') => {
+  const changeMonth = useCallback(
+    (newKey: string) => {
       if (isTransitioningRef.current || newKey === selectedMonthKey) return
       isTransitioningRef.current = true
 
@@ -155,60 +156,46 @@ const SpendingScreen = React.memo(function SpendingScreen() {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
       } catch {}
 
-      // Direction sign: 'prev' flips out to the right (+), 'next' flips out to the left (-)
-      const sign = direction === 'prev' ? 1 : -1
-
-      // Phase 1: Flip out current month with 3D perspective
-      flipRotation.value = withTiming(sign * 18, { duration: 130, easing: Easing.in(Easing.cubic) })
-      flipTranslateX.value = withTiming(sign * 32, { duration: 130, easing: Easing.in(Easing.cubic) })
-      flipOpacity.value = withTiming(0, { duration: 110 })
-      flipScale.value = withTiming(0.96, { duration: 130 })
-
-      setTimeout(() => {
-        // Swap month state
-        setSelectedMonthKey(newKey)
-
-        // Reset to incoming angle on the opposite side
-        flipRotation.value = -sign * 18
-        flipTranslateX.value = -sign * 32
-        flipOpacity.value = 0
-        flipScale.value = 0.96
-
-        // Phase 2: Velvety spring flip in
-        flipRotation.value = withSpring(0, { damping: 20, stiffness: 220, mass: 0.7 })
-        flipTranslateX.value = withSpring(0, { damping: 20, stiffness: 220, mass: 0.7 })
-        flipOpacity.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.quad) })
-        flipScale.value = withSpring(1, { damping: 20, stiffness: 220, mass: 0.7 })
-
-        setTimeout(() => {
-          isTransitioningRef.current = false
-        }, 220)
-      }, 130)
+      if (isReduceMotion) {
+        monthOpacity.value = withTiming(0, { duration: MOTION.durations.reducedFade / 2 }, () => {
+          runOnJS(setSelectedMonthKey)(newKey)
+          monthOpacity.value = withTiming(1, { duration: MOTION.durations.reducedFade / 2 }, () => {
+            isTransitioningRef.current = false
+          })
+        })
+      } else {
+        // In-place fade with 4px vertical shift
+        const halfDuration = MOTION.durations.monthFlip / 2
+        monthOpacity.value = withTiming(0, { duration: halfDuration, easing: MOTION.easings.easeOut })
+        monthTranslateY.value = withTiming(-4, { duration: halfDuration, easing: MOTION.easings.easeOut }, () => {
+          runOnJS(setSelectedMonthKey)(newKey)
+          monthTranslateY.value = 4
+          monthOpacity.value = withTiming(1, { duration: halfDuration, easing: MOTION.easings.easeOut })
+          monthTranslateY.value = withTiming(0, { duration: halfDuration, easing: MOTION.easings.easeOut }, () => {
+            isTransitioningRef.current = false
+          })
+        })
+      }
     },
-    [selectedMonthKey, flipRotation, flipTranslateX, flipOpacity, flipScale]
+    [selectedMonthKey, isReduceMotion, monthOpacity, monthTranslateY]
   )
 
   const handlePrevMonth = () => {
     if (canGoPrev) {
-      changeMonthWithFlip(availableMonths[safeIndex + 1].key, 'prev')
+      changeMonth(availableMonths[safeIndex + 1].key)
     }
   }
 
   const handleNextMonth = () => {
     if (canGoNext) {
-      changeMonthWithFlip(availableMonths[safeIndex - 1].key, 'next')
+      changeMonth(availableMonths[safeIndex - 1].key)
     }
   }
 
   const flipAnimatedStyle = useAnimatedStyle(() => ({
     flex: 1,
-    opacity: flipOpacity.value,
-    transform: [
-      { perspective: 1200 },
-      { translateX: flipTranslateX.value },
-      { rotateY: `${flipRotation.value}deg` },
-      { scale: flipScale.value },
-    ],
+    opacity: monthOpacity.value,
+    transform: [{ translateY: monthTranslateY.value }],
   }))
 
   const selectedMonthExpenses = useMemo(
@@ -543,12 +530,10 @@ const SpendingScreen = React.memo(function SpendingScreen() {
                 <ScalePressable
                   key={m.key}
                   onPress={() => {
-                    const targetIdx = availableMonths.findIndex((item) => item.key === m.key)
-                    const dir = targetIdx > safeIndex ? 'prev' : 'next'
                     setMonthPickerOpen(false)
                     if (m.key !== selectedMonthKey) {
                       setTimeout(() => {
-                        changeMonthWithFlip(m.key, dir)
+                        changeMonth(m.key)
                       }, 120)
                     }
                   }}

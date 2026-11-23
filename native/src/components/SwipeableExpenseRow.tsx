@@ -6,25 +6,29 @@
  * - Merchant Monogram squircle tile
  * - Two-line row: Merchant title on top, Category dot + name below
  * - Right side: DisplayAmount on top, payment method (UPI / Cash) in small tertiary text below
+ * - List motion: new items expand and fade in (~300ms); deleted items collapse and fade out (~300ms)
  * - Memoized with shallow prop equality for 120 FPS list virtualization
  */
 
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import { View, Text, StyleSheet } from 'react-native'
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
+  withTiming,
   runOnJS,
 } from 'react-native-reanimated'
 import { PanGestureHandler } from 'react-native-gesture-handler'
 import * as Haptics from 'expo-haptics'
 import { TOKENS } from '../theme/tokens'
+import { MOTION } from '../theme/motion'
 import { Expense } from '../modules/stats'
 import { MonogramTile } from './MonogramTile'
 import { DisplayAmount } from './DisplayAmount'
 import { DeleteIcon } from '../icons'
 import { ScalePressable } from './ScalePressable'
+import { useReduceMotion } from '../hooks/useReduceMotion'
 
 export interface SwipeableExpenseRowProps {
   expense: Expense
@@ -39,17 +43,65 @@ export const SwipeableExpenseRow = React.memo(function SwipeableExpenseRow({
   onDelete,
   isBorder = false,
 }: SwipeableExpenseRowProps) {
+  const isReduceMotion = useReduceMotion()
   const translateX = useSharedValue(0)
+  const rowHeight = useSharedValue(isReduceMotion ? 60 : 0)
+  const rowOpacity = useSharedValue(isReduceMotion ? 1 : 0)
+  const isDeleting = useRef(false)
+
   const color = TOKENS.colors.category[expense.category] || TOKENS.colors.accent
 
-  const triggerDelete = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+  // On mount: expand height from 0 to 60 and fade in over 300ms
+  useEffect(() => {
+    if (isReduceMotion) {
+      rowHeight.value = 60
+      rowOpacity.value = 1
+    } else {
+      rowHeight.value = withTiming(60, {
+        duration: MOTION.durations.listExpand,
+        easing: MOTION.easings.easeOut,
+      })
+      rowOpacity.value = withTiming(1, {
+        duration: MOTION.durations.listExpand,
+        easing: MOTION.easings.easeOut,
+      })
+    }
+  }, [isReduceMotion, rowHeight, rowOpacity])
+
+  const finishDelete = () => {
     onDelete()
+  }
+
+  const triggerDelete = () => {
+    if (isDeleting.current) return
+    isDeleting.current = true
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+
+    if (isReduceMotion) {
+      rowOpacity.value = withTiming(0, { duration: MOTION.durations.reducedFade }, () => {
+        runOnJS(finishDelete)()
+      })
+    } else {
+      // Collapse and fade out over 300ms
+      rowOpacity.value = withTiming(0, {
+        duration: MOTION.durations.listCollapse,
+        easing: MOTION.easings.easeOut,
+      })
+      rowHeight.value = withTiming(
+        0,
+        {
+          duration: MOTION.durations.listCollapse,
+          easing: MOTION.easings.easeOut,
+        },
+        () => {
+          runOnJS(finishDelete)()
+        }
+      )
+    }
   }
 
   const handleGestureEvent = (e: any) => {
     'worklet'
-    // Only allow swiping left (negative translation)
     if (e.nativeEvent.translationX < 0) {
       translateX.value = Math.max(-100, e.nativeEvent.translationX)
     }
@@ -58,12 +110,17 @@ export const SwipeableExpenseRow = React.memo(function SwipeableExpenseRow({
   const handleGestureEnd = (e: any) => {
     'worklet'
     if (e.nativeEvent.translationX < -70) {
-      translateX.value = withSpring(-350, { damping: 20, stiffness: 220 })
+      translateX.value = withSpring(-350, MOTION.springs.snappy)
       runOnJS(triggerDelete)()
     } else {
-      translateX.value = withSpring(0, { damping: 20, stiffness: 240 })
+      translateX.value = withSpring(0, MOTION.springs.snappy)
     }
   }
+
+  const containerAnimatedStyle = useAnimatedStyle(() => ({
+    height: rowHeight.value,
+    opacity: rowOpacity.value,
+  }))
 
   const rowAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
@@ -77,7 +134,7 @@ export const SwipeableExpenseRow = React.memo(function SwipeableExpenseRow({
   })
 
   return (
-    <View style={styles.container}>
+    <Animated.View style={[styles.container, containerAnimatedStyle]}>
       {/* Background Delete Indicator */}
       <Animated.View style={[styles.deleteBackground, deleteActionStyle]}>
         <DeleteIcon size={20} color={TOKENS.colors.negative} />
@@ -117,7 +174,7 @@ export const SwipeableExpenseRow = React.memo(function SwipeableExpenseRow({
           </ScalePressable>
         </Animated.View>
       </PanGestureHandler>
-    </View>
+    </Animated.View>
   )
 })
 
@@ -140,43 +197,45 @@ const styles = StyleSheet.create({
   },
   rowSurface: {
     backgroundColor: TOKENS.colors.s1,
-    zIndex: 2,
-  },
-  pressableContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    minHeight: 56,
+    height: 60,
+    justifyContent: 'center',
   },
   rowBorder: {
     borderTopWidth: 1,
     borderTopColor: TOKENS.colors.hairline,
   },
+  pressableContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    height: '100%',
+  },
   details: {
     flex: 1,
     marginLeft: 12,
-    marginRight: TOKENS.spacing.md,
+    marginRight: 10,
+    justifyContent: 'center',
   },
   title: {
     fontFamily: TOKENS.fonts.medium,
     fontSize: 14,
-    color: TOKENS.colors.textPrimary,
+    color: TOKENS.colors.text,
+    letterSpacing: -0.1,
   },
   categoryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 3,
+    marginTop: 2,
   },
   categoryDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
+    marginRight: 6,
   },
   categoryName: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: 12,
+    fontSize: 11.5,
     color: TOKENS.colors.textSecondary,
   },
   rightGroup: {
@@ -185,8 +244,9 @@ const styles = StyleSheet.create({
   },
   methodText: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: 11,
+    fontSize: 10.5,
     color: TOKENS.colors.textTertiary,
     marginTop: 2,
+    letterSpacing: 0.3,
   },
 })
