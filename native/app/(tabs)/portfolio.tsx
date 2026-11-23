@@ -2,11 +2,12 @@
  * Portfolio Screen.
  * Total portfolio hero value, net gain/loss on invested, asset allocation bar,
  * grouped asset categories (Funds, Stocks, Crypto, Savings), and asset detail opener.
+ * Pull-to-refresh with simulated 1-second sync and quiet error banner with Retry.
  * Optimized for instant 0ms mount, zero layout churn, and rock-solid 120 FPS.
  */
 
-import React from 'react'
-import { View, Text, StyleSheet, ScrollView } from 'react-native'
+import React, { useState, useCallback } from 'react'
+import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { TOKENS, TABULAR_NUMS } from '../../src/theme/tokens'
 import { TopBar } from '../../src/components/TopBar'
@@ -16,7 +17,8 @@ import { Section } from '../../src/components/Section'
 import { ScalePressable } from '../../src/components/ScalePressable'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { MonogramTile } from '../../src/components/MonogramTile'
-import { usePortfolio } from '../../src/data/context'
+import { TabSkeletonView } from '../../src/components/Skeleton'
+import { usePortfolio, useProfile } from '../../src/data/context'
 import { useSheets } from '../../src/components/SheetContext'
 import { formatPaise } from '../../src/modules/money'
 import { formatUnits } from '../../src/modules/stats'
@@ -73,20 +75,78 @@ const HoldingRow = React.memo(
 
 const PortfolioScreen = React.memo(function PortfolioScreen() {
   const { holdings, totals, typeAllocation } = usePortfolio()
+  const { profile } = useProfile()
   const { openAssetDetail } = useSheets()
+
+  const [refreshing, setRefreshing] = useState(false)
+  const [lastUpdated, setLastUpdated] = useState('just now')
+  const [syncError, setSyncError] = useState(false)
+
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true)
+    setSyncError(false)
+    setTimeout(() => {
+      setRefreshing(false)
+      if (profile.simulateError) {
+        setSyncError(true)
+      } else {
+        setSyncError(false)
+        setLastUpdated('just now')
+      }
+    }, 1000)
+  }, [profile.simulateError])
+
+  if (profile.simulateLoading) {
+    return (
+      <SafeAreaView edges={['top']} style={styles.safeArea}>
+        <TopBar title="Portfolio" sub="Your investments and savings" />
+        <TabSkeletonView />
+      </SafeAreaView>
+    )
+  }
 
   const types: AssetType[] = ['mf', 'stock', 'crypto', 'savings']
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
-      <TopBar title="Portfolio" sub="Your investments and savings" />
+      <TopBar
+        title="Portfolio"
+        sub={syncError ? 'Sync failed' : `Updated ${lastUpdated}`}
+      />
 
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={true}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={TOKENS.colors.lime}
+            colors={[TOKENS.colors.lime]}
+          />
+        }
       >
+        {/* Quiet Error Banner on sync failure */}
+        {syncError && (
+          <View style={styles.errorBanner}>
+            <View style={styles.errorLeft}>
+              <View style={styles.errorDot} />
+              <Text style={styles.errorText}>Unable to sync balances</Text>
+            </View>
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel="Retry sync"
+              onPress={handleRefresh}
+              haptic="selection"
+              style={styles.retryBtn}
+            >
+              <Text style={styles.retryBtnText}>Retry</Text>
+            </ScalePressable>
+          </View>
+        )}
+
         {/* Total Portfolio Hero Surface */}
         <View style={styles.heroCard}>
           <Text style={styles.heroLabel}>Total portfolio</Text>
@@ -174,6 +234,46 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 110,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(255, 122, 107, 0.12)',
+    borderRadius: TOKENS.radii.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 122, 107, 0.25)',
+    marginHorizontal: TOKENS.spacing.lg,
+    marginBottom: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  errorLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  errorDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: TOKENS.colors.negative,
+  },
+  errorText: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 12.5,
+    color: TOKENS.colors.negative,
+  },
+  retryBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: TOKENS.radii.sm,
+    backgroundColor: 'rgba(255, 122, 107, 0.18)',
+  },
+  retryBtnText: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 11.5,
+    color: TOKENS.colors.negative,
   },
   heroCard: {
     marginHorizontal: TOKENS.spacing.lg,

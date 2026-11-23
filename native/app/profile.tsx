@@ -92,6 +92,10 @@ export default function ProfileScreen() {
     updateProfile({ simulateLoading: value })
   }
 
+  const handleToggleSimulateError = (value: boolean) => {
+    updateProfile({ simulateError: value })
+  }
+
   const handleLoadStressTest = async () => {
     const total = await provider.loadStressTestExpenses(2000)
     showToast({ message: `Loaded 2,000 transactions (Total: ${total})` })
@@ -237,6 +241,22 @@ export default function ProfileScreen() {
                   value={profile.reduceEffects}
                   onValueChange={handleToggleReduceEffects}
                   trackColor={{ false: 'rgba(255, 255, 255, 0.1)', true: TOKENS.colors.lime }}
+                  thumbColor="#ffffff"
+                />
+              </View>
+
+              {/* Simulate sync error */}
+              <View style={[styles.switchRow, styles.rowBorder]}>
+                <View style={styles.switchTextContainer}>
+                  <Text style={styles.rowTitle}>Simulate sync failure</Text>
+                  <Text style={styles.rowSub}>
+                    Forces Portfolio pull-to-refresh to fail and display a quiet error banner with Retry.
+                  </Text>
+                </View>
+                <Switch
+                  value={!!profile.simulateError}
+                  onValueChange={handleToggleSimulateError}
+                  trackColor={{ false: 'rgba(255, 255, 255, 0.1)', true: TOKENS.colors.negative }}
                   thumbColor="#ffffff"
                 />
               </View>

@@ -15,7 +15,8 @@ import { StackBar } from '../../src/components/StackBar'
 import { Section } from '../../src/components/Section'
 import { Delta } from '../../src/components/Delta'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
-import { useInsights, usePortfolio, useExpenses } from '../../src/data/context'
+import { TabSkeletonView } from '../../src/components/Skeleton'
+import { useInsights, usePortfolio, useExpenses, useProfile } from '../../src/data/context'
 import { formatPaise } from '../../src/modules/money'
 import { toLocalMonthKey, formatFriendlyDate } from '../../src/modules/dates'
 
@@ -23,6 +24,7 @@ const InsightsScreen = React.memo(function InsightsScreen() {
   const { insights } = useInsights()
   const { totals } = usePortfolio()
   const { expenses } = useExpenses()
+  const { profile } = useProfile()
 
   const now = useMemo(() => new Date(), [])
   const currentMonthKey = toLocalMonthKey(now)
@@ -59,7 +61,29 @@ const InsightsScreen = React.memo(function InsightsScreen() {
     }
   }, [currentMonthExpenses])
 
-  if (!insights) return null
+  if (profile.simulateLoading) {
+    return (
+      <SafeAreaView edges={['top']} style={styles.safeArea}>
+        <TopBar title="Insights" sub="Analysis of your money" />
+        <TabSkeletonView />
+      </SafeAreaView>
+    )
+  }
+
+  if (!insights || (insights.totalSpentPaise === 0 && insights.totalInvestedPaise === 0)) {
+    return (
+      <SafeAreaView edges={['top']} style={styles.safeArea}>
+        <TopBar title="Insights" sub="Analysis of your money" />
+        <View style={styles.emptyWrap}>
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyText}>
+              Not enough transactions to generate insights yet. Add expenses to get monthly analysis.
+            </Text>
+          </View>
+        </View>
+      </SafeAreaView>
+    )
+  }
 
   // Maximum spend for proportional category movement bars
   const maxCategoryPaise = Math.max(
@@ -505,6 +529,25 @@ const styles = StyleSheet.create({
   rowBorder: {
     borderTopWidth: 1,
     borderTopColor: TOKENS.colors.hairline,
+  },
+  emptyWrap: {
+    paddingHorizontal: TOKENS.spacing.lg,
+    marginTop: 20,
+  },
+  emptyCard: {
+    backgroundColor: TOKENS.colors.s1,
+    borderRadius: TOKENS.radii.md,
+    padding: 24,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: TOKENS.colors.hairline,
+  },
+  emptyText: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 12.5,
+    color: TOKENS.colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 18,
   },
 })
 

@@ -32,6 +32,7 @@ import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { MonogramTile } from '../../src/components/MonogramTile'
 import { DisplayAmount } from '../../src/components/DisplayAmount'
 import { SwipeableExpenseRow } from '../../src/components/SwipeableExpenseRow'
+import { TabSkeletonView } from '../../src/components/Skeleton'
 import { useExpenses, useProfile, useLearnedCategories } from '../../src/data/context'
 import { useSheets } from '../../src/components/SheetContext'
 import { useToast } from '../../src/components/Toast'
@@ -487,6 +488,15 @@ const SpendingScreen = React.memo(function SpendingScreen() {
       </Text>
     </View>
   ), [activeMonth.name])
+
+  if (profile.simulateLoading) {
+    return (
+      <SafeAreaView edges={['top']} style={styles.safeArea}>
+        <TopBar title="Spending" sub={isCurrentMonth ? 'This month' : activeMonth.name} />
+        <TabSkeletonView />
+      </SafeAreaView>
+    )
+  }
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>

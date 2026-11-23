@@ -1,3 +1,12 @@
+/**
+ * Skeleton component.
+ * Shimmering placeholder with exact surface tokens matching content:
+ * - Base surface: TOKENS.colors.s1
+ * - Shimmer shine: TOKENS.colors.s2
+ * - Hairline borders: TOKENS.colors.hairline
+ * - UI thread worklet breathing animation (zero JS re-render churn)
+ */
+
 import React, { useEffect } from 'react'
 import { View, StyleSheet, StyleProp, ViewStyle, DimensionValue } from 'react-native'
 import Animated, {
@@ -17,31 +26,27 @@ export interface SkeletonProps {
   style?: StyleProp<ViewStyle>
 }
 
-/**
- * Ultra-smooth dark mode shimmer placeholder.
- * Runs an infinite opacity breathing cycle on the UI thread without re-rendering JS.
- */
 export const Skeleton = React.memo(function Skeleton({
   width = '100%',
   height = 16,
   borderRadius = TOKENS.radii.sm,
   style,
 }: SkeletonProps) {
-  const opacity = useSharedValue(0.35)
+  const shimmerOpacity = useSharedValue(0.3)
 
   useEffect(() => {
-    opacity.value = withRepeat(
+    shimmerOpacity.value = withRepeat(
       withSequence(
-        withTiming(0.85, { duration: 800, easing: Easing.inOut(Easing.ease) }),
-        withTiming(0.35, { duration: 800, easing: Easing.inOut(Easing.ease) })
+        withTiming(0.9, { duration: 750, easing: Easing.inOut(Easing.ease) }),
+        withTiming(0.3, { duration: 750, easing: Easing.inOut(Easing.ease) })
       ),
       -1,
       true
     )
-  }, [opacity])
+  }, [shimmerOpacity])
 
   const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
+    opacity: shimmerOpacity.value,
   }))
 
   return (
@@ -67,12 +72,12 @@ export const Skeleton = React.memo(function Skeleton({
 export const SkeletonRow = React.memo(function SkeletonRow() {
   return (
     <View style={styles.row}>
-      <Skeleton width={40} height={40} borderRadius={20} />
+      <Skeleton width={36} height={36} borderRadius={TOKENS.radii.sm} />
       <View style={styles.rowContent}>
-        <Skeleton width="60%" height={14} borderRadius={4} style={{ marginBottom: 6 }} />
-        <Skeleton width="35%" height={11} borderRadius={4} />
+        <Skeleton width="55%" height={14} borderRadius={4} style={{ marginBottom: 6 }} />
+        <Skeleton width="32%" height={11} borderRadius={4} />
       </View>
-      <Skeleton width={70} height={16} borderRadius={4} />
+      <Skeleton width={68} height={15} borderRadius={4} />
     </View>
   )
 })
@@ -83,28 +88,37 @@ export const SkeletonRow = React.memo(function SkeletonRow() {
 export const SkeletonHeroCard = React.memo(function SkeletonHeroCard() {
   return (
     <View style={styles.heroCard}>
-      <Skeleton width={90} height={12} borderRadius={4} style={{ marginBottom: 12 }} />
-      <Skeleton width={180} height={34} borderRadius={8} style={{ marginBottom: 16 }} />
+      <Skeleton width={110} height={13} borderRadius={4} style={{ marginBottom: 10 }} />
+      <Skeleton width={190} height={36} borderRadius={6} style={{ marginBottom: 14 }} />
       <View style={styles.heroSubRow}>
-        <Skeleton width={80} height={18} borderRadius={12} />
-        <Skeleton width={100} height={18} borderRadius={12} />
+        <Skeleton width={80} height={18} borderRadius={TOKENS.radii.full} />
+        <Skeleton width={110} height={18} borderRadius={TOKENS.radii.full} />
       </View>
     </View>
   )
 })
 
 /**
- * Pre-composed Skeleton for chart blocks.
+ * Full-screen skeleton view used across tabs when simulateLoading is active.
  */
-export const SkeletonChart = React.memo(function SkeletonChart({ height = 180 }: { height?: number }) {
+export const TabSkeletonView = React.memo(function TabSkeletonView() {
   return (
-    <View style={[styles.chartCard, { height }]}>
-      <View style={styles.chartHeader}>
-        <Skeleton width={120} height={14} borderRadius={4} />
-        <Skeleton width={60} height={14} borderRadius={4} />
+    <View style={styles.tabSkeleton}>
+      <SkeletonHeroCard />
+
+      <View style={styles.quietStatsWrap}>
+        <Skeleton width="48%" height={44} borderRadius={TOKENS.radii.md} />
+        <Skeleton width="48%" height={44} borderRadius={TOKENS.radii.md} />
       </View>
-      <View style={styles.chartBody}>
-        <Skeleton width="100%" height={height - 60} borderRadius={TOKENS.radii.md} />
+
+      <View style={styles.listSection}>
+        <Skeleton width={100} height={14} borderRadius={4} style={{ marginBottom: 12, marginHorizontal: 16 }} />
+        <View style={styles.listCard}>
+          <SkeletonRow />
+          <SkeletonRow />
+          <SkeletonRow />
+          <SkeletonRow />
+        </View>
       </View>
     </View>
   )
@@ -112,56 +126,59 @@ export const SkeletonChart = React.memo(function SkeletonChart({ height = 180 }:
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: TOKENS.colors.surfaceRaised,
+    backgroundColor: TOKENS.colors.s1,
     overflow: 'hidden',
   },
   shimmer: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: TOKENS.colors.s2,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 12,
     paddingHorizontal: 16,
-    backgroundColor: TOKENS.colors.card,
-    borderRadius: TOKENS.radii.lg,
-    borderWidth: 1,
-    borderColor: TOKENS.colors.cardBorder,
-    marginBottom: 8,
+    backgroundColor: TOKENS.colors.s1,
+    borderBottomWidth: 1,
+    borderBottomColor: TOKENS.colors.hairline,
+    height: 60,
   },
   rowContent: {
     flex: 1,
     marginLeft: 12,
   },
   heroCard: {
+    marginHorizontal: TOKENS.spacing.lg,
     padding: 20,
-    backgroundColor: TOKENS.colors.card,
-    borderRadius: TOKENS.radii.xxl,
+    backgroundColor: TOKENS.colors.s1,
+    borderRadius: TOKENS.radii.lg,
     borderWidth: 1,
-    borderColor: TOKENS.colors.cardBorder,
+    borderColor: TOKENS.colors.hairline,
     marginBottom: 16,
   },
   heroSubRow: {
     flexDirection: 'row',
     gap: 8,
   },
-  chartCard: {
-    padding: 16,
-    backgroundColor: TOKENS.colors.card,
-    borderRadius: TOKENS.radii.xl,
-    borderWidth: 1,
-    borderColor: TOKENS.colors.cardBorder,
-    marginBottom: 16,
-  },
-  chartHeader: {
+  quietStatsWrap: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
+    marginHorizontal: TOKENS.spacing.lg,
+    marginBottom: 20,
   },
-  chartBody: {
+  listSection: {
+    marginTop: 6,
+  },
+  listCard: {
+    marginHorizontal: TOKENS.spacing.lg,
+    backgroundColor: TOKENS.colors.s1,
+    borderRadius: TOKENS.radii.md,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.hairline,
+    overflow: 'hidden',
+  },
+  tabSkeleton: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 110,
   },
 })

@@ -22,6 +22,7 @@ import { ScalePressable } from '../../src/components/ScalePressable'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { MonogramTile } from '../../src/components/MonogramTile'
 import { DisplayAmount } from '../../src/components/DisplayAmount'
+import { TabSkeletonView } from '../../src/components/Skeleton'
 import { EyeIcon, EyeOffIcon, CloseIcon } from '../../src/icons'
 import { useProfile, usePortfolio, useExpenses, useInsights } from '../../src/data/context'
 import { useTabNavigation } from '../../src/components/TabNavigationContext'
@@ -39,6 +40,15 @@ const HomeScreen = React.memo(function HomeScreen() {
   const { goToTab } = useTabNavigation()
   const [isMasked, setIsMasked] = useState(false)
   const [insightDismissed, setInsightDismissed] = useState(false)
+
+  if (profile.simulateLoading) {
+    return (
+      <SafeAreaView edges={['top']} style={styles.safeArea}>
+        <TopBar title="Overview" />
+        <TabSkeletonView />
+      </SafeAreaView>
+    )
+  }
 
   const currentMonthKey = toLocalMonthKey()
   const currentMonthSpent = useMemo(
