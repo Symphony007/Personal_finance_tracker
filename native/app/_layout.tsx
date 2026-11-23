@@ -16,6 +16,7 @@ import { ToastProvider } from '../src/components/Toast'
 import { TOKENS } from '../src/theme/tokens'
 
 import { SheetProvider } from '../src/components/SheetContext'
+import { AppOpeningAnimation } from '../src/components/AppOpeningAnimation'
 
 // Prevent native splash screen from auto hiding before fonts load
 SplashScreen.preventAutoHideAsync().catch(() => {})
@@ -62,22 +63,24 @@ export default function RootLayout() {
           <ToastProvider>
             <SheetProvider>
               <StatusBar style="light" />
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: TOKENS.colors.canvas },
-                  animation: 'fade',
-                }}
-              >
-                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                <Stack.Screen
-                  name="profile"
-                  options={{
+              <AppOpeningAnimation isReady={fontsLoaded || !!fontError}>
+                <Stack
+                  screenOptions={{
                     headerShown: false,
-                    animation: 'slide_from_right',
+                    contentStyle: { backgroundColor: TOKENS.colors.canvas },
+                    animation: 'fade',
                   }}
-                />
-              </Stack>
+                >
+                  <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                  <Stack.Screen
+                    name="profile"
+                    options={{
+                      headerShown: false,
+                      animation: 'slide_from_right',
+                    }}
+                  />
+                </Stack>
+              </AppOpeningAnimation>
             </SheetProvider>
           </ToastProvider>
         </DataProviderWrapper>

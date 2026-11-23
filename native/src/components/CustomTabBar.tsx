@@ -10,6 +10,8 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
+  withTiming,
+  withDelay,
   interpolate,
   interpolateColor,
 } from 'react-native-reanimated'
@@ -49,8 +51,28 @@ export const CustomTabBar = React.memo(function CustomTabBar(props: CustomTabBar
   const activeIndex = isStandalone ? props.activeTab : props.state.index
   const onFabPress = props.onFabPress
 
+  // Cold boot entrance animation for floating tab bar and FAB
+  const entranceY = useSharedValue(44)
+  const entranceOpacity = useSharedValue(0)
+
+  useEffect(() => {
+    entranceY.value = withDelay(
+      520,
+      withSpring(0, { damping: 20, stiffness: 200, mass: 0.8 })
+    )
+    entranceOpacity.value = withDelay(
+      520,
+      withTiming(1, { duration: 300 })
+    )
+  }, [entranceY, entranceOpacity])
+
+  const entranceAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: entranceOpacity.value,
+    transform: [{ translateY: entranceY.value }],
+  }))
+
   return (
-    <View style={styles.tabBarWrapper} pointerEvents="box-none">
+    <Animated.View style={[styles.tabBarWrapper, entranceAnimatedStyle]} pointerEvents="box-none">
       {/* Floating Action Button (FAB) */}
       <ScalePressable
         accessibilityRole="button"
@@ -98,7 +120,7 @@ export const CustomTabBar = React.memo(function CustomTabBar(props: CustomTabBar
           )
         })}
       </View>
-    </View>
+    </Animated.View>
   )
 })
 
