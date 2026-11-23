@@ -303,10 +303,9 @@ const HomeScreen = React.memo(function HomeScreen() {
                       <Text style={styles.activityTitle} numberOfLines={1}>
                         {item.title}
                       </Text>
-                      <View style={styles.categorySubRow}>
-                        <View style={[styles.categoryColorDot, { backgroundColor: item.color }]} />
-                        <Text style={styles.activityCategoryName} numberOfLines={1}>{item.category}</Text>
-                      </View>
+                      <Text style={styles.activityCategoryName} numberOfLines={1}>
+                        {item.category}
+                      </Text>
                     </View>
 
                     <View style={styles.activityRight}>

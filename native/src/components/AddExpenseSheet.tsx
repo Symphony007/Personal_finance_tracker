@@ -38,6 +38,7 @@ import { getTodayLocal, getYesterdayLocal, formatFriendlyDate } from '../modules
 import { useExpenses, useLearnedCategories } from '../data/context'
 import { ScalePressable } from './ScalePressable'
 import { CloseIcon } from '../icons'
+import { CategoryIcon } from './CategoryIcon'
 
 interface AddExpenseSheetProps {
   visible: boolean
@@ -300,7 +301,6 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
               >
                 {CATEGORIES.map((cat) => {
                   const isSelected = category === cat
-                  const color = TOKENS.colors.category[cat] || TOKENS.colors.accent
                   return (
                     <ScalePressable
                       key={cat}
@@ -310,17 +310,18 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
                       haptic="selection"
                       style={[
                         styles.chip,
-                        isSelected && {
-                          backgroundColor: `${color}25`,
-                          borderColor: color,
-                        },
+                        isSelected && styles.chipSelected,
                       ]}
                     >
-                      <View style={[styles.chipDot, { backgroundColor: color }]} />
+                      <CategoryIcon
+                        category={cat}
+                        size={13}
+                        color={isSelected ? TOKENS.colors.textPrimary : TOKENS.colors.textSecondary}
+                      />
                       <Text
                         style={[
                           styles.chipLabel,
-                          isSelected && { color: TOKENS.colors.textPrimary, fontFamily: TOKENS.fonts.semiBold },
+                          isSelected && styles.chipLabelSelected,
                         ]}
                       >
                         {cat}
@@ -595,7 +596,7 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: TOKENS.radii.sm,
     backgroundColor: TOKENS.colors.s2,
@@ -603,15 +604,18 @@ const styles = StyleSheet.create({
     borderColor: TOKENS.colors.hairline,
     gap: 6,
   },
-  chipDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+  chipSelected: {
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: 'rgba(255, 255, 255, 0.35)',
   },
   chipLabel: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: TOKENS.fontSizes.xs,
     color: TOKENS.colors.textSecondary,
+  },
+  chipLabelSelected: {
+    color: TOKENS.colors.textPrimary,
+    fontFamily: TOKENS.fonts.medium,
   },
   controlsRow: {
     flexDirection: 'row',

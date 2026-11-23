@@ -31,6 +31,7 @@ import { ScalePressable } from '../../src/components/ScalePressable'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { MonogramTile } from '../../src/components/MonogramTile'
 import { DisplayAmount } from '../../src/components/DisplayAmount'
+import { CategoryIcon } from '../../src/components/CategoryIcon'
 import { SwipeableExpenseRow } from '../../src/components/SwipeableExpenseRow'
 import { TabSkeletonView } from '../../src/components/Skeleton'
 import { useExpenses, useProfile, useLearnedCategories } from '../../src/data/context'
@@ -145,8 +146,6 @@ const SpendingScreen = React.memo(function SpendingScreen() {
 
   const isReduceMotion = useReduceMotion()
   const monthOpacity = useSharedValue(1)
-  const monthScale = useSharedValue(1)
-  const monthTranslateY = useSharedValue(0)
 
   const changeMonth = useCallback(
     (newKey: string) => {
@@ -156,37 +155,15 @@ const SpendingScreen = React.memo(function SpendingScreen() {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
       } catch {}
 
-      if (isReduceMotion) {
-        setSelectedMonthKey(newKey)
-        monthOpacity.value = 0.5
-        monthOpacity.value = withTiming(1, { duration: MOTION.durations.reducedFade })
-        return
-      }
-
-      // Subtle fluid morphing animation: gentle scale bounce + directional vertical settle
-      const isGoingOlder = newKey < selectedMonthKey
-      monthOpacity.value = 0.55
-      monthScale.value = 0.982
-      monthTranslateY.value = isGoingOlder ? -8 : 8
-
+      // Minimal, buttery-smooth 180ms ease-out cross-fade (zero jumping, zero distortion)
+      monthOpacity.value = 0.35
       setSelectedMonthKey(newKey)
-
       monthOpacity.value = withTiming(1, {
-        duration: 320,
+        duration: 180,
         easing: MOTION.easings.easeOut,
       })
-      monthScale.value = withSpring(1, {
-        damping: 22,
-        stiffness: 280,
-        mass: 0.65,
-      })
-      monthTranslateY.value = withSpring(0, {
-        damping: 22,
-        stiffness: 280,
-        mass: 0.65,
-      })
     },
-    [selectedMonthKey, isReduceMotion, monthOpacity, monthScale, monthTranslateY]
+    [selectedMonthKey, monthOpacity]
   )
 
   const handlePrevMonth = () => {
@@ -204,10 +181,6 @@ const SpendingScreen = React.memo(function SpendingScreen() {
   const flipAnimatedStyle = useAnimatedStyle(() => ({
     flex: 1,
     opacity: monthOpacity.value,
-    transform: [
-      { translateY: monthTranslateY.value },
-      { scale: monthScale.value },
-    ],
   }))
 
   const selectedMonthExpenses = useMemo(
@@ -258,7 +231,7 @@ const SpendingScreen = React.memo(function SpendingScreen() {
   )
 
   const smallSpends = useMemo(() => {
-    const items = selectedMonthExpenses.filter((e) => e.amountPaise <= 10000)
+    const items = selectedMonthExpenses.filter((e) => e.amountPaise <= 5000)
     return {
       count: items.length,
       totalPaise: items.reduce((sum, e) => sum + e.amountPaise, 0),
@@ -417,7 +390,7 @@ const SpendingScreen = React.memo(function SpendingScreen() {
       {/* Small Spends Quiet Metric Card */}
       <View style={styles.smallSpendsCard}>
         <View style={styles.smallSpendsLeft}>
-          <Text style={styles.smallSpendsTitle} numberOfLines={1}>Small spends (≤ ₹100)</Text>
+          <Text style={styles.smallSpendsTitle} numberOfLines={1}>Small spends (≤ ₹50)</Text>
           <Text style={styles.smallSpendsSub} numberOfLines={1} ellipsizeMode="tail">
             {smallSpends.count} transactions totaling {formatPaise(smallSpends.totalPaise)}
           </Text>
@@ -429,34 +402,33 @@ const SpendingScreen = React.memo(function SpendingScreen() {
 
       {/* Categories Section */}
       {categoryTotals.length > 0 && (
-        <Section title="By category">
-          <View style={styles.categoryCard}>
-            <StackBar
-              parts={categoryTotals.map((c) => ({
-                key: c.category,
-                value: c.totalPaise,
-                color: TOKENS.colors.category[c.category] || TOKENS.colors.lime,
-              }))}
-            />
+        <View style={styles.sectionWrap}>
+          <Section title="By category">
+            <View style={styles.categoryCard}>
+              <StackBar
+                parts={categoryTotals.map((c, i) => ({
+                  key: c.category,
+                  value: c.totalPaise,
+                  color: ['#f2f2f0', '#c5c6c8', '#9da0a3', '#787b7f', '#595c61', '#424549'][i % 6],
+                }))}
+              />
 
-            <View style={styles.categoryList}>
-              {categoryTotals.map((cat, idx) => {
-                const color = TOKENS.colors.category[cat.category] || TOKENS.colors.accent
-                return (
+              <View style={styles.categoryList}>
+                {categoryTotals.map((cat, idx) => (
                   <View
                     key={cat.category}
                     style={[styles.categoryRow, idx > 0 && styles.rowBorder]}
                   >
                     <View style={styles.catLeft}>
                       <View style={styles.catNameRow}>
-                        <View style={[styles.catColorDot, { backgroundColor: color }]} />
+                        <CategoryIcon category={cat.category} size={15} color={TOKENS.colors.textSecondary} />
                         <Text style={styles.catName} numberOfLines={1} ellipsizeMode="tail">{cat.category}</Text>
                       </View>
                       <View style={styles.catBarTrack}>
                         <View
                           style={[
                             styles.catBarFill,
-                            { width: `${Math.min(100, cat.percentage)}%`, backgroundColor: color },
+                            { width: `${Math.min(100, cat.percentage)}%`, backgroundColor: TOKENS.colors.textSecondary },
                           ]}
                         />
                       </View>
@@ -466,11 +438,11 @@ const SpendingScreen = React.memo(function SpendingScreen() {
                       <Text style={styles.catPercent}>{Math.round(cat.percentage)}%</Text>
                     </View>
                   </View>
-                )
-              })}
+                ))}
+              </View>
             </View>
-          </View>
-        </Section>
+          </Section>
+        </View>
       )}
 
       {/* Transactions Section Header */}
@@ -787,6 +759,10 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
     ...TABULAR_NUMS,
   },
+  sectionWrap: {
+    marginHorizontal: TOKENS.spacing.lg,
+    marginBottom: TOKENS.spacing.sm,
+  },
   categoryCard: {
     backgroundColor: '#121518',
     borderRadius: 22,
@@ -853,6 +829,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 6,
+    marginHorizontal: TOKENS.spacing.lg,
     paddingHorizontal: 4,
   },
   dayTitle: {

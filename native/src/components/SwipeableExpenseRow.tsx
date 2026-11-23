@@ -161,12 +161,9 @@ export const SwipeableExpenseRow = React.memo(function SwipeableExpenseRow({
               <Text style={styles.title} numberOfLines={1}>
                 {expense.note}
               </Text>
-              <View style={styles.categoryRow}>
-                <View style={[styles.categoryDot, { backgroundColor: color }]} />
-                <Text style={styles.categoryName} numberOfLines={1} ellipsizeMode="tail">
-                  {expense.category}
-                </Text>
-              </View>
+              <Text style={styles.categoryName} numberOfLines={1} ellipsizeMode="tail">
+                {expense.category}
+              </Text>
             </View>
 
             <View style={styles.rightGroup}>

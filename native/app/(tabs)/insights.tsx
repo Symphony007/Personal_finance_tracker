@@ -16,6 +16,7 @@ import { Section } from '../../src/components/Section'
 import { Delta } from '../../src/components/Delta'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { TabSkeletonView } from '../../src/components/Skeleton'
+import { CategoryIcon } from '../../src/components/CategoryIcon'
 import { useInsights, usePortfolio, useExpenses, useProfile } from '../../src/data/context'
 import { formatPaise } from '../../src/modules/money'
 import { toLocalMonthKey, formatFriendlyDate } from '../../src/modules/dates'
@@ -52,9 +53,9 @@ const InsightsScreen = React.memo(function InsightsScreen() {
     return maxDate ? { date: maxDate, totalPaise: maxPaise } : null
   }, [currentMonthExpenses])
 
-  // Small spends (<= ₹100)
+  // Small spends (<= ₹50)
   const smallSpends = useMemo(() => {
-    const small = currentMonthExpenses.filter((e) => e.amountPaise <= 10000)
+    const small = currentMonthExpenses.filter((e) => e.amountPaise <= 5000)
     return {
       count: small.length,
       totalPaise: small.reduce((acc, e) => acc + e.amountPaise, 0),
@@ -180,7 +181,7 @@ const InsightsScreen = React.memo(function InsightsScreen() {
           </View>
 
           <View style={styles.statTile}>
-            <Text style={styles.statTileLabel} numberOfLines={1}>Small spends (≤ ₹100)</Text>
+            <Text style={styles.statTileLabel} numberOfLines={1}>Small spends (≤ ₹50)</Text>
             <Text style={styles.statTilePrimary} numberOfLines={1} adjustsFontSizeToFit={true}>
               {smallSpends.count} payments
             </Text>
@@ -235,7 +236,9 @@ const InsightsScreen = React.memo(function InsightsScreen() {
                     style={[styles.catMovementRow, idx > 0 && styles.rowBorder]}
                   >
                     <View style={styles.catLeft}>
-                      <View style={[styles.catDot, { backgroundColor: color }]} />
+                      <View style={styles.catIconWrap}>
+                        <CategoryIcon category={row.category} size={15} color={TOKENS.colors.textSecondary} />
+                      </View>
                       <View style={styles.catInfo}>
                         <View style={styles.catHeader}>
                           <Text style={styles.catName} numberOfLines={1} ellipsizeMode="tail">
@@ -247,7 +250,7 @@ const InsightsScreen = React.memo(function InsightsScreen() {
                           <View
                             style={[
                               styles.barFill,
-                              { width: curWidth, backgroundColor: color },
+                              { width: curWidth, backgroundColor: 'rgba(255, 255, 255, 0.4)' },
                             ]}
                           />
                         </View>
@@ -461,6 +464,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginRight: 12,
+  },
+  catIconWrap: {
+    marginRight: 10,
+    justifyContent: 'center',
   },
   catDot: {
     width: 7,
