@@ -105,7 +105,9 @@ const InsightsScreen = React.memo(function InsightsScreen() {
                 key={idx}
                 style={[styles.noteRow, idx > 0 && styles.rowBorder]}
               >
-                <View style={styles.bulletDot} />
+                <View style={styles.indexSquircle}>
+                  <Text style={styles.indexText}>{String(idx + 1).padStart(2, '0')}</Text>
+                </View>
                 <View style={styles.noteContent}>
                   <Text style={styles.noteTitle}>{note.title}</Text>
                   <Text style={styles.noteBody}>{note.body}</Text>
@@ -173,15 +175,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: TOKENS.spacing.xl,
+    paddingHorizontal: TOKENS.spacing.lg,
     paddingBottom: 110,
   },
   card: {
-    backgroundColor: TOKENS.colors.surfaceRaised,
-    borderRadius: TOKENS.radii.lg,
-    padding: TOKENS.spacing.lg,
+    backgroundColor: '#111316',
+    borderRadius: 24,
+    padding: 20,
     borderWidth: 1,
-    borderColor: TOKENS.colors.border,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 6,
   },
   statsGrid: {
     flexDirection: 'row',
@@ -192,14 +199,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   statLabel: {
-    fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.xs,
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 12,
     color: TOKENS.colors.textWhite45,
     marginBottom: 4,
   },
   statValue: {
     fontFamily: TOKENS.fonts.semiBold,
-    fontSize: TOKENS.fontSizes.lg,
+    fontSize: 20,
     color: TOKENS.colors.text,
     ...TABULAR_NUMS,
   },
@@ -220,12 +227,12 @@ const styles = StyleSheet.create({
   legendBox: {
     width: 8,
     height: 8,
-    borderRadius: 2,
+    borderRadius: 4,
   },
   legendLabel: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: 11,
-    color: TOKENS.colors.textWhite45,
+    fontSize: 11.5,
+    color: TOKENS.colors.textWhite60,
   },
   legendDelta: {
     marginLeft: 'auto',
@@ -234,56 +241,66 @@ const styles = StyleSheet.create({
   },
   portfolioLabel: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: 11,
+    fontSize: 11.5,
     color: TOKENS.colors.textWhite45,
   },
   notesCard: {
-    backgroundColor: TOKENS.colors.surfaceRaised,
-    borderRadius: TOKENS.radii.lg,
+    backgroundColor: '#121518',
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: TOKENS.colors.border,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
     overflow: 'hidden',
   },
   noteRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    padding: TOKENS.spacing.lg,
+    padding: 18,
   },
-  bulletDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: TOKENS.colors.lime,
-    marginTop: 6,
-    marginRight: TOKENS.spacing.md,
+  indexSquircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+    marginTop: 2,
+  },
+  indexText: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 11,
+    color: TOKENS.colors.textMuted,
+    ...TABULAR_NUMS,
   },
   noteContent: {
     flex: 1,
   },
   noteTitle: {
     fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.sm,
+    fontSize: 14.5,
     color: TOKENS.colors.text,
   },
   noteBody: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: TOKENS.fontSizes.xs,
-    lineHeight: TOKENS.lineHeights.xs,
-    color: TOKENS.colors.textWhite45,
-    marginTop: 4,
+    fontSize: 12.5,
+    lineHeight: 19,
+    color: TOKENS.colors.textWhite60,
+    marginTop: 5,
   },
   comparisonCard: {
-    backgroundColor: TOKENS.colors.surfaceRaised,
-    borderRadius: TOKENS.radii.lg,
-    padding: TOKENS.spacing.lg,
+    backgroundColor: '#121518',
+    borderRadius: 22,
+    padding: 18,
     borderWidth: 1,
-    borderColor: TOKENS.colors.border,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
   },
   catCompRow: {
     width: '100%',
   },
   compRowSpacing: {
-    marginTop: TOKENS.spacing.lg,
+    marginTop: 18,
   },
   catHeader: {
     flexDirection: 'row',
@@ -292,14 +309,14 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   catName: {
-    fontFamily: TOKENS.fonts.regular,
-    fontSize: TOKENS.fontSizes.xs,
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 13,
     color: TOKENS.colors.text,
   },
   catAmount: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: TOKENS.fontSizes.xs,
-    color: TOKENS.colors.textWhite45,
+    fontSize: 12.5,
+    color: TOKENS.colors.textWhite60,
     ...TABULAR_NUMS,
   },
   barTrack: {
@@ -307,7 +324,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderRadius: TOKENS.radii.full,
     overflow: 'hidden',
-    marginBottom: 4,
+    marginBottom: 5,
   },
   barTrackPrev: {
     height: 4,
@@ -319,7 +336,7 @@ const styles = StyleSheet.create({
   },
   rowBorder: {
     borderTopWidth: 1,
-    borderTopColor: TOKENS.colors.borderSubtle,
+    borderTopColor: 'rgba(255, 255, 255, 0.04)',
   },
 })
 

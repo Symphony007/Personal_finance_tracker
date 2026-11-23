@@ -33,6 +33,7 @@ export function getInitialSeedData() {
     monthlyBudgetPaise: 4500000, // ₹45,000.00
     currency: 'INR',
     reduceEffects: false,
+    memberSince: createRelativeDate(4, 1), // Joined 4 months ago
   }
 
   // Assets
@@ -239,6 +240,54 @@ export function getInitialSeedData() {
     const date = createRelativeDate(1, t.d)
     initialExpenses.push({
       id: `exp-p-${idx + 1}`,
+      amountPaise: t.amt,
+      note: t.title,
+      category: t.cat,
+      date,
+      method: t.m,
+      createdAt: `${date}T12:00:00Z`,
+    })
+  })
+
+  // 2 Months ago expenses
+  const twoMonthsAgoTemplates = [
+    { d: 1, cat: 'Rent & Housing', title: 'Monthly house rent', amt: 1800000, m: 'upi' as const },
+    { d: 3, cat: 'Bills & Utilities', title: 'Airtel Fiber wifi', amt: 99900, m: 'upi' as const },
+    { d: 5, cat: 'Groceries', title: 'Monthly provisions & pantry', amt: 410000, m: 'upi' as const },
+    { d: 8, cat: 'Food & Dining', title: 'South Indian thali', amt: 26000, m: 'upi' as const },
+    { d: 12, cat: 'Transport', title: 'Monthly metro card reload', amt: 100000, m: 'upi' as const },
+    { d: 15, cat: 'Shopping', title: 'Desk lamp & ergonomics', amt: 185000, m: 'upi' as const },
+    { d: 18, cat: 'Food & Dining', title: 'Weekend dinner with family', amt: 145000, m: 'upi' as const },
+    { d: 22, cat: 'Bills & Utilities', title: 'Electricity bill', amt: 210000, m: 'upi' as const },
+    { d: 26, cat: 'Subscriptions', title: 'Spotify Premium', amt: 17900, m: 'upi' as const },
+  ]
+  twoMonthsAgoTemplates.forEach((t, idx) => {
+    const date = createRelativeDate(2, t.d)
+    initialExpenses.push({
+      id: `exp-2m-${idx + 1}`,
+      amountPaise: t.amt,
+      note: t.title,
+      category: t.cat,
+      date,
+      method: t.m,
+      createdAt: `${date}T12:00:00Z`,
+    })
+  })
+
+  // 3 Months ago expenses
+  const threeMonthsAgoTemplates = [
+    { d: 1, cat: 'Rent & Housing', title: 'Monthly house rent', amt: 1800000, m: 'upi' as const },
+    { d: 4, cat: 'Bills & Utilities', title: 'Airtel Fiber wifi', amt: 99900, m: 'upi' as const },
+    { d: 6, cat: 'Groceries', title: 'Organic market groceries', amt: 380000, m: 'upi' as const },
+    { d: 10, cat: 'Travel', title: 'Train ticket booking', amt: 145000, m: 'upi' as const },
+    { d: 15, cat: 'Health', title: 'Annual health checkup', amt: 250000, m: 'upi' as const },
+    { d: 20, cat: 'Food & Dining', title: 'Anniversary celebration dinner', amt: 210000, m: 'upi' as const },
+    { d: 25, cat: 'Bills & Utilities', title: 'Electricity bill', amt: 198000, m: 'upi' as const },
+  ]
+  threeMonthsAgoTemplates.forEach((t, idx) => {
+    const date = createRelativeDate(3, t.d)
+    initialExpenses.push({
+      id: `exp-3m-${idx + 1}`,
       amountPaise: t.amt,
       note: t.title,
       category: t.cat,

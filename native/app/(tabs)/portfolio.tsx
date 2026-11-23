@@ -8,6 +8,7 @@
 import React from 'react'
 import { View, Text, StyleSheet, ScrollView } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import Svg, { Path, Rect, Circle } from 'react-native-svg'
 import { TOKENS, TABULAR_NUMS } from '../../src/theme/tokens'
 import { TopBar } from '../../src/components/TopBar'
 import { Delta } from '../../src/components/Delta'
@@ -20,6 +21,41 @@ import { useSheets } from '../../src/components/SheetContext'
 import { formatPaise } from '../../src/modules/money'
 import { AssetType, ASSET_TYPE_LABELS } from '../../src/modules/portfolio'
 
+function AssetTypeIcon({ type, size = 16 }: { type: AssetType; size?: number }) {
+  const color = TOKENS.colors.asset[type]
+  switch (type) {
+    case 'mf':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M12 2L2 7l10 5 10-5-10-5z" />
+          <Path d="M2 17l10 5 10-5" />
+          <Path d="M2 12l10 5 10-5" />
+        </Svg>
+      )
+    case 'stock':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M22 7l-8.5 8.5-5-5L1 18" />
+          <Path d="M16 7h6v6" />
+        </Svg>
+      )
+    case 'crypto':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M12 2l8 4.5v11L12 22l-8-4.5v-11L12 2z" />
+          <Circle cx="12" cy="12" r="3" />
+        </Svg>
+      )
+    case 'savings':
+    default:
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M3 21h18M3 10h18M5 10v11M19 10v11M9 10v11M15 10v11M12 3L2 8h20L12 3z" />
+        </Svg>
+      )
+  }
+}
+
 const PortfolioScreen = React.memo(function PortfolioScreen() {
   const { holdings, totals, typeAllocation } = usePortfolio()
   const { openAssetDetail } = useSheets()
@@ -28,7 +64,7 @@ const PortfolioScreen = React.memo(function PortfolioScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
-      <TopBar title="Portfolio" sub="Your investments and savings in one view" />
+      <TopBar title="Portfolio" sub="Your investments and savings" />
 
       <ScrollView
         style={styles.scroll}
@@ -38,12 +74,7 @@ const PortfolioScreen = React.memo(function PortfolioScreen() {
       >
         {/* Total Portfolio Hero Card */}
         <View style={styles.heroCard}>
-          <View style={styles.heroTopRow}>
-            <Text style={styles.heroLabel}>Total portfolio</Text>
-            <View style={styles.demoBadge}>
-              <Text style={styles.demoBadgeText}>Demo prices</Text>
-            </View>
-          </View>
+          <Text style={styles.heroLabel}>Total portfolio</Text>
 
           <AnimatedPaiseText
             valuePaise={totals.valuePaise}
@@ -105,21 +136,22 @@ const PortfolioScreen = React.memo(function PortfolioScreen() {
                       >
                         <View
                           style={[
-                            styles.typeIndicator,
-                            { backgroundColor: TOKENS.colors.asset[type] },
+                            styles.assetSquircle,
+                            { backgroundColor: `${TOKENS.colors.asset[type]}14` },
                           ]}
-                        />
+                        >
+                          <AssetTypeIcon type={type} size={17} />
+                        </View>
 
                         <View style={styles.assetDetails}>
                           <Text style={styles.assetName} numberOfLines={1}>
                             {h.name}
                           </Text>
                           {isSavings ? (
-                            <Text style={styles.assetSub}>Balance</Text>
+                            <Text style={styles.assetSub}>Liquid savings</Text>
                           ) : (
                             <Text style={styles.assetSub}>
-                              {h.units.toLocaleString('en-IN', { maximumFractionDigits: 4 })} ×{' '}
-                              {formatPaise(h.pricePaise)}
+                              {h.units.toLocaleString('en-IN', { maximumFractionDigits: 4 })} units · {formatPaise(h.pricePaise)}
                             </Text>
                           )}
                         </View>
@@ -127,10 +159,12 @@ const PortfolioScreen = React.memo(function PortfolioScreen() {
                         <View style={styles.assetRight}>
                           <Text style={styles.assetValue}>{formatPaise(h.valuePaise)}</Text>
                           {!isSavings && (
-                            <Delta
-                              amountPaise={h.gainPaise}
-                              percentage={h.gainPercentage}
-                            />
+                            <View style={styles.deltaContainer}>
+                              <Delta
+                                amountPaise={h.gainPaise}
+                                percentage={h.gainPercentage}
+                              />
+                            </View>
                           )}
                         </View>
                       </ScalePressable>
@@ -167,44 +201,31 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     marginHorizontal: TOKENS.spacing.lg,
-    backgroundColor: TOKENS.colors.cardElevated,
-    borderRadius: 28,
-    padding: TOKENS.spacing.xl,
+    backgroundColor: '#111316',
+    borderRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 22,
+    paddingBottom: 20,
     borderWidth: 1,
-    borderColor: TOKENS.colors.cardBorder,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
     elevation: 6,
   },
-  heroTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   heroLabel: {
-    fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.xs,
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 13,
     color: TOKENS.colors.textWhite45,
-  },
-  demoBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  demoBadgeText: {
-    fontFamily: TOKENS.fonts.medium,
-    fontSize: 10,
-    color: TOKENS.colors.textWhite60,
+    letterSpacing: -0.1,
   },
   heroAmount: {
-    fontSize: TOKENS.fontSizes.hero,
-    lineHeight: TOKENS.lineHeights.hero,
+    fontSize: 40,
+    lineHeight: 48,
     color: TOKENS.colors.text,
-    letterSpacing: -0.5,
-    marginTop: 4,
+    letterSpacing: -1,
+    marginTop: 6,
   },
   deltaRow: {
     flexDirection: 'row',
@@ -233,23 +254,25 @@ const styles = StyleSheet.create({
     color: TOKENS.colors.textWhite30,
   },
   assetCard: {
-    backgroundColor: TOKENS.colors.surfaceRaised,
-    borderRadius: TOKENS.radii.lg,
+    backgroundColor: '#121518',
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: TOKENS.colors.border,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
     overflow: 'hidden',
   },
   assetRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: TOKENS.spacing.lg,
-    minHeight: 56,
+    paddingHorizontal: 16,
+    minHeight: 58,
   },
-  typeIndicator: {
-    width: 4,
-    height: 36,
-    borderRadius: TOKENS.radii.full,
-    marginRight: TOKENS.spacing.md,
+  assetSquircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
   },
   assetDetails: {
     flex: 1,
@@ -257,12 +280,12 @@ const styles = StyleSheet.create({
   },
   assetName: {
     fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.sm,
+    fontSize: 14,
     color: TOKENS.colors.text,
   },
   assetSub: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: 11,
+    fontSize: 11.5,
     color: TOKENS.colors.textWhite45,
     marginTop: 2,
   },
@@ -271,17 +294,20 @@ const styles = StyleSheet.create({
   },
   assetValue: {
     fontFamily: TOKENS.fonts.semiBold,
-    fontSize: TOKENS.fontSizes.sm,
+    fontSize: 14,
     color: TOKENS.colors.text,
     ...TABULAR_NUMS,
   },
+  deltaContainer: {
+    marginTop: 2,
+  },
   emptyCard: {
-    backgroundColor: TOKENS.colors.surfaceRaised,
-    borderRadius: TOKENS.radii.lg,
+    backgroundColor: '#121518',
+    borderRadius: 20,
     padding: TOKENS.spacing.xl,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: TOKENS.colors.border,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
   },
   emptyText: {
     fontFamily: TOKENS.fonts.regular,
@@ -291,7 +317,7 @@ const styles = StyleSheet.create({
   },
   rowBorder: {
     borderTopWidth: 1,
-    borderTopColor: TOKENS.colors.borderSubtle,
+    borderTopColor: 'rgba(255, 255, 255, 0.04)',
   },
 })
 

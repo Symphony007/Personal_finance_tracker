@@ -22,6 +22,12 @@ import { parsePaise, paiseToInputString } from '../modules/money'
 import { Expense } from '../modules/stats'
 import { useExpenses, useLearnedCategories } from '../data/context'
 import { ScalePressable } from './ScalePressable'
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated'
 
 interface AddExpenseSheetProps {
   visible: boolean
@@ -40,6 +46,28 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
   const [error, setError] = useState<string | null>(null)
   const [categoryManuallySelected, setCategoryManuallySelected] = useState(false)
+
+  // Calming, peaceful spring animation for sheet opening without sudden jerks
+  const sheetTranslateY = useSharedValue(320)
+  const backdropOpacity = useSharedValue(0)
+
+  useEffect(() => {
+    if (visible) {
+      sheetTranslateY.value = withSpring(0, { damping: 25, stiffness: 240, mass: 0.8 })
+      backdropOpacity.value = withTiming(1, { duration: 220 })
+    } else {
+      sheetTranslateY.value = 320
+      backdropOpacity.value = 0
+    }
+  }, [visible, sheetTranslateY, backdropOpacity])
+
+  const animatedSheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: sheetTranslateY.value }],
+  }))
+
+  const animatedBackdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }))
 
   // Initialize form when opening or editing
   useEffect(() => {
@@ -131,7 +159,7 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="fade"
       transparent
       onRequestClose={onClose}
     >
@@ -143,7 +171,7 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
           <View />
         </ScalePressable>
 
-        <View style={styles.sheetContainer}>
+        <Animated.View style={[styles.sheetContainer, animatedSheetStyle]}>
           {/* Header */}
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>
@@ -175,7 +203,6 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
                   placeholder="0.00"
                   placeholderTextColor={TOKENS.colors.textWhite30}
                   keyboardType="decimal-pad"
-                  autoFocus
                   value={amountInput}
                   onChangeText={(val) => {
                     setAmountInput(val)
@@ -320,7 +347,7 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
               </ScalePressable>
             </View>
           </ScrollView>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   )

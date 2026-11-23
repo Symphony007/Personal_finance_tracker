@@ -15,6 +15,19 @@ import { MOTION } from '../theme/motion'
 
 const AnimatedPressableBase = Animated.createAnimatedComponent(Pressable)
 
+// Luxury cushioned spring physics for calm, peaceful tactile response
+const CUSHIONED_PRESS_SPRING = {
+  damping: 20,
+  stiffness: 220,
+  mass: 0.65,
+}
+
+const CUSHIONED_RELEASE_SPRING = {
+  damping: 18,
+  stiffness: 240,
+  mass: 0.7,
+}
+
 export type HapticFeedback = 'light' | 'medium' | 'heavy' | 'selection' | 'none'
 
 export interface ScalePressableProps extends Omit<PressableProps, 'style'> {
@@ -70,8 +83,8 @@ export const ScalePressable = React.memo(function ScalePressable({
   const handlePressIn = useCallback(
     (e: any) => {
       if (disabled) return
-      scale.value = withSpring(activeScale, MOTION.springs.snappy)
-      opacity.value = withSpring(activeOpacity, MOTION.springs.snappy)
+      scale.value = withSpring(activeScale, CUSHIONED_PRESS_SPRING)
+      opacity.value = withSpring(activeOpacity, CUSHIONED_PRESS_SPRING)
       triggerHaptic()
       onPressIn?.(e)
     },
@@ -80,8 +93,8 @@ export const ScalePressable = React.memo(function ScalePressable({
 
   const handlePressOut = useCallback(
     (e: any) => {
-      scale.value = withSpring(1, MOTION.springs.snappy)
-      opacity.value = withSpring(1, MOTION.springs.snappy)
+      scale.value = withSpring(1, CUSHIONED_RELEASE_SPRING)
+      opacity.value = withSpring(1, CUSHIONED_RELEASE_SPRING)
       onPressOut?.(e)
     },
     [scale, opacity, onPressOut]

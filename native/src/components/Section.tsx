@@ -32,13 +32,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: TOKENS.spacing.sm,
+    marginBottom: 10,
     paddingHorizontal: 2,
   },
   title: {
     fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.sm,
-    lineHeight: TOKENS.lineHeights.sm,
+    fontSize: 12.5,
+    letterSpacing: 0.2,
     color: TOKENS.colors.textWhite60,
   },
   content: {

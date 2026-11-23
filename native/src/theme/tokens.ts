@@ -9,27 +9,27 @@ import { ASSET_TYPE_COLORS } from '../modules/portfolio'
 
 export const TOKENS = {
   colors: {
-    canvas: '#0d0e0f',
-    surface: '#151617',
-    surfaceRaised: '#18191b',
-    sheet: '#17181a',
-    card: '#151617',
-    cardElevated: '#1a1b1d',
-    cardBorder: 'rgba(255, 255, 255, 0.08)',
-    border: '#242528',
-    borderSubtle: 'rgba(255, 255, 255, 0.06)',
+    canvas: '#090a0c',
+    surface: '#0f1114',
+    surfaceRaised: '#131518',
+    sheet: '#141619',
+    card: '#131518',
+    cardElevated: '#16191d',
+    cardBorder: 'rgba(255, 255, 255, 0.07)',
+    border: 'rgba(255, 255, 255, 0.07)',
+    borderSubtle: 'rgba(255, 255, 255, 0.05)',
     borderFocus: '#404349',
     overlay: 'rgba(0, 0, 0, 0.72)',
     backdrop: 'rgba(0, 0, 0, 0.55)',
 
-    // Text & Opacities
+    // Text & Opacities (Tuned for calm, comfortable contrast without eye strain)
     text: '#ededec',
-    textMuted: '#a1a1a6',
-    textSubtle: '#6f7376',
-    textWhite45: 'rgba(255, 255, 255, 0.45)',
-    textWhite60: 'rgba(255, 255, 255, 0.60)',
-    textWhite30: 'rgba(255, 255, 255, 0.30)',
-    textWhite15: 'rgba(255, 255, 255, 0.15)',
+    textMuted: '#9da1a5',
+    textSubtle: '#666a6e',
+    textWhite45: 'rgba(255, 255, 255, 0.42)',
+    textWhite60: 'rgba(255, 255, 255, 0.58)',
+    textWhite30: 'rgba(255, 255, 255, 0.28)',
+    textWhite15: 'rgba(255, 255, 255, 0.14)',
 
     // Accents
     lime: '#c8f542',

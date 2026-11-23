@@ -25,11 +25,11 @@ type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs
 export interface StandaloneTabBarProps {
   activeTab: number
   onSelectTab: (index: number) => void
-  onFabPress: () => void
+  onFabPress?: () => void
 }
 
 export type CustomTabBarProps =
-  | (BottomTabBarProps & { onFabPress: () => void })
+  | (BottomTabBarProps & { onFabPress?: () => void })
   | StandaloneTabBarProps
 
 const TABS_CONFIG = [
@@ -73,18 +73,6 @@ export const CustomTabBar = React.memo(function CustomTabBar(props: CustomTabBar
 
   return (
     <Animated.View style={[styles.tabBarWrapper, entranceAnimatedStyle]} pointerEvents="box-none">
-      {/* Floating Action Button (FAB) */}
-      <ScalePressable
-        accessibilityRole="button"
-        accessibilityLabel="Add new item"
-        onPress={onFabPress}
-        haptic="medium"
-        activeScale={0.92}
-        style={styles.fab}
-      >
-        <Text style={styles.fabText}>+</Text>
-      </ScalePressable>
-
       {/* Floating Pill Container */}
       <View style={styles.pillContainer}>
         {TABS_CONFIG.map((tab, index) => {
@@ -196,8 +184,8 @@ const AnimatedTabItem = React.memo(function AnimatedTabItem({
 function HomeIcon({ active }: { active: boolean }) {
   const color = active ? TOKENS.colors.text : TOKENS.colors.textWhite45
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8}>
-      <Path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M3 9.5L12 3l9 6.5V20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.5z" />
       <Path d="M9 22V12h6v10" />
     </Svg>
   )
@@ -206,10 +194,10 @@ function HomeIcon({ active }: { active: boolean }) {
 function SpendingIcon({ active }: { active: boolean }) {
   const color = active ? TOKENS.colors.text : TOKENS.colors.textWhite45
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8}>
-      <Path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
-      <Path d="M3 7v14a2 2 0 0 0 2 2h16v-5" />
-      <Path d="M18 12a2 2 0 0 0 0 4h4v-4z" />
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7z" />
+      <Path d="M2 11h20" />
+      <Path d="M6 15h3" />
     </Svg>
   )
 }
@@ -217,9 +205,10 @@ function SpendingIcon({ active }: { active: boolean }) {
 function PortfolioIcon({ active }: { active: boolean }) {
   const color = active ? TOKENS.colors.text : TOKENS.colors.textWhite45
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8}>
-      <Path d="M12 2v20" />
-      <Path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 2L2 7l10 5 10-5-10-5z" />
+      <Path d="M2 17l10 5 10-5" />
+      <Path d="M2 12l10 5 10-5" />
     </Svg>
   )
 }
@@ -227,8 +216,11 @@ function PortfolioIcon({ active }: { active: boolean }) {
 function InsightsIcon({ active }: { active: boolean }) {
   const color = active ? TOKENS.colors.text : TOKENS.colors.textWhite45
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8}>
-      <Path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M18 20V10" />
+      <Path d="M12 20V4" />
+      <Path d="M6 20v-6" />
+      <Path d="M2 20h20" />
     </Svg>
   )
 }
@@ -236,7 +228,7 @@ function InsightsIcon({ active }: { active: boolean }) {
 const styles = StyleSheet.create({
   tabBarWrapper: {
     position: 'absolute',
-    bottom: 20,
+    bottom: 24,
     left: 0,
     right: 0,
     alignItems: 'center',
@@ -246,15 +238,15 @@ const styles = StyleSheet.create({
   pillContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(23, 24, 26, 0.94)',
+    backgroundColor: 'rgba(17, 19, 22, 0.95)',
     borderRadius: TOKENS.radii.full,
     padding: 5,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
     elevation: 4,
     gap: 4,
   },
@@ -282,28 +274,5 @@ const styles = StyleSheet.create({
     fontFamily: TOKENS.fonts.medium,
     fontSize: TOKENS.fontSizes.xs,
     color: TOKENS.colors.text,
-  },
-  fab: {
-    position: 'absolute',
-    bottom: 74,
-    right: TOKENS.spacing.xl,
-    width: 52,
-    height: 52,
-    borderRadius: TOKENS.radii.full,
-    backgroundColor: TOKENS.colors.lime,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: TOKENS.colors.lime,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  fabText: {
-    fontSize: 30,
-    fontFamily: TOKENS.fonts.regular,
-    color: '#000000',
-    lineHeight: 32,
-    marginTop: -2,
   },
 })

@@ -20,6 +20,12 @@ import { AssetType } from '../modules/portfolio'
 import { parsePaise } from '../modules/money'
 import { usePortfolio } from '../data/context'
 import { ScalePressable } from './ScalePressable'
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated'
 
 interface AddAssetSheetProps {
   visible: boolean
@@ -69,6 +75,21 @@ export function AddAssetSheet({ visible, onClose }: AddAssetSheetProps) {
   const [priceInput, setPriceInput] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [selectedCatalogItem, setSelectedCatalogItem] = useState(false)
+
+  // Calming, peaceful spring animation for sheet opening without sudden jerks
+  const sheetTranslateY = useSharedValue(320)
+
+  React.useEffect(() => {
+    if (visible) {
+      sheetTranslateY.value = withSpring(0, { damping: 25, stiffness: 240, mass: 0.8 })
+    } else {
+      sheetTranslateY.value = 320
+    }
+  }, [visible, sheetTranslateY])
+
+  const animatedSheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: sheetTranslateY.value }],
+  }))
 
   const handleTypeChange = (newType: AssetType) => {
     setType(newType)
@@ -125,7 +146,7 @@ export function AddAssetSheet({ visible, onClose }: AddAssetSheetProps) {
       : catalog.slice(0, 4)
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.backdrop}
@@ -133,7 +154,7 @@ export function AddAssetSheet({ visible, onClose }: AddAssetSheetProps) {
         <ScalePressable style={styles.scrim} onPress={onClose} activeOpacity={1} activeScale={1}>
           <View />
         </ScalePressable>
-        <View style={styles.sheet}>
+        <Animated.View style={[styles.sheet, animatedSheetStyle]}>
           <View style={styles.handle} />
 
           <View style={styles.header}>
@@ -253,7 +274,7 @@ export function AddAssetSheet({ visible, onClose }: AddAssetSheetProps) {
               </ScalePressable>
             </View>
           </ScrollView>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   )
