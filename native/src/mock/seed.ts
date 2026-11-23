@@ -7,20 +7,10 @@
 import { Expense } from '../modules/stats'
 import { Asset, InvestmentTx } from '../modules/portfolio'
 import { UserProfile } from '../data/types'
-
-function pad(n: number): string {
-  return String(n).padStart(2, '0')
-}
+import { createRelativeLocalDate } from '../modules/dates'
 
 export function createRelativeDate(monthsAgo: number, day: number): string {
-  const d = new Date()
-  d.setDate(1) // Avoid month overflow issues
-  d.setMonth(d.getMonth() - monthsAgo)
-  const year = d.getFullYear()
-  const month = d.getMonth() + 1
-  const daysInMonth = new Date(year, month, 0).getDate()
-  const safeDay = Math.min(Math.max(1, day), daysInMonth)
-  return `${year}-${pad(month)}-${pad(safeDay)}`
+  return createRelativeLocalDate(monthsAgo, day)
 }
 
 export function getInitialSeedData() {

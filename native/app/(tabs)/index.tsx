@@ -26,6 +26,7 @@ import { useTabNavigation } from '../../src/components/TabNavigationContext'
 import { formatPaise } from '../../src/modules/money'
 import { calculateMonthlyTotal, calculateSameElapsedDaysComparison } from '../../src/modules/stats'
 import { netInvestedThisMonth, ASSET_TYPE_LABELS } from '../../src/modules/portfolio'
+import { toLocalMonthKey, formatFriendlyDate } from '../../src/modules/dates'
 
 const HomeScreen = React.memo(function HomeScreen() {
   const router = useRouter()
@@ -35,7 +36,7 @@ const HomeScreen = React.memo(function HomeScreen() {
   const { insights } = useInsights()
   const { goToTab } = useTabNavigation()
 
-  const currentMonthKey = new Date().toISOString().slice(0, 7)
+  const currentMonthKey = toLocalMonthKey()
   const currentMonthSpent = useMemo(
     () => calculateMonthlyTotal(expenses, currentMonthKey),
     [expenses, currentMonthKey]
@@ -61,7 +62,7 @@ const HomeScreen = React.memo(function HomeScreen() {
     const expItems = expenses.map((e) => ({
       id: e.id,
       title: e.note,
-      sub: `${e.category} · ${e.method.toUpperCase()} · ${e.date}`,
+      sub: `${e.category} · ${e.method.toUpperCase()} · ${formatFriendlyDate(e.date)}`,
       category: e.category,
       amountPaise: -e.amountPaise,
       date: e.date,
@@ -75,7 +76,7 @@ const HomeScreen = React.memo(function HomeScreen() {
       return {
         id: t.id,
         title: asset?.name ?? 'Asset',
-        sub: `${isSpent ? 'Invested' : 'Received'} · ${t.method.toUpperCase()} · ${t.date}`,
+        sub: `${isSpent ? 'Invested' : 'Received'} · ${t.method.toUpperCase()} · ${formatFriendlyDate(t.date)}`,
         category: asset?.type ?? 'Investments',
         amountPaise: isSpent ? -t.amountPaise : t.amountPaise,
         date: t.date,
@@ -89,9 +90,9 @@ const HomeScreen = React.memo(function HomeScreen() {
       .slice(0, 6)
   }, [expenses, transactions, holdings])
 
-  // Top asset allocation breakdown
+  // Top asset allocation breakdown: all 4 asset types
   const visibleAllocation = useMemo(() => {
-    return typeAllocation.filter((a) => a.percentage > 0).slice(0, 3)
+    return typeAllocation
   }, [typeAllocation])
 
   return (
@@ -200,7 +201,7 @@ const HomeScreen = React.memo(function HomeScreen() {
             </View>
           </ScalePressable>
 
-          {/* Inflow & Assets Tile */}
+          {/* Inflow & Investments Tile */}
           <ScalePressable
             accessibilityRole="button"
             accessibilityLabel="View portfolio"
@@ -209,15 +210,14 @@ const HomeScreen = React.memo(function HomeScreen() {
             style={styles.splitCard}
           >
             <View style={styles.splitCardHeader}>
-              <Text style={styles.splitCardLabel}>Invested & assets</Text>
+              <Text style={styles.splitCardLabel}>Invested this month</Text>
               <Text style={styles.splitArrow}>↗</Text>
             </View>
-            <Text style={styles.splitCardAmount}>{formatPaise(totals.valuePaise)}</Text>
+            <Text style={styles.splitCardAmount}>{formatPaise(Math.max(0, currentMonthInvested))}</Text>
             <View style={styles.splitBadgeRow}>
               <View style={[styles.splitBadge, { backgroundColor: 'rgba(200, 245, 66, 0.10)' }]}>
                 <Text style={[styles.splitBadgeText, { color: TOKENS.colors.lime }]}>
-                  {totals.gainPercentage >= 0 ? '+' : ''}
-                  {totals.gainPercentage.toFixed(1)}% total gain
+                  {currentMonthInvested > 0 ? 'Active SIPs' : 'No investments yet'}
                 </Text>
               </View>
             </View>

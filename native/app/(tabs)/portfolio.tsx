@@ -19,6 +19,7 @@ import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { usePortfolio } from '../../src/data/context'
 import { useSheets } from '../../src/components/SheetContext'
 import { formatPaise } from '../../src/modules/money'
+import { formatUnits } from '../../src/modules/stats'
 import { AssetType, ASSET_TYPE_LABELS } from '../../src/modules/portfolio'
 
 function AssetTypeIcon({ type, size = 16 }: { type: AssetType; size?: number }) {
@@ -144,14 +145,14 @@ const PortfolioScreen = React.memo(function PortfolioScreen() {
                         </View>
 
                         <View style={styles.assetDetails}>
-                          <Text style={styles.assetName} numberOfLines={1}>
+                          <Text style={styles.assetName}>
                             {h.name}
                           </Text>
                           {isSavings ? (
                             <Text style={styles.assetSub}>Liquid savings</Text>
                           ) : (
                             <Text style={styles.assetSub}>
-                              {h.units.toLocaleString('en-IN', { maximumFractionDigits: 4 })} units · {formatPaise(h.pricePaise)}
+                              {formatUnits(h.units, h.type === 'crypto')} · {formatPaise(h.pricePaise)}
                             </Text>
                           )}
                         </View>

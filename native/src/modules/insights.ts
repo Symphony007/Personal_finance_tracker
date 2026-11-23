@@ -2,10 +2,18 @@
  * Insights module: Trend analysis, category comparisons, projections, and summary notes.
  * All monetary amounts are integer paise.
  * Plain TypeScript module with no React or platform APIs.
- * Note: Never uses the word "AI" or any AI-related claims.
+ * Note: Strictly zero "AI" mentions anywhere.
  */
 
-import { Expense, getDaysInMonth, getPreviousMonthInfo } from './stats'
+import {
+  Expense,
+  getDaysInMonth,
+  getPreviousMonthInfo,
+  calculateSameElapsedDaysComparison,
+  projectMonthEndSpend,
+  SameElapsedDaysComparison,
+} from './stats'
+import { toLocalMonthKey } from './dates'
 import { Holding, InvestmentTx, netInvestedThisMonth } from './portfolio'
 import { formatPaise } from './money'
 
@@ -26,6 +34,7 @@ export interface InsightsData {
   upiSharePercentage: number
   projectedMonthEndPaise: number
   investRatio: number // invested / spent
+  elapsedComparison: SameElapsedDaysComparison
   notes: InsightNote[]
   categoryComparisons: CategoryComparisonRow[]
   bestPerformer: Holding | null
@@ -33,6 +42,7 @@ export interface InsightsData {
 
 /**
  * Calculates insights data based on expenses, investments, and holdings.
+ * Derives MoM spend comparisons strictly from same-elapsed-days logic.
  */
 export function calculateInsights(
   expenses: Expense[],
@@ -43,7 +53,6 @@ export function calculateInsights(
   const currentYear = now.getFullYear()
   const currentMonth = now.getMonth() + 1
   const currentDay = now.getDate()
-  const totalDaysInMonth = getDaysInMonth(currentYear, currentMonth)
 
   const currentMonthKey = `${currentYear}-${String(currentMonth).padStart(2, '0')}`
   const prevMonthInfo = getPreviousMonthInfo(currentYear, currentMonth)
@@ -52,8 +61,6 @@ export function calculateInsights(
   const prevMonthExpenses = expenses.filter((e) => e.date.startsWith(prevMonthInfo.key))
 
   const totalSpentPaise = currentMonthExpenses.reduce((sum, e) => sum + e.amountPaise, 0)
-  const prevMonthTotalPaise = prevMonthExpenses.reduce((sum, e) => sum + e.amountPaise, 0)
-
   const totalInvestedPaise = Math.max(0, netInvestedThisMonth(investments, currentMonthKey))
 
   const upiSpentPaise = currentMonthExpenses
@@ -62,10 +69,14 @@ export function calculateInsights(
   const upiSharePercentage =
     totalSpentPaise > 0 ? Math.round((upiSpentPaise / totalSpentPaise) * 100) : 0
 
-  const projectedMonthEndPaise =
-    currentDay > 0 ? Math.round((totalSpentPaise / currentDay) * totalDaysInMonth) : totalSpentPaise
+  // Project month-end spend using isolated fixed/variable method
+  const projection = projectMonthEndSpend(expenses, currentMonthKey, now)
+  const projectedMonthEndPaise = projection.projectedTotalPaise
 
   const investRatio = totalSpentPaise > 0 ? totalInvestedPaise / totalSpentPaise : 0
+
+  // Single source of truth for MoM comparison
+  const elapsedComparison = calculateSameElapsedDaysComparison(expenses, now)
 
   // Category totals
   const currentCategoryMap: Record<string, number> = {}
@@ -115,13 +126,13 @@ export function calculateInsights(
     })
   }
 
-  if (prevMonthTotalPaise > 0 && totalSpentPaise > 0) {
-    const diff = totalSpentPaise - prevMonthTotalPaise
-    const pct = Math.round(Math.abs(diff / prevMonthTotalPaise) * 100)
-    const relation = diff >= 0 ? 'above' : 'below'
+  // Unified MoM note (same elapsed days comparison)
+  if (elapsedComparison.prevPeriodTotalPaise > 0 && totalSpentPaise > 0) {
+    const pct = Math.abs(Math.round(elapsedComparison.percentageDiff ?? 0))
+    const relation = elapsedComparison.isHigher ? 'above' : 'below'
     notes.push({
       title: `Spending is ${pct}% ${relation} last month`,
-      body: `${formatPaise(totalSpentPaise)} so far versus ${formatPaise(prevMonthTotalPaise)} for all of last month.`,
+      body: `${formatPaise(elapsedComparison.currentPeriodTotalPaise)} through day ${elapsedComparison.elapsedDays} vs ${formatPaise(elapsedComparison.prevPeriodTotalPaise)} at this point last month.`,
     })
   }
 
@@ -134,7 +145,7 @@ export function calculateInsights(
     .filter((j) => j.diff > 0)
     .sort((a, b) => b.diff - a.diff)
 
-  if (jumps.length > 0 && prevMonthTotalPaise > 0) {
+  if (jumps.length > 0 && elapsedComparison.prevPeriodTotalPaise > 0) {
     notes.push({
       title: `${jumps[0].category} grew the most`,
       body: `Up ${formatPaise(jumps[0].diff)} compared with last month.`,
@@ -143,18 +154,9 @@ export function calculateInsights(
 
   if (totalSpentPaise > 0 && currentDay > 0) {
     const dailyAvg = Math.round(totalSpentPaise / currentDay)
-    const diffVsLast = projectedMonthEndPaise - prevMonthTotalPaise
-    let extra = ''
-    if (prevMonthTotalPaise > 0) {
-      if (diffVsLast > 0) {
-        extra = ` That is ${formatPaise(diffVsLast)} above last month.`
-      } else {
-        extra = ` That is ${formatPaise(Math.abs(diffVsLast))} below last month.`
-      }
-    }
     notes.push({
       title: `Projected month-end spend ${formatPaise(projectedMonthEndPaise)}`,
-      body: `You are averaging ${formatPaise(dailyAvg)} a day.${extra}`,
+      body: `You are averaging ${formatPaise(dailyAvg)} a day across ${currentDay} elapsed days.`,
     })
   }
 
@@ -194,6 +196,7 @@ export function calculateInsights(
     upiSharePercentage,
     projectedMonthEndPaise,
     investRatio,
+    elapsedComparison,
     notes,
     categoryComparisons,
     bestPerformer,

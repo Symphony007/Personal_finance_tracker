@@ -1,8 +1,14 @@
 /**
  * Statistics module: Monthly aggregations, category breakdowns, cumulative series,
- * and same-elapsed-days comparisons.
+ * projection modeling, and same-elapsed-days comparisons.
  * Plain TypeScript module with no React or DOM dependencies.
  */
+
+import {
+  toLocalDateString,
+  toLocalMonthKey,
+  formatFriendlyDate,
+} from './dates'
 
 export interface Expense {
   id: string
@@ -22,7 +28,10 @@ export function getMonthKey(dateStr: string): string {
   return dateStr.slice(0, 7)
 }
 
-export function getPreviousMonthInfo(year: number, month1Indexed: number): { year: number; month: number; key: string } {
+export function getPreviousMonthInfo(
+  year: number,
+  month1Indexed: number
+): { year: number; month: number; key: string } {
   let prevYear = year
   let prevMonth = month1Indexed - 1
   if (prevMonth < 1) {
@@ -51,7 +60,10 @@ export interface CategoryBreakdown {
 /**
  * Calculates category breakdown sorted from highest to lowest spend.
  */
-export function calculateCategoryTotals(expenses: Expense[], monthKey: string): CategoryBreakdown[] {
+export function calculateCategoryTotals(
+  expenses: Expense[],
+  monthKey: string
+): CategoryBreakdown[] {
   const monthExpenses = expenses.filter((e) => e.date.startsWith(monthKey))
   const total = monthExpenses.reduce((sum, e) => sum + e.amountPaise, 0)
 
@@ -79,6 +91,7 @@ export interface SameElapsedDaysComparison {
 }
 
 /**
+ * Single source of truth for Month-over-Month comparisons.
  * Compares spending in current month up to day D with spending in previous month up to the same day D.
  */
 export function calculateSameElapsedDaysComparison(
@@ -123,6 +136,83 @@ export function calculateSameElapsedDaysComparison(
     percentageDiff,
     elapsedDays: currentElapsedDays,
     isHigher: diffPaise > 0,
+  }
+}
+
+export const DEFAULT_FIXED_CATEGORIES = ['Housing & Rent']
+
+export interface SpendProjection {
+  projectedTotalPaise: number
+  fixedSpentPaise: number
+  variableSpentPaise: number
+  variableDailyPacePaise: number
+  projectedVariablePaise: number
+  elapsedDays: number
+  totalDaysInMonth: number
+}
+
+/**
+ * Projects month-end spending without spreading one-off or recurring lumps (like rent) across days.
+ * Variable spending is projected by daily pace, while fixed lump items are added separately.
+ */
+export function projectMonthEndSpend(
+  expenses: Expense[],
+  monthKey: string,
+  now: Date = new Date(),
+  fixedCategories: string[] = DEFAULT_FIXED_CATEGORIES
+): SpendProjection {
+  const [year, month] = monthKey.split('-').map(Number)
+  const totalDaysInMonth = getDaysInMonth(year, month)
+
+  const currentMonthKey = toLocalMonthKey(now)
+  let elapsedDays = totalDaysInMonth
+  if (monthKey === currentMonthKey) {
+    elapsedDays = Math.min(Math.max(1, now.getDate()), totalDaysInMonth)
+  } else if (monthKey > currentMonthKey) {
+    elapsedDays = 0
+  }
+
+  const monthExpenses = expenses.filter((e) => e.date.startsWith(monthKey))
+  const elapsedExpenses = monthExpenses.filter((e) => {
+    const day = parseInt(e.date.slice(8, 10), 10)
+    return day <= elapsedDays
+  })
+
+  let fixedSpentPaise = 0
+  let variableSpentPaise = 0
+
+  for (const e of elapsedExpenses) {
+    if (fixedCategories.includes(e.category)) {
+      fixedSpentPaise += e.amountPaise
+    } else {
+      variableSpentPaise += e.amountPaise
+    }
+  }
+
+  if (elapsedDays === 0) {
+    return {
+      projectedTotalPaise: fixedSpentPaise + variableSpentPaise,
+      fixedSpentPaise,
+      variableSpentPaise,
+      variableDailyPacePaise: 0,
+      projectedVariablePaise: variableSpentPaise,
+      elapsedDays,
+      totalDaysInMonth,
+    }
+  }
+
+  const variableDailyPacePaise = Math.round(variableSpentPaise / elapsedDays)
+  const projectedVariablePaise = Math.round(variableDailyPacePaise * totalDaysInMonth)
+  const projectedTotalPaise = fixedSpentPaise + projectedVariablePaise
+
+  return {
+    projectedTotalPaise,
+    fixedSpentPaise,
+    variableSpentPaise,
+    variableDailyPacePaise,
+    projectedVariablePaise,
+    elapsedDays,
+    totalDaysInMonth,
   }
 }
 
@@ -201,14 +291,9 @@ export interface DayGroup {
 }
 
 /**
- * Groups expenses by day, newest first.
+ * Groups expenses by day, newest first, using pure local dates.
  */
 export function groupExpensesByDay(expenses: Expense[], now: Date = new Date()): DayGroup[] {
-  const todayStr = now.toISOString().slice(0, 10)
-  const yesterday = new Date(now)
-  yesterday.setDate(yesterday.getDate() - 1)
-  const yesterdayStr = yesterday.toISOString().slice(0, 10)
-
   // Sort expenses newest first
   const sorted = [...expenses].sort((a, b) => {
     const dateComp = b.date.localeCompare(a.date)
@@ -225,21 +310,7 @@ export function groupExpensesByDay(expenses: Expense[], now: Date = new Date()):
   }
 
   return Object.keys(groups).map((date) => {
-    let displayDate = date
-    if (date === todayStr) {
-      displayDate = 'Today'
-    } else if (date === yesterdayStr) {
-      displayDate = 'Yesterday'
-    } else {
-      const [y, m, d] = date.split('-').map(Number)
-      const dObj = new Date(y, m - 1, d)
-      displayDate = dObj.toLocaleDateString('en-IN', {
-        day: 'numeric',
-        month: 'short',
-        weekday: 'short',
-      })
-    }
-
+    const displayDate = formatFriendlyDate(date, now)
     const dayExpenses = groups[date]
     const totalDayPaise = dayExpenses.reduce((sum, e) => sum + e.amountPaise, 0)
 
@@ -250,4 +321,18 @@ export function groupExpensesByDay(expenses: Expense[], now: Date = new Date()):
       expenses: dayExpenses,
     }
   })
+}
+
+/**
+ * Pluralizes units accurately and formats up to 8 decimals for crypto.
+ */
+export function formatUnits(units: number, isCrypto: boolean = false): string {
+  const formatted = units.toLocaleString('en-IN', {
+    maximumFractionDigits: isCrypto ? 8 : 4,
+    minimumFractionDigits: 0,
+  })
+  if (units === 1) {
+    return '1 unit'
+  }
+  return `${formatted} units`
 }

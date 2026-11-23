@@ -20,6 +20,7 @@ import { TOKENS } from '../theme/tokens'
 import { CATEGORIES, guessCategory } from '../modules/categorize'
 import { parsePaise, paiseToInputString } from '../modules/money'
 import { Expense } from '../modules/stats'
+import { getTodayLocal, getYesterdayLocal } from '../modules/dates'
 import { useExpenses, useLearnedCategories } from '../data/context'
 import { ScalePressable } from './ScalePressable'
 import Animated, {
@@ -43,7 +44,7 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
   const [note, setNote] = useState('')
   const [category, setCategory] = useState<string>('Other')
   const [method, setMethod] = useState<'upi' | 'cash'>('upi')
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(getTodayLocal())
   const [error, setError] = useState<string | null>(null)
   const [categoryManuallySelected, setCategoryManuallySelected] = useState(false)
 
@@ -84,7 +85,7 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
         setNote('')
         setCategory('Other')
         setMethod('upi')
-        setDate(new Date().toISOString().slice(0, 10))
+        setDate(getTodayLocal())
         setCategoryManuallySelected(false)
       }
       setError(null)
@@ -107,12 +108,11 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
   }
 
   const handleSetToday = () => {
-    setDate(new Date().toISOString().slice(0, 10))
+    setDate(getTodayLocal())
   }
 
   const handleSetYesterday = () => {
-    const yesterday = new Date(Date.now() - 86400000)
-    setDate(yesterday.toISOString().slice(0, 10))
+    setDate(getYesterdayLocal())
   }
 
   const handleSave = async (andAddAnother: boolean = false) => {
@@ -304,7 +304,7 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
                     haptic="selection"
                     style={[
                       styles.dateBtn,
-                      date === new Date().toISOString().slice(0, 10) && styles.dateBtnActive,
+                      date === getTodayLocal() && styles.dateBtnActive,
                     ]}
                   >
                     <Text style={styles.dateBtnText}>Today</Text>

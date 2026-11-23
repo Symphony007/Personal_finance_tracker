@@ -147,7 +147,7 @@ const AnimatedTabItem = React.memo(function AnimatedTabItem({
 
   const labelAnimatedStyle = useAnimatedStyle(() => {
     const opacity = interpolate(progress.value, [0, 0.35, 1], [0, 0, 1])
-    const maxWidth = interpolate(progress.value, [0, 1], [0, 76])
+    const maxWidth = interpolate(progress.value, [0, 1], [0, 100])
     const scale = interpolate(progress.value, [0, 1], [0.8, 1])
     const marginL = interpolate(progress.value, [0, 1], [0, 8])
 

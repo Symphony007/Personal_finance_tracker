@@ -42,6 +42,7 @@ import {
   Expense,
 } from '../../src/modules/stats'
 import { CATEGORIES } from '../../src/modules/categorize'
+import { toLocalMonthKey } from '../../src/modules/dates'
 
 const SpendingScreen = React.memo(function SpendingScreen() {
   const { expenses, deleteExpense, restoreExpense, updateExpense } = useExpenses()
@@ -54,7 +55,7 @@ const SpendingScreen = React.memo(function SpendingScreen() {
   const [monthPickerOpen, setMonthPickerOpen] = useState(false)
 
   const now = useMemo(() => new Date(), [])
-  const currentMonthKey = now.toISOString().slice(0, 7)
+  const currentMonthKey = toLocalMonthKey(now)
   const currentYear = now.getFullYear()
   const currentMonth = now.getMonth() + 1
 
@@ -754,6 +755,7 @@ const styles = StyleSheet.create({
   chartLegend: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: TOKENS.spacing.md,
     marginTop: 8,
     paddingHorizontal: 2,
@@ -988,17 +990,21 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
+    flexShrink: 1,
+    minWidth: 0,
   },
   monthPillText: {
     fontFamily: TOKENS.fonts.medium,
     fontSize: 13.5,
     color: TOKENS.colors.text,
+    flexShrink: 1,
   },
   currentMonthBadge: {
     backgroundColor: 'rgba(200, 245, 66, 0.12)',
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 4,
+    flexShrink: 0,
   },
   currentMonthBadgeText: {
     fontFamily: TOKENS.fonts.semiBold,

@@ -63,10 +63,10 @@ export const ASSET_TYPE_LABELS: Record<AssetType, string> = {
 }
 
 export const ASSET_TYPE_COLORS: Record<AssetType, string> = {
-  mf: '#c8f542',
-  stock: '#6f93e0',
-  crypto: '#a78fe0',
-  savings: '#8e9396',
+  mf: '#85c1e9',
+  stock: '#7fb3d5',
+  crypto: '#bb8fce',
+  savings: '#99a3a4',
 }
 
 /**

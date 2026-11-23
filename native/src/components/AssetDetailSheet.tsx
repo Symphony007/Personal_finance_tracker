@@ -19,6 +19,8 @@ import {
 import { TOKENS, TABULAR_NUMS } from '../theme/tokens'
 import { Holding, ASSET_TYPE_LABELS } from '../modules/portfolio'
 import { formatPaise, parsePaise } from '../modules/money'
+import { formatUnits } from '../modules/stats'
+import { getTodayLocal, formatFriendlyDate } from '../modules/dates'
 import { Delta } from './Delta'
 import { usePortfolio } from '../data/context'
 import { useToast } from './Toast'
@@ -39,7 +41,7 @@ export function AssetDetailSheet({ holding, visible, onClose }: AssetDetailSheet
   const [amountInput, setAmountInput] = useState('')
   const [unitsInput, setUnitsInput] = useState('')
   const [note, setNote] = useState('')
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(getTodayLocal())
   const [error, setError] = useState<string | null>(null)
 
   if (!visible || !holding) return null
@@ -167,7 +169,7 @@ export function AssetDetailSheet({ holding, visible, onClose }: AssetDetailSheet
             {isPriced && (
               <View style={styles.priceSubBar}>
                 <Text style={styles.priceSubText}>
-                  {holding.units.toLocaleString('en-IN', { maximumFractionDigits: 4 })} units @{' '}
+                  {formatUnits(holding.units, holding.type === 'crypto')} @{' '}
                   {formatPaise(holding.pricePaise)}
                 </Text>
               </View>
@@ -303,8 +305,8 @@ export function AssetDetailSheet({ holding, visible, onClose }: AssetDetailSheet
                           {tx.note || (isSpent ? 'Invested' : 'Received')}
                         </Text>
                         <Text style={styles.historySub}>
-                          {tx.method.toUpperCase()} · {tx.date}
-                          {isPriced && tx.units ? ` · ${tx.units.toFixed(3)} units` : ''}
+                          {formatFriendlyDate(tx.date)} · {tx.method.toUpperCase()}
+                          {isPriced && tx.units ? ` · ${formatUnits(tx.units, holding.type === 'crypto')}` : ''}
                         </Text>
                       </View>
                       <Text style={styles.historyAmount}>
