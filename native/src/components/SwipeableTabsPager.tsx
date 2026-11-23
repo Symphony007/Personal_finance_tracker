@@ -4,7 +4,7 @@
  * zero JS bridge lag, momentum-preserving spring snapping, and 120 FPS lock.
  */
 
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback, useMemo } from 'react'
 import { View, StyleSheet, Dimensions } from 'react-native'
 import Animated, {
   useSharedValue,
@@ -117,8 +117,10 @@ export function SwipeableTabsPager() {
     transform: [{ translateX: translateX.value }],
   }))
 
+  const contextValue = useMemo(() => ({ activeTab, goToTab }), [activeTab, goToTab])
+
   return (
-    <TabNavigationContext.Provider value={{ activeTab, goToTab }}>
+    <TabNavigationContext.Provider value={contextValue}>
       <View style={styles.container}>
         <GestureDetector gesture={panGesture}>
           <Animated.View style={[styles.pagerRow, animatedStyle]}>

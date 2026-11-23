@@ -31,7 +31,7 @@ import {
 } from '../../src/modules/stats'
 import { CATEGORIES } from '../../src/modules/categorize'
 
-export default function SpendingScreen() {
+const SpendingScreen = React.memo(function SpendingScreen() {
   const { expenses, deleteExpense, restoreExpense, updateExpense } = useExpenses()
   const { profile } = useProfile()
   const { openAddExpense } = useSheets()
@@ -326,7 +326,7 @@ export default function SpendingScreen() {
       </ScrollView>
     </SafeAreaView>
   )
-}
+})
 
 const styles = StyleSheet.create({
   safeArea: {
@@ -581,3 +581,6 @@ const styles = StyleSheet.create({
     borderTopColor: TOKENS.colors.borderSubtle,
   },
 })
+
+export default SpendingScreen
+

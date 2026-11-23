@@ -18,7 +18,7 @@ import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { useInsights, usePortfolio } from '../../src/data/context'
 import { formatPaise } from '../../src/modules/money'
 
-export default function InsightsScreen() {
+const InsightsScreen = React.memo(function InsightsScreen() {
   const { insights } = useInsights()
   const { totals } = usePortfolio()
 
@@ -162,7 +162,7 @@ export default function InsightsScreen() {
       </ScrollView>
     </SafeAreaView>
   )
-}
+})
 
 const styles = StyleSheet.create({
   safeArea: {
@@ -322,3 +322,6 @@ const styles = StyleSheet.create({
     borderTopColor: TOKENS.colors.borderSubtle,
   },
 })
+
+export default InsightsScreen
+

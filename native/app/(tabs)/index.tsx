@@ -24,7 +24,7 @@ import { calculateMonthlyTotal, calculateSameElapsedDaysComparison } from '../..
 import { netInvestedThisMonth } from '../../src/modules/portfolio'
 import Svg, { Path } from 'react-native-svg'
 
-export default function HomeScreen() {
+const HomeScreen = React.memo(function HomeScreen() {
   const router = useRouter()
   const { profile } = useProfile()
   const { holdings, totals, typeAllocation, transactions } = usePortfolio()
@@ -272,7 +272,7 @@ export default function HomeScreen() {
       </ScrollView>
     </SafeAreaView>
   )
-}
+})
 
 const styles = StyleSheet.create({
   safeArea: {
@@ -512,3 +512,6 @@ const styles = StyleSheet.create({
     borderTopColor: TOKENS.colors.borderSubtle,
   },
 })
+
+export default HomeScreen
+

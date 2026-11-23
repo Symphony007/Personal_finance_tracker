@@ -20,7 +20,7 @@ import { useSheets } from '../../src/components/SheetContext'
 import { formatPaise } from '../../src/modules/money'
 import { AssetType, ASSET_TYPE_LABELS } from '../../src/modules/portfolio'
 
-export default function PortfolioScreen() {
+const PortfolioScreen = React.memo(function PortfolioScreen() {
   const { holdings, totals, typeAllocation } = usePortfolio()
   const { openAssetDetail } = useSheets()
 
@@ -152,7 +152,7 @@ export default function PortfolioScreen() {
       </ScrollView>
     </SafeAreaView>
   )
-}
+})
 
 const styles = StyleSheet.create({
   safeArea: {
@@ -294,3 +294,6 @@ const styles = StyleSheet.create({
     borderTopColor: TOKENS.colors.borderSubtle,
   },
 })
+
+export default PortfolioScreen
+
