@@ -1,9 +1,11 @@
 /**
  * StackBar component: Multi-colored segmented bar showing proportional breakdown.
+ * Purely memoized with subtle layout animations.
  */
 
 import React from 'react'
 import { View, StyleSheet } from 'react-native'
+import Animated, { FadeIn } from 'react-native-reanimated'
 import { TOKENS } from '../theme/tokens'
 
 export interface StackBarPart {
@@ -17,12 +19,12 @@ interface StackBarProps {
   height?: number
 }
 
-export function StackBar({ parts, height = 10 }: StackBarProps) {
+export const StackBar = React.memo(function StackBar({ parts, height = 10 }: StackBarProps) {
   const activeParts = parts.filter((p) => p.value > 0)
   const total = activeParts.reduce((sum, p) => sum + p.value, 0) || 1
 
   return (
-    <View style={[styles.container, { height }]}>
+    <Animated.View entering={FadeIn.duration(300)} style={[styles.container, { height }]}>
       {activeParts.map((part, index) => {
         const widthPct = `${Math.max(2, (part.value / total) * 100)}%` as const
         const isFirst = index === 0
@@ -45,9 +47,9 @@ export function StackBar({ parts, height = 10 }: StackBarProps) {
           />
         )
       })}
-    </View>
+    </Animated.View>
   )
-}
+})
 
 const styles = StyleSheet.create({
   container: {

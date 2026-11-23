@@ -1,6 +1,7 @@
 /**
  * AddAssetSheet component: Bottom sheet for adding new assets.
  * Type selector, static in-app asset search list (NO network calls), and price input.
+ * Enhanced with ScalePressable and tactile haptic feedback.
  */
 
 import React, { useState } from 'react'
@@ -9,16 +10,16 @@ import {
   Text,
   TextInput,
   StyleSheet,
-  Pressable,
   ScrollView,
   Modal,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native'
 import { TOKENS } from '../theme/tokens'
-import { AssetType, ASSET_TYPE_LABELS } from '../modules/portfolio'
+import { AssetType } from '../modules/portfolio'
 import { parsePaise } from '../modules/money'
 import { usePortfolio } from '../data/context'
+import { ScalePressable } from './ScalePressable'
 
 interface AddAssetSheetProps {
   visible: boolean
@@ -66,15 +67,19 @@ export function AddAssetSheet({ visible, onClose }: AddAssetSheetProps) {
   const [name, setName] = useState('')
   const [ref, setRef] = useState<string | undefined>()
   const [priceInput, setPriceInput] = useState('')
-  const [selectedCatalogItem, setSelectedCatalogItem] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [selectedCatalogItem, setSelectedCatalogItem] = useState(false)
 
-  const catalog = STATIC_ASSET_CATALOG[type] || []
-  const filteredCatalog = name.trim().length > 0 && !selectedCatalogItem
-    ? catalog.filter((item) => item.name.toLowerCase().includes(name.toLowerCase().trim()))
-    : []
+  const handleTypeChange = (newType: AssetType) => {
+    setType(newType)
+    setName('')
+    setRef(undefined)
+    setPriceInput('')
+    setError(null)
+    setSelectedCatalogItem(false)
+  }
 
-  const handleSelectCatalogItem = (item: (typeof catalog)[number]) => {
+  const handleSelectCatalogItem = (item: { name: string; ref?: string; defaultPricePaise: number }) => {
     setName(item.name)
     setRef(item.ref)
     setPriceInput((item.defaultPricePaise / 100).toString())
@@ -82,40 +87,42 @@ export function AddAssetSheet({ visible, onClose }: AddAssetSheetProps) {
     setError(null)
   }
 
-  const handleTypeChange = (newType: AssetType) => {
-    setType(newType)
-    setName('')
-    setRef(undefined)
-    setPriceInput('')
-    setSelectedCatalogItem(false)
-    setError(null)
-  }
-
   const handleAdd = async () => {
     if (!name.trim()) {
-      setError('Please enter or select an asset name')
+      setError('Please enter asset name')
       return
     }
 
-    const manualPricePaise = priceInput.trim() ? parsePaise(priceInput) : undefined
+    let pricePaise = 100 // default 1.00 for savings
+    if (type !== 'savings') {
+      const parsed = parsePaise(priceInput)
+      if (parsed === null || parsed <= 0) {
+        setError('Please enter a valid price')
+        return
+      }
+      pricePaise = parsed
+    }
 
     await addAsset({
       name: name.trim(),
       type,
       ref,
-      manualPricePaise,
+      manualPricePaise: pricePaise,
     })
 
     // Reset and close
     setName('')
     setRef(undefined)
     setPriceInput('')
-    setSelectedCatalogItem(false)
     setError(null)
     onClose()
   }
 
-  if (!visible) return null
+  const catalog = STATIC_ASSET_CATALOG[type] || []
+  const filteredCatalog =
+    name.trim().length > 0 && !selectedCatalogItem
+      ? catalog.filter((item) => item.name.toLowerCase().includes(name.toLowerCase()))
+      : catalog.slice(0, 4)
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -123,20 +130,23 @@ export function AddAssetSheet({ visible, onClose }: AddAssetSheetProps) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.backdrop}
       >
-        <Pressable style={styles.scrim} onPress={onClose} />
+        <ScalePressable style={styles.scrim} onPress={onClose} activeOpacity={1} activeScale={1}>
+          <View />
+        </ScalePressable>
         <View style={styles.sheet}>
           <View style={styles.handle} />
 
           <View style={styles.header}>
             <Text style={styles.sheetTitle}>Add asset</Text>
-            <Pressable
+            <ScalePressable
               accessibilityRole="button"
               accessibilityLabel="Close"
               onPress={onClose}
-              style={({ pressed }) => [styles.closeButton, pressed && styles.buttonPressed]}
+              haptic="selection"
+              style={styles.closeButton}
             >
               <Text style={styles.closeText}>✕</Text>
-            </Pressable>
+            </ScalePressable>
           </View>
 
           <ScrollView
@@ -149,15 +159,16 @@ export function AddAssetSheet({ visible, onClose }: AddAssetSheetProps) {
               <Text style={styles.label}>Asset Type</Text>
               <View style={styles.typeRow}>
                 {(['mf', 'stock', 'crypto', 'savings'] as AssetType[]).map((t) => (
-                  <Pressable
+                  <ScalePressable
                     key={t}
                     onPress={() => handleTypeChange(t)}
+                    haptic="selection"
                     style={[styles.typeBtn, type === t && styles.typeBtnActive]}
                   >
                     <Text style={[styles.typeBtnText, type === t && styles.typeBtnTextActive]}>
                       {{ mf: 'Fund', stock: 'Stock', crypto: 'Crypto', savings: 'Savings' }[t]}
                     </Text>
-                  </Pressable>
+                  </ScalePressable>
                 ))}
               </View>
             </View>
@@ -190,14 +201,15 @@ export function AddAssetSheet({ visible, onClose }: AddAssetSheetProps) {
               {filteredCatalog.length > 0 && (
                 <View style={styles.catalogList}>
                   {filteredCatalog.map((item) => (
-                    <Pressable
+                    <ScalePressable
                       key={item.name}
                       onPress={() => handleSelectCatalogItem(item)}
-                      style={({ pressed }) => [styles.catalogItem, pressed && styles.catalogItemPressed]}
+                      haptic="selection"
+                      style={styles.catalogItem}
                     >
                       <Text style={styles.catalogItemText}>{item.name}</Text>
                       <Text style={styles.catalogItemBadge}>Select</Text>
-                    </Pressable>
+                    </ScalePressable>
                   ))}
                 </View>
               )}
@@ -220,23 +232,25 @@ export function AddAssetSheet({ visible, onClose }: AddAssetSheetProps) {
 
             {/* Buttons */}
             <View style={styles.actionsRow}>
-              <Pressable
+              <ScalePressable
                 accessibilityRole="button"
                 accessibilityLabel="Cancel"
                 onPress={onClose}
-                style={({ pressed }) => [styles.secondaryBtn, pressed && styles.buttonPressed]}
+                haptic="selection"
+                style={styles.secondaryBtn}
               >
                 <Text style={styles.secondaryBtnText}>Cancel</Text>
-              </Pressable>
+              </ScalePressable>
 
-              <Pressable
+              <ScalePressable
                 accessibilityRole="button"
                 accessibilityLabel="Add asset"
                 onPress={handleAdd}
-                style={({ pressed }) => [styles.primaryBtn, pressed && styles.buttonPressed]}
+                haptic="medium"
+                style={styles.primaryBtn}
               >
                 <Text style={styles.primaryBtnText}>Add asset</Text>
-              </Pressable>
+              </ScalePressable>
             </View>
           </ScrollView>
         </View>
@@ -248,21 +262,20 @@ export function AddAssetSheet({ visible, onClose }: AddAssetSheetProps) {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
+    backgroundColor: TOKENS.colors.overlay,
     justifyContent: 'flex-end',
-    backgroundColor: TOKENS.colors.backdrop,
   },
   scrim: {
     flex: 1,
   },
   sheet: {
     backgroundColor: TOKENS.colors.sheet,
-    borderTopLeftRadius: TOKENS.radii.xxl,
-    borderTopRightRadius: TOKENS.radii.xxl,
-    paddingTop: TOKENS.spacing.sm,
-    paddingBottom: TOKENS.spacing.xxl,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     borderWidth: 1,
-    borderColor: TOKENS.colors.border,
-    maxHeight: '85%',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    maxHeight: '90%',
+    paddingBottom: Platform.OS === 'ios' ? 40 : 24,
   },
   handle: {
     width: 36,
@@ -270,14 +283,15 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignSelf: 'center',
-    marginBottom: TOKENS.spacing.sm,
+    marginTop: 10,
+    marginBottom: 4,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: TOKENS.spacing.xl,
-    paddingBottom: TOKENS.spacing.md,
+    paddingVertical: TOKENS.spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: TOKENS.colors.borderSubtle,
   },
@@ -287,23 +301,22 @@ const styles = StyleSheet.create({
     color: TOKENS.colors.text,
   },
   closeButton: {
-    width: 44,
-    height: 44,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: TOKENS.radii.full,
   },
   closeText: {
-    fontSize: 18,
-    color: TOKENS.colors.textWhite45,
+    color: TOKENS.colors.textWhite60,
+    fontSize: 16,
   },
   scroll: {
-    flexShrink: 1,
+    paddingHorizontal: TOKENS.spacing.xl,
   },
   scrollContent: {
-    paddingHorizontal: TOKENS.spacing.xl,
-    paddingTop: TOKENS.spacing.lg,
-    paddingBottom: TOKENS.spacing.xl,
+    paddingVertical: TOKENS.spacing.lg,
   },
   fieldGroup: {
     marginBottom: TOKENS.spacing.lg,
@@ -312,24 +325,27 @@ const styles = StyleSheet.create({
     fontFamily: TOKENS.fonts.medium,
     fontSize: TOKENS.fontSizes.xs,
     color: TOKENS.colors.textWhite60,
-    marginBottom: TOKENS.spacing.xs,
+    marginBottom: 6,
   },
   typeRow: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: TOKENS.colors.surfaceRaised,
     borderRadius: TOKENS.radii.md,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.border,
     padding: 3,
-    minHeight: 44,
+    height: 44,
   },
   typeBtn: {
     flex: 1,
+    borderRadius: TOKENS.radii.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: TOKENS.radii.sm,
-    height: 38,
   },
   typeBtnActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: TOKENS.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.cardBorder,
   },
   typeBtnText: {
     fontFamily: TOKENS.fonts.medium,
@@ -338,30 +354,25 @@ const styles = StyleSheet.create({
   },
   typeBtnTextActive: {
     color: TOKENS.colors.text,
+    fontFamily: TOKENS.fonts.semiBold,
   },
   input: {
-    backgroundColor: TOKENS.colors.surface,
+    backgroundColor: TOKENS.colors.surfaceRaised,
+    borderRadius: TOKENS.radii.lg,
     borderWidth: 1,
     borderColor: TOKENS.colors.border,
-    borderRadius: TOKENS.radii.md,
     paddingHorizontal: TOKENS.spacing.lg,
-    minHeight: 48,
+    height: 48,
+    color: TOKENS.colors.text,
     fontFamily: TOKENS.fonts.regular,
     fontSize: TOKENS.fontSizes.base,
-    color: TOKENS.colors.text,
-  },
-  errorText: {
-    fontFamily: TOKENS.fonts.regular,
-    fontSize: TOKENS.fontSizes.xs,
-    color: TOKENS.colors.bad,
-    marginTop: 4,
   },
   catalogList: {
-    marginTop: TOKENS.spacing.xs,
     backgroundColor: TOKENS.colors.surfaceRaised,
     borderRadius: TOKENS.radii.md,
     borderWidth: 1,
     borderColor: TOKENS.colors.border,
+    marginTop: 8,
     overflow: 'hidden',
   },
   catalogItem: {
@@ -369,45 +380,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: TOKENS.spacing.md,
-    minHeight: 44,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: TOKENS.colors.borderSubtle,
   },
-  catalogItemPressed: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-  },
   catalogItemText: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: TOKENS.fontSizes.sm,
+    fontSize: TOKENS.fontSizes.xs,
     color: TOKENS.colors.text,
     flex: 1,
+    marginRight: 8,
   },
   catalogItemBadge: {
     fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.xs,
+    fontSize: 10,
     color: TOKENS.colors.lime,
+  },
+  errorText: {
+    color: TOKENS.colors.bad,
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: TOKENS.fontSizes.xs,
+    marginTop: 4,
   },
   actionsRow: {
     flexDirection: 'row',
-    gap: TOKENS.spacing.md,
-    marginTop: TOKENS.spacing.lg,
+    gap: 12,
+    marginTop: TOKENS.spacing.md,
   },
   secondaryBtn: {
     flex: 1,
-    minHeight: 48,
+    height: 50,
     borderRadius: TOKENS.radii.full,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: TOKENS.colors.cardBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   secondaryBtnText: {
-    fontFamily: TOKENS.fonts.medium,
+    fontFamily: TOKENS.fonts.semiBold,
     fontSize: TOKENS.fontSizes.sm,
     color: TOKENS.colors.text,
   },
   primaryBtn: {
-    flex: 1.2,
-    minHeight: 48,
+    flex: 1,
+    height: 50,
     borderRadius: TOKENS.radii.full,
     backgroundColor: TOKENS.colors.lime,
     alignItems: 'center',
@@ -417,8 +434,5 @@ const styles = StyleSheet.create({
     fontFamily: TOKENS.fonts.semiBold,
     fontSize: TOKENS.fontSizes.sm,
     color: '#000000',
-  },
-  buttonPressed: {
-    opacity: 0.8,
   },
 })

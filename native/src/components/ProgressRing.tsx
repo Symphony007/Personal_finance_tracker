@@ -1,11 +1,20 @@
 /**
- * ProgressRing component: Circular SVG progress ring for budget limits.
+ * ProgressRing component: Animated circular SVG progress ring for budget limits.
+ * Uses Reanimated to smoothly draw the stroke arc on the UI thread.
  */
 
-import React from 'react'
+import React, { useEffect } from 'react'
 import { View, Text, StyleSheet } from 'react-native'
 import Svg, { Circle } from 'react-native-svg'
+import Animated, {
+  useSharedValue,
+  useAnimatedProps,
+  withTiming,
+  Easing,
+} from 'react-native-reanimated'
 import { TOKENS, TABULAR_NUMS } from '../theme/tokens'
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle)
 
 interface ProgressRingProps {
   percentage: number // 0 to 1+
@@ -13,14 +22,31 @@ interface ProgressRingProps {
   size?: number
 }
 
-export function ProgressRing({ percentage, label, size = 52 }: ProgressRingProps) {
+export const ProgressRing = React.memo(function ProgressRing({
+  percentage,
+  label,
+  size = 52,
+}: ProgressRingProps) {
   const strokeWidth = 4
   const radius = (size - strokeWidth) / 2
   const circumference = 2 * Math.PI * radius
   const clamped = Math.min(Math.max(0, percentage), 1.5)
-  const strokeDashoffset = circumference - Math.min(1, clamped) * circumference
+  const targetOffset = circumference - Math.min(1, clamped) * circumference
   const isOver = percentage > 1
   const strokeColor = isOver ? TOKENS.colors.bad : TOKENS.colors.lime
+
+  const strokeDashoffset = useSharedValue(circumference)
+
+  useEffect(() => {
+    strokeDashoffset.value = withTiming(targetOffset, {
+      duration: 650,
+      easing: Easing.out(Easing.cubic),
+    })
+  }, [targetOffset, strokeDashoffset])
+
+  const animatedProps = useAnimatedProps(() => ({
+    strokeDashoffset: strokeDashoffset.value,
+  }))
 
   return (
     <View style={[styles.container, { width: size, height: size }]}>
@@ -34,15 +60,15 @@ export function ProgressRing({ percentage, label, size = 52 }: ProgressRingProps
           strokeWidth={strokeWidth}
           fill="none"
         />
-        {/* Progress arc */}
-        <Circle
+        {/* Animated Progress arc */}
+        <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           stroke={strokeColor}
           strokeWidth={strokeWidth}
           strokeDasharray={`${circumference} ${circumference}`}
-          strokeDashoffset={strokeDashoffset}
+          animatedProps={animatedProps}
           strokeLinecap="round"
           fill="none"
         />
@@ -54,7 +80,7 @@ export function ProgressRing({ percentage, label, size = 52 }: ProgressRingProps
       </View>
     </View>
   )
-}
+})
 
 const styles = StyleSheet.create({
   container: {

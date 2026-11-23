@@ -2,6 +2,7 @@
  * Profile Screen.
  * User name editor, demo data controls (Reset, Clear), monthly spending limit,
  * and disabled Export/Import rows ("Coming later").
+ * Enhanced with ScalePressable and smooth spring physics.
  */
 
 import React, { useState } from 'react'
@@ -11,14 +12,15 @@ import {
   TextInput,
   StyleSheet,
   ScrollView,
-  Pressable,
   Alert,
   Switch,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import Animated, { FadeIn } from 'react-native-reanimated'
 import { TOKENS, TABULAR_NUMS } from '../src/theme/tokens'
 import { TopBar } from '../src/components/TopBar'
 import { Section } from '../src/components/Section'
+import { ScalePressable } from '../src/components/ScalePressable'
 import { useProfile, useExpenses, usePortfolio, useLearnedCategories, useDataProvider } from '../src/data/context'
 import { formatPaise, parsePaise, paiseToInputString } from '../src/modules/money'
 
@@ -92,151 +94,154 @@ export default function ProfileScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* User Avatar & Name */}
-        <View style={styles.avatarSection}>
-          <View style={styles.avatarLarge}>
-            <Text style={styles.avatarLargeText}>{initial}</Text>
-          </View>
-
-          {/* Demo Data Chip */}
-          <View style={styles.demoChip}>
-            <View style={styles.demoDot} />
-            <Text style={styles.demoChipText}>Demo Data Mode</Text>
-          </View>
-
-          <TextInput
-            style={styles.nameInput}
-            value={profile.name}
-            placeholder="Your name"
-            placeholderTextColor={TOKENS.colors.textWhite30}
-            onChangeText={handleNameChange}
-          />
-          <Text style={styles.nameHint}>Tap above to edit your name</Text>
-        </View>
-
-        {/* Summary Statistics Grid */}
-        <View style={styles.statsGrid}>
-          <View style={styles.gridItem}>
-            <Text style={styles.gridValue}>{expenses.length}</Text>
-            <Text style={styles.gridLabel}>Expenses</Text>
-          </View>
-          <View style={styles.gridItem}>
-            <Text style={styles.gridValue}>{assets.length}</Text>
-            <Text style={styles.gridLabel}>Assets</Text>
-          </View>
-          <View style={styles.gridItem}>
-            <Text style={styles.gridValue}>{formatPaise(totals.valuePaise)}</Text>
-            <Text style={styles.gridLabel}>Net worth</Text>
-          </View>
-          <View style={styles.gridItem}>
-            <Text style={styles.gridValue}>{Object.keys(learned).length}</Text>
-            <Text style={styles.gridLabel}>Learned</Text>
-          </View>
-        </View>
-
-        {/* Monthly Spending Limit */}
-        <Section title="Monthly spending limit">
-          <View style={styles.card}>
-            <Text style={styles.cardDesc}>
-              Optional limit. Displays a live progress ring on your Spending screen.
-            </Text>
-            <View style={styles.inputWithPrefix}>
-              <Text style={styles.currencyPrefix}>₹</Text>
-              <TextInput
-                style={styles.fieldInput}
-                placeholder="No limit set"
-                placeholderTextColor={TOKENS.colors.textWhite30}
-                keyboardType="decimal-pad"
-                value={budgetInput}
-                onChangeText={handleBudgetChange}
-              />
-            </View>
-          </View>
-        </Section>
-
-        {/* Accessibility & Performance */}
-        <Section title="Display & motion">
-          <View style={styles.card}>
-            <View style={styles.switchRow}>
-              <View style={styles.switchTextContainer}>
-                <Text style={styles.rowTitle}>Reduce effects</Text>
-                <Text style={styles.rowSub}>
-                  Disables blurs, glows, and parallax for lightweight 60fps performance.
-                </Text>
-              </View>
-              <Switch
-                value={profile.reduceEffects}
-                onValueChange={handleToggleReduceEffects}
-                trackColor={{ false: 'rgba(255, 255, 255, 0.1)', true: TOKENS.colors.lime }}
-                thumbColor="#ffffff"
-              />
-            </View>
-          </View>
-        </Section>
-
-        {/* Demo Controls Section */}
-        <Section title="Demo controls">
-          <View style={styles.card}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Reset demo data"
-              onPress={handleResetDemoData}
-              style={({ pressed }) => [styles.actionRow, pressed && styles.rowPressed]}
-            >
-              <View style={styles.actionDetails}>
-                <Text style={styles.actionTitle}>Reset demo data</Text>
-                <Text style={styles.actionSub}>Restores all mock data, transactions, and holdings</Text>
-              </View>
-              <Text style={styles.actionBadgeLime}>Reset</Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear demo data"
-              onPress={handleClearDemoData}
-              style={({ pressed }) => [
-                styles.actionRow,
-                styles.rowBorder,
-                pressed && styles.rowPressed,
-              ]}
-            >
-              <View style={styles.actionDetails}>
-                <Text style={[styles.actionTitle, { color: TOKENS.colors.bad }]}>
-                  Clear demo data
-                </Text>
-                <Text style={styles.actionSub}>
-                  Empties all lists to review empty states
-                </Text>
-              </View>
-              <Text style={styles.actionBadgeBad}>Clear</Text>
-            </Pressable>
-          </View>
-        </Section>
-
-        {/* Export & Import (Disabled rows) */}
-        <Section title="Backup & migration">
-          <View style={styles.card}>
-            <View style={[styles.actionRow, styles.rowDisabled]}>
-              <View style={styles.actionDetails}>
-                <Text style={styles.rowTitleDisabled}>Export my data (JSON)</Text>
-                <Text style={styles.rowSubDisabled}>Download full finance database</Text>
-              </View>
-              <Text style={styles.comingLaterBadge}>Coming later</Text>
+        <Animated.View entering={FadeIn.duration(350)}>
+          {/* User Avatar & Name */}
+          <View style={styles.avatarSection}>
+            <View style={styles.avatarLarge}>
+              <Text style={styles.avatarLargeText}>{initial}</Text>
             </View>
 
-            <View style={[styles.actionRow, styles.rowBorder, styles.rowDisabled]}>
-              <View style={styles.actionDetails}>
-                <Text style={styles.rowTitleDisabled}>Import data (JSON)</Text>
-                <Text style={styles.rowSubDisabled}>Restore from external file</Text>
-              </View>
-              <Text style={styles.comingLaterBadge}>Coming later</Text>
+            {/* Demo Data Chip */}
+            <View style={styles.demoChip}>
+              <View style={styles.demoDot} />
+              <Text style={styles.demoChipText}>Demo Data Mode</Text>
+            </View>
+
+            <TextInput
+              style={styles.nameInput}
+              value={profile.name}
+              placeholder="Your name"
+              placeholderTextColor={TOKENS.colors.textWhite30}
+              onChangeText={handleNameChange}
+            />
+            <Text style={styles.nameHint}>Tap above to edit your name</Text>
+          </View>
+
+          {/* Summary Statistics Grid */}
+          <View style={styles.statsGrid}>
+            <View style={styles.gridItem}>
+              <Text style={styles.gridValue}>{expenses.length}</Text>
+              <Text style={styles.gridLabel}>Expenses</Text>
+            </View>
+            <View style={styles.gridItem}>
+              <Text style={styles.gridValue}>{assets.length}</Text>
+              <Text style={styles.gridLabel}>Assets</Text>
+            </View>
+            <View style={styles.gridItem}>
+              <Text style={styles.gridValue}>{formatPaise(totals.valuePaise)}</Text>
+              <Text style={styles.gridLabel}>Net worth</Text>
+            </View>
+            <View style={styles.gridItem}>
+              <Text style={styles.gridValue}>{Object.keys(learned).length}</Text>
+              <Text style={styles.gridLabel}>Learned</Text>
             </View>
           </View>
-        </Section>
 
-        <Text style={styles.footerNotice}>
-          State lives in memory only. Resets when app restarts.
-        </Text>
+          {/* Monthly Spending Limit */}
+          <Section title="Monthly spending limit">
+            <View style={styles.card}>
+              <Text style={styles.cardDesc}>
+                Optional limit. Displays a live progress ring on your Spending screen.
+              </Text>
+              <View style={styles.inputWithPrefix}>
+                <Text style={styles.currencyPrefix}>₹</Text>
+                <TextInput
+                  style={styles.fieldInput}
+                  placeholder="No limit set"
+                  placeholderTextColor={TOKENS.colors.textWhite30}
+                  keyboardType="decimal-pad"
+                  value={budgetInput}
+                  onChangeText={handleBudgetChange}
+                />
+              </View>
+            </View>
+          </Section>
+
+          {/* Accessibility & Performance */}
+          <Section title="Display & motion">
+            <View style={styles.card}>
+              <View style={styles.switchRow}>
+                <View style={styles.switchTextContainer}>
+                  <Text style={styles.rowTitle}>Reduce effects</Text>
+                  <Text style={styles.rowSub}>
+                    Disables blurs, glows, and parallax for lightweight 60fps performance.
+                  </Text>
+                </View>
+                <Switch
+                  value={profile.reduceEffects}
+                  onValueChange={handleToggleReduceEffects}
+                  trackColor={{ false: 'rgba(255, 255, 255, 0.1)', true: TOKENS.colors.lime }}
+                  thumbColor="#ffffff"
+                />
+              </View>
+            </View>
+          </Section>
+
+          {/* Demo Controls Section */}
+          <Section title="Demo controls">
+            <View style={styles.card}>
+              <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel="Reset demo data"
+                onPress={handleResetDemoData}
+                haptic="medium"
+                style={styles.actionRow}
+              >
+                <View style={styles.actionDetails}>
+                  <Text style={styles.actionTitle}>Reset demo data</Text>
+                  <Text style={styles.actionSub}>Restores all mock data, transactions, and holdings</Text>
+                </View>
+                <Text style={styles.actionBadgeLime}>Reset</Text>
+              </ScalePressable>
+
+              <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel="Clear demo data"
+                onPress={handleClearDemoData}
+                haptic="heavy"
+                style={[
+                  styles.actionRow,
+                  styles.rowBorder,
+                ]}
+              >
+                <View style={styles.actionDetails}>
+                  <Text style={[styles.actionTitle, { color: TOKENS.colors.bad }]}>
+                    Clear demo data
+                  </Text>
+                  <Text style={styles.actionSub}>
+                    Empties all lists to review empty states
+                  </Text>
+                </View>
+                <Text style={styles.actionBadgeBad}>Clear</Text>
+              </ScalePressable>
+            </View>
+          </Section>
+
+          {/* Export & Import (Disabled rows) */}
+          <Section title="Backup & migration">
+            <View style={styles.card}>
+              <View style={[styles.actionRow, styles.rowDisabled]}>
+                <View style={styles.actionDetails}>
+                  <Text style={styles.actionTitleDisabled}>Export all data to JSON</Text>
+                  <Text style={styles.actionSubDisabled}>
+                    Offline JSON backup of your mock transactions and assets
+                  </Text>
+                </View>
+                <Text style={styles.comingLaterBadge}>Coming soon</Text>
+              </View>
+
+              <View style={[styles.actionRow, styles.rowBorder, styles.rowDisabled]}>
+                <View style={styles.actionDetails}>
+                  <Text style={styles.actionTitleDisabled}>Import from JSON backup</Text>
+                  <Text style={styles.actionSubDisabled}>
+                    Restore transactions and asset history from file
+                  </Text>
+                </View>
+                <Text style={styles.comingLaterBadge}>Coming soon</Text>
+              </View>
+            </View>
+          </Section>
+        </Animated.View>
       </ScrollView>
     </SafeAreaView>
   )
@@ -252,79 +257,78 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: TOKENS.spacing.xl,
-    paddingBottom: 60,
+    paddingBottom: 110,
   },
   avatarSection: {
     alignItems: 'center',
-    paddingVertical: TOKENS.spacing.lg,
+    marginVertical: TOKENS.spacing.xl,
   },
   avatarLarge: {
-    width: 76,
-    height: 76,
-    borderRadius: TOKENS.radii.full,
-    backgroundColor: TOKENS.colors.lime,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1.5,
+    borderColor: TOKENS.colors.lime,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: TOKENS.colors.lime,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 6,
+    marginBottom: TOKENS.spacing.md,
   },
   avatarLargeText: {
     fontFamily: TOKENS.fonts.semiBold,
-    fontSize: 32,
-    color: '#000000',
+    fontSize: 28,
+    color: TOKENS.colors.lime,
   },
   demoChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(200, 245, 66, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(200, 245, 66, 0.25)',
-    borderRadius: TOKENS.radii.full,
+    backgroundColor: TOKENS.colors.surfaceRaised,
     paddingHorizontal: 10,
-    paddingVertical: 3,
-    marginTop: TOKENS.spacing.md,
-    gap: 6,
+    paddingVertical: 4,
+    borderRadius: TOKENS.radii.full,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.border,
+    marginBottom: TOKENS.spacing.md,
   },
   demoDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
     backgroundColor: TOKENS.colors.lime,
+    marginRight: 6,
   },
   demoChipText: {
     fontFamily: TOKENS.fonts.medium,
     fontSize: 11,
-    color: TOKENS.colors.lime,
+    color: TOKENS.colors.textWhite60,
   },
   nameInput: {
     fontFamily: TOKENS.fonts.semiBold,
     fontSize: TOKENS.fontSizes.xl,
     color: TOKENS.colors.text,
     textAlign: 'center',
-    marginTop: TOKENS.spacing.md,
-    minHeight: 44,
-    paddingHorizontal: TOKENS.spacing.lg,
+    paddingVertical: 4,
+    paddingHorizontal: 12,
   },
   nameHint: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: TOKENS.fontSizes.xs,
-    color: TOKENS.colors.textWhite45,
+    fontSize: 11,
+    color: TOKENS.colors.textWhite30,
     marginTop: 2,
   },
   statsGrid: {
     flexDirection: 'row',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: TOKENS.colors.borderSubtle,
-    paddingVertical: TOKENS.spacing.md,
-    marginVertical: TOKENS.spacing.xl,
+    backgroundColor: TOKENS.colors.surfaceRaised,
+    borderRadius: TOKENS.radii.lg,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.border,
+    padding: TOKENS.spacing.md,
+    marginBottom: TOKENS.spacing.xl,
   },
   gridItem: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   gridValue: {
     fontFamily: TOKENS.fonts.semiBold,
@@ -334,51 +338,50 @@ const styles = StyleSheet.create({
   },
   gridLabel: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: 11,
+    fontSize: 10,
     color: TOKENS.colors.textWhite45,
     marginTop: 2,
   },
   card: {
     backgroundColor: TOKENS.colors.surfaceRaised,
     borderRadius: TOKENS.radii.lg,
-    padding: TOKENS.spacing.lg,
     borderWidth: 1,
     borderColor: TOKENS.colors.border,
+    overflow: 'hidden',
   },
   cardDesc: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: TOKENS.fontSizes.xs,
     color: TOKENS.colors.textWhite45,
-    marginBottom: TOKENS.spacing.sm,
+    paddingHorizontal: TOKENS.spacing.lg,
+    paddingTop: TOKENS.spacing.md,
+    paddingBottom: 4,
   },
   inputWithPrefix: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: TOKENS.colors.surface,
-    borderWidth: 1,
-    borderColor: TOKENS.colors.border,
-    borderRadius: TOKENS.radii.md,
-    paddingHorizontal: TOKENS.spacing.md,
-    minHeight: 48,
+    paddingHorizontal: TOKENS.spacing.lg,
+    paddingBottom: TOKENS.spacing.md,
+    paddingTop: 4,
   },
   currencyPrefix: {
-    fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.base,
-    color: TOKENS.colors.textWhite45,
-    marginRight: TOKENS.spacing.xs,
+    fontFamily: TOKENS.fonts.semiBold,
+    fontSize: TOKENS.fontSizes.lg,
+    color: TOKENS.colors.lime,
+    marginRight: 6,
   },
   fieldInput: {
     flex: 1,
-    fontFamily: TOKENS.fonts.medium,
+    fontFamily: TOKENS.fonts.semiBold,
     fontSize: TOKENS.fontSizes.base,
     color: TOKENS.colors.text,
-    minHeight: 48,
+    paddingVertical: 8,
   },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 44,
+    padding: TOKENS.spacing.lg,
   },
   switchTextContainer: {
     flex: 1,
@@ -399,8 +402,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: TOKENS.spacing.sm,
-    minHeight: 48,
+    paddingHorizontal: TOKENS.spacing.lg,
+    paddingVertical: 14,
   },
   actionDetails: {
     flex: 1,
@@ -418,24 +421,28 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   actionBadgeLime: {
-    fontFamily: TOKENS.fonts.semiBold,
-    fontSize: TOKENS.fontSizes.xs,
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 11,
     color: TOKENS.colors.lime,
   },
   actionBadgeBad: {
-    fontFamily: TOKENS.fonts.semiBold,
-    fontSize: TOKENS.fontSizes.xs,
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 11,
     color: TOKENS.colors.bad,
   },
+  rowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: TOKENS.colors.borderSubtle,
+  },
   rowDisabled: {
-    opacity: 0.6,
+    opacity: 0.5,
   },
-  rowTitleDisabled: {
-    fontFamily: TOKENS.fonts.regular,
+  actionTitleDisabled: {
+    fontFamily: TOKENS.fonts.medium,
     fontSize: TOKENS.fontSizes.sm,
-    color: TOKENS.colors.textWhite60,
+    color: TOKENS.colors.textWhite45,
   },
-  rowSubDisabled: {
+  actionSubDisabled: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: 11,
     color: TOKENS.colors.textWhite30,
@@ -444,24 +451,6 @@ const styles = StyleSheet.create({
   comingLaterBadge: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: 10,
-    color: TOKENS.colors.textWhite45,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: TOKENS.radii.sm,
-  },
-  footerNotice: {
-    fontFamily: TOKENS.fonts.regular,
-    fontSize: 11,
     color: TOKENS.colors.textWhite30,
-    textAlign: 'center',
-    marginTop: TOKENS.spacing.xl,
-  },
-  rowBorder: {
-    borderTopWidth: 1,
-    borderTopColor: TOKENS.colors.borderSubtle,
-  },
-  rowPressed: {
-    opacity: 0.7,
   },
 })

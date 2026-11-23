@@ -1,12 +1,14 @@
 /**
  * TopBar component: Screen header with title, subtitle, and profile avatar button.
+ * Uses ScalePressable with haptics for interactive profile avatar.
  */
 
 import React from 'react'
-import { View, Text, StyleSheet, Pressable } from 'react-native'
+import { View, Text, StyleSheet } from 'react-native'
 import { useRouter, usePathname } from 'expo-router'
 import { TOKENS } from '../theme/tokens'
 import { useProfile } from '../data/context'
+import { ScalePressable } from './ScalePressable'
 import Svg, { Circle, Path } from 'react-native-svg'
 
 interface TopBarProps {
@@ -15,7 +17,7 @@ interface TopBarProps {
   rightAction?: React.ReactNode
 }
 
-export function TopBar({ title, sub, rightAction }: TopBarProps) {
+export const TopBar = React.memo(function TopBar({ title, sub, rightAction }: TopBarProps) {
   const router = useRouter()
   const pathname = usePathname()
   const { profile } = useProfile()
@@ -47,14 +49,15 @@ export function TopBar({ title, sub, rightAction }: TopBarProps) {
       {rightAction ? (
         rightAction
       ) : (
-        <Pressable
+        <ScalePressable
           accessibilityRole="button"
           accessibilityLabel={isProfile ? 'Back to home' : 'Open profile'}
           onPress={handleAvatarPress}
-          style={({ pressed }) => [
+          haptic="selection"
+          activeScale={0.93}
+          style={[
             styles.avatarButton,
             isProfile && styles.avatarActive,
-            pressed && styles.avatarPressed,
           ]}
         >
           {initial ? (
@@ -65,11 +68,11 @@ export function TopBar({ title, sub, rightAction }: TopBarProps) {
               <Path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
             </Svg>
           )}
-        </Pressable>
+        </ScalePressable>
       )}
     </View>
   )
-}
+})
 
 const styles = StyleSheet.create({
   header: {
@@ -112,10 +115,6 @@ const styles = StyleSheet.create({
   avatarActive: {
     borderColor: TOKENS.colors.lime,
     backgroundColor: TOKENS.colors.limeSubtle,
-  },
-  avatarPressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.96 }],
   },
   avatarText: {
     fontFamily: TOKENS.fonts.semiBold,

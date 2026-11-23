@@ -1,6 +1,7 @@
 /**
  * AssetDetailSheet component: Bottom sheet for reviewing an asset,
  * recording transactions, viewing transaction history, and deleting items with undo toast.
+ * Enhanced with ScalePressable and tactile haptic feedback.
  */
 
 import React, { useState } from 'react'
@@ -9,7 +10,6 @@ import {
   Text,
   TextInput,
   StyleSheet,
-  Pressable,
   ScrollView,
   Modal,
   Alert,
@@ -22,6 +22,7 @@ import { formatPaise, parsePaise } from '../modules/money'
 import { Delta } from './Delta'
 import { usePortfolio } from '../data/context'
 import { useToast } from './Toast'
+import { ScalePressable } from './ScalePressable'
 
 interface AssetDetailSheetProps {
   holding: Holding | null
@@ -68,10 +69,10 @@ export function AssetDetailSheet({ holding, visible, onClose }: AssetDetailSheet
       units,
       method,
       date,
-      note: note.trim() || (dir === 'spent' ? 'Investment' : 'Withdrawal'),
+      note: note.trim(),
     })
 
-    // Reset fields
+    // Reset inputs
     setAmountInput('')
     setUnitsInput('')
     setNote('')
@@ -83,9 +84,8 @@ export function AssetDetailSheet({ holding, visible, onClose }: AssetDetailSheet
     if (!tx) return
 
     await deleteInvestmentTx(txId)
-
     showToast({
-      message: `Deleted ${formatPaise(tx.amountPaise)} transaction`,
+      message: `Deleted transaction`,
       actionLabel: 'Undo',
       onAction: async () => {
         await restoreInvestmentTx(tx)
@@ -96,8 +96,8 @@ export function AssetDetailSheet({ holding, visible, onClose }: AssetDetailSheet
 
   const handleRemoveAsset = () => {
     Alert.alert(
-      'Remove Asset',
-      `Are you sure you want to remove "${holding.name}" and all its transaction history?`,
+      'Remove asset',
+      `Are you sure you want to remove ${holding.name} and all its transaction history?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -118,30 +118,29 @@ export function AssetDetailSheet({ holding, visible, onClose }: AssetDetailSheet
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.backdrop}
       >
-        <Pressable style={styles.scrim} onPress={onClose} />
+        <ScalePressable style={styles.scrim} onPress={onClose} activeOpacity={1} activeScale={1}>
+          <View />
+        </ScalePressable>
         <View style={styles.sheet}>
           <View style={styles.handle} />
 
+          {/* Header */}
           <View style={styles.header}>
-            <View style={styles.headerTitles}>
-              <View style={styles.typeBadgeRow}>
-                <Text style={styles.assetTypeLabel}>{ASSET_TYPE_LABELS[holding.type]}</Text>
-                <View style={styles.demoBadge}>
-                  <Text style={styles.demoBadgeText}>Demo</Text>
-                </View>
-              </View>
-              <Text style={styles.assetName} numberOfLines={2}>
+            <View style={styles.headerTextContainer}>
+              <Text style={styles.assetName} numberOfLines={1}>
                 {holding.name}
               </Text>
+              <Text style={styles.assetTypeBadge}>{ASSET_TYPE_LABELS[holding.type]}</Text>
             </View>
-            <Pressable
+            <ScalePressable
               accessibilityRole="button"
               accessibilityLabel="Close"
               onPress={onClose}
-              style={({ pressed }) => [styles.closeButton, pressed && styles.buttonPressed]}
+              haptic="selection"
+              style={styles.closeButton}
             >
               <Text style={styles.closeText}>✕</Text>
-            </Pressable>
+            </ScalePressable>
           </View>
 
           <ScrollView
@@ -180,22 +179,24 @@ export function AssetDetailSheet({ holding, visible, onClose }: AssetDetailSheet
 
               {/* Direction Toggle */}
               <View style={styles.dirToggleRow}>
-                <Pressable
+                <ScalePressable
                   onPress={() => setDir('spent')}
+                  haptic="selection"
                   style={[styles.dirBtn, dir === 'spent' && styles.dirBtnActive]}
                 >
                   <Text style={[styles.dirBtnText, dir === 'spent' && styles.dirBtnTextActive]}>
                     {isSavings ? 'Deposit' : 'Bought / Invested'}
                   </Text>
-                </Pressable>
-                <Pressable
+                </ScalePressable>
+                <ScalePressable
                   onPress={() => setDir('received')}
+                  haptic="selection"
                   style={[styles.dirBtn, dir === 'received' && styles.dirBtnActive]}
                 >
                   <Text style={[styles.dirBtnText, dir === 'received' && styles.dirBtnTextActive]}>
                     {isSavings ? 'Withdraw' : 'Sold / Received'}
                   </Text>
-                </Pressable>
+                </ScalePressable>
               </View>
 
               {/* Amount & Units */}
@@ -226,22 +227,24 @@ export function AssetDetailSheet({ holding, visible, onClose }: AssetDetailSheet
               {/* Method & Date */}
               <View style={[styles.inputRow, { marginTop: TOKENS.spacing.sm }]}>
                 <View style={[styles.methodToggle, { flex: 1, marginRight: TOKENS.spacing.sm }]}>
-                  <Pressable
+                  <ScalePressable
                     onPress={() => setMethod('upi')}
+                    haptic="selection"
                     style={[styles.methodBtn, method === 'upi' && styles.methodBtnActive]}
                   >
                     <Text style={[styles.methodText, method === 'upi' && styles.methodTextActive]}>
                       UPI
                     </Text>
-                  </Pressable>
-                  <Pressable
+                  </ScalePressable>
+                  <ScalePressable
                     onPress={() => setMethod('cash')}
+                    haptic="selection"
                     style={[styles.methodBtn, method === 'cash' && styles.methodBtnActive]}
                   >
                     <Text style={[styles.methodText, method === 'cash' && styles.methodTextActive]}>
                       Cash
                     </Text>
-                  </Pressable>
+                  </ScalePressable>
                 </View>
 
                 <TextInput
@@ -264,14 +267,15 @@ export function AssetDetailSheet({ holding, visible, onClose }: AssetDetailSheet
 
               {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-              <Pressable
+              <ScalePressable
                 accessibilityRole="button"
                 accessibilityLabel="Save transaction"
                 onPress={handleRecordTransaction}
-                style={({ pressed }) => [styles.recordBtn, pressed && styles.buttonPressed]}
+                haptic="medium"
+                style={styles.recordBtn}
               >
                 <Text style={styles.recordBtnText}>Record transaction</Text>
-              </Pressable>
+              </ScalePressable>
             </View>
 
             {/* Transaction History */}
@@ -307,14 +311,15 @@ export function AssetDetailSheet({ holding, visible, onClose }: AssetDetailSheet
                         {isSpent ? '-' : '+'}
                         {formatPaise(tx.amountPaise)}
                       </Text>
-                      <Pressable
+                      <ScalePressable
                         accessibilityRole="button"
                         accessibilityLabel="Delete transaction"
                         onPress={() => handleDeleteTx(tx.id)}
-                        style={({ pressed }) => [styles.deleteBtn, pressed && styles.buttonPressed]}
+                        haptic="medium"
+                        style={styles.deleteBtn}
                       >
                         <Text style={styles.deleteBtnText}>×</Text>
-                      </Pressable>
+                      </ScalePressable>
                     </View>
                   )
                 })
@@ -322,14 +327,15 @@ export function AssetDetailSheet({ holding, visible, onClose }: AssetDetailSheet
             </View>
 
             {/* Remove Asset */}
-            <Pressable
+            <ScalePressable
               accessibilityRole="button"
               accessibilityLabel="Remove asset"
               onPress={handleRemoveAsset}
-              style={({ pressed }) => [styles.removeAssetBtn, pressed && styles.buttonPressed]}
+              haptic="heavy"
+              style={styles.removeAssetBtn}
             >
               <Text style={styles.removeAssetText}>Remove asset and history</Text>
-            </Pressable>
+            </ScalePressable>
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
@@ -340,21 +346,20 @@ export function AssetDetailSheet({ holding, visible, onClose }: AssetDetailSheet
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
+    backgroundColor: TOKENS.colors.overlay,
     justifyContent: 'flex-end',
-    backgroundColor: TOKENS.colors.backdrop,
   },
   scrim: {
     flex: 1,
   },
   sheet: {
     backgroundColor: TOKENS.colors.sheet,
-    borderTopLeftRadius: TOKENS.radii.xxl,
-    borderTopRightRadius: TOKENS.radii.xxl,
-    paddingTop: TOKENS.spacing.sm,
-    paddingBottom: TOKENS.spacing.xxl,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     borderWidth: 1,
-    borderColor: TOKENS.colors.border,
-    maxHeight: '90%',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    maxHeight: '92%',
+    paddingBottom: Platform.OS === 'ios' ? 40 : 24,
   },
   handle: {
     width: 36,
@@ -362,130 +367,116 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignSelf: 'center',
-    marginBottom: TOKENS.spacing.sm,
+    marginTop: 10,
+    marginBottom: 4,
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: TOKENS.spacing.xl,
-    paddingBottom: TOKENS.spacing.md,
+    paddingVertical: TOKENS.spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: TOKENS.colors.borderSubtle,
   },
-  headerTitles: {
+  headerTextContainer: {
     flex: 1,
     marginRight: TOKENS.spacing.md,
-  },
-  typeBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: TOKENS.spacing.xs,
-  },
-  assetTypeLabel: {
-    fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.xs,
-    color: TOKENS.colors.textWhite45,
-    textTransform: 'uppercase',
-  },
-  demoBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-  },
-  demoBadgeText: {
-    fontFamily: TOKENS.fonts.medium,
-    fontSize: 9,
-    color: TOKENS.colors.textWhite60,
   },
   assetName: {
     fontFamily: TOKENS.fonts.semiBold,
     fontSize: TOKENS.fontSizes.lg,
     color: TOKENS.colors.text,
+  },
+  assetTypeBadge: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 11,
+    color: TOKENS.colors.textWhite45,
     marginTop: 2,
   },
   closeButton: {
-    width: 44,
-    height: 44,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: TOKENS.radii.full,
   },
   closeText: {
-    fontSize: 18,
-    color: TOKENS.colors.textWhite45,
+    color: TOKENS.colors.textWhite60,
+    fontSize: 16,
   },
   scroll: {
-    flexShrink: 1,
+    paddingHorizontal: TOKENS.spacing.xl,
   },
   scrollContent: {
-    paddingHorizontal: TOKENS.spacing.xl,
-    paddingTop: TOKENS.spacing.lg,
-    paddingBottom: TOKENS.spacing.xl,
+    paddingVertical: TOKENS.spacing.lg,
   },
   statsCard: {
     flexDirection: 'row',
     backgroundColor: TOKENS.colors.surfaceRaised,
     borderRadius: TOKENS.radii.lg,
-    padding: TOKENS.spacing.lg,
     borderWidth: 1,
     borderColor: TOKENS.colors.border,
-    justifyContent: 'space-between',
+    padding: TOKENS.spacing.lg,
   },
   statCol: {
     flex: 1,
   },
   statLabel: {
     fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.xs,
+    fontSize: 11,
     color: TOKENS.colors.textWhite45,
     marginBottom: 4,
   },
   statValue: {
     fontFamily: TOKENS.fonts.semiBold,
-    fontSize: TOKENS.fontSizes.sm,
+    fontSize: TOKENS.fontSizes.base,
     color: TOKENS.colors.text,
     ...TABULAR_NUMS,
   },
   priceSubBar: {
-    marginTop: TOKENS.spacing.xs,
-    paddingHorizontal: 2,
+    marginTop: TOKENS.spacing.sm,
+    paddingHorizontal: 4,
   },
   priceSubText: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: TOKENS.fontSizes.xs,
-    color: TOKENS.colors.textWhite60,
+    fontSize: 11,
+    color: TOKENS.colors.textWhite45,
+    ...TABULAR_NUMS,
   },
   formSection: {
     marginTop: TOKENS.spacing.xl,
-    paddingTop: TOKENS.spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: TOKENS.colors.borderSubtle,
+    backgroundColor: TOKENS.colors.surfaceRaised,
+    borderRadius: TOKENS.radii.lg,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.border,
+    padding: TOKENS.spacing.lg,
   },
   sectionHeading: {
-    fontFamily: TOKENS.fonts.medium,
+    fontFamily: TOKENS.fonts.semiBold,
     fontSize: TOKENS.fontSizes.sm,
-    color: TOKENS.colors.textWhite60,
+    color: TOKENS.colors.text,
     marginBottom: TOKENS.spacing.md,
   },
   dirToggleRow: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
     borderRadius: TOKENS.radii.md,
     padding: 3,
-    marginBottom: TOKENS.spacing.sm,
-    minHeight: 44,
+    marginBottom: TOKENS.spacing.md,
   },
   dirBtn: {
     flex: 1,
+    paddingVertical: 8,
+    borderRadius: TOKENS.radii.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: TOKENS.radii.sm,
-    height: 38,
   },
   dirBtnActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: TOKENS.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.cardBorder,
   },
   dirBtnText: {
     fontFamily: TOKENS.fonts.medium,
@@ -494,39 +485,39 @@ const styles = StyleSheet.create({
   },
   dirBtnTextActive: {
     color: TOKENS.colors.text,
+    fontFamily: TOKENS.fonts.semiBold,
   },
   inputRow: {
     flexDirection: 'row',
-    alignItems: 'center',
   },
   input: {
-    backgroundColor: TOKENS.colors.surface,
+    backgroundColor: TOKENS.colors.cardElevated,
+    borderRadius: TOKENS.radii.md,
     borderWidth: 1,
     borderColor: TOKENS.colors.border,
-    borderRadius: TOKENS.radii.md,
-    paddingHorizontal: TOKENS.spacing.lg,
-    minHeight: 48,
-    fontFamily: TOKENS.fonts.regular,
-    fontSize: TOKENS.fontSizes.base,
+    paddingHorizontal: TOKENS.spacing.md,
+    height: 46,
     color: TOKENS.colors.text,
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: TOKENS.fontSizes.sm,
   },
   methodToggle: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
     borderRadius: TOKENS.radii.md,
-    padding: 3,
-    minHeight: 48,
-    alignItems: 'center',
+    padding: 2,
+    height: 46,
   },
   methodBtn: {
     flex: 1,
+    borderRadius: TOKENS.radii.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: TOKENS.radii.sm,
-    height: 42,
   },
   methodBtnActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: TOKENS.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.cardBorder,
   },
   methodText: {
     fontFamily: TOKENS.fonts.medium,
@@ -535,16 +526,17 @@ const styles = StyleSheet.create({
   },
   methodTextActive: {
     color: TOKENS.colors.text,
+    fontFamily: TOKENS.fonts.semiBold,
   },
   errorText: {
+    color: TOKENS.colors.bad,
     fontFamily: TOKENS.fonts.regular,
     fontSize: TOKENS.fontSizes.xs,
-    color: TOKENS.colors.bad,
-    marginTop: 4,
+    marginTop: 6,
   },
   recordBtn: {
     marginTop: TOKENS.spacing.md,
-    minHeight: 48,
+    height: 46,
     borderRadius: TOKENS.radii.full,
     backgroundColor: TOKENS.colors.lime,
     alignItems: 'center',
@@ -557,36 +549,35 @@ const styles = StyleSheet.create({
   },
   historySection: {
     marginTop: TOKENS.spacing.xl,
-    paddingTop: TOKENS.spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: TOKENS.colors.borderSubtle,
-  },
-  emptyText: {
-    fontFamily: TOKENS.fonts.regular,
-    fontSize: TOKENS.fontSizes.xs,
-    color: TOKENS.colors.textWhite45,
-    paddingVertical: TOKENS.spacing.md,
+    backgroundColor: TOKENS.colors.surfaceRaised,
+    borderRadius: TOKENS.radii.lg,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.border,
+    padding: TOKENS.spacing.lg,
   },
   historyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: TOKENS.spacing.sm,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: TOKENS.colors.borderSubtle,
-    minHeight: 44,
   },
   historyIcon: {
-    width: 24,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
+    marginRight: TOKENS.spacing.md,
   },
   historyIconText: {
-    fontSize: 16,
+    fontSize: 14,
     fontFamily: TOKENS.fonts.semiBold,
   },
   historyDetails: {
     flex: 1,
-    marginHorizontal: TOKENS.spacing.sm,
+    marginRight: TOKENS.spacing.md,
   },
   historyNote: {
     fontFamily: TOKENS.fonts.medium,
@@ -595,40 +586,43 @@ const styles = StyleSheet.create({
   },
   historySub: {
     fontFamily: TOKENS.fonts.regular,
-    fontSize: 11,
+    fontSize: 10,
     color: TOKENS.colors.textWhite45,
     marginTop: 2,
+    ...TABULAR_NUMS,
   },
   historyAmount: {
-    fontFamily: TOKENS.fonts.medium,
+    fontFamily: TOKENS.fonts.semiBold,
     fontSize: TOKENS.fontSizes.xs,
     color: TOKENS.colors.text,
     marginRight: TOKENS.spacing.sm,
     ...TABULAR_NUMS,
   },
   deleteBtn: {
-    width: 44,
-    height: 44,
+    width: 28,
+    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },
   deleteBtnText: {
-    fontSize: 20,
     color: TOKENS.colors.textWhite30,
-    lineHeight: 22,
+    fontSize: 16,
   },
   removeAssetBtn: {
-    marginTop: TOKENS.spacing.xl,
-    minHeight: 44,
+    marginTop: TOKENS.spacing.xxl,
+    paddingVertical: TOKENS.spacing.md,
     alignItems: 'center',
-    justifyContent: 'center',
   },
   removeAssetText: {
-    fontFamily: TOKENS.fonts.regular,
+    fontFamily: TOKENS.fonts.medium,
     fontSize: TOKENS.fontSizes.xs,
     color: TOKENS.colors.bad,
   },
-  buttonPressed: {
-    opacity: 0.8,
+  emptyText: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: TOKENS.fontSizes.xs,
+    color: TOKENS.colors.textWhite45,
+    textAlign: 'center',
+    paddingVertical: TOKENS.spacing.md,
   },
 })
