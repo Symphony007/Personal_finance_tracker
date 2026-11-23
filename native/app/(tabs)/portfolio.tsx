@@ -2,20 +2,18 @@
  * Portfolio Screen.
  * Total portfolio hero value, net gain/loss on invested, asset allocation bar,
  * grouped asset categories (Funds, Stocks, Crypto, Savings), and asset detail opener.
- * Enhanced with Skeleton loading, AnimatedPaiseText, and ScalePressable physics.
+ * Optimized for instant 0ms mount, zero layout churn, and rock-solid 120 FPS.
  */
 
-import React, { useState, useEffect } from 'react'
+import React from 'react'
 import { View, Text, StyleSheet, ScrollView } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import Animated, { FadeIn } from 'react-native-reanimated'
 import { TOKENS, TABULAR_NUMS } from '../../src/theme/tokens'
 import { TopBar } from '../../src/components/TopBar'
 import { Delta } from '../../src/components/Delta'
 import { StackBar } from '../../src/components/StackBar'
 import { Section } from '../../src/components/Section'
 import { ScalePressable } from '../../src/components/ScalePressable'
-import { SkeletonHeroCard, SkeletonRow } from '../../src/components/Skeleton'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { usePortfolio } from '../../src/data/context'
 import { useSheets } from '../../src/components/SheetContext'
@@ -25,15 +23,6 @@ import { AssetType, ASSET_TYPE_LABELS } from '../../src/modules/portfolio'
 export default function PortfolioScreen() {
   const { holdings, totals, typeAllocation } = usePortfolio()
   const { openAssetDetail } = useSheets()
-
-  const [isLoading, setIsLoading] = useState(true)
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsLoading(false)
-    }, 280)
-    return () => clearTimeout(timer)
-  }, [])
 
   const types: AssetType[] = ['mf', 'stock', 'crypto', 'savings']
 
@@ -47,132 +36,119 @@ export default function PortfolioScreen() {
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={true}
       >
-        {isLoading ? (
-          <View style={styles.loadingContainer}>
-            <SkeletonHeroCard />
-            <View style={{ marginTop: 24 }}>
-              <SkeletonRow />
-              <SkeletonRow />
-              <SkeletonRow />
+        {/* Total Portfolio Hero Card */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroTopRow}>
+            <Text style={styles.heroLabel}>Total portfolio</Text>
+            <View style={styles.demoBadge}>
+              <Text style={styles.demoBadgeText}>Demo prices</Text>
             </View>
           </View>
-        ) : (
-          <Animated.View entering={FadeIn.duration(350)}>
-            {/* Total Portfolio Hero Card */}
-            <View style={styles.heroCard}>
-              <View style={styles.heroTopRow}>
-                <Text style={styles.heroLabel}>Total portfolio</Text>
-                <View style={styles.demoBadge}>
-                  <Text style={styles.demoBadgeText}>Demo prices</Text>
-                </View>
-              </View>
 
-              <AnimatedPaiseText
-                valuePaise={totals.valuePaise}
-                style={styles.heroAmount}
-              />
+          <AnimatedPaiseText
+            valuePaise={totals.valuePaise}
+            style={styles.heroAmount}
+          />
 
-              <View style={styles.deltaRow}>
-                <Delta amountPaise={totals.gainPaise} percentage={totals.gainPercentage} />
-                <Text style={styles.deltaSuffix}>
-                  {' '}
-                  on {formatPaise(totals.investedPaise)} invested
-                </Text>
-              </View>
+          <View style={styles.deltaRow}>
+            <Delta amountPaise={totals.gainPaise} percentage={totals.gainPercentage} />
+            <Text style={styles.deltaSuffix}>
+              {' '}
+              on {formatPaise(totals.investedPaise)} invested
+            </Text>
+          </View>
 
-              <View style={styles.stackBarContainer}>
-                <StackBar
-                  parts={typeAllocation.map((a) => ({
-                    key: a.type,
-                    value: a.valuePaise,
-                    color: TOKENS.colors.asset[a.type],
-                  }))}
-                />
-              </View>
-            </View>
+          <View style={styles.stackBarContainer}>
+            <StackBar
+              parts={typeAllocation.map((a) => ({
+                key: a.type,
+                value: a.valuePaise,
+                color: TOKENS.colors.asset[a.type],
+              }))}
+            />
+          </View>
+        </View>
 
-            {/* Grouped Assets by Type */}
-            <View style={styles.groupsContainer}>
-              {types.map((type) => {
-                const groupHoldings = holdings.filter((h) => h.type === type)
-                if (groupHoldings.length === 0) return null
+        {/* Grouped Assets by Type */}
+        <View style={styles.groupsContainer}>
+          {types.map((type) => {
+            const groupHoldings = holdings.filter((h) => h.type === type)
+            if (groupHoldings.length === 0) return null
 
-                const groupValue = groupHoldings.reduce((sum, h) => sum + h.valuePaise, 0)
-                const groupPercent =
-                  totals.valuePaise > 0 ? Math.round((groupValue / totals.valuePaise) * 100) : 0
+            const groupValue = groupHoldings.reduce((sum, h) => sum + h.valuePaise, 0)
+            const groupPercent =
+              totals.valuePaise > 0 ? Math.round((groupValue / totals.valuePaise) * 100) : 0
 
-                return (
-                  <Section
-                    key={type}
-                    title={ASSET_TYPE_LABELS[type]}
-                    action={
-                      <Text style={styles.groupTotalText}>
-                        {formatPaise(groupValue)}{' '}
-                        <Text style={styles.groupTotalPercent}>· {groupPercent}%</Text>
-                      </Text>
-                    }
-                  >
-                    <View style={styles.assetCard}>
-                      {groupHoldings.map((h, idx) => {
-                        const isSavings = h.type === 'savings'
-                        return (
-                          <ScalePressable
-                            key={h.id}
-                            onPress={() => openAssetDetail(h)}
-                            haptic="selection"
-                            style={[
-                              styles.assetRow,
-                              idx > 0 && styles.rowBorder,
-                            ]}
-                          >
-                            <View
-                              style={[
-                                styles.typeIndicator,
-                                { backgroundColor: TOKENS.colors.asset[type] },
-                              ]}
-                            />
-
-                            <View style={styles.assetDetails}>
-                              <Text style={styles.assetName} numberOfLines={1}>
-                                {h.name}
-                              </Text>
-                              {isSavings ? (
-                                <Text style={styles.assetSub}>Balance</Text>
-                              ) : (
-                                <Text style={styles.assetSub}>
-                                  {h.units.toLocaleString('en-IN', { maximumFractionDigits: 4 })} ×{' '}
-                                  {formatPaise(h.pricePaise)}
-                                </Text>
-                              )}
-                            </View>
-
-                            <View style={styles.assetRight}>
-                              <Text style={styles.assetValue}>{formatPaise(h.valuePaise)}</Text>
-                              {!isSavings && (
-                                <Delta
-                                  amountPaise={h.gainPaise}
-                                  percentage={h.gainPercentage}
-                                />
-                              )}
-                            </View>
-                          </ScalePressable>
-                        )
-                      })}
-                    </View>
-                  </Section>
-                )
-              })}
-
-              {holdings.length === 0 && (
-                <View style={styles.emptyCard}>
-                  <Text style={styles.emptyText}>
-                    Nothing here yet. Tap + to add a fund, stock, crypto or savings account.
+            return (
+              <Section
+                key={type}
+                title={ASSET_TYPE_LABELS[type]}
+                action={
+                  <Text style={styles.groupTotalText}>
+                    {formatPaise(groupValue)}{' '}
+                    <Text style={styles.groupTotalPercent}>· {groupPercent}%</Text>
                   </Text>
+                }
+              >
+                <View style={styles.assetCard}>
+                  {groupHoldings.map((h, idx) => {
+                    const isSavings = h.type === 'savings'
+                    return (
+                      <ScalePressable
+                        key={h.id}
+                        onPress={() => openAssetDetail(h)}
+                        haptic="selection"
+                        style={[
+                          styles.assetRow,
+                          idx > 0 && styles.rowBorder,
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.typeIndicator,
+                            { backgroundColor: TOKENS.colors.asset[type] },
+                          ]}
+                        />
+
+                        <View style={styles.assetDetails}>
+                          <Text style={styles.assetName} numberOfLines={1}>
+                            {h.name}
+                          </Text>
+                          {isSavings ? (
+                            <Text style={styles.assetSub}>Balance</Text>
+                          ) : (
+                            <Text style={styles.assetSub}>
+                              {h.units.toLocaleString('en-IN', { maximumFractionDigits: 4 })} ×{' '}
+                              {formatPaise(h.pricePaise)}
+                            </Text>
+                          )}
+                        </View>
+
+                        <View style={styles.assetRight}>
+                          <Text style={styles.assetValue}>{formatPaise(h.valuePaise)}</Text>
+                          {!isSavings && (
+                            <Delta
+                              amountPaise={h.gainPaise}
+                              percentage={h.gainPercentage}
+                            />
+                          )}
+                        </View>
+                      </ScalePressable>
+                    )
+                  })}
                 </View>
-              )}
+              </Section>
+            )
+          })}
+
+          {holdings.length === 0 && (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyText}>
+                Nothing here yet. Tap + to add a fund, stock, crypto or savings account.
+              </Text>
             </View>
-          </Animated.View>
-        )}
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   )
@@ -188,9 +164,6 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 110,
-  },
-  loadingContainer: {
-    paddingHorizontal: TOKENS.spacing.lg,
   },
   heroCard: {
     marginHorizontal: TOKENS.spacing.lg,

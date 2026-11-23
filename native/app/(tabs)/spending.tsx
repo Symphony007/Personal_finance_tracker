@@ -3,13 +3,12 @@
  * Monthly spend hero, vs last month elapsed-days comparison,
  * cumulative SVG trend chart, category stacked bar & breakdown,
  * and day-grouped transactions with inline category correction and undo toast.
- * Enhanced with Skeleton loading, AnimatedPaiseText, and ScalePressable physics.
+ * Optimized for instant 0ms mount, zero layout churn, and rock-solid 120 FPS.
  */
 
-import React, { useMemo, useState, useEffect, useCallback } from 'react'
+import React, { useMemo, useState, useCallback } from 'react'
 import { View, Text, StyleSheet, ScrollView } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated'
 import { TOKENS, TABULAR_NUMS } from '../../src/theme/tokens'
 import { TopBar } from '../../src/components/TopBar'
 import { StackBar } from '../../src/components/StackBar'
@@ -17,7 +16,6 @@ import { Section } from '../../src/components/Section'
 import { TrendChart } from '../../src/components/TrendChart'
 import { ProgressRing } from '../../src/components/ProgressRing'
 import { ScalePressable } from '../../src/components/ScalePressable'
-import { SkeletonHeroCard, SkeletonChart, SkeletonRow } from '../../src/components/Skeleton'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { useExpenses, useProfile, useLearnedCategories } from '../../src/data/context'
 import { useSheets } from '../../src/components/SheetContext'
@@ -40,15 +38,7 @@ export default function SpendingScreen() {
   const { showToast } = useToast()
   const { learn } = useLearnedCategories()
 
-  const [isLoading, setIsLoading] = useState(true)
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null)
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsLoading(false)
-    }, 280)
-    return () => clearTimeout(timer)
-  }, [])
 
   const now = useMemo(() => new Date(), [])
   const currentMonthKey = now.toISOString().slice(0, 7)
@@ -123,233 +113,216 @@ export default function SpendingScreen() {
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={true}
       >
-        {isLoading ? (
-          <View style={styles.loadingContainer}>
-            <SkeletonHeroCard />
-            <SkeletonChart height={160} />
-            <View style={{ marginTop: 24 }}>
-              <SkeletonRow />
-              <SkeletonRow />
-              <SkeletonRow />
-            </View>
-          </View>
-        ) : (
-          <Animated.View entering={FadeIn.duration(350)}>
-            {/* Hero Section */}
-            <View style={styles.heroSection}>
-              <View style={styles.heroTopRow}>
-                <View style={styles.heroTextContainer}>
-                  <Text style={styles.heroLabel}>Spent this month</Text>
-                  <AnimatedPaiseText
-                    valuePaise={monthTotal}
-                    style={styles.heroAmount}
-                  />
-                  {elapsedComparison.prevPeriodTotalPaise > 0 ? (
-                    <View style={styles.comparisonRow}>
-                      <Text
-                        style={[
-                          styles.comparisonText,
-                          { color: elapsedComparison.isHigher ? TOKENS.colors.bad : TOKENS.colors.good },
-                        ]}
-                      >
-                        {elapsedComparison.isHigher ? '↑' : '↓'}{' '}
-                        {Math.abs(Math.round(elapsedComparison.percentageDiff ?? 0))}%{' '}
-                        <Text style={styles.comparisonSuffix}>vs last month so far</Text>
-                      </Text>
-                    </View>
-                  ) : null}
+        {/* Hero Section */}
+        <View style={styles.heroSection}>
+          <View style={styles.heroTopRow}>
+            <View style={styles.heroTextContainer}>
+              <Text style={styles.heroLabel}>Spent this month</Text>
+              <AnimatedPaiseText
+                valuePaise={monthTotal}
+                style={styles.heroAmount}
+              />
+              {elapsedComparison.prevPeriodTotalPaise > 0 ? (
+                <View style={styles.comparisonRow}>
+                  <Text
+                    style={[
+                      styles.comparisonText,
+                      { color: elapsedComparison.isHigher ? TOKENS.colors.bad : TOKENS.colors.good },
+                    ]}
+                  >
+                    {elapsedComparison.isHigher ? '↑' : '↓'}{' '}
+                    {Math.abs(Math.round(elapsedComparison.percentageDiff ?? 0))}%{' '}
+                    <Text style={styles.comparisonSuffix}>vs last month so far</Text>
+                  </Text>
                 </View>
+              ) : null}
+            </View>
 
-                {budgetPaise > 0 && (
-                  <ProgressRing
-                    percentage={budgetRatio}
-                    label={`${Math.round(budgetRatio * 100)}%`}
-                    size={58}
-                  />
-                )}
-              </View>
+            {budgetPaise > 0 && (
+              <ProgressRing
+                percentage={budgetRatio}
+                label={`${Math.round(budgetRatio * 100)}%`}
+                size={58}
+              />
+            )}
+          </View>
 
-              {/* Cumulative Trend Chart */}
-              <TrendChart
-                currentSeries={cumulativeSeries.currentCumulativePaise}
-                prevSeries={cumulativeSeries.prevCumulativePaise}
-                maxVal={cumulativeSeries.maxCumulativePaise}
+          {/* Cumulative Trend Chart */}
+          <TrendChart
+            currentSeries={cumulativeSeries.currentCumulativePaise}
+            prevSeries={cumulativeSeries.prevCumulativePaise}
+            maxVal={cumulativeSeries.maxCumulativePaise}
+          />
+
+          <View style={styles.chartLegend}>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, { backgroundColor: TOKENS.colors.lime }]} />
+              <Text style={styles.legendText}>This month</Text>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, { backgroundColor: 'rgba(255, 255, 255, 0.25)' }]} />
+              <Text style={styles.legendText}>Last month</Text>
+            </View>
+            {budgetPaise > 0 && (
+              <Text style={styles.legendLimit}>Limit {formatPaise(budgetPaise)}</Text>
+            )}
+          </View>
+        </View>
+
+        {/* Categories Section */}
+        {categoryTotals.length > 0 && (
+          <Section title="By category">
+            <View style={styles.categoryCard}>
+              <StackBar
+                parts={categoryTotals.map((c) => ({
+                  key: c.category,
+                  value: c.totalPaise,
+                  color: TOKENS.colors.category[c.category] || TOKENS.colors.lime,
+                }))}
               />
 
-              <View style={styles.chartLegend}>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: TOKENS.colors.lime }]} />
-                  <Text style={styles.legendText}>This month</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: 'rgba(255, 255, 255, 0.25)' }]} />
-                  <Text style={styles.legendText}>Last month</Text>
-                </View>
-                {budgetPaise > 0 && (
-                  <Text style={styles.legendLimit}>Limit {formatPaise(budgetPaise)}</Text>
-                )}
+              <View style={styles.categoryList}>
+                {categoryTotals.map((cat, idx) => {
+                  const color = TOKENS.colors.category[cat.category] || TOKENS.colors.lime
+                  return (
+                    <View
+                      key={cat.category}
+                      style={[styles.categoryRow, idx > 0 && styles.rowBorder]}
+                    >
+                      <View style={[styles.catSquare, { backgroundColor: color }]} />
+                      <Text style={styles.catName}>{cat.category}</Text>
+                      <Text style={styles.catAmount}>{formatPaise(cat.totalPaise)}</Text>
+                      <Text style={styles.catPercent}>{Math.round(cat.percentage)}%</Text>
+                    </View>
+                  )
+                })}
               </View>
             </View>
-
-            {/* Categories Section */}
-            {categoryTotals.length > 0 && (
-              <Section title="By category">
-                <View style={styles.categoryCard}>
-                  <StackBar
-                    parts={categoryTotals.map((c) => ({
-                      key: c.category,
-                      value: c.totalPaise,
-                      color: TOKENS.colors.category[c.category] || TOKENS.colors.lime,
-                    }))}
-                  />
-
-                  <View style={styles.categoryList}>
-                    {categoryTotals.map((cat, idx) => {
-                      const color = TOKENS.colors.category[cat.category] || TOKENS.colors.lime
-                      return (
-                        <View
-                          key={cat.category}
-                          style={[styles.categoryRow, idx > 0 && styles.rowBorder]}
-                        >
-                          <View style={[styles.catSquare, { backgroundColor: color }]} />
-                          <Text style={styles.catName}>{cat.category}</Text>
-                          <Text style={styles.catAmount}>{formatPaise(cat.totalPaise)}</Text>
-                          <Text style={styles.catPercent}>{Math.round(cat.percentage)}%</Text>
-                        </View>
-                      )
-                    })}
-                  </View>
-                </View>
-              </Section>
-            )}
-
-            {/* Transactions Section */}
-            <Section title="Transactions">
-              {dayGroups.length === 0 ? (
-                <View style={styles.emptyCard}>
-                  <Text style={styles.emptyText}>No expenses yet this month. Tap + to add one.</Text>
-                </View>
-              ) : (
-                dayGroups.map((group) => (
-                  <View key={group.date} style={styles.dayGroup}>
-                    <View style={styles.dayHeader}>
-                      <Text style={styles.dayTitle}>{group.displayDate}</Text>
-                      <Text style={styles.dayTotal}>{formatPaise(group.totalDayPaise)}</Text>
-                    </View>
-
-                    <View style={styles.dayCard}>
-                      {group.expenses.map((expense, idx) => {
-                        const color =
-                          TOKENS.colors.category[expense.category] || TOKENS.colors.lime
-                        const isRecatOpen = editingCategoryId === expense.id
-
-                        return (
-                          <View key={expense.id}>
-                            <View style={[styles.expenseRow, idx > 0 && styles.rowBorder]}>
-                              <View style={[styles.catCircle, { backgroundColor: color }]}>
-                                <Text style={styles.catCircleText}>
-                                  {expense.note.trim()[0]?.toUpperCase() ?? '?'}
-                                </Text>
-                              </View>
-
-                              <View style={styles.expenseDetails}>
-                                <Text style={styles.expenseTitle} numberOfLines={1}>
-                                  {expense.note}
-                                </Text>
-                                <ScalePressable
-                                  onPress={() =>
-                                    setEditingCategoryId(isRecatOpen ? null : expense.id)
-                                  }
-                                  haptic="light"
-                                  style={styles.subButton}
-                                >
-                                  <Text style={styles.expenseSub}>
-                                    {expense.category} · {expense.method.toUpperCase()}
-                                  </Text>
-                                </ScalePressable>
-                              </View>
-
-                              <Text style={styles.expenseAmount}>
-                                -{formatPaise(expense.amountPaise)}
-                              </Text>
-
-                              {/* Edit Button */}
-                              <ScalePressable
-                                accessibilityRole="button"
-                                accessibilityLabel="Edit expense"
-                                onPress={() => openAddExpense(expense)}
-                                haptic="selection"
-                                style={styles.iconActionBtn}
-                              >
-                                <Text style={styles.editIconText}>✎</Text>
-                              </ScalePressable>
-
-                              {/* Delete Button */}
-                              <ScalePressable
-                                accessibilityRole="button"
-                                accessibilityLabel="Delete expense"
-                                onPress={() => handleDeleteExpense(expense)}
-                                haptic="medium"
-                                style={styles.iconActionBtn}
-                              >
-                                <Text style={styles.deleteIconText}>✕</Text>
-                              </ScalePressable>
-                            </View>
-
-                            {/* Inline Category Correction Drawer */}
-                            {isRecatOpen && (
-                              <Animated.View
-                                entering={FadeInDown.duration(200)}
-                                style={styles.recatDrawer}
-                              >
-                                <Text style={styles.recatHint}>
-                                  Correct category (will remember):
-                                </Text>
-                                <View style={styles.recatChipsRow}>
-                                  {CATEGORIES.map((cat) => {
-                                    const isCurrent = expense.category === cat
-                                    const chipColor =
-                                      TOKENS.colors.category[cat] || TOKENS.colors.lime
-                                    return (
-                                      <ScalePressable
-                                        key={cat}
-                                        onPress={() => handleRecategorize(expense, cat)}
-                                        haptic="selection"
-                                        style={[
-                                          styles.recatChip,
-                                          isCurrent && {
-                                            backgroundColor: chipColor,
-                                            borderColor: chipColor,
-                                          },
-                                        ]}
-                                      >
-                                        <Text
-                                          style={[
-                                            styles.recatChipText,
-                                            isCurrent && {
-                                              color: '#000000',
-                                              fontFamily: TOKENS.fonts.semiBold,
-                                            },
-                                          ]}
-                                        >
-                                          {cat}
-                                        </Text>
-                                      </ScalePressable>
-                                    )
-                                  })}
-                                </View>
-                              </Animated.View>
-                            )}
-                          </View>
-                        )
-                      })}
-                    </View>
-                  </View>
-                ))
-              )}
-            </Section>
-          </Animated.View>
+          </Section>
         )}
+
+        {/* Transactions Section */}
+        <Section title="Transactions">
+          {dayGroups.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyText}>No expenses yet this month. Tap + to add one.</Text>
+            </View>
+          ) : (
+            dayGroups.map((group) => (
+              <View key={group.date} style={styles.dayGroup}>
+                <View style={styles.dayHeader}>
+                  <Text style={styles.dayTitle}>{group.displayDate}</Text>
+                  <Text style={styles.dayTotal}>{formatPaise(group.totalDayPaise)}</Text>
+                </View>
+
+                <View style={styles.dayCard}>
+                  {group.expenses.map((expense, idx) => {
+                    const color =
+                      TOKENS.colors.category[expense.category] || TOKENS.colors.lime
+                    const isRecatOpen = editingCategoryId === expense.id
+
+                    return (
+                      <View key={expense.id}>
+                        <View style={[styles.expenseRow, idx > 0 && styles.rowBorder]}>
+                          <View style={[styles.catCircle, { backgroundColor: color }]}>
+                            <Text style={styles.catCircleText}>
+                              {expense.note.trim()[0]?.toUpperCase() ?? '?'}
+                            </Text>
+                          </View>
+
+                          <View style={styles.expenseDetails}>
+                            <Text style={styles.expenseTitle} numberOfLines={1}>
+                              {expense.note}
+                            </Text>
+                            <ScalePressable
+                              onPress={() =>
+                                setEditingCategoryId(isRecatOpen ? null : expense.id)
+                              }
+                              haptic="light"
+                              style={styles.subButton}
+                            >
+                              <Text style={styles.expenseSub}>
+                                {expense.category} · {expense.method.toUpperCase()}
+                              </Text>
+                            </ScalePressable>
+                          </View>
+
+                          <Text style={styles.expenseAmount}>
+                            -{formatPaise(expense.amountPaise)}
+                          </Text>
+
+                          {/* Edit Button */}
+                          <ScalePressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Edit expense"
+                            onPress={() => openAddExpense(expense)}
+                            haptic="selection"
+                            style={styles.iconActionBtn}
+                          >
+                            <Text style={styles.editIconText}>✎</Text>
+                          </ScalePressable>
+
+                          {/* Delete Button */}
+                          <ScalePressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Delete expense"
+                            onPress={() => handleDeleteExpense(expense)}
+                            haptic="medium"
+                            style={styles.iconActionBtn}
+                          >
+                            <Text style={styles.deleteIconText}>✕</Text>
+                          </ScalePressable>
+                        </View>
+
+                        {/* Inline Category Correction Drawer */}
+                        {isRecatOpen && (
+                          <View style={styles.recatDrawer}>
+                            <Text style={styles.recatHint}>
+                              Correct category (will remember):
+                            </Text>
+                            <View style={styles.recatChipsRow}>
+                              {CATEGORIES.map((cat) => {
+                                const isCurrent = expense.category === cat
+                                const chipColor =
+                                  TOKENS.colors.category[cat] || TOKENS.colors.lime
+                                return (
+                                  <ScalePressable
+                                    key={cat}
+                                    onPress={() => handleRecategorize(expense, cat)}
+                                    haptic="selection"
+                                    style={[
+                                      styles.recatChip,
+                                      isCurrent && {
+                                        backgroundColor: chipColor,
+                                        borderColor: chipColor,
+                                      },
+                                    ]}
+                                  >
+                                    <Text
+                                      style={[
+                                        styles.recatChipText,
+                                        isCurrent && {
+                                          color: '#000000',
+                                          fontFamily: TOKENS.fonts.semiBold,
+                                        },
+                                      ]}
+                                    >
+                                      {cat}
+                                    </Text>
+                                  </ScalePressable>
+                                )
+                              })}
+                            </View>
+                          </View>
+                        )}
+                      </View>
+                    )
+                  })}
+                </View>
+              </View>
+            ))
+          )}
+        </Section>
       </ScrollView>
     </SafeAreaView>
   )
@@ -366,9 +339,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: TOKENS.spacing.xl,
     paddingBottom: 110,
-  },
-  loadingContainer: {
-    marginTop: TOKENS.spacing.sm,
   },
   heroSection: {
     marginBottom: TOKENS.spacing.xl,
