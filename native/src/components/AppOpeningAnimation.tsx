@@ -236,7 +236,7 @@ export function AppOpeningAnimation({ isReady, children }: AppOpeningAnimationPr
 
             {/* Brand Title and Tagline */}
             <Animated.View style={[styles.textBlock, textAnimatedStyle]}>
-              <Text style={styles.brandTitle}>FOLIO</Text>
+              <Text style={styles.brandTitle}>KOSHYA</Text>
               <Text style={styles.brandSubtitle}>PERSONAL WEALTH</Text>
             </Animated.View>
           </Pressable>
