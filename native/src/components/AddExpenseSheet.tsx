@@ -1,8 +1,14 @@
 /**
- * AddExpenseSheet component: Bottom sheet for adding or editing expenses.
- * Amount first with decimal keypad, note, auto-guess category chips,
- * Today/Yesterday buttons, UPI/Cash toggle, and "Save and add another".
- * Enhanced with ScalePressable and tactile haptic feedback.
+ * AddExpenseSheet component.
+ * Design ref-5 style:
+ * - Huge focal amount at top (₹ 0.00)
+ * - In-sheet numeric keypad (no OS keyboard popup for amount)
+ * - Tactile haptic tick on every key press
+ * - Horizontal category chips row with auto-guess preselected
+ * - Date chips (Today, Yesterday)
+ * - UPI / Cash segmented pill control
+ * - Note field: only brings up OS keyboard when tapped
+ * - Primary "Add expense" and "Add another" actions
  */
 
 import React, { useState, useEffect } from 'react'
@@ -15,26 +21,36 @@ import {
   Modal,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
 } from 'react-native'
-import { TOKENS } from '../theme/tokens'
-import { CATEGORIES, guessCategory } from '../modules/categorize'
-import { parsePaise, paiseToInputString } from '../modules/money'
-import { Expense } from '../modules/stats'
-import { getTodayLocal, getYesterdayLocal } from '../modules/dates'
-import { useExpenses, useLearnedCategories } from '../data/context'
-import { ScalePressable } from './ScalePressable'
+import * as Haptics from 'expo-haptics'
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
   withTiming,
 } from 'react-native-reanimated'
+import { TOKENS, TABULAR_NUMS } from '../theme/tokens'
+import { CATEGORIES, guessCategory } from '../modules/categorize'
+import { parsePaise, paiseToInputString, formatPaise } from '../modules/money'
+import { Expense } from '../modules/stats'
+import { getTodayLocal, getYesterdayLocal, formatFriendlyDate } from '../modules/dates'
+import { useExpenses, useLearnedCategories } from '../data/context'
+import { ScalePressable } from './ScalePressable'
+import { CloseIcon } from '../icons'
 
 interface AddExpenseSheetProps {
   visible: boolean
   onClose: () => void
   editingExpense?: Expense | null
 }
+
+const KEYPAD_ROWS = [
+  ['1', '2', '3'],
+  ['4', '5', '6'],
+  ['7', '8', '9'],
+  ['.', '0', '⌫'],
+]
 
 export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpenseSheetProps) {
   const { addExpense, updateExpense } = useExpenses()
@@ -48,16 +64,16 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
   const [error, setError] = useState<string | null>(null)
   const [categoryManuallySelected, setCategoryManuallySelected] = useState(false)
 
-  // Calming, peaceful spring animation for sheet opening without sudden jerks
-  const sheetTranslateY = useSharedValue(320)
+  // Spring animation for sheet opening
+  const sheetTranslateY = useSharedValue(400)
   const backdropOpacity = useSharedValue(0)
 
   useEffect(() => {
     if (visible) {
       sheetTranslateY.value = withSpring(0, { damping: 25, stiffness: 240, mass: 0.8 })
-      backdropOpacity.value = withTiming(1, { duration: 220 })
+      backdropOpacity.value = withTiming(1, { duration: 200 })
     } else {
-      sheetTranslateY.value = 320
+      sheetTranslateY.value = 400
       backdropOpacity.value = 0
     }
   }, [visible, sheetTranslateY, backdropOpacity])
@@ -70,7 +86,7 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
     opacity: backdropOpacity.value,
   }))
 
-  // Initialize form when opening or editing
+  // Initialize form
   useEffect(() => {
     if (visible) {
       if (editingExpense) {
@@ -83,7 +99,7 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
       } else {
         setAmountInput('')
         setNote('')
-        setCategory('Other')
+        setCategory('Food & Dining')
         setMethod('upi')
         setDate(getTodayLocal())
         setCategoryManuallySelected(false)
@@ -91,6 +107,32 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
       setError(null)
     }
   }, [visible, editingExpense])
+
+  // In-sheet numeric keypad handler
+  const handleKeypadPress = (key: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    setError(null)
+
+    if (key === '⌫') {
+      setAmountInput((prev) => prev.slice(0, -1))
+      return
+    }
+
+    if (key === '.') {
+      if (amountInput.includes('.')) return
+      setAmountInput((prev) => (prev ? `${prev}.` : '0.'))
+      return
+    }
+
+    // Digit 0-9
+    setAmountInput((prev) => {
+      if (prev === '0') return key
+      const parts = prev.split('.')
+      if (parts.length > 1 && parts[1].length >= 2) return prev // Max 2 decimal digits
+      if (prev.length >= 9) return prev // Clamped max length
+      return `${prev}${key}`
+    })
+  }
 
   // Handle note change with category auto-guess
   const handleNoteChange = (text: string) => {
@@ -101,24 +143,16 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
     }
   }
 
-  // Handle manual category selection (remembers if note is present)
   const handleCategorySelect = (selectedCat: string) => {
     setCategory(selectedCat)
     setCategoryManuallySelected(true)
   }
 
-  const handleSetToday = () => {
-    setDate(getTodayLocal())
-  }
-
-  const handleSetYesterday = () => {
-    setDate(getYesterdayLocal())
-  }
-
   const handleSave = async (andAddAnother: boolean = false) => {
     const amountPaise = parsePaise(amountInput)
     if (amountPaise === null || amountPaise <= 0) {
-      setError('Please enter a valid amount')
+      setError('Enter an amount')
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
       return
     }
 
@@ -134,6 +168,7 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
         method,
         date,
       })
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       onClose()
     } else {
       await addExpense({
@@ -143,11 +178,13 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
         method,
         date,
       })
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
 
       if (andAddAnother) {
         setAmountInput('')
         setNote('')
-        setCategory('Other')
+        setCategory('Food & Dining')
+        setDate(getTodayLocal())
         setCategoryManuallySelected(false)
         setError(null)
       } else {
@@ -156,20 +193,26 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
     }
   }
 
+  if (!visible) return null
+
+  // Split whole rupees and paise for display
+  const parts = amountInput.split('.')
+  const wholePart = parts[0] || '0'
+  const decimalPart = parts.length > 1 ? `.${parts[1]}` : ''
+
   return (
-    <Modal
-      visible={visible}
-      animationType="fade"
-      transparent
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.backdrop}
+        style={styles.modalOverlay}
       >
-        <ScalePressable style={styles.scrim} onPress={onClose} activeOpacity={1} activeScale={1}>
-          <View />
-        </ScalePressable>
+        <Animated.View style={[styles.backdrop, animatedBackdropStyle]}>
+          <Pressable
+            accessibilityLabel="Close sheet"
+            onPress={onClose}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
 
         <Animated.View style={[styles.sheetContainer, animatedSheetStyle]}>
           {/* Header */}
@@ -179,60 +222,77 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
             </Text>
             <ScalePressable
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel="Dismiss sheet"
               onPress={onClose}
-              haptic="selection"
-              style={styles.closeButton}
+              haptic="light"
+              style={styles.closeBtn}
             >
-              <Text style={styles.closeText}>✕</Text>
+              <CloseIcon size={20} color={TOKENS.colors.textSecondary} />
             </ScalePressable>
           </View>
 
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {/* Amount First */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Amount</Text>
-              <View style={styles.amountInputContainer}>
-                <Text style={styles.rupeePrefix}>₹</Text>
-                <TextInput
-                  style={styles.amountInput}
-                  placeholder="0.00"
-                  placeholderTextColor={TOKENS.colors.textWhite30}
-                  keyboardType="decimal-pad"
-                  value={amountInput}
-                  onChangeText={(val) => {
-                    setAmountInput(val)
-                    if (error) setError(null)
-                  }}
-                />
-              </View>
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            {/* Focal Amount Hero */}
+            <View style={styles.amountHero}>
+              <Text style={styles.currencySymbol}>₹</Text>
+              <Text style={styles.amountText} numberOfLines={1}>
+                {wholePart}
+                <Text style={styles.amountDecimal}>{decimalPart || '.00'}</Text>
+              </Text>
             </View>
 
-            {/* Note */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>What was it for?</Text>
+            {error && <Text style={styles.errorText}>{error}</Text>}
+
+            {/* In-Sheet Numeric Keypad */}
+            <View style={styles.keypadGrid}>
+              {KEYPAD_ROWS.map((row, rIdx) => (
+                <View key={rIdx} style={styles.keypadRow}>
+                  {row.map((key) => (
+                    <ScalePressable
+                      key={key}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Digit ${key}`}
+                      onPress={() => handleKeypadPress(key)}
+                      haptic="none"
+                      style={styles.keypadKey}
+                      activeScale={0.92}
+                    >
+                      <Text
+                        style={[
+                          styles.keyText,
+                          key === '⌫' && styles.backspaceText,
+                          key === '.' && styles.dotText,
+                        ]}
+                      >
+                        {key}
+                      </Text>
+                    </ScalePressable>
+                  ))}
+                </View>
+              ))}
+            </View>
+
+            {/* Note Field (Summons OS keyboard on tap) */}
+            <View style={styles.noteFieldWrapper}>
               <TextInput
-                style={styles.input}
-                placeholder="e.g. Swiggy dinner, Uber to airport"
-                placeholderTextColor={TOKENS.colors.textWhite30}
+                style={styles.noteInput}
+                placeholder="What was this for? (optional)"
+                placeholderTextColor={TOKENS.colors.textMuted}
                 value={note}
                 onChangeText={handleNoteChange}
+                maxLength={60}
+                returnKeyType="done"
               />
             </View>
 
-            {/* Category Chips with Auto Guess */}
-            <View style={styles.fieldGroup}>
-              <View style={styles.categoryHeader}>
-                <Text style={styles.label}>Category</Text>
-                <Text style={styles.autoGuessNotice}>
-                  {categoryManuallySelected ? 'Selected' : 'Auto guessed'}
-                </Text>
-              </View>
+            {/* Category Chips Horizontal Selector */}
+            <View style={styles.selectorSection}>
+              <Text style={styles.sectionLabel}>Category</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -240,24 +300,27 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
               >
                 {CATEGORIES.map((cat) => {
                   const isSelected = category === cat
-                  const color = TOKENS.colors.category[cat] || TOKENS.colors.lime
+                  const color = TOKENS.colors.category[cat] || TOKENS.colors.accent
                   return (
                     <ScalePressable
                       key={cat}
+                      accessibilityRole="button"
+                      accessibilityLabel={cat}
                       onPress={() => handleCategorySelect(cat)}
                       haptic="selection"
                       style={[
                         styles.chip,
                         isSelected && {
-                          backgroundColor: color,
+                          backgroundColor: `${color}25`,
                           borderColor: color,
                         },
                       ]}
                     >
+                      <View style={[styles.chipDot, { backgroundColor: color }]} />
                       <Text
                         style={[
-                          styles.chipText,
-                          isSelected && { color: '#000000', fontFamily: TOKENS.fonts.semiBold },
+                          styles.chipLabel,
+                          isSelected && { color: TOKENS.colors.textPrimary, fontFamily: TOKENS.fonts.semiBold },
                         ]}
                       >
                         {cat}
@@ -268,53 +331,83 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
               </ScrollView>
             </View>
 
-            {/* Payment Method & Date */}
-            <View style={styles.row}>
-              {/* UPI / Cash Toggle */}
-              <View style={[styles.fieldGroup, { flex: 1, marginRight: TOKENS.spacing.md }]}>
-                <Text style={styles.label}>Payment method</Text>
-                <View style={styles.toggleRow}>
+            {/* Date & Payment Method Segmented Controls */}
+            <View style={styles.controlsRow}>
+              {/* Date Segmented Control */}
+              <View style={styles.segmentedGroup}>
+                <Text style={styles.sectionLabel}>Date</Text>
+                <View style={styles.segmentedTrack}>
                   <ScalePressable
-                    onPress={() => setMethod('upi')}
+                    accessibilityRole="button"
+                    onPress={() => setDate(getTodayLocal())}
                     haptic="selection"
-                    style={[styles.toggleBtn, method === 'upi' && styles.toggleBtnActive]}
+                    style={[styles.segmentBtn, date === getTodayLocal() && styles.segmentBtnActive]}
                   >
-                    <Text style={[styles.toggleText, method === 'upi' && styles.toggleTextActive]}>
-                      UPI
+                    <Text
+                      style={[
+                        styles.segmentText,
+                        date === getTodayLocal() && styles.segmentTextActive,
+                      ]}
+                    >
+                      Today
                     </Text>
                   </ScalePressable>
+
                   <ScalePressable
-                    onPress={() => setMethod('cash')}
+                    accessibilityRole="button"
+                    onPress={() => setDate(getYesterdayLocal())}
                     haptic="selection"
-                    style={[styles.toggleBtn, method === 'cash' && styles.toggleBtnActive]}
+                    style={[
+                      styles.segmentBtn,
+                      date === getYesterdayLocal() && styles.segmentBtnActive,
+                    ]}
                   >
-                    <Text style={[styles.toggleText, method === 'cash' && styles.toggleTextActive]}>
-                      Cash
+                    <Text
+                      style={[
+                        styles.segmentText,
+                        date === getYesterdayLocal() && styles.segmentTextActive,
+                      ]}
+                    >
+                      Yesterday
                     </Text>
                   </ScalePressable>
                 </View>
               </View>
 
-              {/* Date Quick Buttons */}
-              <View style={[styles.fieldGroup, { flex: 1.2 }]}>
-                <Text style={styles.label}>Date ({date})</Text>
-                <View style={styles.dateButtonsRow}>
+              {/* Payment Method Segmented Control */}
+              <View style={styles.segmentedGroup}>
+                <Text style={styles.sectionLabel}>Method</Text>
+                <View style={styles.segmentedTrack}>
                   <ScalePressable
-                    onPress={handleSetToday}
+                    accessibilityRole="button"
+                    onPress={() => setMethod('upi')}
                     haptic="selection"
-                    style={[
-                      styles.dateBtn,
-                      date === getTodayLocal() && styles.dateBtnActive,
-                    ]}
+                    style={[styles.segmentBtn, method === 'upi' && styles.segmentBtnActive]}
                   >
-                    <Text style={styles.dateBtnText}>Today</Text>
+                    <Text
+                      style={[
+                        styles.segmentText,
+                        method === 'upi' && styles.segmentTextActive,
+                      ]}
+                    >
+                      UPI
+                    </Text>
                   </ScalePressable>
+
                   <ScalePressable
-                    onPress={handleSetYesterday}
+                    accessibilityRole="button"
+                    onPress={() => setMethod('cash')}
                     haptic="selection"
-                    style={styles.dateBtn}
+                    style={[styles.segmentBtn, method === 'cash' && styles.segmentBtnActive]}
                   >
-                    <Text style={styles.dateBtnText}>Yesterday</Text>
+                    <Text
+                      style={[
+                        styles.segmentText,
+                        method === 'cash' && styles.segmentTextActive,
+                      ]}
+                    >
+                      Cash
+                    </Text>
                   </ScalePressable>
                 </View>
               </View>
@@ -322,21 +415,9 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
 
             {/* Action Buttons */}
             <View style={styles.actionsRow}>
-              {!editingExpense ? (
-                <ScalePressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Save and add another"
-                  onPress={() => handleSave(true)}
-                  haptic="medium"
-                  style={styles.secondaryBtn}
-                >
-                  <Text style={styles.secondaryBtnText}>Save & Add Another</Text>
-                </ScalePressable>
-              ) : null}
-
               <ScalePressable
                 accessibilityRole="button"
-                accessibilityLabel="Save"
+                accessibilityLabel="Save expense"
                 onPress={() => handleSave(false)}
                 haptic="medium"
                 style={styles.primaryBtn}
@@ -345,6 +426,18 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
                   {editingExpense ? 'Save changes' : 'Add expense'}
                 </Text>
               </ScalePressable>
+
+              {!editingExpense && (
+                <ScalePressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add another expense"
+                  onPress={() => handleSave(true)}
+                  haptic="light"
+                  style={styles.secondaryBtn}
+                >
+                  <Text style={styles.secondaryBtnText}>Add another</Text>
+                </ScalePressable>
+              )}
             </View>
           </ScrollView>
         </Animated.View>
@@ -354,218 +447,239 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
+  modalOverlay: {
     flex: 1,
-    backgroundColor: TOKENS.colors.overlay,
     justifyContent: 'flex-end',
   },
-  scrim: {
-    flex: 1,
+  backdrop: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: TOKENS.colors.backdrop,
   },
   sheetContainer: {
-    backgroundColor: TOKENS.colors.sheet,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    maxHeight: '90%',
-    paddingBottom: Platform.OS === 'ios' ? 40 : 24,
+    backgroundColor: TOKENS.colors.s1,
+    borderTopLeftRadius: TOKENS.radii.lg,
+    borderTopRightRadius: TOKENS.radii.lg,
+    borderTopWidth: 1,
+    borderColor: TOKENS.colors.hairline,
+    maxHeight: '92%',
   },
   sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: TOKENS.spacing.xl,
-    paddingTop: TOKENS.spacing.lg,
-    paddingBottom: TOKENS.spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: TOKENS.colors.borderSubtle,
+    paddingHorizontal: TOKENS.spacing.lg,
+    paddingTop: TOKENS.spacing.md,
+    paddingBottom: TOKENS.spacing.xs,
   },
   sheetTitle: {
     fontFamily: TOKENS.fonts.semiBold,
-    fontSize: TOKENS.fontSizes.lg,
-    color: TOKENS.colors.text,
+    fontSize: TOKENS.fontSizes.base,
+    color: TOKENS.colors.textPrimary,
   },
-  closeButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: TOKENS.radii.sm,
+    backgroundColor: TOKENS.colors.s2,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  closeText: {
-    color: TOKENS.colors.textWhite60,
-    fontSize: 16,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.hairline,
   },
   scroll: {
-    paddingHorizontal: TOKENS.spacing.xl,
+    maxHeight: 650,
   },
   scrollContent: {
-    paddingVertical: TOKENS.spacing.lg,
-  },
-  fieldGroup: {
-    marginBottom: TOKENS.spacing.lg,
-  },
-  label: {
-    fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.xs,
-    color: TOKENS.colors.textWhite60,
-    marginBottom: 6,
-  },
-  amountInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: TOKENS.colors.surfaceRaised,
-    borderRadius: TOKENS.radii.lg,
-    borderWidth: 1,
-    borderColor: TOKENS.colors.border,
     paddingHorizontal: TOKENS.spacing.lg,
-    height: 56,
+    paddingBottom: TOKENS.spacing.hero,
   },
-  rupeePrefix: {
-    fontSize: 24,
-    color: TOKENS.colors.lime,
-    fontFamily: TOKENS.fonts.semiBold,
-    marginRight: 6,
+  amountHero: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    marginVertical: TOKENS.spacing.sm,
   },
-  amountInput: {
-    flex: 1,
+  currencySymbol: {
+    fontFamily: TOKENS.fonts.medium,
     fontSize: 26,
+    color: TOKENS.colors.textTertiary,
+    marginRight: 4,
+  },
+  amountText: {
     fontFamily: TOKENS.fonts.semiBold,
-    color: TOKENS.colors.text,
+    fontSize: 42,
+    color: TOKENS.colors.textPrimary,
+    letterSpacing: -1,
+    ...TABULAR_NUMS,
+  },
+  amountDecimal: {
+    fontSize: 26,
+    color: TOKENS.colors.textMuted,
   },
   errorText: {
-    color: TOKENS.colors.bad,
     fontFamily: TOKENS.fonts.regular,
     fontSize: TOKENS.fontSizes.xs,
-    marginTop: 4,
+    color: TOKENS.colors.negative,
+    textAlign: 'center',
+    marginBottom: TOKENS.spacing.xs,
   },
-  input: {
-    backgroundColor: TOKENS.colors.surfaceRaised,
-    borderRadius: TOKENS.radii.lg,
+  keypadGrid: {
+    backgroundColor: TOKENS.colors.s2,
+    borderRadius: TOKENS.radii.md,
+    padding: 6,
+    gap: 6,
     borderWidth: 1,
-    borderColor: TOKENS.colors.border,
-    paddingHorizontal: TOKENS.spacing.lg,
-    height: 48,
-    color: TOKENS.colors.text,
-    fontFamily: TOKENS.fonts.regular,
-    fontSize: TOKENS.fontSizes.base,
+    borderColor: TOKENS.colors.hairline,
+    marginBottom: TOKENS.spacing.md,
   },
-  categoryHeader: {
+  keypadRow: {
     flexDirection: 'row',
+    gap: 6,
+  },
+  keypadKey: {
+    flex: 1,
+    height: 48,
+    borderRadius: TOKENS.radii.sm,
+    backgroundColor: TOKENS.colors.s1,
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.04)',
+  },
+  keyText: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 20,
+    color: TOKENS.colors.textPrimary,
+    ...TABULAR_NUMS,
+  },
+  backspaceText: {
+    fontSize: 18,
+    color: TOKENS.colors.negative,
+  },
+  dotText: {
+    fontSize: 22,
+    fontWeight: 'bold',
+  },
+  noteFieldWrapper: {
+    backgroundColor: TOKENS.colors.s2,
+    borderRadius: TOKENS.radii.sm,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.hairline,
+    paddingHorizontal: TOKENS.spacing.md,
+    paddingVertical: 10,
+    marginBottom: TOKENS.spacing.md,
+  },
+  noteInput: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: TOKENS.fontSizes.sm,
+    color: TOKENS.colors.textPrimary,
+    padding: 0,
+  },
+  selectorSection: {
+    marginBottom: TOKENS.spacing.md,
+  },
+  sectionLabel: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: TOKENS.fontSizes.xs,
+    color: TOKENS.colors.textTertiary,
     marginBottom: 6,
   },
-  autoGuessNotice: {
-    fontFamily: TOKENS.fonts.regular,
-    fontSize: 11,
-    color: TOKENS.colors.lime,
-  },
   chipsScroll: {
-    gap: 8,
-    paddingVertical: 2,
+    flexDirection: 'row',
+    gap: 6,
   },
   chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: TOKENS.radii.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: TOKENS.radii.sm,
+    backgroundColor: TOKENS.colors.s2,
     borderWidth: 1,
-    borderColor: TOKENS.colors.border,
+    borderColor: TOKENS.colors.hairline,
+    gap: 6,
   },
-  chipText: {
+  chipDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  chipLabel: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: TOKENS.fontSizes.xs,
-    color: TOKENS.colors.text,
+    color: TOKENS.colors.textSecondary,
   },
-  row: {
+  controlsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    gap: TOKENS.spacing.md,
+    marginBottom: TOKENS.spacing.lg,
   },
-  toggleRow: {
-    flexDirection: 'row',
-    backgroundColor: TOKENS.colors.surfaceRaised,
-    borderRadius: TOKENS.radii.md,
-    borderWidth: 1,
-    borderColor: TOKENS.colors.border,
-    padding: 3,
-    height: 44,
-  },
-  toggleBtn: {
+  segmentedGroup: {
     flex: 1,
+  },
+  segmentedTrack: {
+    flexDirection: 'row',
+    backgroundColor: TOKENS.colors.s2,
     borderRadius: TOKENS.radii.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  toggleBtnActive: {
-    backgroundColor: TOKENS.colors.cardElevated,
+    padding: 3,
     borderWidth: 1,
-    borderColor: TOKENS.colors.cardBorder,
+    borderColor: TOKENS.colors.hairline,
   },
-  toggleText: {
-    fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.xs,
-    color: TOKENS.colors.textWhite45,
-  },
-  toggleTextActive: {
-    color: TOKENS.colors.text,
-    fontFamily: TOKENS.fonts.semiBold,
-  },
-  dateButtonsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    height: 44,
-  },
-  dateBtn: {
+  segmentBtn: {
     flex: 1,
-    backgroundColor: TOKENS.colors.surfaceRaised,
-    borderRadius: TOKENS.radii.md,
-    borderWidth: 1,
-    borderColor: TOKENS.colors.border,
+    paddingVertical: 7,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: 6,
   },
-  dateBtnActive: {
-    borderColor: TOKENS.colors.lime,
+  segmentBtnActive: {
+    backgroundColor: TOKENS.colors.s3,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.hairlineFocus,
   },
-  dateBtnText: {
-    fontFamily: TOKENS.fonts.medium,
+  segmentText: {
+    fontFamily: TOKENS.fonts.regular,
     fontSize: TOKENS.fontSizes.xs,
-    color: TOKENS.colors.text,
+    color: TOKENS.colors.textSecondary,
+  },
+  segmentTextActive: {
+    fontFamily: TOKENS.fonts.semiBold,
+    color: TOKENS.colors.textPrimary,
   },
   actionsRow: {
     flexDirection: 'row',
-    gap: 12,
-    marginTop: TOKENS.spacing.md,
-  },
-  secondaryBtn: {
-    flex: 1,
-    height: 50,
-    borderRadius: TOKENS.radii.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderWidth: 1,
-    borderColor: TOKENS.colors.cardBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryBtnText: {
-    fontFamily: TOKENS.fonts.semiBold,
-    fontSize: TOKENS.fontSizes.sm,
-    color: TOKENS.colors.text,
+    gap: TOKENS.spacing.md,
   },
   primaryBtn: {
     flex: 1,
-    height: 50,
-    borderRadius: TOKENS.radii.full,
-    backgroundColor: TOKENS.colors.lime,
+    backgroundColor: TOKENS.colors.accent,
+    height: 48,
+    borderRadius: TOKENS.radii.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryBtnText: {
     fontFamily: TOKENS.fonts.semiBold,
-    fontSize: TOKENS.fontSizes.sm,
-    color: '#000000',
+    fontSize: TOKENS.fontSizes.base,
+    color: TOKENS.colors.canvas,
+  },
+  secondaryBtn: {
+    backgroundColor: TOKENS.colors.s2,
+    height: 48,
+    paddingHorizontal: TOKENS.spacing.lg,
+    borderRadius: TOKENS.radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: TOKENS.colors.hairline,
+  },
+  secondaryBtnText: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: TOKENS.fontSizes.base,
+    color: TOKENS.colors.textPrimary,
   },
 })

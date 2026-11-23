@@ -9,7 +9,7 @@
  * - Rock-solid 120 FPS performance on UI thread
  */
 
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { View, Text, StyleSheet, ScrollView } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -22,6 +22,7 @@ import { ScalePressable } from '../../src/components/ScalePressable'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { MonogramTile } from '../../src/components/MonogramTile'
 import { DisplayAmount } from '../../src/components/DisplayAmount'
+import { EyeIcon, EyeOffIcon, CloseIcon } from '../../src/icons'
 import { useProfile, usePortfolio, useExpenses, useInsights } from '../../src/data/context'
 import { useTabNavigation } from '../../src/components/TabNavigationContext'
 import { formatPaise } from '../../src/modules/money'
@@ -36,6 +37,8 @@ const HomeScreen = React.memo(function HomeScreen() {
   const { expenses } = useExpenses()
   const { insights } = useInsights()
   const { goToTab } = useTabNavigation()
+  const [isMasked, setIsMasked] = useState(false)
+  const [insightDismissed, setInsightDismissed] = useState(false)
 
   const currentMonthKey = toLocalMonthKey()
   const currentMonthSpent = useMemo(
@@ -98,10 +101,25 @@ const HomeScreen = React.memo(function HomeScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
-      {/* TopBar with left avatar, adjacent greeting, and clean naked fries menu */}
+      {/* TopBar with left monogram avatar and right eye toggle */}
       <TopBar
         title={profile.name ? profile.name : 'Welcome'}
         sub={greeting()}
+        rightAction={
+          <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel={isMasked ? 'Reveal balance' : 'Hide balance'}
+            onPress={() => setIsMasked((prev) => !prev)}
+            haptic="selection"
+            style={styles.eyeToggleBtn}
+          >
+            {isMasked ? (
+              <EyeOffIcon size={20} color={TOKENS.colors.textSecondary} />
+            ) : (
+              <EyeIcon size={20} color={TOKENS.colors.textSecondary} />
+            )}
+          </ScalePressable>
+        }
       />
 
       <ScrollView
@@ -112,11 +130,15 @@ const HomeScreen = React.memo(function HomeScreen() {
       >
         {/* Net Worth Hero Card */}
         <View style={styles.heroCard}>
-          <Text style={styles.heroLabel}>Total net worth</Text>
+          <View style={styles.heroHeaderRow}>
+            <Text style={styles.heroLabel}>Total net worth</Text>
+          </View>
 
-          <AnimatedPaiseText
+          <DisplayAmount
             valuePaise={totals.valuePaise}
-            style={styles.heroAmount}
+            masked={isMasked}
+            size="hero"
+            weight="semiBold"
           />
 
           <View style={styles.deltaCapsule}>
@@ -134,7 +156,7 @@ const HomeScreen = React.memo(function HomeScreen() {
               }))}
             />
 
-            {/* Micro Allocation Legend */}
+            {/* Micro Allocation Legend (all 4 asset types) */}
             {visibleAllocation.length > 0 && (
               <View style={styles.allocationLegendRow}>
                 {visibleAllocation.map((item) => (
@@ -155,98 +177,89 @@ const HomeScreen = React.memo(function HomeScreen() {
           </View>
         </View>
 
-        {/* Dual Cash Flow Ledger Tiles (Spent vs Invested) */}
-        <View style={styles.splitGrid}>
-          {/* Outflow Tile */}
+        {/* Two quiet stats on single surface, separated by a 1px hairline */}
+        <View style={styles.quietStatsSurface}>
           <ScalePressable
             accessibilityRole="button"
             accessibilityLabel="View spending"
             onPress={() => (goToTab ? goToTab(1) : router.push('/spending'))}
             haptic="light"
-            style={styles.splitCard}
+            style={styles.quietStatCol}
           >
-            <View style={styles.splitCardHeader}>
-              <Text style={styles.splitCardLabel}>Monthly spend</Text>
-              <Text style={styles.splitArrow}>↗</Text>
-            </View>
-            <Text style={styles.splitCardAmount}>{formatPaise(currentMonthSpent)}</Text>
-            <View style={styles.splitBadgeRow}>
-              {elapsedComparison.prevPeriodTotalPaise > 0 ? (
-                <View
-                  style={[
-                    styles.splitBadge,
-                    {
-                      backgroundColor: elapsedComparison.isHigher
-                        ? 'rgba(255, 122, 107, 0.12)'
-                        : 'rgba(111, 227, 161, 0.12)',
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.splitBadgeText,
-                      { color: elapsedComparison.isHigher ? TOKENS.colors.bad : TOKENS.colors.good },
-                    ]}
-                  >
-                    {elapsedComparison.isHigher ? '↑' : '↓'}{' '}
-                    {Math.abs(Math.round(elapsedComparison.percentageDiff ?? 0))}% vs last month
-                  </Text>
-                </View>
-              ) : (
-                <View style={[styles.splitBadge, { backgroundColor: 'rgba(255, 255, 255, 0.05)' }]}>
-                  <Text style={[styles.splitBadgeText, { color: TOKENS.colors.textMuted }]}>
-                    On track
-                  </Text>
-                </View>
-              )}
-            </View>
+            <Text style={styles.quietStatLabel}>Spent this month</Text>
+            <DisplayAmount
+              valuePaise={currentMonthSpent}
+              masked={isMasked}
+              size="lg"
+              weight="semiBold"
+            />
+            <Text style={styles.quietStatSub}>
+              {elapsedComparison.prevPeriodTotalPaise > 0
+                ? `${elapsedComparison.isHigher ? '↑' : '↓'} ${Math.abs(Math.round(elapsedComparison.percentageDiff ?? 0))}% vs same period`
+                : 'On track'}
+            </Text>
           </ScalePressable>
 
-          {/* Inflow & Investments Tile */}
+          <View style={styles.quietHairlineDivider} />
+
           <ScalePressable
             accessibilityRole="button"
             accessibilityLabel="View portfolio"
             onPress={() => (goToTab ? goToTab(2) : router.push('/portfolio'))}
             haptic="light"
-            style={styles.splitCard}
+            style={styles.quietStatCol}
           >
-            <View style={styles.splitCardHeader}>
-              <Text style={styles.splitCardLabel}>Invested this month</Text>
-              <Text style={styles.splitArrow}>↗</Text>
-            </View>
-            <Text style={styles.splitCardAmount}>{formatPaise(Math.max(0, currentMonthInvested))}</Text>
-            <View style={styles.splitBadgeRow}>
-              <View style={[styles.splitBadge, { backgroundColor: 'rgba(200, 245, 66, 0.10)' }]}>
-                <Text style={[styles.splitBadgeText, { color: TOKENS.colors.lime }]}>
-                  {currentMonthInvested > 0 ? 'Active SIPs' : 'No investments yet'}
-                </Text>
-              </View>
-            </View>
+            <Text style={styles.quietStatLabel}>Invested this month</Text>
+            <DisplayAmount
+              valuePaise={Math.max(0, currentMonthInvested)}
+              masked={isMasked}
+              size="lg"
+              weight="semiBold"
+            />
+            <Text style={styles.quietStatSub}>
+              {currentMonthInvested > 0 ? 'Active SIPs' : 'No investments'}
+            </Text>
           </ScalePressable>
         </View>
 
+        {/* ONE dismissible insight banner with a concrete action */}
+        {!insightDismissed && (
+          <View style={styles.insightBanner}>
+            <View style={styles.insightTopRow}>
+              <View style={styles.insightTextWrap}>
+                <Text style={styles.insightTitle}>
+                  {insights?.notes[0]?.title ?? 'Monthly observation'}
+                </Text>
+                <Text style={styles.insightBody}>
+                  {insights?.notes[0]?.body ?? 'Your variable spend pace is healthy.'}
+                </Text>
+              </View>
+              <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel="Dismiss banner"
+                onPress={() => setInsightDismissed(true)}
+                haptic="light"
+                style={styles.insightDismissBtn}
+              >
+                <CloseIcon size={16} color={TOKENS.colors.textTertiary} />
+              </ScalePressable>
+            </View>
+
+            <ScalePressable
+              accessibilityRole="button"
+              accessibilityLabel="Review spending"
+              onPress={() => (goToTab ? goToTab(1) : router.push('/spending'))}
+              haptic="selection"
+              style={styles.insightActionBtn}
+            >
+              <Text style={styles.insightActionText}>Review spending</Text>
+              <Text style={styles.insightActionArrow}>→</Text>
+            </ScalePressable>
+          </View>
+        )}
+
         {/* Lower Content Surface */}
         <View style={styles.contentCard}>
-          {/* Monthly Observation Card (Editorial & Understated) */}
-          <ScalePressable
-            accessibilityRole="button"
-            accessibilityLabel="View insights"
-            onPress={() => (goToTab ? goToTab(3) : router.push('/insights'))}
-            haptic="light"
-            style={styles.observationCard}
-          >
-            <View style={styles.observationHeader}>
-              <Text style={styles.observationTag}>MONTHLY OBSERVATION</Text>
-              <Text style={styles.observationArrow}>›</Text>
-            </View>
-            <Text style={styles.observationTitle} numberOfLines={2}>
-              {insights?.notes[0]?.title ?? 'Spending pacing 23% below last month'}
-            </Text>
-            <Text style={styles.observationSub}>
-              {formatPaise(Math.max(0, currentMonthInvested))} deployed into savings & investments this month.
-            </Text>
-          </ScalePressable>
-
           {/* Recent Activity */}
           <Section
             title="Recent activity"
@@ -313,24 +326,119 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     marginHorizontal: TOKENS.spacing.lg,
-    backgroundColor: '#111316',
-    borderRadius: 24,
-    paddingHorizontal: 22,
-    paddingTop: 22,
-    paddingBottom: 20,
+    backgroundColor: TOKENS.colors.s1,
+    borderRadius: TOKENS.radii.lg,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 6,
+    borderColor: TOKENS.colors.hairline,
   },
   heroLabel: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: 13,
-    color: TOKENS.colors.textWhite45,
+    color: TOKENS.colors.textSecondary,
     letterSpacing: -0.1,
+  },
+  eyeToggleBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: TOKENS.radii.sm,
+    backgroundColor: TOKENS.colors.s2,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  quietStatsSurface: {
+    flexDirection: 'row',
+    marginHorizontal: TOKENS.spacing.lg,
+    marginTop: 12,
+    backgroundColor: TOKENS.colors.s1,
+    borderRadius: TOKENS.radii.md,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.hairline,
+    overflow: 'hidden',
+  },
+  quietStatCol: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  quietStatLabel: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: TOKENS.fontSizes.xs,
+    color: TOKENS.colors.textSecondary,
+    marginBottom: 4,
+  },
+  quietStatSub: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 11,
+    color: TOKENS.colors.textTertiary,
+    marginTop: 4,
+  },
+  quietHairlineDivider: {
+    width: 1,
+    backgroundColor: TOKENS.colors.hairline,
+  },
+  insightBanner: {
+    marginHorizontal: TOKENS.spacing.lg,
+    marginTop: 12,
+    backgroundColor: TOKENS.colors.s1,
+    borderRadius: TOKENS.radii.md,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.hairline,
+    padding: 14,
+    gap: 10,
+  },
+  insightTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  insightTextWrap: {
+    flex: 1,
+  },
+  insightTitle: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: TOKENS.fontSizes.sm,
+    color: TOKENS.colors.textPrimary,
+  },
+  insightBody: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: TOKENS.fontSizes.xs,
+    color: TOKENS.colors.textSecondary,
+    marginTop: 2,
+  },
+  insightDismissBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  insightActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    alignSelf: 'flex-start',
+    paddingVertical: 2,
+  },
+  insightActionText: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: TOKENS.fontSizes.xs,
+    color: TOKENS.colors.accent,
+  },
+  insightActionArrow: {
+    fontSize: 12,
+    color: TOKENS.colors.accent,
   },
   heroAmount: {
     fontSize: 40,

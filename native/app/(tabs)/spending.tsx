@@ -28,6 +28,7 @@ import { ScalePressable } from '../../src/components/ScalePressable'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { MonogramTile } from '../../src/components/MonogramTile'
 import { DisplayAmount } from '../../src/components/DisplayAmount'
+import { SwipeableExpenseRow } from '../../src/components/SwipeableExpenseRow'
 import { useExpenses, useProfile, useLearnedCategories } from '../../src/data/context'
 import { useSheets } from '../../src/components/SheetContext'
 import { useToast } from '../../src/components/Toast'
@@ -257,6 +258,14 @@ const SpendingScreen = React.memo(function SpendingScreen() {
     [selectedMonthExpenses, nowForStats]
   )
 
+  const smallSpends = useMemo(() => {
+    const items = selectedMonthExpenses.filter((e) => e.amountPaise <= 10000)
+    return {
+      count: items.length,
+      totalPaise: items.reduce((sum, e) => sum + e.amountPaise, 0),
+    }
+  }, [selectedMonthExpenses])
+
   const budgetPaise = profile.monthlyBudgetPaise
   const budgetRatio = budgetPaise > 0 ? monthTotal / budgetPaise : 0
 
@@ -387,31 +396,27 @@ const SpendingScreen = React.memo(function SpendingScreen() {
             )}
           </View>
 
-          {/* Cumulative Trend Chart */}
+          {/* Cumulative Trend Chart with Touch-Scrubbing & Dashed Limit */}
           <View style={styles.chartContainer}>
             <TrendChart
               currentSeries={cumulativeSeries.currentCumulativePaise}
               prevSeries={cumulativeSeries.prevCumulativePaise}
               maxVal={cumulativeSeries.maxCumulativePaise}
+              budgetPaise={isCurrentMonth ? budgetPaise : undefined}
             />
+          </View>
+        </View>
 
-            <View style={styles.chartLegend}>
-              <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: TOKENS.colors.lime }]} />
-                <Text style={styles.legendText}>
-                  {isCurrentMonth ? 'This month' : activeMonth.shortName}
-                </Text>
-              </View>
-              <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: 'rgba(255, 255, 255, 0.25)' }]} />
-                <Text style={styles.legendText}>
-                  {isCurrentMonth ? 'Last month' : prevMonthName}
-                </Text>
-              </View>
-              {budgetPaise > 0 && (
-                <Text style={styles.legendLimit}>Limit {formatPaise(budgetPaise)}</Text>
-              )}
-            </View>
+        {/* Small Spends Quiet Metric Card */}
+        <View style={styles.smallSpendsCard}>
+          <View style={styles.smallSpendsLeft}>
+            <Text style={styles.smallSpendsTitle}>Small spends (≤ ₹100)</Text>
+            <Text style={styles.smallSpendsSub}>
+              {smallSpends.count} transactions totaling {formatPaise(smallSpends.totalPaise)}
+            </Text>
+          </View>
+          <View style={styles.smallSpendsBadge}>
+            <Text style={styles.smallSpendsCount}>{smallSpends.count}</Text>
           </View>
         </View>
 
@@ -478,38 +483,15 @@ const SpendingScreen = React.memo(function SpendingScreen() {
                 </View>
 
                 <View style={styles.dayCard}>
-                  {group.expenses.map((expense, idx) => {
-                    const color =
-                      TOKENS.colors.category[expense.category] || TOKENS.colors.accent
-
-                    return (
-                      <ScalePressable
-                        key={expense.id}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Edit ${expense.note}`}
-                        onPress={() => openAddExpense(expense)}
-                        haptic="light"
-                        style={[styles.expenseRow, idx > 0 && styles.rowBorder]}
-                      >
-                        <MonogramTile title={expense.note} category={expense.category} size={36} />
-
-                        <View style={styles.expenseDetails}>
-                          <Text style={styles.expenseTitle} numberOfLines={1}>
-                            {expense.note}
-                          </Text>
-                          <View style={styles.expenseCategoryRow}>
-                            <View style={[styles.categoryColorDot, { backgroundColor: color }]} />
-                            <Text style={styles.expenseCategoryText}>{expense.category}</Text>
-                          </View>
-                        </View>
-
-                        <View style={styles.expenseRight}>
-                          <DisplayAmount valuePaise={-expense.amountPaise} size="base" />
-                          <Text style={styles.expenseMethodText}>{expense.method.toUpperCase()}</Text>
-                        </View>
-                      </ScalePressable>
-                    )
-                  })}
+                  {group.expenses.map((expense, idx) => (
+                    <SwipeableExpenseRow
+                      key={expense.id}
+                      expense={expense}
+                      onPress={() => openAddExpense(expense)}
+                      onDelete={() => handleDeleteExpense(expense)}
+                      isBorder={idx > 0}
+                    />
+                  ))}
                 </View>
               </View>
             ))
@@ -1091,6 +1073,48 @@ const styles = StyleSheet.create({
   pickerRowChevron: {
     fontSize: 18,
     color: TOKENS.colors.textWhite30,
+  },
+  smallSpendsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: TOKENS.spacing.lg,
+    marginTop: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: TOKENS.colors.s1,
+    borderRadius: TOKENS.radii.md,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.hairline,
+  },
+  smallSpendsLeft: {
+    flex: 1,
+  },
+  smallSpendsTitle: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 13,
+    color: TOKENS.colors.text,
+  },
+  smallSpendsSub: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 11.5,
+    color: TOKENS.colors.textSecondary,
+    marginTop: 2,
+    ...TABULAR_NUMS,
+  },
+  smallSpendsBadge: {
+    backgroundColor: TOKENS.colors.s2,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: TOKENS.radii.full,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.hairline,
+  },
+  smallSpendsCount: {
+    fontFamily: TOKENS.fonts.semiBold,
+    fontSize: 12,
+    color: TOKENS.colors.textSecondary,
+    ...TABULAR_NUMS,
   },
 })
 

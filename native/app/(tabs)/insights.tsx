@@ -1,12 +1,12 @@
 /**
  * Insights Screen.
  * Spending vs investments breakdown, monthly analysis notes,
- * and category comparison bars (this vs last month).
+ * category movement list with delta chips, and quiet stat tiles for Priciest day and Small spends.
  * Optimized for instant 0ms mount, zero layout churn, and rock-solid 120 FPS.
- * Note: Strictly NO "AI" labels anywhere.
+ * Note: Strictly zero "AI" mentions anywhere.
  */
 
-import React from 'react'
+import React, { useMemo } from 'react'
 import { View, Text, StyleSheet, ScrollView } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { TOKENS, TABULAR_NUMS } from '../../src/theme/tokens'
@@ -15,20 +15,60 @@ import { StackBar } from '../../src/components/StackBar'
 import { Section } from '../../src/components/Section'
 import { Delta } from '../../src/components/Delta'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
-import { useInsights, usePortfolio } from '../../src/data/context'
+import { useInsights, usePortfolio, useExpenses } from '../../src/data/context'
 import { formatPaise } from '../../src/modules/money'
+import { toLocalMonthKey, formatFriendlyDate } from '../../src/modules/dates'
 
 const InsightsScreen = React.memo(function InsightsScreen() {
   const { insights } = useInsights()
   const { totals } = usePortfolio()
+  const { expenses } = useExpenses()
+
+  const now = useMemo(() => new Date(), [])
+  const currentMonthKey = toLocalMonthKey(now)
+
+  // Current month expenses for quick stats
+  const currentMonthExpenses = useMemo(() => {
+    return expenses.filter((e) => e.date.startsWith(currentMonthKey))
+  }, [expenses, currentMonthKey])
+
+  // Priciest day calculation
+  const priciestDay = useMemo(() => {
+    if (currentMonthExpenses.length === 0) return null
+    const dayTotals: Record<string, number> = {}
+    for (const e of currentMonthExpenses) {
+      dayTotals[e.date] = (dayTotals[e.date] || 0) + e.amountPaise
+    }
+    let maxDate = ''
+    let maxPaise = 0
+    for (const [date, sum] of Object.entries(dayTotals)) {
+      if (sum > maxPaise) {
+        maxPaise = sum
+        maxDate = date
+      }
+    }
+    return maxDate ? { date: maxDate, totalPaise: maxPaise } : null
+  }, [currentMonthExpenses])
+
+  // Small spends (<= ₹100)
+  const smallSpends = useMemo(() => {
+    const small = currentMonthExpenses.filter((e) => e.amountPaise <= 10000)
+    return {
+      count: small.length,
+      totalPaise: small.reduce((acc, e) => acc + e.amountPaise, 0),
+    }
+  }, [currentMonthExpenses])
 
   if (!insights) return null
 
-  // Find max amount across category comparisons for proportional bars
+  // Maximum spend for proportional category movement bars
   const maxCategoryPaise = Math.max(
-    ...insights.categoryComparisons.flatMap((c) => [c.currentMonthPaise, c.prevMonthPaise]),
+    ...insights.categoryComparisons.map((c) => Math.max(c.currentMonthPaise, c.prevMonthPaise)),
     100
   )
+
+  // Limit notes to 3-4 unnumbered insights
+  const displayNotes = insights.notes.slice(0, 4)
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
@@ -40,7 +80,7 @@ const InsightsScreen = React.memo(function InsightsScreen() {
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={true}
       >
-        {/* Spending vs Investments */}
+        {/* Spending vs Investments Summary */}
         <Section title="Spending vs investments">
           <View style={styles.card}>
             <View style={styles.statsGrid}>
@@ -63,7 +103,7 @@ const InsightsScreen = React.memo(function InsightsScreen() {
               <View style={styles.statCol}>
                 <Text style={styles.statLabel}>UPI share</Text>
                 <Text style={styles.statValue}>
-                  {insights.totalSpentPaise > 0 ? `${insights.upiSharePercentage}%` : '-'}
+                  {insights.totalSpentPaise > 0 ? `${insights.upiSharePercentage}%` : '—'}
                 </Text>
               </View>
             </View>
@@ -72,9 +112,9 @@ const InsightsScreen = React.memo(function InsightsScreen() {
               <StackBar
                 parts={[
                   { key: 'spent', value: insights.totalSpentPaise, color: TOKENS.colors.lime },
-                  { key: 'invested', value: insights.totalInvestedPaise, color: '#6f93e0' },
+                  { key: 'invested', value: insights.totalInvestedPaise, color: TOKENS.colors.asset.mf },
                 ]}
-                height={8}
+                height={6}
               />
             </View>
 
@@ -85,7 +125,7 @@ const InsightsScreen = React.memo(function InsightsScreen() {
               </View>
 
               <View style={styles.legendItem}>
-                <View style={[styles.legendBox, { backgroundColor: '#6f93e0' }]} />
+                <View style={[styles.legendBox, { backgroundColor: TOKENS.colors.asset.mf }]} />
                 <Text style={styles.legendLabel}>Invested</Text>
               </View>
 
@@ -97,63 +137,117 @@ const InsightsScreen = React.memo(function InsightsScreen() {
           </View>
         </Section>
 
-        {/* Monthly Analysis Notes (No AI label!) */}
-        <Section title="Monthly analysis">
-          <View style={styles.notesCard}>
-            {insights.notes.map((note, idx) => (
-              <View
-                key={idx}
-                style={[styles.noteRow, idx > 0 && styles.rowBorder]}
-              >
-                <View style={styles.indexSquircle}>
-                  <Text style={styles.indexText}>{String(idx + 1).padStart(2, '0')}</Text>
-                </View>
-                <View style={styles.noteContent}>
-                  <Text style={styles.noteTitle}>{note.title}</Text>
-                  <Text style={styles.noteBody}>{note.body}</Text>
-                </View>
-              </View>
-            ))}
+        {/* Small Stat Tiles: Priciest day & Small spends */}
+        <View style={styles.statTilesRow}>
+          <View style={styles.statTile}>
+            <Text style={styles.statTileLabel}>Priciest day</Text>
+            {priciestDay ? (
+              <>
+                <Text style={styles.statTilePrimary}>
+                  {formatFriendlyDate(priciestDay.date, now)}
+                </Text>
+                <Text style={styles.statTileSecondary}>
+                  {formatPaise(priciestDay.totalPaise)}
+                </Text>
+              </>
+            ) : (
+              <Text style={styles.statTileSecondary}>No spends yet</Text>
+            )}
           </View>
-        </Section>
 
-        {/* Categories: This vs Last Month */}
+          <View style={styles.statTile}>
+            <Text style={styles.statTileLabel}>Small spends (≤ ₹100)</Text>
+            <Text style={styles.statTilePrimary}>
+              {smallSpends.count} payments
+            </Text>
+            <Text style={styles.statTileSecondary}>
+              {formatPaise(smallSpends.totalPaise)} total
+            </Text>
+          </View>
+        </View>
+
+        {/* Unnumbered Monthly Analysis (3-4 items with micro-visual, NO numbers) */}
+        {displayNotes.length > 0 && (
+          <Section title="Monthly analysis">
+            <View style={styles.notesCard}>
+              {displayNotes.map((note, idx) => (
+                <View
+                  key={idx}
+                  style={[styles.noteRow, idx > 0 && styles.rowBorder]}
+                >
+                  <View style={styles.visualBarWrap}>
+                    <View style={styles.visualBar} />
+                  </View>
+                  <View style={styles.noteContent}>
+                    <Text style={styles.noteTitle}>{note.title}</Text>
+                    <Text style={styles.noteBody}>{note.body}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </Section>
+        )}
+
+        {/* Category Movement List (dot, name, thin bar, +/- % chip) with legend */}
         {insights.categoryComparisons.length > 0 && (
-          <Section title="Categories, this vs last month">
+          <Section title="Category movement">
             <View style={styles.comparisonCard}>
+              <View style={styles.catMovementLegend}>
+                <Text style={styles.legendNotice}>Comparing with same elapsed days last month</Text>
+              </View>
+
               {insights.categoryComparisons.map((row, idx) => {
-                const curWidth = `${Math.min(100, (row.currentMonthPaise / maxCategoryPaise) * 100)}%` as const
-                const prevWidth = `${Math.min(100, (row.prevMonthPaise / maxCategoryPaise) * 100)}%` as const
-                const color = TOKENS.colors.category[row.category] || TOKENS.colors.lime
+                const curWidth = `${Math.max(4, Math.min(100, (row.currentMonthPaise / maxCategoryPaise) * 100))}%` as const
+                const color = TOKENS.colors.category[row.category] || TOKENS.colors.textSecondary
+
+                const pctChange =
+                  row.prevMonthPaise > 0
+                    ? Math.round(((row.currentMonthPaise - row.prevMonthPaise) / row.prevMonthPaise) * 100)
+                    : null
 
                 return (
                   <View
                     key={row.category}
-                    style={[styles.catCompRow, idx > 0 && styles.compRowSpacing]}
+                    style={[styles.catMovementRow, idx > 0 && styles.rowBorder]}
                   >
-                    <View style={styles.catHeader}>
-                      <Text style={styles.catName}>{row.category}</Text>
-                      <Text style={styles.catAmount}>{formatPaise(row.currentMonthPaise)}</Text>
+                    <View style={styles.catLeft}>
+                      <View style={[styles.catDot, { backgroundColor: color }]} />
+                      <View style={styles.catInfo}>
+                        <View style={styles.catHeader}>
+                          <Text style={styles.catName}>{row.category}</Text>
+                          <Text style={styles.catAmount}>{formatPaise(row.currentMonthPaise)}</Text>
+                        </View>
+                        <View style={styles.barTrack}>
+                          <View
+                            style={[
+                              styles.barFill,
+                              { width: curWidth, backgroundColor: color },
+                            ]}
+                          />
+                        </View>
+                      </View>
                     </View>
 
-                    {/* Current month bar */}
-                    <View style={styles.barTrack}>
-                      <View
-                        style={[
-                          styles.barFill,
-                          { width: curWidth, backgroundColor: color },
-                        ]}
-                      />
-                    </View>
-
-                    {/* Last month bar */}
-                    <View style={[styles.barTrack, styles.barTrackPrev]}>
-                      <View
-                        style={[
-                          styles.barFill,
-                          { width: prevWidth, backgroundColor: 'rgba(255, 255, 255, 0.25)' },
-                        ]}
-                      />
+                    <View style={styles.catDeltaWrap}>
+                      {pctChange !== null ? (
+                        <View
+                          style={[
+                            styles.pctBadge,
+                            pctChange > 0 ? styles.pctBadgeUp : styles.pctBadgeDown,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.pctText,
+                              pctChange > 0 ? styles.pctTextUp : styles.pctTextDown,
+                            ]}
+                          >
+                            {pctChange > 0 ? `+${pctChange}%` : `${pctChange}%`}
+                          </Text>
+                        </View>
+                      ) : (
+                        <Text style={styles.newText}>New</Text>
+                      )}
                     </View>
                   </View>
                 )
@@ -179,16 +273,11 @@ const styles = StyleSheet.create({
     paddingBottom: 110,
   },
   card: {
-    backgroundColor: '#111316',
-    borderRadius: 24,
+    backgroundColor: TOKENS.colors.s1,
+    borderRadius: TOKENS.radii.lg,
     padding: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 6,
+    borderColor: TOKENS.colors.hairline,
   },
   statsGrid: {
     flexDirection: 'row',
@@ -201,12 +290,12 @@ const styles = StyleSheet.create({
   statLabel: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: 12,
-    color: TOKENS.colors.textWhite45,
+    color: TOKENS.colors.textSecondary,
     marginBottom: 4,
   },
   statValue: {
     fontFamily: TOKENS.fonts.semiBold,
-    fontSize: 20,
+    fontSize: 19,
     color: TOKENS.colors.text,
     ...TABULAR_NUMS,
   },
@@ -225,14 +314,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   legendBox: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   legendLabel: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: 11.5,
-    color: TOKENS.colors.textWhite60,
+    color: TOKENS.colors.textSecondary,
   },
   legendDelta: {
     marginLeft: 'auto',
@@ -242,71 +331,124 @@ const styles = StyleSheet.create({
   portfolioLabel: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: 11.5,
-    color: TOKENS.colors.textWhite45,
+    color: TOKENS.colors.textTertiary,
+  },
+  statTilesRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: TOKENS.spacing.lg,
+  },
+  statTile: {
+    flex: 1,
+    backgroundColor: TOKENS.colors.s1,
+    borderRadius: TOKENS.radii.md,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.hairline,
+  },
+  statTileLabel: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 11.5,
+    color: TOKENS.colors.textTertiary,
+    marginBottom: 6,
+  },
+  statTilePrimary: {
+    fontFamily: TOKENS.fonts.semiBold,
+    fontSize: 15,
+    color: TOKENS.colors.text,
+    ...TABULAR_NUMS,
+  },
+  statTileSecondary: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 12,
+    color: TOKENS.colors.textSecondary,
+    marginTop: 2,
+    ...TABULAR_NUMS,
   },
   notesCard: {
-    backgroundColor: '#121518',
-    borderRadius: 22,
+    backgroundColor: TOKENS.colors.s1,
+    borderRadius: TOKENS.radii.md,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: TOKENS.colors.hairline,
     overflow: 'hidden',
   },
   noteRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    padding: 18,
+    padding: 16,
   },
-  indexSquircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+  visualBarWrap: {
+    width: 14,
     alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-    marginTop: 2,
+    marginRight: 12,
+    marginTop: 4,
   },
-  indexText: {
-    fontFamily: TOKENS.fonts.medium,
-    fontSize: 11,
-    color: TOKENS.colors.textMuted,
-    ...TABULAR_NUMS,
+  visualBar: {
+    width: 3,
+    height: 16,
+    borderRadius: 1.5,
+    backgroundColor: TOKENS.colors.lime,
   },
   noteContent: {
     flex: 1,
   },
   noteTitle: {
     fontFamily: TOKENS.fonts.medium,
-    fontSize: 14.5,
+    fontSize: 14,
+    lineHeight: 19,
     color: TOKENS.colors.text,
   },
   noteBody: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: 12.5,
-    lineHeight: 19,
-    color: TOKENS.colors.textWhite60,
-    marginTop: 5,
+    lineHeight: 18,
+    color: TOKENS.colors.textSecondary,
+    marginTop: 4,
   },
   comparisonCard: {
-    backgroundColor: '#121518',
-    borderRadius: 22,
-    padding: 18,
+    backgroundColor: TOKENS.colors.s1,
+    borderRadius: TOKENS.radii.md,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: TOKENS.colors.hairline,
+    overflow: 'hidden',
   },
-  catCompRow: {
-    width: '100%',
+  catMovementLegend: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
   },
-  compRowSpacing: {
-    marginTop: 18,
+  legendNotice: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 11,
+    color: TOKENS.colors.textTertiary,
   },
-  catHeader: {
+  catMovementRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+  },
+  catLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  catDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    marginRight: 10,
+  },
+  catInfo: {
+    flex: 1,
+  },
+  catHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 5,
   },
   catName: {
     fontFamily: TOKENS.fonts.medium,
@@ -316,29 +458,54 @@ const styles = StyleSheet.create({
   catAmount: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: 12.5,
-    color: TOKENS.colors.textWhite60,
+    color: TOKENS.colors.textSecondary,
     ...TABULAR_NUMS,
   },
   barTrack: {
-    height: 6,
+    height: 4,
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderRadius: TOKENS.radii.full,
     overflow: 'hidden',
-    marginBottom: 5,
-  },
-  barTrackPrev: {
-    height: 4,
-    marginBottom: 0,
   },
   barFill: {
     height: '100%',
     borderRadius: TOKENS.radii.full,
   },
+  catDeltaWrap: {
+    marginLeft: 8,
+    alignItems: 'flex-end',
+  },
+  pctBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: TOKENS.radii.full,
+  },
+  pctBadgeUp: {
+    backgroundColor: 'rgba(255, 122, 107, 0.12)',
+  },
+  pctBadgeDown: {
+    backgroundColor: 'rgba(111, 227, 161, 0.12)',
+  },
+  pctText: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 11,
+    ...TABULAR_NUMS,
+  },
+  pctTextUp: {
+    color: TOKENS.colors.negative,
+  },
+  pctTextDown: {
+    color: TOKENS.colors.positive,
+  },
+  newText: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 11,
+    color: TOKENS.colors.textTertiary,
+  },
   rowBorder: {
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.04)',
+    borderTopColor: TOKENS.colors.hairline,
   },
 })
 
 export default InsightsScreen
-

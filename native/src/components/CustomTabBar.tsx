@@ -1,20 +1,23 @@
 /**
- * CustomTabBar component: Floating pill tab bar with 4 tabs and floating "+" action button.
- * Features buttery smooth Reanimated spring expansion for active tab pill & label,
- * hardware-accelerated with zero bitmap blur overhead, locked at 120 FPS.
+ * CustomTabBar component.
+ * Floating tab bar pill with:
+ * - ONE sliding highlight shape that springs smoothly between tabs
+ * - Solid, opaque surface (#131415 with hairline border) ensuring content NEVER bleeds through
+ * - Separate circular "+" attached to the pill's right side on Home, Spending, and Portfolio
+ * - Respects safe area insets and safe bottom padding
+ * - Hardware-accelerated UI-thread transitions
  */
 
-import React, { useEffect } from 'react'
-import { View, Text, StyleSheet } from 'react-native'
+import React, { useEffect, useState } from 'react'
+import { View, Text, StyleSheet, LayoutChangeEvent } from 'react-native'
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
   withTiming,
   withDelay,
-  interpolate,
-  interpolateColor,
 } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Tabs } from 'expo-router'
 import { TOKENS } from '../theme/tokens'
 import { ScalePressable } from './ScalePressable'
@@ -23,7 +26,9 @@ import {
   TabSpendingIcon,
   TabPortfolioIcon,
   TabInsightsIcon,
+  AddIcon,
 } from '../icons'
+import { useSheets } from './SheetContext'
 
 type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0]
 
@@ -38,242 +43,245 @@ export type CustomTabBarProps =
   | StandaloneTabBarProps
 
 const TABS_CONFIG = [
-  { key: 'index', name: 'Home', Icon: HomeIcon },
-  { key: 'spending', name: 'Spending', Icon: SpendingIcon },
-  { key: 'portfolio', name: 'Portfolio', Icon: PortfolioIcon },
-  { key: 'insights', name: 'Insights', Icon: InsightsIcon },
+  { key: 'index', name: 'Home', Icon: TabHomeIcon },
+  { key: 'spending', name: 'Spending', Icon: TabSpendingIcon },
+  { key: 'portfolio', name: 'Portfolio', Icon: TabPortfolioIcon },
+  { key: 'insights', name: 'Insights', Icon: TabInsightsIcon },
 ]
 
-const TAB_SPRING = {
+const SLIDE_SPRING = {
   damping: 22,
   stiffness: 240,
   mass: 0.7,
 }
 
 export const CustomTabBar = React.memo(function CustomTabBar(props: CustomTabBarProps) {
-  const isStandalone = 'activeTab' in props
+  const insets = useSafeAreaInsets()
+  const { openAddExpense, openAddAsset } = useSheets()
 
+  const isStandalone = 'activeTab' in props
   const activeIndex = isStandalone ? props.activeTab : props.state.index
   const onFabPress = props.onFabPress
 
-  // Cold boot entrance animation for floating tab bar and FAB
+  // Tab widths and positions for the sliding highlight shape
+  const [tabLayouts, setTabLayouts] = useState<Array<{ x: number; width: number }>>([])
+  const highlightX = useSharedValue(0)
+  const highlightWidth = useSharedValue(0)
+  const highlightOpacity = useSharedValue(0)
+
+  // Cold boot entrance animation
   const entranceY = useSharedValue(44)
   const entranceOpacity = useSharedValue(0)
 
   useEffect(() => {
-    entranceY.value = withDelay(
-      520,
-      withSpring(0, { damping: 20, stiffness: 200, mass: 0.8 })
-    )
-    entranceOpacity.value = withDelay(
-      520,
-      withTiming(1, { duration: 300 })
-    )
+    entranceY.value = withDelay(400, withSpring(0, { damping: 20, stiffness: 200, mass: 0.8 }))
+    entranceOpacity.value = withDelay(400, withTiming(1, { duration: 250 }))
   }, [entranceY, entranceOpacity])
+
+  // Update sliding highlight whenever activeIndex or layouts change
+  useEffect(() => {
+    if (tabLayouts[activeIndex]) {
+      const { x, width } = tabLayouts[activeIndex]
+      highlightX.value = withSpring(x, SLIDE_SPRING)
+      highlightWidth.value = withSpring(width, SLIDE_SPRING)
+      highlightOpacity.value = withTiming(1, { duration: 150 })
+    }
+  }, [activeIndex, tabLayouts, highlightX, highlightWidth, highlightOpacity])
+
+  const highlightAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: highlightOpacity.value,
+    transform: [{ translateX: highlightX.value }],
+    width: highlightWidth.value,
+  }))
 
   const entranceAnimatedStyle = useAnimatedStyle(() => ({
     opacity: entranceOpacity.value,
     transform: [{ translateY: entranceY.value }],
   }))
 
-  return (
-    <Animated.View style={[styles.tabBarWrapper, entranceAnimatedStyle]} pointerEvents="box-none">
-      {/* Floating Pill Container */}
-      <View style={styles.pillContainer}>
-        {TABS_CONFIG.map((tab, index) => {
-          const isFocused = activeIndex === index
-          const IconComponent = tab.Icon
-          const label = tab.name
+  const handleFabPress = () => {
+    if (onFabPress) {
+      onFabPress()
+      return
+    }
+    if (activeIndex === 2) {
+      openAddAsset()
+    } else {
+      openAddExpense()
+    }
+  }
 
-          const handlePress = () => {
-            if (isStandalone) {
-              props.onSelectTab(index)
-            } else {
-              const route = props.state.routes[index]
-              if (!route) return
-              const event = props.emitter.emit({
-                type: 'tabPress',
-                target: route.key,
-                canPreventDefault: true,
-              })
-              if (!isFocused && !event.defaultPrevented) {
-                props.navigateToTab(route.key)
+  // Show circular "+" on Home (0), Spending (1), and Portfolio (2)
+  const showFab = activeIndex <= 2
+
+  const bottomInset = Math.max(16, insets.bottom + 8)
+
+  return (
+    <Animated.View
+      style={[styles.tabBarWrapper, { bottom: bottomInset }, entranceAnimatedStyle]}
+      pointerEvents="box-none"
+    >
+      <View style={styles.barRow}>
+        {/* Main Floating Pill Container */}
+        <View style={styles.pillContainer}>
+          {/* ONE continuous sliding highlight shape */}
+          <Animated.View style={[styles.slidingHighlight, highlightAnimatedStyle]} />
+
+          {TABS_CONFIG.map((tab, index) => {
+            const isFocused = activeIndex === index
+            const IconComponent = tab.Icon
+            const label = tab.name
+
+            const handlePress = () => {
+              if (isStandalone) {
+                props.onSelectTab(index)
+              } else {
+                const route = props.state.routes[index]
+                if (!route) return
+                const event = props.emitter.emit({
+                  type: 'tabPress',
+                  target: route.key,
+                  canPreventDefault: true,
+                })
+                if (!isFocused && !event.defaultPrevented) {
+                  props.navigateToTab(route.key)
+                }
               }
             }
-          }
 
-          return (
-            <AnimatedTabItem
-              key={tab.key}
-              isFocused={isFocused}
-              label={label}
-              IconComponent={IconComponent}
-              onPress={handlePress}
-            />
-          )
-        })}
+            const onLayout = (e: LayoutChangeEvent) => {
+              const { x, width } = e.nativeEvent.layout
+              setTabLayouts((prev) => {
+                const updated = [...prev]
+                updated[index] = { x, width }
+                return updated
+              })
+            }
+
+            return (
+              <ScalePressable
+                key={tab.key}
+                accessibilityRole="button"
+                accessibilityState={isFocused ? { selected: true } : {}}
+                accessibilityLabel={label}
+                onPress={handlePress}
+                onLayout={onLayout}
+                haptic="selection"
+                activeScale={0.94}
+                style={[styles.tabItem, isFocused && styles.tabItemFocused]}
+              >
+                <IconComponent
+                  size={19}
+                  color={isFocused ? TOKENS.colors.accent : TOKENS.colors.textSecondary}
+                  filled={isFocused}
+                />
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    isFocused ? styles.tabLabelFocused : styles.tabLabelMuted,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {label}
+                </Text>
+              </ScalePressable>
+            )
+          })}
+        </View>
+
+        {/* Separate circular "+" attached to pill's right side on Home, Spending, and Portfolio */}
+        {showFab && (
+          <ScalePressable
+            accessibilityRole="button"
+            accessibilityLabel="Add new item"
+            onPress={handleFabPress}
+            haptic="medium"
+            activeScale={0.90}
+            style={styles.fabButton}
+          >
+            <AddIcon size={22} color={TOKENS.colors.canvas} strokeWidth={2.4} />
+          </ScalePressable>
+        )}
       </View>
     </Animated.View>
   )
 })
 
-interface AnimatedTabItemProps {
-  isFocused: boolean
-  label: string
-  IconComponent: React.ComponentType<{ active: boolean }>
-  onPress: () => void
-}
-
-const AnimatedTabItem = React.memo(function AnimatedTabItem({
-  isFocused,
-  label,
-  IconComponent,
-  onPress,
-}: AnimatedTabItemProps) {
-  const progress = useSharedValue(isFocused ? 1 : 0)
-
-  useEffect(() => {
-    progress.value = withSpring(isFocused ? 1 : 0, TAB_SPRING)
-  }, [isFocused, progress])
-
-  const itemAnimatedStyle = useAnimatedStyle(() => {
-    const bg = interpolateColor(
-      progress.value,
-      [0, 1],
-      ['rgba(255, 255, 255, 0)', 'rgba(255, 255, 255, 0.14)']
-    )
-    const paddingH = interpolate(progress.value, [0, 1], [12, 16])
-
-    return {
-      backgroundColor: bg,
-      paddingHorizontal: paddingH,
-    }
-  })
-
-  const labelAnimatedStyle = useAnimatedStyle(() => {
-    const opacity = interpolate(progress.value, [0, 0.35, 1], [0, 0, 1])
-    const maxWidth = interpolate(progress.value, [0, 1], [0, 100])
-    const scale = interpolate(progress.value, [0, 1], [0.8, 1])
-    const marginL = interpolate(progress.value, [0, 1], [0, 8])
-
-    return {
-      opacity,
-      maxWidth,
-      marginLeft: marginL,
-      transform: [{ scale }],
-    }
-  })
-
-  return (
-    <Animated.View style={[styles.tabItemBase, itemAnimatedStyle]}>
-      <ScalePressable
-        accessibilityRole="button"
-        accessibilityState={isFocused ? { selected: true } : {}}
-        accessibilityLabel={label}
-        onPress={onPress}
-        haptic="selection"
-        activeScale={0.95}
-        style={styles.tabPressableInner}
-      >
-        <IconComponent active={isFocused} />
-        <Animated.View style={[styles.labelWrapper, labelAnimatedStyle]}>
-          <Text style={styles.tabLabel} numberOfLines={1}>
-            {label}
-          </Text>
-        </Animated.View>
-      </ScalePressable>
-    </Animated.View>
-  )
-})
-
-function HomeIcon({ active }: { active: boolean }) {
-  return (
-    <TabHomeIcon
-      size={19}
-      color={active ? TOKENS.colors.accent : TOKENS.colors.textSecondary}
-      filled={active}
-    />
-  )
-}
-
-function SpendingIcon({ active }: { active: boolean }) {
-  return (
-    <TabSpendingIcon
-      size={19}
-      color={active ? TOKENS.colors.accent : TOKENS.colors.textSecondary}
-      filled={active}
-    />
-  )
-}
-
-function PortfolioIcon({ active }: { active: boolean }) {
-  return (
-    <TabPortfolioIcon
-      size={19}
-      color={active ? TOKENS.colors.accent : TOKENS.colors.textSecondary}
-      filled={active}
-    />
-  )
-}
-
-function InsightsIcon({ active }: { active: boolean }) {
-  return (
-    <TabInsightsIcon
-      size={19}
-      color={active ? TOKENS.colors.accent : TOKENS.colors.textSecondary}
-      filled={active}
-    />
-  )
-}
-
 const styles = StyleSheet.create({
   tabBarWrapper: {
     position: 'absolute',
-    bottom: 24,
     left: 0,
     right: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: TOKENS.spacing.lg,
+    paddingHorizontal: TOKENS.spacing.md,
+    zIndex: 100,
+  },
+  barRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   pillContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(17, 19, 22, 0.95)',
+    backgroundColor: TOKENS.colors.s1, // Completely opaque, content never bleeds through
     borderRadius: TOKENS.radii.full,
-    padding: 5,
+    padding: 4,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: TOKENS.colors.hairline,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 4,
-    gap: 4,
+    shadowOpacity: 0.45,
+    shadowRadius: 14,
+    elevation: 8,
+    position: 'relative',
   },
-  tabItemBase: {
-    minHeight: 44,
-    minWidth: 44,
-    height: 44,
+  slidingHighlight: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    backgroundColor: TOKENS.colors.s2,
     borderRadius: TOKENS.radii.full,
+    borderWidth: 1,
+    borderColor: TOKENS.colors.hairlineFocus,
+    zIndex: 1,
+  },
+  tabItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    minHeight: 40,
+    borderRadius: TOKENS.radii.full,
+    gap: 6,
+    zIndex: 2,
   },
-  tabPressableInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: '100%',
-  },
-  labelWrapper: {
-    overflow: 'hidden',
-    justifyContent: 'center',
-  },
+  tabItemFocused: {},
   tabLabel: {
     fontFamily: TOKENS.fonts.medium,
-    fontSize: TOKENS.fontSizes.xs,
-    color: TOKENS.colors.text,
+    fontSize: 12.5,
+  },
+  tabLabelFocused: {
+    color: TOKENS.colors.textPrimary,
+  },
+  tabLabelMuted: {
+    color: TOKENS.colors.textSecondary,
+  },
+  fabButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: TOKENS.colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    elevation: 8,
   },
 })
