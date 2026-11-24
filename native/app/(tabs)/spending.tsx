@@ -145,25 +145,81 @@ const SpendingScreen = React.memo(function SpendingScreen() {
   const canGoNext = safeIndex > 0
 
   const isReduceMotion = useReduceMotion()
-  const monthOpacity = useSharedValue(1)
+  const flipRotation = useSharedValue(0)
+  const flipScale = useSharedValue(1)
+  const flipOpacity = useSharedValue(1)
+  const transitionLockRef = useRef<number>(0)
+
+  const triggerMidpointFeedback = useCallback(() => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+    } catch {}
+  }, [])
 
   const changeMonth = useCallback(
     (newKey: string) => {
       if (newKey === selectedMonthKey) return
+      const nowTs = Date.now()
+      if (nowTs < transitionLockRef.current) return
+      transitionLockRef.current = nowTs + 380
 
       try {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {})
       } catch {}
 
-      // Minimal, buttery-smooth 180ms ease-out cross-fade (zero jumping, zero distortion)
-      monthOpacity.value = 0.35
-      setSelectedMonthKey(newKey)
-      monthOpacity.value = withTiming(1, {
-        duration: 180,
-        easing: MOTION.easings.easeOut,
+      if (isReduceMotion) {
+        setSelectedMonthKey(newKey)
+        flipOpacity.value = 0.4
+        flipOpacity.value = withTiming(1, { duration: MOTION.durations.reducedFade })
+        return
+      }
+
+      // 3D Card Flip Animation:
+      // If switching to an older month (going back in time): flip right-to-left (+90deg)
+      // If switching to a newer month (going forward in time): flip left-to-right (-90deg)
+      const isOlder = newKey < selectedMonthKey
+      const exitAngle = isOlder ? 90 : -90
+      const entryAngle = -exitAngle
+
+      // Phase 1: Current month card flips edge-on (0 -> exitAngle)
+      flipRotation.value = withTiming(
+        exitAngle,
+        { duration: 160, easing: Easing.in(Easing.cubic) },
+        (finished) => {
+          'worklet'
+          if (finished) {
+            // Midpoint: Swap content behind the edge-on card
+            runOnJS(setSelectedMonthKey)(newKey)
+            runOnJS(triggerMidpointFeedback)()
+
+            // Phase 2: Instant reposition to opposite angle & flip in to view (entryAngle -> 0)
+            flipRotation.value = entryAngle
+            flipRotation.value = withTiming(0, {
+              duration: 190,
+              easing: Easing.out(Easing.cubic),
+            })
+            flipScale.value = withTiming(1, {
+              duration: 190,
+              easing: Easing.out(Easing.cubic),
+            })
+            flipOpacity.value = withTiming(1, {
+              duration: 190,
+              easing: Easing.out(Easing.cubic),
+            })
+          }
+        }
+      )
+
+      flipScale.value = withTiming(0.93, {
+        duration: 160,
+        easing: Easing.in(Easing.cubic),
+      })
+      flipOpacity.value = withTiming(0, {
+        duration: 160,
+        easing: Easing.in(Easing.cubic),
       })
     },
-    [selectedMonthKey, monthOpacity]
+    [selectedMonthKey, isReduceMotion, flipRotation, flipScale, flipOpacity, triggerMidpointFeedback]
   )
 
   const handlePrevMonth = () => {
@@ -180,7 +236,12 @@ const SpendingScreen = React.memo(function SpendingScreen() {
 
   const flipAnimatedStyle = useAnimatedStyle(() => ({
     flex: 1,
-    opacity: monthOpacity.value,
+    opacity: flipOpacity.value,
+    transform: [
+      { perspective: 1200 },
+      { scale: flipScale.value },
+      { rotateY: `${flipRotation.value}deg` },
+    ],
   }))
 
   const selectedMonthExpenses = useMemo(
@@ -656,6 +717,7 @@ const styles = StyleSheet.create({
   },
   flipContainer: {
     flex: 1,
+    backfaceVisibility: 'hidden',
   },
   scroll: {
     flex: 1,
