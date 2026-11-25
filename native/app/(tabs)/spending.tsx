@@ -35,7 +35,7 @@ import { SwipeableExpenseRow } from '../../src/components/SwipeableExpenseRow'
 import { TabSkeletonView } from '../../src/components/Skeleton'
 import { EyeIcon, EyeOffIcon } from '../../src/icons'
 import { useBalanceMask } from '../../src/context/BalanceMaskContext'
-import { useExpenses, useProfile, useLearnedCategories } from '../../src/data/context'
+import { useExpenses, useProfile, useLearnedCategories, DataProviderWrapper, defaultMockDataProvider } from '../../src/data/context'
 import { useSheets } from '../../src/components/SheetContext'
 import { useToast } from '../../src/components/Toast'
 import { formatPaise } from '../../src/modules/money'
@@ -53,7 +53,13 @@ import { CATEGORIES } from '../../src/modules/categorize'
 import { toLocalMonthKey } from '../../src/modules/dates'
 import { SMALL_SPEND_MAX_PAISE } from '../../src/config/features'
 
-const SpendingScreen = React.memo(function SpendingScreen() {
+interface SpendingScreenContentProps {
+  isDemoOverride?: boolean
+}
+
+const SpendingScreenContent = React.memo(function SpendingScreenContent({
+  isDemoOverride = false,
+}: SpendingScreenContentProps) {
   const { expenses, deleteExpense, restoreExpense, updateExpense } = useExpenses()
   const { profile } = useProfile()
   const { isMasked, toggleMask } = useBalanceMask()
@@ -570,6 +576,12 @@ const SpendingScreen = React.memo(function SpendingScreen() {
     return (
       <SafeAreaView edges={['top']} style={styles.safeArea}>
         <TopBar title="Spending" sub={isCurrentMonth ? 'This month' : activeMonth.name} />
+        {isDemoOverride && (
+          <View style={styles.demoOverrideBanner}>
+            <View style={styles.demoOverrideDot} />
+            <Text style={styles.demoOverrideText}>Demo data — not saved</Text>
+          </View>
+        )}
         <TabSkeletonView />
       </SafeAreaView>
     )
@@ -578,6 +590,13 @@ const SpendingScreen = React.memo(function SpendingScreen() {
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       <TopBar title="Spending" sub={isCurrentMonth ? 'This month' : activeMonth.name} />
+
+      {isDemoOverride && (
+        <View style={styles.demoOverrideBanner}>
+          <View style={styles.demoOverrideDot} />
+          <Text style={styles.demoOverrideText}>Demo data — not saved</Text>
+        </View>
+      )}
 
       {/* Month Navigator Header Bar */}
       <View style={styles.monthNavRow}>
@@ -1340,6 +1359,43 @@ const styles = StyleSheet.create({
     color: TOKENS.colors.textSecondary,
     ...TABULAR_NUMS,
   },
+  demoOverrideBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(200, 245, 66, 0.12)',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    marginHorizontal: TOKENS.spacing.lg,
+    marginBottom: 8,
+    borderRadius: TOKENS.radii.full,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 245, 66, 0.25)',
+  },
+  demoOverrideDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: TOKENS.colors.accent,
+    marginRight: 6,
+  },
+  demoOverrideText: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 11.5,
+    color: TOKENS.colors.accent,
+  },
+})
+
+const SpendingScreen = React.memo(function SpendingScreen() {
+  const { profile } = useProfile()
+  if (profile.showDemoOnLivePage) {
+    return (
+      <DataProviderWrapper provider={defaultMockDataProvider}>
+        <SpendingScreenContent isDemoOverride={true} />
+      </DataProviderWrapper>
+    )
+  }
+  return <SpendingScreenContent isDemoOverride={false} />
 })
 
 export default SpendingScreen

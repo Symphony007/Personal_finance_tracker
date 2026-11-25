@@ -33,6 +33,11 @@ yarn-error.*
 # local env files
 .env*.local
 
+# un-ignore source data directory
+!data/
+!src/data/
+!src/data/**
+
 # typescript
 *.tsbuildinfo
 
