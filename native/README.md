@@ -72,6 +72,56 @@ npx expo export --platform android
 
 ---
 
+## Building an APK (Standalone Android Installation)
+
+Koshya can be compiled into an independent, standalone Android `.apk` package that runs directly on your device without needing Expo Go or a running development server.
+
+### 1. Prerequisites
+- Install the official EAS CLI:
+  ```bash
+  npm install -g eas-cli
+  ```
+- Sign in to your free Expo account:
+  ```bash
+  eas login
+  ```
+
+### 2. Project Setup
+EAS build profiles are already pre-configured in `eas.json` for development, APK preview, and production. To verify project credentials:
+```bash
+eas build:configure
+```
+
+### 3. Build Standalone APK (Cloud Build)
+To trigger a cloud build that generates a direct `.apk` download link:
+```bash
+eas build -p android --profile preview
+```
+Once the build completes (typically 5–10 minutes on EAS cloud workers), the terminal provides a direct link to download the compiled `.apk`.
+
+### 4. Local Build Alternative (Android Studio / SDK)
+If you have Android Studio, the Android SDK, and NDK installed locally:
+```bash
+# Direct local EAS build
+eas build -p android --profile preview --local
+
+# Or generate and build directly via Expo prebuild
+npx expo run:android --variant release
+```
+
+### 5. Installing the APK on an Android Device
+1. Download the `.apk` file onto your Android device (via browser or USB file transfer).
+2. Open the downloaded file using your device's file manager or browser download prompt.
+3. If prompted, grant **"Install unknown apps"** permission for your browser or file manager.
+4. Tap **Install**. Koshya will install as a native standalone app (`com.koshya.app`).
+
+### ⚠️ Critical Data Safety Warning
+- **Local SQLite Storage**: Koshya stores all expenses and settings in a local SQLite database (`koshya.db`) inside the application sandbox. **Uninstalling the app will permanently delete the local database.**
+- **Export Before Upgrades/Reinstalls**: Always navigate to **Profile > Backup & restore > Export data to JSON** to produce an offline JSON backup before uninstalling or performing major upgrades.
+- **App Updates**: To preserve existing user data when installing newer versions, ensure the build uses the **same package name (`com.koshya.app`)** and the **same Android signing keystore**.
+
+---
+
 ## Architectural Notes
 
 - **In-Memory Data Repository**: All screens interact strictly through the `DataProvider` interface (`src/data/types.ts`) implemented by `MockDataProvider` (`src/data/MockDataProvider.ts`).
