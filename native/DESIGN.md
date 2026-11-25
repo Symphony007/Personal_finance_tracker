@@ -77,7 +77,7 @@ Colors are deliberately tuned to be distinct yet uniform in perceived brightness
 
 ---
 
-## 4. Icon Inventory (Strict Maximum 12 SVGs)
+## 4. Icon Inventory (Strict Maximum 13 SVGs)
 All icons are custom hand-drawn SVG vectors on a **24x24** pixel grid with a **2px safe boundary**, drawn with a consistent **1.75px** stroke width, round caps, and round joins. Decorative icons are forbidden.
 
 | # | Icon Identifier | Justification & Custom Detail |
@@ -94,6 +94,7 @@ All icons are custom hand-drawn SVG vectors on a **24x24** pixel grid with a **2
 | 10 | `eye-off` | Net worth balance concealment mask. Custom detail: Precise diagonal strike-through bar with severed pupil outline. |
 | 11 | `delete` | Destructive expense removal in swipe action. Custom detail: Angled trash bin lid with dual internal slot vents. |
 | 12 | `check` | Category selection and undo toast confirmation. Custom detail: Asymmetric 45° checkmark with weighted vertex. |
+| 13 | `lock` | Security & locked page previews for features under development. Custom detail: Arched shackle with centered keyhole slot; solid fill variant on active. |
 
 ---
 

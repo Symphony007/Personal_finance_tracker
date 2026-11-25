@@ -29,7 +29,7 @@ export const IconSheetModal = React.memo(function IconSheetModal({
       <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
         <View style={styles.header}>
           <View>
-            <Text style={styles.title}>Icon Sheet (12 SVGs)</Text>
+            <Text style={styles.title}>Icon Sheet ({ICON_REGISTRY.length} SVGs)</Text>
             <Text style={styles.sub}>24x24 grid · 2px safe area · 1.75 stroke</Text>
           </View>
           <View style={styles.headerActions}>

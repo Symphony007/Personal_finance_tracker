@@ -24,7 +24,8 @@ import HomeScreen from '../../app/(tabs)/index'
 import SpendingScreen from '../../app/(tabs)/spending'
 import PortfolioScreen from '../../app/(tabs)/portfolio'
 import InsightsScreen from '../../app/(tabs)/insights'
-import { INITIAL_TAB } from '../config/features'
+import { INITIAL_TAB, isTabLive } from '../config/features'
+import { LockedScreen } from './LockedScreen'
 
 const TAB_INDEX_MAP: Record<string, number> = {
   index: 0,
@@ -45,18 +46,29 @@ const SPRING_CONFIG = {
 export function SwipeableTabsPager() {
   const { width: SCREEN_WIDTH } = useWindowDimensions()
   const [activeTab, setActiveTab] = useState(DEFAULT_INITIAL_INDEX)
+  const [visitedTabs, setVisitedTabs] = useState<Record<number, boolean>>(() => ({
+    [DEFAULT_INITIAL_INDEX]: true,
+  }))
   const { openAddExpense, openAddAsset } = useSheets()
+
+  const markVisited = useCallback((index: number) => {
+    setVisitedTabs((prev) => (prev[index] ? prev : { ...prev, [index]: true }))
+  }, [])
 
   const translateX = useSharedValue(-DEFAULT_INITIAL_INDEX * SCREEN_WIDTH)
   const startX = useSharedValue(0)
   const activeIndex = useSharedValue(DEFAULT_INITIAL_INDEX)
 
-  const syncActiveTab = useCallback((newIndex: number) => {
-    setActiveTab(newIndex)
-    try {
-      Haptics.selectionAsync()
-    } catch {}
-  }, [])
+  const syncActiveTab = useCallback(
+    (newIndex: number) => {
+      setActiveTab(newIndex)
+      markVisited(newIndex)
+      try {
+        Haptics.selectionAsync()
+      } catch {}
+    },
+    [markVisited]
+  )
 
   const goToTab = useCallback(
     (index: number) => {
@@ -64,11 +76,12 @@ export function SwipeableTabsPager() {
       activeIndex.value = clamped
       translateX.value = withSpring(-clamped * SCREEN_WIDTH, SPRING_CONFIG)
       setActiveTab(clamped)
+      markVisited(clamped)
       try {
         Haptics.selectionAsync()
       } catch {}
     },
-    [activeIndex, translateX, SCREEN_WIDTH]
+    [activeIndex, translateX, SCREEN_WIDTH, markVisited]
   )
 
   const handleFabPress = useCallback(() => {
@@ -78,6 +91,23 @@ export function SwipeableTabsPager() {
       openAddExpense()
     }
   }, [activeTab, openAddAsset, openAddExpense])
+
+  const renderTabPage = (tabKey: string, index: number, ScreenComponent: React.ComponentType) => {
+    // Keep memory lean: do not mount locked pages until user visits them
+    if (!visitedTabs[index] && !isTabLive(tabKey)) {
+      return <View style={styles.placeholderPage} />
+    }
+
+    if (isTabLive(tabKey)) {
+      return <ScreenComponent />
+    }
+
+    return (
+      <LockedScreen tabKey={tabKey}>
+        <ScreenComponent />
+      </LockedScreen>
+    )
+  }
 
   const panGesture = Gesture.Pan()
     .activeOffsetX([-12, 12])
@@ -135,16 +165,16 @@ export function SwipeableTabsPager() {
         <GestureDetector gesture={panGesture}>
           <Animated.View style={[styles.pagerRow, { width: SCREEN_WIDTH * 4 }, animatedStyle]}>
             <View style={[styles.page, { width: SCREEN_WIDTH }]}>
-              <HomeScreen />
+              {renderTabPage('home', 0, HomeScreen)}
             </View>
             <View style={[styles.page, { width: SCREEN_WIDTH }]}>
-              <SpendingScreen />
+              {renderTabPage('spending', 1, SpendingScreen)}
             </View>
             <View style={[styles.page, { width: SCREEN_WIDTH }]}>
-              <PortfolioScreen />
+              {renderTabPage('portfolio', 2, PortfolioScreen)}
             </View>
             <View style={[styles.page, { width: SCREEN_WIDTH }]}>
-              <InsightsScreen />
+              {renderTabPage('insights', 3, InsightsScreen)}
             </View>
           </Animated.View>
         </GestureDetector>
@@ -170,6 +200,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   page: {
+    flex: 1,
+  },
+  placeholderPage: {
     flex: 1,
   },
 })

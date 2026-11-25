@@ -360,6 +360,61 @@ export function UserAvatarIcon({
   )
 }
 
+// 14. Lock Icon (13th vector in spec for security & locked previews)
+export function LockIcon({
+  size = 24,
+  color = TOKENS.colors.textPrimary,
+  filled = false,
+  strokeWidth = 1.75,
+}: IconProps) {
+  if (filled) {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M7 11V7a5 5 0 0 1 10 0v4"
+          stroke={color}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <Rect x="5" y="11" width="14" height="10" rx="2.5" fill={color} />
+        <Circle cx="12" cy="15.5" r="1.2" fill={TOKENS.colors.canvas} />
+        <Path d="M12 16.7v2" stroke={TOKENS.colors.canvas} strokeWidth={1.5} strokeLinecap="round" />
+      </Svg>
+    )
+  }
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M7 11V7a5 5 0 0 1 10 0v4"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Rect
+        x="5"
+        y="11"
+        width="14"
+        height="10"
+        rx="2.5"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Circle cx="12" cy="15.5" r="1.2" fill={color} />
+      <Path
+        d="M12 16.7v2"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  )
+}
+
 // Registry for developer Icon Sheet
 export const ICON_REGISTRY = [
   { id: 'tab-home', name: 'Tab Home', Component: TabHomeIcon, hasFilled: true },
@@ -374,5 +429,6 @@ export const ICON_REGISTRY = [
   { id: 'eye-off', name: 'Eye-Off Mask', Component: EyeOffIcon, hasFilled: false },
   { id: 'delete', name: 'Delete Destructive', Component: DeleteIcon, hasFilled: false },
   { id: 'check', name: 'Check Confirm', Component: CheckIcon, hasFilled: false },
+  { id: 'lock', name: 'Lock Security', Component: LockIcon, hasFilled: true },
   { id: 'user-avatar', name: 'User Avatar', Component: UserAvatarIcon, hasFilled: false },
 ] as const
