@@ -12,7 +12,7 @@ import React, { useState } from 'react'
 import { View, Text, StyleSheet, Modal, Pressable } from 'react-native'
 import { useRouter, usePathname } from 'expo-router'
 import { TOKENS } from '../theme/tokens'
-import { useProfile } from '../data/context'
+import { useProfile, useExpenses } from '../data/context'
 import { useSheets } from './SheetContext'
 import { useTabNavigation } from './TabNavigationContext'
 import { ScalePressable } from './ScalePressable'
@@ -29,12 +29,19 @@ export const TopBar = React.memo(function TopBar({ title, sub, rightAction }: To
   const router = useRouter()
   const pathname = usePathname()
   const { profile } = useProfile()
+  const { expenses } = useExpenses()
   const { openAddExpense, openAddAsset } = useSheets()
   const { goToTab } = useTabNavigation()
   const isProfile = pathname === '/profile'
   const [menuOpen, setMenuOpen] = useState(false)
 
-  const initial = (profile.name?.trim()[0] || 'U').toUpperCase()
+  const showBackupDot = React.useMemo(() => {
+    if (expenses.length === 0) return false
+    if (!profile.lastExportAt) return true
+    const exportTime = new Date(profile.lastExportAt).getTime()
+    const fourteenDaysMs = 14 * 24 * 60 * 60 * 1000
+    return Date.now() - exportTime > fourteenDaysMs
+  }, [expenses.length, profile.lastExportAt])
 
   const handleProfileNavigation = () => {
     if (isProfile) {
@@ -91,7 +98,14 @@ export const TopBar = React.memo(function TopBar({ title, sub, rightAction }: To
             </View>
           ) : (
             <View style={styles.monogramTile}>
-              <UserAvatarIcon size={20} color={TOKENS.colors.textPrimary} />
+              {profile.name?.trim() ? (
+                <Text style={styles.monogramInitialText}>
+                  {profile.name.trim()[0].toUpperCase()}
+                </Text>
+              ) : (
+                <UserAvatarIcon size={20} color={TOKENS.colors.textPrimary} />
+              )}
+              {showBackupDot && <View style={styles.backupDot} />}
             </View>
           )}
         </ScalePressable>
@@ -223,6 +237,22 @@ const styles = StyleSheet.create({
     fontFamily: TOKENS.fonts.medium,
     fontSize: 15,
     color: TOKENS.colors.textPrimary,
+  },
+  monogramInitialText: {
+    fontFamily: TOKENS.fonts.semiBold,
+    fontSize: 15,
+    color: TOKENS.colors.textPrimary,
+  },
+  backupDot: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: TOKENS.colors.accent,
+    borderWidth: 1.5,
+    borderColor: TOKENS.colors.canvas,
   },
   backButtonTile: {
     width: 38,

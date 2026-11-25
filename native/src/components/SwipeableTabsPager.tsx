@@ -24,6 +24,17 @@ import HomeScreen from '../../app/(tabs)/index'
 import SpendingScreen from '../../app/(tabs)/spending'
 import PortfolioScreen from '../../app/(tabs)/portfolio'
 import InsightsScreen from '../../app/(tabs)/insights'
+import { INITIAL_TAB } from '../config/features'
+
+const TAB_INDEX_MAP: Record<string, number> = {
+  index: 0,
+  home: 0,
+  spending: 1,
+  portfolio: 2,
+  insights: 3,
+}
+
+const DEFAULT_INITIAL_INDEX = TAB_INDEX_MAP[INITIAL_TAB] ?? 1
 
 const SPRING_CONFIG = {
   damping: 26,
@@ -33,12 +44,12 @@ const SPRING_CONFIG = {
 
 export function SwipeableTabsPager() {
   const { width: SCREEN_WIDTH } = useWindowDimensions()
-  const [activeTab, setActiveTab] = useState(0)
+  const [activeTab, setActiveTab] = useState(DEFAULT_INITIAL_INDEX)
   const { openAddExpense, openAddAsset } = useSheets()
 
-  const translateX = useSharedValue(0)
+  const translateX = useSharedValue(-DEFAULT_INITIAL_INDEX * SCREEN_WIDTH)
   const startX = useSharedValue(0)
-  const activeIndex = useSharedValue(0)
+  const activeIndex = useSharedValue(DEFAULT_INITIAL_INDEX)
 
   const syncActiveTab = useCallback((newIndex: number) => {
     setActiveTab(newIndex)

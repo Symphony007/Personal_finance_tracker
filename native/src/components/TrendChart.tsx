@@ -111,6 +111,18 @@ export const TrendChart = React.memo(function TrendChart({
   }, [currentSeries, prevSeries, isReduceMotion])
 
   const validCurrent = currentSeries.filter((v): v is number => v !== null && !isNaN(v))
+  const hasAnyData = validCurrent.some((v) => v > 0) || prevSeries.some((v) => v > 0)
+
+  if (!hasAnyData) {
+    return (
+      <View style={styles.emptyPlaceholderContainer} onLayout={handleLayout}>
+        <Text style={styles.emptyPlaceholderText}>
+          Your spending line appears after your first expense
+        </Text>
+      </View>
+    )
+  }
+
   const max = maxVal && maxVal > 0 ? maxVal : Math.max(...validCurrent, ...prevSeries, budgetPaise || 0, 100)
 
   const numPoints = Math.max(currentSeries.length, 28)
@@ -384,5 +396,22 @@ const styles = StyleSheet.create({
     fontFamily: TOKENS.fonts.regular,
     fontSize: 11,
     color: TOKENS.colors.textTertiary,
+  },
+  emptyPlaceholderContainer: {
+    height: HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+    borderRadius: TOKENS.radii.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.04)',
+    borderStyle: 'dashed',
+    paddingHorizontal: 20,
+  },
+  emptyPlaceholderText: {
+    fontFamily: TOKENS.fonts.regular,
+    fontSize: 12.5,
+    color: TOKENS.colors.textMuted,
+    textAlign: 'center',
   },
 })

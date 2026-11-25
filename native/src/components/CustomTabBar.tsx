@@ -29,6 +29,7 @@ import {
   AddIcon,
 } from '../icons'
 import { useSheets } from './SheetContext'
+import { isTabLive } from '../config/features'
 
 type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0]
 
@@ -111,8 +112,9 @@ export const CustomTabBar = React.memo(function CustomTabBar(props: CustomTabBar
     }
   }
 
-  // Show circular "+" on Home (0), Spending (1), and Portfolio (2)
-  const showFab = activeIndex <= 2
+  // Show circular "+" ONLY on tabs that are live in LIVE_TABS
+  const currentTabKey = TABS_CONFIG[activeIndex]?.key || 'spending'
+  const showFab = isTabLive(currentTabKey)
 
   const bottomInset = Math.max(16, insets.bottom + 8)
 

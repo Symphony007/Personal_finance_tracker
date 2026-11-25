@@ -114,8 +114,8 @@ const HomeScreen = React.memo(function HomeScreen() {
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       {/* TopBar with left monogram avatar and right eye toggle */}
       <TopBar
-        title={profile.name ? profile.name : 'Welcome'}
-        sub={greeting()}
+        title={profile.name?.trim() ? profile.name.trim() : 'Overview'}
+        sub={profile.name?.trim() ? greeting() : undefined}
         rightAction={
           <ScalePressable
             accessibilityRole="button"

@@ -51,6 +51,7 @@ import {
 } from '../../src/modules/stats'
 import { CATEGORIES } from '../../src/modules/categorize'
 import { toLocalMonthKey } from '../../src/modules/dates'
+import { SMALL_SPEND_MAX_PAISE } from '../../src/config/features'
 
 const SpendingScreen = React.memo(function SpendingScreen() {
   const { expenses, deleteExpense, restoreExpense, updateExpense } = useExpenses()
@@ -276,8 +277,13 @@ const SpendingScreen = React.memo(function SpendingScreen() {
     [selectedMonthExpenses, nowForStats]
   )
 
+  const prevMonthExpenses = useMemo(
+    () => expenses.filter((e) => e.date.startsWith(prevMonthInfo.key)),
+    [expenses, prevMonthInfo.key]
+  )
+
   const smallSpends = useMemo(() => {
-    const items = selectedMonthExpenses.filter((e) => e.amountPaise <= 5000)
+    const items = selectedMonthExpenses.filter((e) => e.amountPaise <= SMALL_SPEND_MAX_PAISE)
     return {
       count: items.length,
       totalPaise: items.reduce((sum, e) => sum + e.amountPaise, 0),
@@ -374,7 +380,11 @@ const SpendingScreen = React.memo(function SpendingScreen() {
           <View style={styles.heroTextContainer}>
             <View style={styles.heroLabelRow}>
               <Text style={styles.heroLabel}>
-                {isCurrentMonth ? 'Spent this month' : `Total spent in ${activeMonth.shortName}`}
+                {monthTotal === 0
+                  ? 'Nothing spent yet this month'
+                  : isCurrentMonth
+                  ? 'Spent this month'
+                  : `Total spent in ${activeMonth.shortName}`}
               </Text>
               <ScalePressable
                 accessibilityRole="button"
@@ -391,8 +401,16 @@ const SpendingScreen = React.memo(function SpendingScreen() {
                 )}
               </ScalePressable>
             </View>
-            <DisplayAmount valuePaise={monthTotal} size="hero" masked={isMasked} />
-            {elapsedComparison.prevPeriodTotalPaise > 0 ? (
+
+            {monthTotal === 0 ? (
+              <Text style={styles.heroAmountZero}>
+                {isMasked ? '₹ ••••••' : '₹0'}
+              </Text>
+            ) : (
+              <DisplayAmount valuePaise={monthTotal} size="hero" masked={isMasked} />
+            )}
+
+            {prevMonthExpenses.length > 0 && elapsedComparison.prevPeriodTotalPaise > 0 ? (
               <View style={styles.deltaCapsule}>
                 <Text
                   style={[
@@ -411,7 +429,7 @@ const SpendingScreen = React.memo(function SpendingScreen() {
             ) : null}
           </View>
 
-          {budgetPaise > 0 && isCurrentMonth && (
+          {(profile.monthlyBudgetPaise ?? 0) > 0 && isCurrentMonth && (
             <ProgressRing
               percentage={budgetRatio}
               label={`${Math.round(budgetRatio * 100)}%`}
@@ -426,7 +444,7 @@ const SpendingScreen = React.memo(function SpendingScreen() {
             currentSeries={cumulativeSeries.currentCumulativePaise}
             prevSeries={cumulativeSeries.prevCumulativePaise}
             maxVal={cumulativeSeries.maxCumulativePaise}
-            budgetPaise={isCurrentMonth ? budgetPaise : undefined}
+            budgetPaise={(profile.monthlyBudgetPaise ?? 0) > 0 && isCurrentMonth ? budgetPaise : undefined}
           />
         </View>
       </View>
@@ -434,9 +452,15 @@ const SpendingScreen = React.memo(function SpendingScreen() {
       {/* Small Spends Quiet Metric Card */}
       <View style={styles.smallSpendsCard}>
         <View style={styles.smallSpendsLeft}>
-          <Text style={styles.smallSpendsTitle} numberOfLines={1}>Small spends (≤ ₹50)</Text>
+          <Text style={styles.smallSpendsTitle} numberOfLines={1}>
+            Small spends (≤ ₹{Math.round(SMALL_SPEND_MAX_PAISE / 100)})
+          </Text>
           <Text style={styles.smallSpendsSub} numberOfLines={1} ellipsizeMode="tail">
-            {smallSpends.count} transactions totaling {isMasked ? '₹ ••••••' : formatPaise(smallSpends.totalPaise)}
+            {smallSpends.count === 0
+              ? `Under ₹${Math.round(SMALL_SPEND_MAX_PAISE / 100)}: none yet`
+              : `${smallSpends.count} transactions totaling ${
+                  isMasked ? '₹ ••••••' : formatPaise(smallSpends.totalPaise)
+                }`}
           </Text>
         </View>
         <View style={styles.smallSpendsBadge}>
@@ -519,13 +543,28 @@ const SpendingScreen = React.memo(function SpendingScreen() {
     toggleMask,
   ])
 
-  const renderListEmpty = useCallback(() => (
-    <View style={styles.emptyCard}>
-      <Text style={styles.emptyText}>
-        No expenses recorded for {activeMonth.name}.
-      </Text>
-    </View>
-  ), [activeMonth.name])
+  const renderListEmpty = useCallback(
+    () => (
+      <View style={styles.emptyCard}>
+        <Text style={styles.emptyStateTitle}>Add your first expense</Text>
+        <Text style={styles.emptyText}>
+          {expenses.length === 0
+            ? 'Track where your money goes with quick note categorization.'
+            : `No expenses recorded for ${activeMonth.name}.`}
+        </Text>
+        <ScalePressable
+          accessibilityRole="button"
+          accessibilityLabel="Add first expense"
+          onPress={() => openAddExpense()}
+          haptic="selection"
+          style={styles.emptyAddBtn}
+        >
+          <Text style={styles.emptyAddBtnText}>Add an expense</Text>
+        </ScalePressable>
+      </View>
+    ),
+    [expenses.length, activeMonth.name, openAddExpense]
+  )
 
   if (profile.simulateLoading) {
     return (
@@ -762,6 +801,14 @@ const styles = StyleSheet.create({
     fontSize: 38,
     lineHeight: 46,
     color: TOKENS.colors.text,
+    letterSpacing: -1,
+    marginTop: 4,
+  },
+  heroAmountZero: {
+    fontFamily: TOKENS.fonts.medium,
+    fontSize: 38,
+    lineHeight: 46,
+    color: TOKENS.colors.textSecondary,
     letterSpacing: -1,
     marginTop: 4,
   },
@@ -1022,6 +1069,27 @@ const styles = StyleSheet.create({
     borderColor: TOKENS.colors.hairline,
     marginHorizontal: TOKENS.spacing.lg,
     marginTop: 12,
+  },
+  emptyStateTitle: {
+    fontFamily: TOKENS.fonts.semiBold,
+    fontSize: 16,
+    color: TOKENS.colors.textPrimary,
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  emptyAddBtn: {
+    marginTop: 14,
+    backgroundColor: TOKENS.colors.accent,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: TOKENS.radii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyAddBtnText: {
+    fontFamily: TOKENS.fonts.semiBold,
+    fontSize: 13,
+    color: '#0d0e0f',
   },
   flatExpenseWrap: {
     marginHorizontal: TOKENS.spacing.lg,
