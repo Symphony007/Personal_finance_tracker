@@ -72,7 +72,7 @@ describe('Stage 3: Zero Data and Empty State Mathematical Safety', () => {
   })
 
   it('calculates small spends with SMALL_SPEND_MAX_PAISE accurately for 0 and non-zero expenses', () => {
-    expect(SMALL_SPEND_MAX_PAISE).toBe(10000) // ₹100
+    expect(SMALL_SPEND_MAX_PAISE).toBe(5000) // ₹50
 
     // Zero expenses
     const matchingZero = emptyExpenses.filter((e) => e.amountPaise <= SMALL_SPEND_MAX_PAISE)
@@ -80,14 +80,14 @@ describe('Stage 3: Zero Data and Empty State Mathematical Safety', () => {
 
     // With expenses
     const sample = [
-      { id: '1', amountPaise: 4000 }, // ₹40 <= 100
-      { id: '2', amountPaise: 9900 }, // ₹99 <= 100
-      { id: '3', amountPaise: 10000 }, // ₹100 <= 100
-      { id: '4', amountPaise: 10100 }, // ₹101 > 100
+      { id: '1', amountPaise: 2000 }, // ₹20 <= 50
+      { id: '2', amountPaise: 4900 }, // ₹49 <= 50
+      { id: '3', amountPaise: 5000 }, // ₹50 <= 50
+      { id: '4', amountPaise: 5100 }, // ₹51 > 50
     ]
     const matchingSample = sample.filter((e) => e.amountPaise <= SMALL_SPEND_MAX_PAISE)
     expect(matchingSample).toHaveLength(3)
     const sum = matchingSample.reduce((s, e) => s + e.amountPaise, 0)
-    expect(sum).toBe(23900) // ₹239
+    expect(sum).toBe(11900) // ₹119
   })
 })
