@@ -1,13 +1,12 @@
 /**
  * MonogramTile component:
- * Squircle tile displaying the apt vector category icon in monochrome dark aesthetic.
- * Constant, high-contrast, clean B&W design without rainbow pastel tints.
+ * Squircle monogram tile (first letter, low-chroma tint from category hue).
+ * Merchant rows use this squircle monogram tile; no category icon tiles.
  */
 
 import React from 'react'
-import { View, StyleSheet } from 'react-native'
+import { View, Text, StyleSheet } from 'react-native'
 import { TOKENS } from '../theme/tokens'
-import { CategoryIcon } from './CategoryIcon'
 
 export interface MonogramTileProps {
   title?: string
@@ -17,10 +16,14 @@ export interface MonogramTileProps {
 }
 
 export const MonogramTile = React.memo(function MonogramTile({
+  title,
   category,
   size = 36,
   radius = TOKENS.radii.sm,
 }: MonogramTileProps) {
+  const initial = (title?.trim() || category.trim() || '?').charAt(0).toUpperCase()
+  const catColor = TOKENS.colors.category[category] || TOKENS.colors.textSecondary
+
   return (
     <View
       style={[
@@ -35,11 +38,17 @@ export const MonogramTile = React.memo(function MonogramTile({
         },
       ]}
     >
-      <CategoryIcon
-        category={category}
-        size={Math.round(size * 0.52)}
-        color={TOKENS.colors.textPrimary}
-      />
+      <Text
+        style={[
+          styles.initialText,
+          {
+            color: catColor,
+            fontSize: Math.round(size * 0.42),
+          },
+        ]}
+      >
+        {initial}
+      </Text>
     </View>
   )
 })
@@ -48,5 +57,9 @@ const styles = StyleSheet.create({
   tile: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  initialText: {
+    fontFamily: TOKENS.fonts.semiBold,
+    includeFontPadding: false,
   },
 })

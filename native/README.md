@@ -33,11 +33,14 @@ npx expo start
 2. Ensure your phone and development computer are connected to the **same Wi-Fi network**.
 3. Tap **"Scan QR code"** inside Expo Go and scan the QR code displayed in your terminal.
 
-#### Tunnel Fallback (Different Network / Hotspot / Firewall):
+#### Tunnel Fallback (Development-Only):
 If your device cannot connect over local Wi-Fi or you are behind a strict router firewall, run Metro through an Expo cloud tunnel:
 ```bash
-npx expo start --tunnel
+npm run tunnel
+# or: npx expo start --tunnel ngrok
 ```
+
+> ⚠️ **Warning (Development-Only)**: `npm run tunnel` routes development traffic through public endpoints. It is strictly intended for local development and testing in Expo Go. **NEVER use public tunnels once real or sensitive financial data exists on the device.**
 
 ---
 

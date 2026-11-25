@@ -31,9 +31,10 @@ import { ScalePressable } from '../../src/components/ScalePressable'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { MonogramTile } from '../../src/components/MonogramTile'
 import { DisplayAmount } from '../../src/components/DisplayAmount'
-import { CategoryIcon } from '../../src/components/CategoryIcon'
 import { SwipeableExpenseRow } from '../../src/components/SwipeableExpenseRow'
 import { TabSkeletonView } from '../../src/components/Skeleton'
+import { EyeIcon, EyeOffIcon } from '../../src/icons'
+import { useBalanceMask } from '../../src/context/BalanceMaskContext'
 import { useExpenses, useProfile, useLearnedCategories } from '../../src/data/context'
 import { useSheets } from '../../src/components/SheetContext'
 import { useToast } from '../../src/components/Toast'
@@ -54,6 +55,7 @@ import { toLocalMonthKey } from '../../src/modules/dates'
 const SpendingScreen = React.memo(function SpendingScreen() {
   const { expenses, deleteExpense, restoreExpense, updateExpense } = useExpenses()
   const { profile } = useProfile()
+  const { isMasked, toggleMask } = useBalanceMask()
   const { openAddExpense } = useSheets()
   const { showToast } = useToast()
   const { learn } = useLearnedCategories()
@@ -145,9 +147,8 @@ const SpendingScreen = React.memo(function SpendingScreen() {
   const canGoNext = safeIndex > 0
 
   const isReduceMotion = useReduceMotion()
-  const flipRotation = useSharedValue(0)
-  const flipScale = useSharedValue(1)
-  const flipOpacity = useSharedValue(1)
+  const monthOpacity = useSharedValue(1)
+  const monthTranslateY = useSharedValue(0)
   const transitionLockRef = useRef<number>(0)
 
   const triggerMidpointFeedback = useCallback(() => {
@@ -161,65 +162,53 @@ const SpendingScreen = React.memo(function SpendingScreen() {
       if (newKey === selectedMonthKey) return
       const nowTs = Date.now()
       if (nowTs < transitionLockRef.current) return
-      transitionLockRef.current = nowTs + 380
+      transitionLockRef.current = nowTs + MOTION.durations.monthCrossFade + 50
 
       try {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {})
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
       } catch {}
 
       if (isReduceMotion) {
         setSelectedMonthKey(newKey)
-        flipOpacity.value = 0.4
-        flipOpacity.value = withTiming(1, { duration: MOTION.durations.reducedFade })
+        monthOpacity.value = 0.4
+        monthOpacity.value = withTiming(1, { duration: MOTION.durations.reducedFade })
         return
       }
 
-      // 3D Card Flip Animation:
-      // If switching to an older month (going back in time): flip right-to-left (+90deg)
-      // If switching to a newer month (going forward in time): flip left-to-right (-90deg)
+      // 180ms cross-fade plus 8px vertical offset (from MOTION tokens)
       const isOlder = newKey < selectedMonthKey
-      const exitAngle = isOlder ? 90 : -90
-      const entryAngle = -exitAngle
+      const offset = isOlder ? MOTION.offsets.monthOffset : -MOTION.offsets.monthOffset
+      const halfDuration = Math.round(MOTION.durations.monthCrossFade / 2)
 
-      // Phase 1: Current month card flips edge-on (0 -> exitAngle)
-      flipRotation.value = withTiming(
-        exitAngle,
-        { duration: 160, easing: Easing.in(Easing.cubic) },
+      // Phase 1: Animate out with vertical offset
+      monthOpacity.value = withTiming(
+        0,
+        { duration: halfDuration, easing: MOTION.easings.easeOut },
         (finished) => {
           'worklet'
           if (finished) {
-            // Midpoint: Swap content behind the edge-on card
             runOnJS(setSelectedMonthKey)(newKey)
             runOnJS(triggerMidpointFeedback)()
+            monthTranslateY.value = offset
 
-            // Phase 2: Instant reposition to opposite angle & flip in to view (entryAngle -> 0)
-            flipRotation.value = entryAngle
-            flipRotation.value = withTiming(0, {
-              duration: 190,
-              easing: Easing.out(Easing.cubic),
+            // Phase 2: Animate in with vertical offset returning to 0
+            monthOpacity.value = withTiming(1, {
+              duration: halfDuration,
+              easing: MOTION.easings.easeOut,
             })
-            flipScale.value = withTiming(1, {
-              duration: 190,
-              easing: Easing.out(Easing.cubic),
-            })
-            flipOpacity.value = withTiming(1, {
-              duration: 190,
-              easing: Easing.out(Easing.cubic),
+            monthTranslateY.value = withTiming(0, {
+              duration: halfDuration,
+              easing: MOTION.easings.easeOut,
             })
           }
         }
       )
-
-      flipScale.value = withTiming(0.93, {
-        duration: 160,
-        easing: Easing.in(Easing.cubic),
-      })
-      flipOpacity.value = withTiming(0, {
-        duration: 160,
-        easing: Easing.in(Easing.cubic),
+      monthTranslateY.value = withTiming(-offset, {
+        duration: halfDuration,
+        easing: MOTION.easings.easeOut,
       })
     },
-    [selectedMonthKey, isReduceMotion, flipRotation, flipScale, flipOpacity, triggerMidpointFeedback]
+    [selectedMonthKey, isReduceMotion, monthOpacity, monthTranslateY, triggerMidpointFeedback]
   )
 
   const handlePrevMonth = () => {
@@ -234,14 +223,10 @@ const SpendingScreen = React.memo(function SpendingScreen() {
     }
   }
 
-  const flipAnimatedStyle = useAnimatedStyle(() => ({
+  const monthAnimatedStyle = useAnimatedStyle(() => ({
     flex: 1,
-    opacity: flipOpacity.value,
-    transform: [
-      { perspective: 1200 },
-      { scale: flipScale.value },
-      { rotateY: `${flipRotation.value}deg` },
-    ],
+    opacity: monthOpacity.value,
+    transform: [{ translateY: monthTranslateY.value }],
   }))
 
   const selectedMonthExpenses = useMemo(
@@ -354,34 +339,15 @@ const SpendingScreen = React.memo(function SpendingScreen() {
     return items
   }, [dayGroups])
 
-  const itemOffsets = useMemo(() => {
-    const offsets = new Float32Array(flatItems.length + 1)
-    let sum = 0
-    for (let i = 0; i < flatItems.length; i++) {
-      offsets[i] = sum
-      sum += flatItems[i].type === 'header' ? 36 : 60
-    }
-    offsets[flatItems.length] = sum
-    return offsets
-  }, [flatItems])
-
-  const getItemLayout = useCallback(
-    (_: any, index: number) => {
-      const isHeader = flatItems[index]?.type === 'header'
-      const length = isHeader ? 36 : 60
-      const offset = itemOffsets[index] ?? 0
-      return { length, offset, index }
-    },
-    [flatItems, itemOffsets]
-  )
-
   const renderSpendingItem = useCallback(
     ({ item }: { item: FlatSpendingItem }) => {
       if (item.type === 'header') {
         return (
           <View style={styles.dayHeader}>
             <Text style={styles.dayTitle}>{item.displayDate}</Text>
-            <Text style={styles.dayTotal}>{formatPaise(item.totalDayPaise)}</Text>
+            <Text style={styles.dayTotal}>
+              {isMasked ? '₹ ••••••' : formatPaise(item.totalDayPaise)}
+            </Text>
           </View>
         )
       }
@@ -392,11 +358,12 @@ const SpendingScreen = React.memo(function SpendingScreen() {
             onPress={() => openAddExpense(item.expense)}
             onDelete={() => handleDeleteExpense(item.expense)}
             isBorder={item.isBorder}
+            masked={isMasked}
           />
         </View>
       )
     },
-    [openAddExpense, handleDeleteExpense]
+    [openAddExpense, handleDeleteExpense, isMasked]
   )
 
   const renderListHeader = useCallback(() => (
@@ -405,10 +372,26 @@ const SpendingScreen = React.memo(function SpendingScreen() {
       <View style={styles.heroCard}>
         <View style={styles.heroTopRow}>
           <View style={styles.heroTextContainer}>
-            <Text style={styles.heroLabel}>
-              {isCurrentMonth ? 'Spent this month' : `Total spent in ${activeMonth.shortName}`}
-            </Text>
-            <AnimatedPaiseText valuePaise={monthTotal} style={styles.heroAmount} />
+            <View style={styles.heroLabelRow}>
+              <Text style={styles.heroLabel}>
+                {isCurrentMonth ? 'Spent this month' : `Total spent in ${activeMonth.shortName}`}
+              </Text>
+              <ScalePressable
+                accessibilityRole="button"
+                accessibilityLabel={isMasked ? 'Reveal balance' : 'Hide balance'}
+                onPress={toggleMask}
+                haptic="selection"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={styles.eyeBtn}
+              >
+                {isMasked ? (
+                  <EyeOffIcon size={18} color={TOKENS.colors.textSecondary} />
+                ) : (
+                  <EyeIcon size={18} color={TOKENS.colors.textSecondary} />
+                )}
+              </ScalePressable>
+            </View>
+            <DisplayAmount valuePaise={monthTotal} size="hero" masked={isMasked} />
             {elapsedComparison.prevPeriodTotalPaise > 0 ? (
               <View style={styles.deltaCapsule}>
                 <Text
@@ -453,7 +436,7 @@ const SpendingScreen = React.memo(function SpendingScreen() {
         <View style={styles.smallSpendsLeft}>
           <Text style={styles.smallSpendsTitle} numberOfLines={1}>Small spends (≤ ₹50)</Text>
           <Text style={styles.smallSpendsSub} numberOfLines={1} ellipsizeMode="tail">
-            {smallSpends.count} transactions totaling {formatPaise(smallSpends.totalPaise)}
+            {smallSpends.count} transactions totaling {isMasked ? '₹ ••••••' : formatPaise(smallSpends.totalPaise)}
           </Text>
         </View>
         <View style={styles.smallSpendsBadge}>
@@ -482,7 +465,15 @@ const SpendingScreen = React.memo(function SpendingScreen() {
                   >
                     <View style={styles.catLeft}>
                       <View style={styles.catNameRow}>
-                        <CategoryIcon category={cat.category} size={15} color={TOKENS.colors.textSecondary} />
+                        <View
+                          style={[
+                            styles.catDot,
+                            {
+                              backgroundColor:
+                                TOKENS.colors.category[cat.category] || TOKENS.colors.textSecondary,
+                            },
+                          ]}
+                        />
                         <Text style={styles.catName} numberOfLines={1} ellipsizeMode="tail">{cat.category}</Text>
                       </View>
                       <View style={styles.catBarTrack}>
@@ -495,7 +486,7 @@ const SpendingScreen = React.memo(function SpendingScreen() {
                       </View>
                     </View>
                     <View style={styles.catRight}>
-                      <DisplayAmount valuePaise={cat.totalPaise} size="base" />
+                      <DisplayAmount valuePaise={cat.totalPaise} size="base" masked={isMasked} />
                       <Text style={styles.catPercent}>{Math.round(cat.percentage)}%</Text>
                     </View>
                   </View>
@@ -524,6 +515,8 @@ const SpendingScreen = React.memo(function SpendingScreen() {
     cumulativeSeries,
     smallSpends,
     categoryTotals,
+    isMasked,
+    toggleMask,
   ])
 
   const renderListEmpty = useCallback(() => (
@@ -599,7 +592,7 @@ const SpendingScreen = React.memo(function SpendingScreen() {
       </View>
 
       {/* Virtualized Month Content with In-Place Fade + Shift */}
-      <Animated.View style={[styles.flipContainer, flipAnimatedStyle]}>
+      <Animated.View style={[styles.flipContainer, monthAnimatedStyle]}>
         <FlatList
           data={flatItems}
           keyExtractor={(item) => item.id}
@@ -607,7 +600,6 @@ const SpendingScreen = React.memo(function SpendingScreen() {
           ListHeaderComponent={renderListHeader}
           ListEmptyComponent={renderListEmpty}
           ListFooterComponent={<View style={{ height: 110 }} />}
-          getItemLayout={getItemLayout}
           initialNumToRender={12}
           maxToRenderPerBatch={10}
           windowSize={5}
@@ -750,6 +742,16 @@ const styles = StyleSheet.create({
   heroTextContainer: {
     flex: 1,
   },
+  heroLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  eyeBtn: {
+    padding: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   heroLabel: {
     fontFamily: TOKENS.fonts.regular,
     fontSize: 13,
@@ -856,6 +858,11 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
   },
+  catDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
   catName: {
     fontFamily: TOKENS.fonts.medium,
     fontSize: 13.5,
@@ -890,6 +897,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 36,
+    paddingVertical: 4,
     marginBottom: 6,
     marginHorizontal: TOKENS.spacing.lg,
     paddingHorizontal: 4,

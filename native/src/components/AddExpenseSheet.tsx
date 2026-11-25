@@ -38,7 +38,6 @@ import { getTodayLocal, getYesterdayLocal, formatFriendlyDate } from '../modules
 import { useExpenses, useLearnedCategories } from '../data/context'
 import { ScalePressable } from './ScalePressable'
 import { CloseIcon } from '../icons'
-import { CategoryIcon } from './CategoryIcon'
 
 interface AddExpenseSheetProps {
   visible: boolean
@@ -313,10 +312,14 @@ export function AddExpenseSheet({ visible, onClose, editingExpense }: AddExpense
                         isSelected && styles.chipSelected,
                       ]}
                     >
-                      <CategoryIcon
-                        category={cat}
-                        size={13}
-                        color={isSelected ? TOKENS.colors.textPrimary : TOKENS.colors.textSecondary}
+                      <View
+                        style={[
+                          styles.chipDot,
+                          {
+                            backgroundColor:
+                              TOKENS.colors.category[cat] || TOKENS.colors.textSecondary,
+                          },
+                        ]}
                       />
                       <Text
                         style={[
@@ -607,6 +610,12 @@ const styles = StyleSheet.create({
   chipSelected: {
     backgroundColor: 'rgba(255, 255, 255, 0.12)',
     borderColor: 'rgba(255, 255, 255, 0.35)',
+  },
+  chipDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 2,
   },
   chipLabel: {
     fontFamily: TOKENS.fonts.regular,

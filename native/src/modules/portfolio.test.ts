@@ -98,10 +98,15 @@ describe('portfolio module', () => {
     expect(totals.gainPercentage).toBeCloseTo((70000 / 1850000) * 100, 2)
   })
 
-  it('calculates type allocation percentages', () => {
+  it('calculates type allocation percentages and lists exactly the asset types present in data', () => {
     const mockPrices = { a1: 27000, a3: 380000 }
     const holdings = calculateHoldings(assets, transactions, mockPrices)
     const allocation = calculateTypeAllocation(holdings)
+
+    // Only 'mf', 'savings', 'stock' are present in the test holdings; crypto and gold have 0 value
+    expect(allocation).toHaveLength(3)
+    expect(allocation.map((a) => a.type).sort()).toEqual(['mf', 'savings', 'stock'].sort())
+    expect(allocation.find((a) => a.type === 'crypto')).toBeUndefined()
 
     const mfAlloc = allocation.find((a) => a.type === 'mf')!
     expect(mfAlloc.valuePaise).toBe(540000)

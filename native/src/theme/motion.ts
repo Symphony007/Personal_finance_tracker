@@ -14,11 +14,16 @@ export const MOTION = {
     listExpand: 300,
     listCollapse: 300,
     monthFlip: 220,
+    monthCrossFade: 180,
     undoToast: 4000,
     reducedFade: 150,
     fast: 120,
     base: 220,
     slow: 380,
+  },
+
+  offsets: {
+    monthOffset: 8,
   },
 
   easings: {

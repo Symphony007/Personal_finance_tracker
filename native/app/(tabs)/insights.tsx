@@ -14,9 +14,9 @@ import { TopBar } from '../../src/components/TopBar'
 import { StackBar } from '../../src/components/StackBar'
 import { Section } from '../../src/components/Section'
 import { Delta } from '../../src/components/Delta'
-import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
+import { DisplayAmount } from '../../src/components/DisplayAmount'
 import { TabSkeletonView } from '../../src/components/Skeleton'
-import { CategoryIcon } from '../../src/components/CategoryIcon'
+import { useBalanceMask } from '../../src/context/BalanceMaskContext'
 import { useInsights, usePortfolio, useExpenses, useProfile } from '../../src/data/context'
 import { formatPaise } from '../../src/modules/money'
 import { toLocalMonthKey, formatFriendlyDate } from '../../src/modules/dates'
@@ -26,6 +26,7 @@ const InsightsScreen = React.memo(function InsightsScreen() {
   const { totals } = usePortfolio()
   const { expenses } = useExpenses()
   const { profile } = useProfile()
+  const { isMasked } = useBalanceMask()
 
   const now = useMemo(() => new Date(), [])
   const currentMonthKey = toLocalMonthKey(now)
@@ -111,17 +112,19 @@ const InsightsScreen = React.memo(function InsightsScreen() {
             <View style={styles.statsGrid}>
               <View style={styles.statCol}>
                 <Text style={styles.statLabel}>Spent</Text>
-                <AnimatedPaiseText
+                <DisplayAmount
                   valuePaise={insights.totalSpentPaise}
-                  style={styles.statValue}
+                  size="base"
+                  masked={isMasked}
                 />
               </View>
 
               <View style={styles.statCol}>
                 <Text style={styles.statLabel}>Invested</Text>
-                <AnimatedPaiseText
+                <DisplayAmount
                   valuePaise={insights.totalInvestedPaise}
-                  style={styles.statValue}
+                  size="base"
+                  masked={isMasked}
                 />
               </View>
 
@@ -172,7 +175,7 @@ const InsightsScreen = React.memo(function InsightsScreen() {
                   {formatFriendlyDate(priciestDay.date, now)}
                 </Text>
                 <Text style={styles.statTileSecondary} numberOfLines={1}>
-                  {formatPaise(priciestDay.totalPaise)}
+                  {isMasked ? '₹ ••••••' : formatPaise(priciestDay.totalPaise)}
                 </Text>
               </>
             ) : (
@@ -186,7 +189,7 @@ const InsightsScreen = React.memo(function InsightsScreen() {
               {smallSpends.count} payments
             </Text>
             <Text style={styles.statTileSecondary} numberOfLines={1}>
-              {formatPaise(smallSpends.totalPaise)} total
+              {isMasked ? '₹ ••••••' : `${formatPaise(smallSpends.totalPaise)} total`}
             </Text>
           </View>
         </View>
@@ -237,14 +240,24 @@ const InsightsScreen = React.memo(function InsightsScreen() {
                   >
                     <View style={styles.catLeft}>
                       <View style={styles.catIconWrap}>
-                        <CategoryIcon category={row.category} size={15} color={TOKENS.colors.textSecondary} />
+                        <View
+                          style={[
+                            styles.catDot,
+                            {
+                              backgroundColor:
+                                TOKENS.colors.category[row.category] || TOKENS.colors.textSecondary,
+                            },
+                          ]}
+                        />
                       </View>
                       <View style={styles.catInfo}>
                         <View style={styles.catHeader}>
                           <Text style={styles.catName} numberOfLines={1} ellipsizeMode="tail">
                             {row.category}
                           </Text>
-                          <Text style={styles.catAmount}>{formatPaise(row.currentMonthPaise)}</Text>
+                          <Text style={styles.catAmount}>
+                            {isMasked ? '₹ ••••••' : formatPaise(row.currentMonthPaise)}
+                          </Text>
                         </View>
                         <View style={styles.barTrack}>
                           <View

@@ -149,18 +149,20 @@ export function calculateTypeAllocation(holdings: Holding[]): TypeAllocation[] {
   const totals = calculatePortfolioTotals(holdings)
   const types: AssetType[] = ['mf', 'stock', 'crypto', 'savings']
 
-  return types.map((type) => {
-    const matching = holdings.filter((h) => h.type === type)
-    const valuePaise = matching.reduce((sum, h) => sum + h.valuePaise, 0)
-    const percentage = totals.valuePaise > 0 ? (valuePaise / totals.valuePaise) * 100 : 0
+  return types
+    .map((type) => {
+      const matching = holdings.filter((h) => h.type === type)
+      const valuePaise = matching.reduce((sum, h) => sum + h.valuePaise, 0)
+      const percentage = totals.valuePaise > 0 ? (valuePaise / totals.valuePaise) * 100 : 0
 
-    return {
-      type,
-      label: ASSET_TYPE_LABELS[type],
-      valuePaise,
-      percentage,
-    }
-  })
+      return {
+        type,
+        label: ASSET_TYPE_LABELS[type],
+        valuePaise,
+        percentage,
+      }
+    })
+    .filter((item) => item.valuePaise > 0)
 }
 
 /**

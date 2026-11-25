@@ -17,6 +17,7 @@ import { TOKENS } from '../src/theme/tokens'
 
 import { SheetProvider } from '../src/components/SheetContext'
 import { AppOpeningAnimation } from '../src/components/AppOpeningAnimation'
+import { BalanceMaskProvider } from '../src/context/BalanceMaskContext'
 
 export default function RootLayout() {
   const router = useRouter()
@@ -53,27 +54,29 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <DataProviderWrapper>
           <ToastProvider>
-            <SheetProvider>
-              <StatusBar style="light" />
-              <AppOpeningAnimation isReady={fontsLoaded}>
-                <Stack
-                  screenOptions={{
-                    headerShown: false,
-                    contentStyle: { backgroundColor: TOKENS.colors.canvas },
-                    animation: 'fade',
-                  }}
-                >
-                  <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                  <Stack.Screen
-                    name="profile"
-                    options={{
+            <BalanceMaskProvider>
+              <SheetProvider>
+                <StatusBar style="light" />
+                <AppOpeningAnimation isReady={fontsLoaded}>
+                  <Stack
+                    screenOptions={{
                       headerShown: false,
-                      animation: 'slide_from_right',
+                      contentStyle: { backgroundColor: TOKENS.colors.canvas },
+                      animation: 'fade',
                     }}
-                  />
-                </Stack>
-              </AppOpeningAnimation>
-            </SheetProvider>
+                  >
+                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                    <Stack.Screen
+                      name="profile"
+                      options={{
+                        headerShown: false,
+                        animation: 'slide_from_right',
+                      }}
+                    />
+                  </Stack>
+                </AppOpeningAnimation>
+              </SheetProvider>
+            </BalanceMaskProvider>
           </ToastProvider>
         </DataProviderWrapper>
       </SafeAreaProvider>

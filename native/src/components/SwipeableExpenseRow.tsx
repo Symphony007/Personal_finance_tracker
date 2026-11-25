@@ -35,6 +35,7 @@ export interface SwipeableExpenseRowProps {
   onPress: () => void
   onDelete: () => void
   isBorder?: boolean
+  masked?: boolean
 }
 
 export const SwipeableExpenseRow = React.memo(function SwipeableExpenseRow({
@@ -42,31 +43,26 @@ export const SwipeableExpenseRow = React.memo(function SwipeableExpenseRow({
   onPress,
   onDelete,
   isBorder = false,
+  masked = false,
 }: SwipeableExpenseRowProps) {
   const isReduceMotion = useReduceMotion()
   const translateX = useSharedValue(0)
-  const rowHeight = useSharedValue(isReduceMotion ? 60 : 0)
   const rowOpacity = useSharedValue(isReduceMotion ? 1 : 0)
   const isDeleting = useRef(false)
 
   const color = TOKENS.colors.category[expense.category] || TOKENS.colors.accent
 
-  // On mount: expand height from 0 to 60 and fade in over 300ms
+  // On mount: fade in over 300ms without rigid pixel height restrictions
   useEffect(() => {
     if (isReduceMotion) {
-      rowHeight.value = 60
       rowOpacity.value = 1
     } else {
-      rowHeight.value = withTiming(60, {
-        duration: MOTION.durations.listExpand,
-        easing: MOTION.easings.easeOut,
-      })
       rowOpacity.value = withTiming(1, {
         duration: MOTION.durations.listExpand,
         easing: MOTION.easings.easeOut,
       })
     }
-  }, [isReduceMotion, rowHeight, rowOpacity])
+  }, [isReduceMotion, rowOpacity])
 
   const finishDelete = () => {
     onDelete()
@@ -82,12 +78,8 @@ export const SwipeableExpenseRow = React.memo(function SwipeableExpenseRow({
         runOnJS(finishDelete)()
       })
     } else {
-      // Collapse and fade out over 300ms
-      rowOpacity.value = withTiming(0, {
-        duration: MOTION.durations.listCollapse,
-        easing: MOTION.easings.easeOut,
-      })
-      rowHeight.value = withTiming(
+      // Fade and collapse over 300ms
+      rowOpacity.value = withTiming(
         0,
         {
           duration: MOTION.durations.listCollapse,
@@ -118,8 +110,8 @@ export const SwipeableExpenseRow = React.memo(function SwipeableExpenseRow({
   }
 
   const containerAnimatedStyle = useAnimatedStyle(() => ({
-    height: rowHeight.value,
     opacity: rowOpacity.value,
+    transform: [{ scaleY: rowOpacity.value }],
   }))
 
   const rowAnimatedStyle = useAnimatedStyle(() => ({
@@ -167,7 +159,7 @@ export const SwipeableExpenseRow = React.memo(function SwipeableExpenseRow({
             </View>
 
             <View style={styles.rightGroup}>
-              <DisplayAmount valuePaise={-expense.amountPaise} size="base" />
+              <DisplayAmount valuePaise={-expense.amountPaise} size="base" masked={masked} />
               <Text style={styles.methodText}>{expense.method.toUpperCase()}</Text>
             </View>
           </ScalePressable>
@@ -196,7 +188,7 @@ const styles = StyleSheet.create({
   },
   rowSurface: {
     backgroundColor: TOKENS.colors.s1,
-    height: 60,
+    minHeight: 60,
     justifyContent: 'center',
   },
   rowBorder: {
@@ -207,7 +199,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    height: '100%',
+    paddingVertical: 10,
+    minHeight: 60,
   },
   details: {
     flex: 1,

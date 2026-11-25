@@ -26,6 +26,7 @@ import { TabSkeletonView } from '../../src/components/Skeleton'
 import { EyeIcon, EyeOffIcon, CloseIcon, ChevronIcon } from '../../src/icons'
 import { useProfile, usePortfolio, useExpenses, useInsights } from '../../src/data/context'
 import { useTabNavigation } from '../../src/components/TabNavigationContext'
+import { useBalanceMask } from '../../src/context/BalanceMaskContext'
 import { formatPaise } from '../../src/modules/money'
 import { calculateMonthlyTotal, calculateSameElapsedDaysComparison } from '../../src/modules/stats'
 import { netInvestedThisMonth, ASSET_TYPE_LABELS } from '../../src/modules/portfolio'
@@ -38,7 +39,7 @@ const HomeScreen = React.memo(function HomeScreen() {
   const { expenses } = useExpenses()
   const { insights } = useInsights()
   const { goToTab } = useTabNavigation()
-  const [isMasked, setIsMasked] = useState(false)
+  const { isMasked, toggleMask } = useBalanceMask()
   const [insightDismissed, setInsightDismissed] = useState(false)
 
   if (profile.simulateLoading) {
@@ -104,9 +105,9 @@ const HomeScreen = React.memo(function HomeScreen() {
       .slice(0, 6)
   }, [expenses, transactions, holdings])
 
-  // Top asset allocation breakdown: all 4 asset types
+  // Top asset allocation breakdown: only present asset types with value > 0
   const visibleAllocation = useMemo(() => {
-    return typeAllocation
+    return typeAllocation.filter((item) => item.valuePaise > 0)
   }, [typeAllocation])
 
   return (
@@ -119,7 +120,7 @@ const HomeScreen = React.memo(function HomeScreen() {
           <ScalePressable
             accessibilityRole="button"
             accessibilityLabel={isMasked ? 'Reveal balance' : 'Hide balance'}
-            onPress={() => setIsMasked((prev) => !prev)}
+            onPress={toggleMask}
             haptic="selection"
             style={styles.eyeToggleBtn}
           >

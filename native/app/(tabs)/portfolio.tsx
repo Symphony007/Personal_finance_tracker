@@ -18,7 +18,9 @@ import { ScalePressable } from '../../src/components/ScalePressable'
 import { AnimatedPaiseText } from '../../src/components/AnimatedPaiseText'
 import { MonogramTile } from '../../src/components/MonogramTile'
 import { TabSkeletonView } from '../../src/components/Skeleton'
+import { DisplayAmount } from '../../src/components/DisplayAmount'
 import { usePortfolio, useProfile } from '../../src/data/context'
+import { useBalanceMask } from '../../src/context/BalanceMaskContext'
 import { useSheets } from '../../src/components/SheetContext'
 import { formatPaise } from '../../src/modules/money'
 import { formatUnits } from '../../src/modules/stats'
@@ -29,10 +31,11 @@ interface HoldingRowProps {
   type: AssetType
   onPress: () => void
   isBorder: boolean
+  masked?: boolean
 }
 
 const HoldingRow = React.memo(
-  function HoldingRow({ holding, type, onPress, isBorder }: HoldingRowProps) {
+  function HoldingRow({ holding, type, onPress, isBorder, masked = false }: HoldingRowProps) {
     const isSavings = holding.type === 'savings'
     return (
       <ScalePressable
@@ -52,13 +55,13 @@ const HoldingRow = React.memo(
             </Text>
           ) : (
             <Text style={styles.assetSub} numberOfLines={1} ellipsizeMode="tail">
-              {formatUnits(holding.units, holding.type === 'crypto')} · {formatPaise(holding.pricePaise)}
+              {formatUnits(holding.units, holding.type === 'crypto')} · {masked ? '••••••' : formatPaise(holding.pricePaise)}
             </Text>
           )}
         </View>
 
         <View style={styles.assetRight}>
-          <Text style={styles.assetValue} numberOfLines={1}>{formatPaise(holding.valuePaise)}</Text>
+          <DisplayAmount valuePaise={holding.valuePaise} size="base" masked={masked} />
           <View style={styles.deltaContainer}>
             <Delta amountPaise={holding.gainPaise} percentage={holding.gainPercentage} />
           </View>
@@ -78,6 +81,7 @@ const HoldingRow = React.memo(
 const PortfolioScreen = React.memo(function PortfolioScreen() {
   const { holdings, totals, typeAllocation } = usePortfolio()
   const { profile } = useProfile()
+  const { isMasked } = useBalanceMask()
   const { openAssetDetail } = useSheets()
 
   const [refreshing, setRefreshing] = useState(false)
@@ -153,16 +157,17 @@ const PortfolioScreen = React.memo(function PortfolioScreen() {
         <View style={styles.heroCard}>
           <Text style={styles.heroLabel}>Total portfolio</Text>
 
-          <AnimatedPaiseText
+          <DisplayAmount
             valuePaise={totals.valuePaise}
-            style={styles.heroAmount}
+            size="hero"
+            masked={isMasked}
           />
 
           <View style={styles.deltaRow}>
             <Delta amountPaise={totals.gainPaise} percentage={totals.gainPercentage} />
             <Text style={styles.deltaSuffix} numberOfLines={1} ellipsizeMode="tail">
               {' '}
-              on {formatPaise(totals.investedPaise)} invested
+              on {isMasked ? '••••••' : formatPaise(totals.investedPaise)} invested
             </Text>
           </View>
 
@@ -206,6 +211,7 @@ const PortfolioScreen = React.memo(function PortfolioScreen() {
                       type={type}
                       onPress={() => openAssetDetail(h)}
                       isBorder={idx > 0}
+                      masked={isMasked}
                     />
                   ))}
                 </View>
