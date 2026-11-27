@@ -1,0 +1,390 @@
+import React, { useState } from 'react';
+import { View, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import {
+  colors,
+  space,
+  radius,
+  type,
+  componentSizes,
+} from '../../src/design/theme';
+import { Screen } from '../../src/components/Screen';
+import { Text } from '../../src/components/Text';
+import { Button } from '../../src/components/Button';
+import { AddPill } from '../../src/components/AddPill';
+import { Segmented } from '../../src/components/Segmented';
+import { Row } from '../../src/components/Row';
+import { Money } from '../../src/components/Money';
+import { Divider } from '../../src/components/Divider';
+import { Sheet } from '../../src/components/Sheet';
+import { Keypad } from '../../src/components/Keypad';
+
+export default function ComponentsGallery() {
+  const router = useRouter();
+
+  const [segmented2, setSegmented2] = useState('Daily');
+  const [segmented3, setSegmented3] = useState('6M');
+  const [sheetVisible, setSheetVisible] = useState(false);
+  const [amountStr, setAmountStr] = useState('0');
+
+  const handleKey = (key: string) => {
+    if (key === 'delete') {
+      setAmountStr((prev) => (prev.length > 1 ? prev.slice(0, -1) : '0'));
+      return;
+    }
+    if (key === '.') {
+      setAmountStr((prev) => (prev.includes('.') ? prev : prev + '.'));
+      return;
+    }
+    // Digit 0-9
+    setAmountStr((prev) => {
+      if (prev.includes('.')) {
+        const parts = prev.split('.');
+        if (parts[1] && parts[1].length >= 2) {
+          return prev; // Ignore more than 2 decimal places
+        }
+        return prev + key;
+      }
+      if (prev === '0') {
+        return key; // Replace initial zero
+      }
+      return prev + key;
+    });
+  };
+
+  const formatTypingDisplay = (str: string) => {
+    const parts = str.split('.');
+    const whole = parts[0] || '0';
+    const last3 = whole.slice(-3);
+    const rest = whole.slice(0, -3);
+    const formattedWhole = rest
+      ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last3
+      : last3;
+    if (parts.length > 1) {
+      return {
+        whole: formattedWhole,
+        fraction: parts[1],
+        hasDot: true,
+      };
+    }
+    return {
+      whole: formattedWhole,
+      fraction: '',
+      hasDot: false,
+    };
+  };
+
+  const displayParts = formatTypingDisplay(amountStr);
+
+  return (
+    <Screen scroll>
+      <View style={styles.topNav}>
+        <Button
+          variant="ghost"
+          label="Back"
+          onPress={() => router.back()}
+          style={styles.backButton}
+        />
+      </View>
+
+      <View style={styles.header}>
+        <Text variant="title">Components</Text>
+        <Text variant="body" color="text2" style={styles.subtitle}>
+          Buttons, pill, segmented controls, rows, money, sheet & keypad
+        </Text>
+      </View>
+
+      {/* 1. BUTTONS & PILL */}
+      <View style={styles.section}>
+        <Text variant="heading" color="accent" style={styles.sectionTitle}>
+          Buttons & Pill
+        </Text>
+        <View style={styles.buttonStack}>
+          <Button label="Primary Button" variant="primary" />
+          <Button label="Secondary Button" variant="secondary" />
+          <Button label="Ghost Button" variant="ghost" />
+          <Button label="Disabled Button" variant="primary" disabled />
+        </View>
+
+        <Text variant="label" color="text2" style={styles.subHeading}>
+          Add Pill (Single Approved Icon Glyph)
+        </Text>
+        <View style={styles.pillContainer}>
+          <AddPill onPress={() => setSheetVisible(true)} />
+        </View>
+      </View>
+
+      <Divider style={styles.divider} />
+
+      {/* 2. SEGMENTED CONTROL */}
+      <View style={styles.section}>
+        <Text variant="heading" color="accent" style={styles.sectionTitle}>
+          Segmented Controls
+        </Text>
+        <Text variant="caption" color="text2" style={styles.sectionSubtitle}>
+          Spring sliding indicator, zero flicker on mount
+        </Text>
+        <Segmented
+          options={['Daily', 'Weekly']}
+          value={segmented2}
+          onChange={setSegmented2}
+          style={styles.segmented}
+        />
+        <Segmented
+          options={['1M', '6M', '1Y']}
+          value={segmented3}
+          onChange={setSegmented3}
+          style={styles.segmented}
+        />
+      </View>
+
+      <Divider style={styles.divider} />
+
+      {/* 3. ROWS */}
+      <View style={styles.section}>
+        <Text variant="heading" color="accent" style={styles.sectionTitle}>
+          Row Component
+        </Text>
+        <Text variant="caption" color="text2" style={styles.sectionSubtitle}>
+          Hairline divider, optional category dot, positive/negative/neutral tones
+        </Text>
+
+        <Row
+          title="Salary Credit"
+          subtitle="HDFC Bank • Income"
+          amountMinor={15000000}
+          tone="positive"
+          leadingDotColor={colors.category[1]}
+        />
+        <Row
+          title="Swiggy Food Order"
+          subtitle="Food & Dining • UPI"
+          amountMinor={48500}
+          tone="neutral"
+          leadingDotColor={colors.category[0]}
+        />
+        <Row
+          title="Quarterly Health Insurance Premium Payment to HDFC ERGO General Insurance"
+          subtitle="Insurance • Net Banking"
+          amountMinor={1245000}
+          tone="neutral"
+          leadingDotColor={colors.category[3]}
+        />
+        <Row
+          title="ATM Cash Withdrawal"
+          amountMinor={500000}
+          tone="neutral"
+        />
+        <Row
+          title="Account Maintenance Charge"
+          subtitle="Banking • Annual Fee"
+          amountMinor={45000}
+          tone="negative"
+          leadingDotColor={colors.category[2]}
+        />
+      </View>
+
+      <Divider style={styles.divider} />
+
+      {/* 4. MONEY COMPONENT */}
+      <View style={styles.section}>
+        <Text variant="heading" color="accent" style={styles.sectionTitle}>
+          Money Component
+        </Text>
+        <Text variant="caption" color="text2" style={styles.sectionSubtitle}>
+          Symbol & fraction rendered in text2 and lighter weight; whole digits focused
+        </Text>
+
+        <View style={styles.moneyGrid}>
+          <View style={styles.moneyRow}>
+            <Text variant="caption" color="text3" style={styles.moneyLabel}>
+              Hero (Neutral)
+            </Text>
+            <Money minor={12456050} size="hero" tone="neutral" />
+          </View>
+          <View style={styles.moneyRow}>
+            <Text variant="caption" color="text3" style={styles.moneyLabel}>
+              Hero (Positive Signed)
+            </Text>
+            <Money minor={15000000} size="hero" tone="positive" signed />
+          </View>
+          <View style={styles.moneyRow}>
+            <Text variant="caption" color="text3" style={styles.moneyLabel}>
+              Heading (Negative)
+            </Text>
+            <Money minor={-45000} size="heading" tone="negative" />
+          </View>
+          <View style={styles.moneyRow}>
+            <Text variant="caption" color="text3" style={styles.moneyLabel}>
+              Heading (No Fraction)
+            </Text>
+            <Money minor={12456050} size="heading" showFraction={false} />
+          </View>
+          <View style={styles.moneyRow}>
+            <Text variant="caption" color="text3" style={styles.moneyLabel}>
+              Body (Neutral)
+            </Text>
+            <Money minor={123456} size="body" />
+          </View>
+        </View>
+      </View>
+
+      <Divider style={styles.divider} />
+
+      {/* 5. SHEET & KEYPAD DEMO TRIGGER */}
+      <View style={styles.section}>
+        <Text variant="heading" color="accent" style={styles.sectionTitle}>
+          Sheet & Custom Keypad
+        </Text>
+        <Text variant="caption" color="text2" style={styles.sectionSubtitle}>
+          Draggable bottom sheet overlay with custom in-app numeric keypad demo
+        </Text>
+
+        <Button
+          label="Open Sheet with Keypad Demo"
+          variant="secondary"
+          onPress={() => setSheetVisible(true)}
+        />
+      </View>
+
+      {/* IN-TREE SHEET OVERLAY */}
+      <Sheet visible={sheetVisible} onClose={() => setSheetVisible(false)}>
+        <View style={styles.sheetContent}>
+          <Text variant="label" color="text2" style={styles.sheetLabel}>
+            Enter Amount
+          </Text>
+
+          {/* Amount Display */}
+          <View style={styles.amountDisplay}>
+            <Text style={styles.amountSymbol}>₹</Text>
+            <Text style={styles.amountWhole}>{displayParts.whole}</Text>
+            {displayParts.hasDot && (
+              <Text style={styles.amountFraction}>.{displayParts.fraction}</Text>
+            )}
+          </View>
+
+          <Text variant="caption" color="text3" style={styles.amountRuleHint}>
+            Max 2 decimals • No leading zeros • Indian digit grouping
+          </Text>
+
+          {/* Keypad */}
+          <Keypad onKey={handleKey} />
+
+          <View style={styles.sheetActions}>
+            <Button
+              label="Clear"
+              variant="ghost"
+              onPress={() => setAmountStr('0')}
+              style={styles.sheetButton}
+            />
+            <Button
+              label="Done"
+              variant="primary"
+              onPress={() => setSheetVisible(false)}
+              style={styles.sheetButton}
+            />
+          </View>
+        </View>
+      </Sheet>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  topNav: {
+    paddingTop: space.sm,
+    paddingBottom: space.xs,
+  },
+  backButton: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 0,
+  },
+  header: {
+    paddingBottom: space.xl,
+  },
+  subtitle: {
+    marginTop: space.xs,
+  },
+  section: {
+    paddingVertical: space.lg,
+  },
+  sectionTitle: {
+    marginBottom: space.xs,
+  },
+  sectionSubtitle: {
+    marginBottom: space.lg,
+  },
+  divider: {
+    marginVertical: space.md,
+  },
+  buttonStack: {
+    gap: space.md,
+  },
+  subHeading: {
+    marginTop: space.xl,
+    marginBottom: space.md,
+  },
+  pillContainer: {
+    alignItems: 'flex-start',
+  },
+  segmented: {
+    marginBottom: space.md,
+  },
+  moneyGrid: {
+    gap: space.lg,
+  },
+  moneyRow: {
+    gap: space.xs,
+  },
+  moneyLabel: {
+    marginBottom: space.xs,
+  },
+  sheetContent: {
+    paddingHorizontal: space.lg,
+    paddingBottom: space.md,
+    alignItems: 'center',
+  },
+  sheetLabel: {
+    marginTop: space.xs,
+    marginBottom: space.md,
+  },
+  amountDisplay: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    marginVertical: space.md,
+  },
+  amountSymbol: {
+    fontFamily: type.hero.fontFamily,
+    fontSize: type.hero.fontSize,
+    lineHeight: type.hero.lineHeight,
+    color: colors.text2,
+  },
+  amountWhole: {
+    fontFamily: type.hero.fontFamily,
+    fontSize: type.hero.fontSize,
+    lineHeight: type.hero.lineHeight,
+    color: colors.text1,
+    fontVariant: ['tabular-nums'],
+  },
+  amountFraction: {
+    fontFamily: type.hero.fontFamily,
+    fontSize: type.hero.fontSize,
+    lineHeight: type.hero.lineHeight,
+    color: colors.text2,
+    fontVariant: ['tabular-nums'],
+  },
+  amountRuleHint: {
+    marginBottom: space.lg,
+    textAlign: 'center',
+  },
+  sheetActions: {
+    flexDirection: 'row',
+    gap: space.md,
+    width: '100%',
+    marginTop: space.md,
+  },
+  sheetButton: {
+    flex: 1,
+  },
+});

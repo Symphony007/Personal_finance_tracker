@@ -1,0 +1,11 @@
+node_modules/
+koshya/node_modules/
+.expo/
+koshya/.expo/
+dist/
+koshya/dist/
+web-build/
+koshya/web-build/
+*.tsbuildinfo
+*.log
+.DS_Store

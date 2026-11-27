@@ -1,0 +1,24 @@
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, huge: 48, giant: 64 } as const;
+export const gutter = 20;
+export const radius = { row: 12, sheet: 20, pill: 999 } as const;
+export const minTouch = 48;
+
+export const componentSizes = {
+  buttonHeight: 48,
+  addPillHeight: 44,
+  addPillPlusWidth: 10,
+  addPillPlusHeight: 2,
+  segmentedHeight: 40,
+  segmentedPadding: 3,
+  rowMinHeight: 56,
+  rowDotSize: 8,
+  sheetHandleWidth: 36,
+  sheetHandleHeight: 4,
+  keypadCellHeight: 56,
+  dividerHeight: 1,
+} as const;
+
+export const gestureThresholds = {
+  sheetDismissDistance: 120,
+  sheetDismissVelocity: 800,
+} as const;
