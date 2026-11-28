@@ -2,9 +2,13 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import {
   View,
   StyleSheet,
-  Animated,
   BackHandler,
 } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useEvent,
+  withTiming,
+} from 'react-native-reanimated';
 import PagerView from 'react-native-pager-view';
 import * as Haptics from '../utils/haptics';
 import { TabBar } from './TabBar';
@@ -115,50 +119,37 @@ function PagerShellInner() {
     setProfileOpen(false);
   }, []);
 
-  // Pager scroll animations: native driver tracking
-  const scrollOffset = useRef(new Animated.Value(0)).current;
-  const scrollPosition = useRef(new Animated.Value(0)).current;
-  const staticPosition = useRef(new Animated.Value(0)).current;
+  // Pager progress: Reanimated UI-thread tracking
+  const progress = useSharedValue(0);
+
+  const onPageScroll = useEvent(
+    (event: any) => {
+      'worklet';
+      const pos = event.position ?? event.nativeEvent?.position ?? 0;
+      const off = event.offset ?? event.nativeEvent?.offset ?? 0;
+      progress.value = pos + off;
+    },
+    ['topPageScroll', 'onPageScroll']
+  );
 
   useEffect(() => {
-    if (!flags.pager) {
-      staticPosition.setValue(currentPage);
-    }
-  }, [flags.pager, currentPage, staticPosition]);
-
-  const onPageScroll = useMemo(() => {
-    return Animated.event(
-      [
-        {
-          nativeEvent: {
-            position: scrollPosition,
-            offset: scrollOffset,
-          },
-        },
-      ],
-      { useNativeDriver: true }
-    );
-  }, [scrollPosition, scrollOffset]);
-
-  const progress = useMemo(() => {
-    if (!flags.pager) {
-      return staticPosition;
-    }
-    return Animated.add(scrollPosition, scrollOffset);
-  }, [flags.pager, staticPosition, scrollPosition, scrollOffset]);
+    progress.value = currentPage;
+  }, [currentPage, progress]);
 
   const handlePageSelected = useCallback((e: any) => {
     const newPage = e.nativeEvent.position;
     setCurrentPage(newPage);
-  }, []);
+    progress.value = newPage;
+  }, [progress]);
 
   const handleTabPress = useCallback((index: number) => {
     if (flags.pager) {
       pagerRef.current?.setPage(index);
     } else {
       setCurrentPage(index);
+      progress.value = withTiming(index, { duration: 150 });
     }
-  }, [flags.pager]);
+  }, [flags.pager, progress]);
 
   const shouldMount = useCallback((pageIndex: number) => {
     if (!flags.keepPagesMounted) {
@@ -218,7 +209,7 @@ function PagerShellInner() {
         {/* Floating bottom TabBar */}
         <TabBar
           currentIndex={currentPage}
-          position={progress}
+          progress={progress}
           onTabPress={handleTabPress}
         />
 
