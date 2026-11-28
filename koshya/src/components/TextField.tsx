@@ -38,6 +38,9 @@ export interface TextFieldProps {
   textContentType?: any;
   returnKeyType?: ReturnKeyTypeOptions;
   onSubmitEditing?: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  maxLength?: number;
   error?: string;
   helper?: string;
   inputRef?: React.ComponentPropsWithRef<typeof TextInput>['ref'];
@@ -55,6 +58,9 @@ export const TextField = memo(function TextField({
   textContentType,
   returnKeyType,
   onSubmitEditing,
+  onFocus,
+  onBlur,
+  maxLength,
   error,
   helper,
   inputRef,
@@ -112,8 +118,15 @@ export const TextField = memo(function TextField({
           textContentType={textContentType}
           returnKeyType={returnKeyType}
           onSubmitEditing={onSubmitEditing}
-          onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
+          onFocus={() => {
+            setIsFocused(true);
+            onFocus?.();
+          }}
+          onBlur={() => {
+            setIsFocused(false);
+            onBlur?.();
+          }}
+          maxLength={maxLength}
           placeholderTextColor={colors.text3}
           selectionColor={colors.accent}
           style={styles.input}

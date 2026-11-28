@@ -7,6 +7,8 @@ import { Text } from './Text';
 
 export interface KeypadProps {
   onKey: (key: string) => void;
+  onClear?: () => void;
+  cellHeight?: number;
 }
 
 const KEYS = [
@@ -21,9 +23,13 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const KeypadCell = memo(function KeypadCell({
   keyChar,
   onPress,
+  onClear,
+  cellHeight,
 }: {
   keyChar: string;
   onPress: (k: string) => void;
+  onClear?: () => void;
+  cellHeight?: number;
 }) {
   const { animatedStyle, handlePressIn, handlePressOut } = usePressScale(0.92);
   const isDelete = keyChar === 'delete';
@@ -33,14 +39,27 @@ const KeypadCell = memo(function KeypadCell({
     onPress(keyChar);
   };
 
+  const handleLongPress = () => {
+    if (isDelete && onClear) {
+      Haptics.selectionAsync();
+      onClear();
+    }
+  };
+
   return (
     <AnimatedPressable
       onPress={handlePress}
+      onLongPress={isDelete && onClear ? handleLongPress : undefined}
+      delayLongPress={400}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       accessibilityRole="button"
       accessibilityLabel={isDelete ? 'Delete' : keyChar}
-      style={[styles.cell, animatedStyle]}
+      style={[
+        styles.cell,
+        cellHeight ? { height: cellHeight } : null,
+        animatedStyle,
+      ]}
     >
       {isDelete ? (
         <Text variant="label" color="text2">
@@ -55,13 +74,19 @@ const KeypadCell = memo(function KeypadCell({
   );
 });
 
-export function Keypad({ onKey }: KeypadProps) {
+export function Keypad({ onKey, onClear, cellHeight }: KeypadProps) {
   return (
     <View style={styles.container}>
       {KEYS.map((row, rowIndex) => (
         <View key={rowIndex} style={styles.row}>
           {row.map((key) => (
-            <KeypadCell key={key} keyChar={key} onPress={onKey} />
+            <KeypadCell
+              key={key}
+              keyChar={key}
+              onPress={onKey}
+              onClear={onClear}
+              cellHeight={cellHeight}
+            />
           ))}
         </View>
       ))}

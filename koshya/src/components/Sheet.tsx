@@ -5,6 +5,8 @@ import {
   StyleSheet,
   Dimensions,
   BackHandler,
+  StyleProp,
+  ViewStyle,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -34,6 +36,9 @@ export interface SheetProps {
   onClose: () => void;
   header?: React.ReactNode;
   children: React.ReactNode;
+  maxHeightRatio?: number;
+  disableStagger?: boolean;
+  contentStyle?: StyleProp<ViewStyle>;
 }
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
@@ -73,7 +78,15 @@ const StaggerChild = memo(function StaggerChild({
   return <Animated.View style={animatedStyle}>{children}</Animated.View>;
 });
 
-export function Sheet({ visible, onClose, header, children }: SheetProps) {
+export function Sheet({
+  visible,
+  onClose,
+  header,
+  children,
+  maxHeightRatio,
+  disableStagger = false,
+  contentStyle,
+}: SheetProps) {
   const [mounted, setMounted] = useState(visible);
   const translateY = useSharedValue(SCREEN_HEIGHT);
   const backdropOpacity = useSharedValue(0);
@@ -220,7 +233,7 @@ export function Sheet({ visible, onClose, header, children }: SheetProps) {
         style={[
           styles.panel,
           {
-            maxHeight: SCREEN_HEIGHT * componentSizes.sheetMaxHeightRatio,
+            maxHeight: SCREEN_HEIGHT * (maxHeightRatio ?? componentSizes.sheetMaxHeightRatio),
             paddingBottom: Math.max(insets.bottom, space.lg),
           },
           animatedPanelStyle,
@@ -235,17 +248,19 @@ export function Sheet({ visible, onClose, header, children }: SheetProps) {
           </View>
         </GestureDetector>
 
-        <View style={styles.content}>
-          {childArray.map((child, idx) => (
-            <StaggerChild
-              key={idx}
-              index={idx}
-              visible={visible}
-              allowSpring={allowSpring}
-            >
-              {child}
-            </StaggerChild>
-          ))}
+        <View style={[styles.content, contentStyle]}>
+          {disableStagger
+            ? children
+            : childArray.map((child, idx) => (
+                <StaggerChild
+                  key={idx}
+                  index={idx}
+                  visible={visible}
+                  allowSpring={allowSpring}
+                >
+                  {child}
+                </StaggerChild>
+              ))}
         </View>
       </Animated.View>
     </View>

@@ -48,5 +48,9 @@ export async function notificationAsync(
   } catch {}
 }
 
+export async function notificationSuccess(): Promise<void> {
+  return notificationAsync(ExpoHaptics.NotificationFeedbackType.Success);
+}
+
 export const ImpactFeedbackStyle = ExpoHaptics.ImpactFeedbackStyle;
 export const NotificationFeedbackType = ExpoHaptics.NotificationFeedbackType;

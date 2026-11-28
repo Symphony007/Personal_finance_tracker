@@ -28,6 +28,7 @@ import { CategoryStrip } from './components/CategoryStrip';
 import { EntryRow } from './components/EntryRow';
 import { DayHeader } from './components/DayHeader';
 import { EntrySheet } from './components/EntrySheet';
+import { AddEditSheet } from './components/AddEditSheet';
 import { EmptyState } from './components/EmptyState';
 import { useSpendingData } from './useSpendingData';
 import { mockTransactionsRepository } from '../../repositories/mockTransactionsRepository';
@@ -84,18 +85,20 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
 
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [addSheetVisible, setAddSheetVisible] = useState(false);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
 
   const { setSheetLocked } = usePagerLock();
 
   // Lock tab pager while any sheet on this screen is open
   useEffect(() => {
-    const isSheetOpen = addSheetVisible || selectedTx !== null;
+    const isSheetOpen = addSheetVisible || editingTx !== null || selectedTx !== null;
     setSheetLocked(isSheetOpen);
     return () => {
       setSheetLocked(false);
     };
-  }, [addSheetVisible, selectedTx, setSheetLocked]);
+  }, [addSheetVisible, editingTx, selectedTx, setSheetLocked]);
 
   const {
     transactions,
@@ -424,6 +427,7 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
               categories={categories}
               accounts={accounts}
               onPress={setSelectedTx}
+              isHighlighted={item.transaction.id === highlightId}
             />
           );
         case 'seeAll':
@@ -446,7 +450,7 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
           );
       }
     },
-    [categories, accounts, handleClearFilters, handleSeeAll]
+    [categories, accounts, highlightId, handleClearFilters, handleSeeAll]
   );
 
   const getItemType = useCallback((item: ListItem) => item.kind, []);
@@ -513,26 +517,28 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
         />
       </View>
 
-      {/* Add Stub Sheet */}
-      <Sheet
-        visible={addSheetVisible}
-        onClose={() => setAddSheetVisible(false)}
-      >
-        <View style={styles.stubSheetContent}>
-          <Text variant="heading" color="text1" style={styles.stubTitle}>
-            Add entry
-          </Text>
-          <Text variant="body" color="text2" style={styles.stubText}>
-            The add sheet arrives in Stage 5.
-          </Text>
-          <Button
-            label="Close"
-            variant="secondary"
-            onPress={() => setAddSheetVisible(false)}
-            style={styles.stubCloseButton}
-          />
-        </View>
-      </Sheet>
+      {/* Add / Edit Sheet */}
+      <AddEditSheet
+        visible={addSheetVisible || editingTx !== null}
+        initialTransaction={editingTx}
+        currentMonthKey={monthKey}
+        onClose={() => {
+          setAddSheetVisible(false);
+          setEditingTx(null);
+        }}
+        onSaved={(savedTx) => {
+          setAddSheetVisible(false);
+          setEditingTx(null);
+          const txMonth = monthKeyOf(savedTx.occurredOn);
+          if (txMonth !== monthKey) {
+            setMonthKey(txMonth);
+          }
+          setHighlightId(savedTx.id);
+          setTimeout(() => {
+            setHighlightId(null);
+          }, 1200);
+        }}
+      />
 
       {/* Read-only Entry Detail Sheet */}
       {selectedTx && (

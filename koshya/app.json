@@ -16,6 +16,7 @@
     "android": {
       "userInterfaceStyle": "dark",
       "backgroundColor": "#0C0C0D",
+      "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
         "backgroundColor": "#0C0C0D",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
