@@ -3,13 +3,17 @@ import {
   View,
   StyleSheet,
   LayoutChangeEvent,
+  TextInput,
 } from 'react-native';
 import { Canvas, Rect, RoundedRect, Group } from '@shopify/react-native-skia';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import {
+import Animated, {
   useSharedValue,
   useDerivedValue,
+  useAnimatedProps,
+  useAnimatedStyle,
   withTiming,
+  withDelay,
   useReducedMotion,
   runOnJS,
 } from 'react-native-reanimated';
@@ -18,6 +22,7 @@ import { useDebugFlags } from '../../../dev/debugFlags';
 import {
   colors,
   space,
+  radius,
   componentSizes,
   duration,
   easeOut,
@@ -32,8 +37,14 @@ import {
   formatDayLabel,
   shortMonth,
 } from '../../../utils/dates';
+import { formatMoney } from '../../../utils/money';
 import { useRenderLoopDetector } from '../../../utils/devUtils';
 import { usePagerLock } from '../../../context/PagerLockContext';
+
+const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
+
+const TOOLTIP_WIDTH = 104;
+const TOOLTIP_HEIGHT = 44;
 
 export interface BarChartProps {
   mode: 'daily' | 'weekly';
@@ -44,6 +55,8 @@ export interface BarChartProps {
   onSelectIndex: (index: number | null) => void;
   monthTotalMinor: number;
   isFocused?: boolean;
+  onScrubStart?: () => void;
+  onScrubEnd?: () => void;
 }
 
 export function BarChart({
@@ -55,9 +68,11 @@ export function BarChart({
   onSelectIndex,
   monthTotalMinor,
   isFocused = true,
+  onScrubStart,
+  onScrubEnd,
 }: BarChartProps) {
   useRenderLoopDetector('BarChart');
-  const { setChartLocked } = usePagerLock();
+  const { lock, unlock } = usePagerLock();
   const { flags } = useDebugFlags();
 
   const [canvasWidth, setCanvasWidth] = useState(0);
@@ -65,7 +80,22 @@ export function BarChart({
 
   const progress = useSharedValue(0);
   const selectedIndexShared = useSharedValue<number>(selectedIndex ?? -1);
+  const scrubIndexShared = useSharedValue<number>(-1);
+  const tooltipOpacity = useSharedValue<number>(0);
+  const lastHapticIndex = useSharedValue<number>(-1);
+
+  const dayLabelsShared = useSharedValue<string[]>([]);
+  const amountTextsShared = useSharedValue<string[]>([]);
+
   const hasAnimatedRef = useRef<Record<string, boolean>>({});
+
+  // Safety unlock on unmount
+  useEffect(() => {
+    return () => {
+      unlock();
+      onScrubEnd?.();
+    };
+  }, [unlock, onScrubEnd]);
 
   // Sync selectedIndexShared when prop changes externally (e.g. cleared by filter)
   useEffect(() => {
@@ -156,7 +186,7 @@ export function BarChart({
   const slotWidth = canvasWidth > 0 && numBars > 0 ? canvasWidth / numBars : 0;
   const barWidth = Math.max(2, slotWidth - barGap);
 
-  // Precomputed geometry for Skia draw
+  // Precompute geometry for Skia draw
   const barGeometries = useMemo(() => {
     if (canvasWidth === 0 || numBars === 0) return [];
     return items.map((item, idx) => {
@@ -179,68 +209,245 @@ export function BarChart({
     });
   }, [items, canvasWidth, numBars, slotWidth, barWidth, maxAmount, plotHeight, barGap, barRadius, chartHeight]);
 
+  // Precompute labels, amount strings and maxValidIndex once per data/mode change
+  const { precomputedDayLabels, precomputedAmountTexts, maxValidIndex } = useMemo(() => {
+    const dayLabels: string[] = [];
+    const amountTexts: string[] = [];
+    let maxValid = 0;
+
+    if (isDaily) {
+      for (let i = 0; i < numBars; i++) {
+        const dayNum = i + 1;
+        const dayStr = String(dayNum).padStart(2, '0');
+        const dateStr = `${monthKey}-${dayStr}`;
+        dayLabels.push(formatDayLabel(dateStr));
+        const amt = dailyAmounts[i] ?? 0;
+        amountTexts.push(formatMoney(amt, 'INR', false));
+        if (!isCurrentMonth || dayNum <= todayDay) {
+          maxValid = i;
+        }
+      }
+    } else {
+      for (let i = 0; i < weeklyBuckets.length; i++) {
+        const b = weeklyBuckets[i];
+        dayLabels.push(`${b.startDay}-${b.endDay} ${shortMonth(monthKey)}`);
+        amountTexts.push(formatMoney(b.total, 'INR', false));
+        maxValid = i;
+      }
+    }
+
+    return {
+      precomputedDayLabels: dayLabels,
+      precomputedAmountTexts: amountTexts,
+      maxValidIndex: maxValid,
+    };
+  }, [isDaily, numBars, monthKey, dailyAmounts, weeklyBuckets, isCurrentMonth, todayDay]);
+
+  useEffect(() => {
+    dayLabelsShared.value = precomputedDayLabels;
+    amountTextsShared.value = precomputedAmountTexts;
+  }, [precomputedDayLabels, precomputedAmountTexts]);
+
   // Transform for grow-in from baseline (no dependencies array)
   const transform = useDerivedValue(() => [
     { scaleY: progress.value },
   ]);
 
-  // Worklet touch handler
-  const handleTouch = (touchX: number, isTap: boolean) => {
+  // Derived values for UI-thread highlighted bar during scrub
+  const selectedBarX = useDerivedValue(() => {
+    const idx = scrubIndexShared.value >= 0 ? scrubIndexShared.value : selectedIndexShared.value;
+    if (idx >= 0 && idx < barGeometries.length && !barGeometries[idx]?.isFuture) {
+      return barGeometries[idx].x;
+    }
+    return 0;
+  });
+
+  const selectedBarY = useDerivedValue(() => {
+    const idx = scrubIndexShared.value >= 0 ? scrubIndexShared.value : selectedIndexShared.value;
+    if (idx >= 0 && idx < barGeometries.length && !barGeometries[idx]?.isFuture) {
+      return barGeometries[idx].y;
+    }
+    return 0;
+  });
+
+  const selectedBarWidth = useDerivedValue(() => {
+    const idx = scrubIndexShared.value >= 0 ? scrubIndexShared.value : selectedIndexShared.value;
+    if (idx >= 0 && idx < barGeometries.length && !barGeometries[idx]?.isFuture) {
+      return barGeometries[idx].width;
+    }
+    return 0;
+  });
+
+  const selectedBarHeight = useDerivedValue(() => {
+    const idx = scrubIndexShared.value >= 0 ? scrubIndexShared.value : selectedIndexShared.value;
+    if (idx >= 0 && idx < barGeometries.length && !barGeometries[idx]?.isFuture) {
+      return barGeometries[idx].height;
+    }
+    return 0;
+  });
+
+  const selectedBarRadius = useDerivedValue(() => {
+    const idx = scrubIndexShared.value >= 0 ? scrubIndexShared.value : selectedIndexShared.value;
+    if (idx >= 0 && idx < barGeometries.length && !barGeometries[idx]?.isFuture) {
+      return barGeometries[idx].radius;
+    }
+    return 0;
+  });
+
+  const selectedBarOpacity = useDerivedValue(() => {
+    const idx = scrubIndexShared.value >= 0 ? scrubIndexShared.value : selectedIndexShared.value;
+    if (idx >= 0 && idx < barGeometries.length && !barGeometries[idx]?.isFuture) {
+      return 1;
+    }
+    return 0;
+  });
+
+  // Animated styles and props for Tooltip
+  const tooltipAnimatedStyle = useAnimatedStyle(() => {
+    const idx = scrubIndexShared.value;
+    let tx = 0;
+    let ty = 0;
+
+    if (idx >= 0 && idx < barGeometries.length && !barGeometries[idx]?.isFuture) {
+      const bar = barGeometries[idx];
+      const xCenter = bar.x + bar.width / 2;
+      const rawX = xCenter - TOOLTIP_WIDTH / 2;
+      tx = Math.max(0, Math.min(canvasWidth - TOOLTIP_WIDTH, rawX));
+      ty = Math.max(0, bar.y - TOOLTIP_HEIGHT - 8);
+    }
+
+    return {
+      opacity: tooltipOpacity.value,
+      transform: [
+        { translateX: tx },
+        { translateY: ty },
+      ],
+    };
+  });
+
+  const animatedLabelProps = useAnimatedProps(() => {
+    const idx = scrubIndexShared.value;
+    const text =
+      idx >= 0 && idx < dayLabelsShared.value.length
+        ? dayLabelsShared.value[idx]
+        : '';
+    return {
+      text,
+      value: text,
+    } as any;
+  });
+
+  const animatedAmountProps = useAnimatedProps(() => {
+    const idx = scrubIndexShared.value;
+    const text =
+      idx >= 0 && idx < amountTextsShared.value.length
+        ? amountTextsShared.value[idx]
+        : '';
+    return {
+      text,
+      value: text,
+    } as any;
+  });
+
+  const handleScrubStart = () => {
+    lock();
+    onScrubStart?.();
+    Haptics.selectionAsync();
+  };
+
+  const handleScrubEnd = (commitIdx: number) => {
+    unlock();
+    onScrubEnd?.();
+    if (commitIdx >= 0) {
+      selectedIndexShared.value = commitIdx;
+      onSelectIndex(commitIdx);
+    } else {
+      selectedIndexShared.value = -1;
+      onSelectIndex(null);
+    }
+  };
+
+  const updateScrubTouch = (touchX: number) => {
     'worklet';
     if (slotWidth <= 0 || numBars === 0) return;
-    const idx = Math.floor(touchX / slotWidth);
+    const rawIdx = Math.floor(touchX / slotWidth);
 
+    let targetIdx = rawIdx;
+    if (rawIdx >= numBars) {
+      targetIdx = maxValidIndex;
+    } else if (rawIdx < 0) {
+      targetIdx = 0;
+    }
+
+    if (targetIdx >= 0 && targetIdx < numBars && !barGeometries[targetIdx]?.isFuture) {
+      if (scrubIndexShared.value !== targetIdx) {
+        scrubIndexShared.value = targetIdx;
+        if (lastHapticIndex.value !== targetIdx) {
+          lastHapticIndex.value = targetIdx;
+          runOnJS(Haptics.selectionAsync)();
+        }
+      }
+      tooltipOpacity.value = withTiming(1, { duration: duration.fast });
+    } else {
+      scrubIndexShared.value = -1;
+      tooltipOpacity.value = withTiming(0, { duration: duration.fast });
+    }
+  };
+
+  const panGesture = Gesture.Pan()
+    .activateAfterLongPress(150)
+    .onStart((e) => {
+      'worklet';
+      runOnJS(handleScrubStart)();
+      updateScrubTouch(e.x);
+    })
+    .onUpdate((e) => {
+      'worklet';
+      updateScrubTouch(e.x);
+    })
+    .onEnd(() => {
+      'worklet';
+      tooltipOpacity.value = withDelay(600, withTiming(0, { duration: duration.fast }));
+      runOnJS(handleScrubEnd)(scrubIndexShared.value);
+    })
+    .onFinalize((success) => {
+      'worklet';
+      if (!success) {
+        tooltipOpacity.value = withTiming(0, { duration: duration.fast });
+        runOnJS(handleScrubEnd)(-1);
+      }
+      runOnJS(unlock)();
+      if (onScrubEnd) {
+        runOnJS(onScrubEnd)();
+      }
+    });
+
+  const tapGesture = Gesture.Tap().onEnd((e) => {
+    'worklet';
+    if (slotWidth <= 0 || numBars === 0) return;
+    const idx = Math.floor(e.x / slotWidth);
     if (idx >= 0 && idx < numBars && !barGeometries[idx]?.isFuture) {
-      if (isTap && selectedIndexShared.value === idx) {
-        // Tapping active bar clears selection
+      if (selectedIndexShared.value === idx) {
         selectedIndexShared.value = -1;
         runOnJS(notifySelectionChange)(null);
-      } else if (selectedIndexShared.value !== idx) {
+      } else {
         selectedIndexShared.value = idx;
         runOnJS(notifySelectionChange)(idx);
       }
-    } else if (isTap) {
-      // Tap on empty space or future day clears selection
+    } else {
       if (selectedIndexShared.value !== -1) {
         selectedIndexShared.value = -1;
         runOnJS(notifySelectionChange)(null);
       }
     }
-  };
+  });
 
   const notifySelectionChange = (newIdx: number | null) => {
     Haptics.selectionAsync();
     onSelectIndex(newIdx);
   };
 
-  // Pan gesture ignores vertical drags so list scrolling takes over
-  const panGesture = Gesture.Pan()
-    .activeOffsetX([-10, 10])
-    .failOffsetY([-10, 10])
-    .onStart((e) => {
-      'worklet';
-      runOnJS(setChartLocked)(true);
-      handleTouch(e.x, false);
-    })
-    .onUpdate((e) => {
-      'worklet';
-      handleTouch(e.x, false);
-    })
-    .onEnd(() => {
-      'worklet';
-      runOnJS(setChartLocked)(false);
-    })
-    .onFinalize(() => {
-      'worklet';
-      runOnJS(setChartLocked)(false);
-    });
-
-  const tapGesture = Gesture.Tap().onEnd((e) => {
-    'worklet';
-    handleTouch(e.x, true);
-  });
-
-  const gesture = Gesture.Exclusive(panGesture, tapGesture);
+  const gesture = Gesture.Race(panGesture, tapGesture);
 
   // Readout display data
   let readoutLabel = 'Daily average';
@@ -341,11 +548,40 @@ export function BarChart({
                         />
                       );
                     })}
+                    {/* UI-thread active bar highlight during scrub */}
+                    <RoundedRect
+                      x={selectedBarX}
+                      y={selectedBarY}
+                      width={selectedBarWidth}
+                      height={selectedBarHeight}
+                      r={selectedBarRadius}
+                      opacity={selectedBarOpacity}
+                      color={colors.chartBarSelected}
+                    />
                   </Group>
                 </Canvas>
               ) : (
                 <View style={{ width: canvasWidth, height: chartHeight }} />
               ))}
+
+            {/* Floating tooltip following scrub finger */}
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.tooltipBox, tooltipAnimatedStyle]}
+            >
+              <AnimatedTextInput
+                underlineColorAndroid="transparent"
+                editable={false}
+                animatedProps={animatedLabelProps}
+                style={styles.tooltipLabel}
+              />
+              <AnimatedTextInput
+                underlineColorAndroid="transparent"
+                editable={false}
+                animatedProps={animatedAmountProps}
+                style={styles.tooltipAmount}
+              />
+            </Animated.View>
           </View>
         </GestureDetector>
 
@@ -408,5 +644,40 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 36,
     alignItems: 'center',
+  },
+  tooltipBox: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: TOOLTIP_WIDTH,
+    height: TOOLTIP_HEIGHT,
+    backgroundColor: colors.surface3,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    borderRadius: radius.row,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 100,
+  },
+  tooltipLabel: {
+    color: colors.text2,
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '400',
+    textAlign: 'center',
+    padding: 0,
+    margin: 0,
+  },
+  tooltipAmount: {
+    color: colors.text1,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+    padding: 0,
+    margin: 0,
   },
 });

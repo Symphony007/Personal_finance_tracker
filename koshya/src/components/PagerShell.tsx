@@ -28,7 +28,12 @@ function PagerShellInner() {
   const { flags, recordPageChange } = useDebugFlags();
   const [currentPage, setCurrentPage] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
-  const { swipeEnabled, setSheetLocked } = usePagerLock();
+  const { swipeEnabled, setSheetLocked, registerPager } = usePagerLock();
+
+  useEffect(() => {
+    registerPager(pagerRef.current);
+    return () => registerPager(null);
+  }, [registerPager]);
 
   const prevPageRef = useRef(0);
 

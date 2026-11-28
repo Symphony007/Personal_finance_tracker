@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
@@ -102,6 +102,15 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
 
   const accounts = useMemo(() => mockTransactionsRepository.accounts(), []);
   const addPillOffset = useAddPillOffset();
+  const listRef = useRef<any>(null);
+
+  const handleScrubStart = useCallback(() => {
+    (listRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
+  }, []);
+
+  const handleScrubEnd = useCallback(() => {
+    (listRef.current as any)?.setNativeProps?.({ scrollEnabled: true });
+  }, []);
 
   // Navigation bounds
   const canPrev = earliestMonthKey ? compareMonthKeys(monthKey, earliestMonthKey) > 0 : true;
@@ -323,6 +332,8 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
           onSelectIndex={setSelectedIndex}
           monthTotalMinor={monthSpentMinor}
           isFocused={isFocused}
+          onScrubStart={handleScrubStart}
+          onScrubEnd={handleScrubEnd}
         />
 
         {/* Categories Strip & Rows */}
@@ -358,6 +369,8 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
     totalEntriesCount,
     isFilterActive,
     isFocused,
+    handleScrubStart,
+    handleScrubEnd,
   ]);
 
   const renderItem = useCallback(
@@ -434,6 +447,7 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
         title="Spending"
         renderScroll={({ onScrollJS, largeTitle }) => (
           <FlashList<ListItem>
+            ref={listRef}
             data={listData}
             renderItem={renderItem}
             getItemType={getItemType}
