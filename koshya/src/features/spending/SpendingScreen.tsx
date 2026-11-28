@@ -112,6 +112,7 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
         actionLabel: 'Undo',
         onAction: () => {
           mockTransactionsRepository.restore(tx.id);
+          setSelectedIndex(null);
           Haptics.selectionAsync();
         },
       });
@@ -140,6 +141,7 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
           actionLabel: 'Undo',
           onAction: () => {
             mockTransactionsRepository.remove(savedTx.id);
+            setSelectedIndex(null);
             Haptics.selectionAsync();
           },
         });
