@@ -41,7 +41,7 @@ const MERCHANTS = [
   { title: 'Zepto Grocery', subtitle: 'Groceries • UPI', amount: 62000, tone: 'neutral' as const, dot: colors.category[3] },
   { title: 'Blue Tokai Coffee', subtitle: 'Cafes • Cash', amount: 28000, tone: 'neutral' as const, dot: colors.category[4] },
   { title: 'Amazon Shopping', subtitle: 'Shopping • Credit Card', amount: 249900, tone: 'neutral' as const, dot: colors.category[5] },
-  { title: 'Electricity Bill', subtitle: 'Utilities • Auto-debit', amount: 185000, tone: 'negative' as const, dot: colors.category[6] },
+  { title: 'Electricity Bill', subtitle: 'Utilities • Auto-debit', amount: 185000, tone: 'neutral' as const, dot: colors.category[6] },
   { title: 'Mutual Fund SIP', subtitle: 'Investments • Bank', amount: 2500000, tone: 'neutral' as const, dot: colors.category[7] },
   { title: 'Freelance Design', subtitle: 'Consulting • Bank Transfer', amount: 4500000, tone: 'positive' as const, dot: colors.category[0] },
   { title: 'Apollo Pharmacy', subtitle: 'Health • UPI', amount: 56000, tone: 'neutral' as const, dot: colors.category[1] },

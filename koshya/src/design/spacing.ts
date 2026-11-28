@@ -28,6 +28,15 @@ export const componentSizes = {
   toggleTrackHeight: 26,
   toggleThumb: 20,
   sheetMaxHeightRatio: 0.85,
+
+  chartHeight: 180,
+  chartLabelHeight: 24,
+  chartBarGap: 3,
+  chartBarRadius: 3,
+  stripHeight: 8,
+  stripGap: 2,
+  chevronSize: 10,
+  chevronStroke: 1.5,
 } as const;
 
 export const gestureThresholds = {
@@ -38,4 +47,15 @@ export const gestureThresholds = {
 export function useTabBarInset(): number {
   const insets = useSafeAreaInsets();
   return componentSizes.tabBarHeight + componentSizes.tabBarBottomGap + insets.bottom;
+}
+
+export function useAddPillOffset(): number {
+  const insets = useSafeAreaInsets();
+  return (
+    componentSizes.tabBarHeight +
+    componentSizes.tabBarBottomGap +
+    insets.bottom +
+    space.md +
+    componentSizes.addPillHeight
+  );
 }

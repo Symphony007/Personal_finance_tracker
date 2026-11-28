@@ -28,10 +28,15 @@ import { useProfileSheet } from './ProfileSheetContext';
 export interface ScreenScaffoldProps {
   title: string;
   subtitle?: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   onPressAvatar?: () => void;
   style?: StyleProp<ViewStyle>;
   contentContainerStyle?: StyleProp<ViewStyle>;
+  renderScroll?: (props: {
+    scrollHandler: (event: any) => void;
+    largeTitle: React.ReactNode;
+    contentPaddingBottom: number;
+  }) => React.ReactNode;
 }
 
 /**
@@ -80,6 +85,7 @@ export function ScreenScaffold({
   onPressAvatar,
   style,
   contentContainerStyle,
+  renderScroll,
 }: ScreenScaffoldProps) {
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
@@ -94,6 +100,21 @@ export function ScreenScaffold({
     largeTitleStyle,
     hairlineStyle,
   } = useCollapsingHeader();
+
+  const largeTitle = (
+    <Animated.View style={[styles.largeTitleWrapper, largeTitleStyle]}>
+      <Text variant="title" color="text1">
+        {title}
+      </Text>
+      {subtitle ? (
+        <Text variant="caption" color="text2" style={styles.subtitle}>
+          {subtitle}
+        </Text>
+      ) : null}
+    </Animated.View>
+  );
+
+  const contentPaddingBottom = tabBarInset + space.xl;
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }, style]}>
@@ -118,33 +139,34 @@ export function ScreenScaffold({
         <Animated.View style={[styles.hairline, hairlineStyle]} />
       </View>
 
-      {/* 2. Scrollable content */}
-      <Animated.ScrollView
-        onScroll={scrollHandler}
-        scrollEventThrottle={16}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingBottom: tabBarInset + space.xl,
-          },
-          contentContainerStyle,
-        ]}
-      >
-        {/* Large Title (Instrument Serif 32) fades 1 -> 0 over first ~48px */}
-        <Animated.View style={[styles.largeTitleWrapper, largeTitleStyle]}>
-          <Text variant="title" color="text1">
-            {title}
-          </Text>
-          {subtitle ? (
-            <Text variant="caption" color="text2" style={styles.subtitle}>
-              {subtitle}
-            </Text>
-          ) : null}
-        </Animated.View>
+      {/* 2. Scrollable content: custom scroller (e.g. FlashList) or default ScrollView */}
+      {renderScroll ? (
+        renderScroll({ scrollHandler, largeTitle, contentPaddingBottom })
+      ) : (
+        <Animated.ScrollView
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingBottom: contentPaddingBottom,
+            },
+            contentContainerStyle,
+          ]}
+        >
+          {largeTitle}
+          {children}
+        </Animated.ScrollView>
+      )}
 
-        {children}
-      </Animated.ScrollView>
+      {/* A1: Opaque cover anchored behind system navigation bar for 3-button mode */}
+      {insets.bottom > 0 && (
+        <View
+          pointerEvents="none"
+          style={[styles.bottomCover, { height: insets.bottom }]}
+        />
+      )}
     </View>
   );
 }
@@ -153,6 +175,14 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.bg,
+  },
+  bottomCover: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: colors.bg,
+    zIndex: 1,
   },
   fixedHeader: {
     height: componentSizes.headerHeight,

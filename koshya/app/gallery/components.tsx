@@ -22,6 +22,17 @@ import { TextField } from '../../src/components/TextField';
 import { AmountField } from '../../src/components/AmountField';
 import { AmountSheet } from '../../src/components/AmountSheet';
 import { appendKey, parseAmountToMinor, formatAmountInput } from '../../src/utils/amount';
+import {
+  spentTotal,
+  dailyTotals,
+  weeklyBuckets,
+  percentages,
+} from '../../src/domain/spending';
+import {
+  daysInMonth,
+  addMonths,
+} from '../../src/utils/dates';
+import { Transaction } from '../../src/domain/types';
 
 export default function ComponentsGallery() {
   const router = useRouter();
@@ -187,7 +198,7 @@ export default function ComponentsGallery() {
           title="Account Maintenance Charge"
           subtitle="Banking • Annual Fee"
           amountMinor={45000}
-          tone="negative"
+          tone="neutral"
           leadingDotColor={colors.category[2]}
         />
       </View>
@@ -333,7 +344,68 @@ export default function ComponentsGallery() {
 
       <Divider style={styles.divider} />
 
-      {/* 8. SHEET & KEYPAD DEMO TRIGGER */}
+      {/* 8. STAGE 4 SPENDING ENGINE VERIFICATION */}
+      <View style={styles.section}>
+        <Text variant="heading" color="text1" style={styles.sectionTitle}>
+          Spending Calculation Verification
+        </Text>
+        <Text variant="caption" color="text2" style={styles.sectionSubtitle}>
+          Pure math checks for percentages, dailyTotals, weeklyBuckets, and exclusions
+        </Text>
+        <View style={styles.testTable}>
+          {(() => {
+            const dummyTxs: Transaction[] = [
+              { id: '1', type: 'expense', amountMinor: 100000, currency: 'INR', occurredOn: '2026-11-05', accountId: 'acc-1', categoryId: 'cat-1', note: 'Food', method: 'upi', updatedAt: '' },
+              { id: '2', type: 'expense', amountMinor: 250000, currency: 'INR', occurredOn: '2026-11-15', accountId: 'acc-1', categoryId: 'cat-2', note: 'Shopping', method: 'upi', updatedAt: '' },
+              { id: '3', type: 'income', amountMinor: 5000000, currency: 'INR', occurredOn: '2026-11-01', accountId: 'acc-1', categoryId: null, note: 'Salary', method: 'upi', updatedAt: '' },
+              { id: '4', type: 'transfer', amountMinor: 500000, currency: 'INR', occurredOn: '2026-11-10', accountId: 'acc-1', toAccountId: 'acc-2', categoryId: null, note: 'ATM', method: 'cash', updatedAt: '' },
+            ];
+
+            const p1 = percentages([10, 20, 70]).reduce((a, b) => a + b, 0);
+            const p2 = percentages([1, 1, 1]).reduce((a, b) => a + b, 0);
+            const p3 = percentages([350, 420, 230]).reduce((a, b) => a + b, 0);
+            const p4 = percentages([0, 0, 0]).reduce((a, b) => a + b, 0);
+
+            const spent = spentTotal(dummyTxs);
+            const daily = dailyTotals(dummyTxs, '2026-11');
+            const buckets = weeklyBuckets(dummyTxs, '2026-11');
+            const bucketSum = buckets.reduce((acc, b) => acc + b.total, 0);
+
+            return [
+              { name: 'percentages([10,20,70]) sum', actual: String(p1), expected: '100' },
+              { name: 'percentages([1,1,1]) sum', actual: String(p2), expected: '100' },
+              { name: 'percentages([350,420,230]) sum', actual: String(p3), expected: '100' },
+              { name: 'percentages([0,0,0]) sum', actual: String(p4), expected: '0' },
+              { name: 'spentTotal excludes income/transfer', actual: String(spent), expected: '350000' },
+              { name: 'dailyTotals length === daysInMonth(30)', actual: String(daily.length), expected: '30' },
+              { name: 'weeklyBuckets total sum === spentTotal', actual: String(bucketSum), expected: '350000' },
+              { name: "empty month spentTotal([]) === 0", actual: String(spentTotal([])), expected: '0' },
+              { name: "daysInMonth('2027-02')", actual: String(daysInMonth('2027-02')), expected: '28' },
+              { name: "daysInMonth('2028-02') leap", actual: String(daysInMonth('2028-02')), expected: '29' },
+              { name: "addMonths('2026-01', -1)", actual: addMonths('2026-01', -1), expected: '2025-12' },
+            ].map((tc) => {
+              const passed = tc.actual === tc.expected;
+              return (
+                <View key={tc.name} style={styles.testRow}>
+                  <Text variant="caption" color="text3" style={styles.testName}>
+                    {tc.name}
+                  </Text>
+                  <Text variant="caption" color="text1" tabular style={styles.testActual}>
+                    {tc.actual}
+                  </Text>
+                  <Text variant="label" color={passed ? 'positive' : 'negative'}>
+                    {passed ? 'PASS' : 'FAIL'}
+                  </Text>
+                </View>
+              );
+            });
+          })()}
+        </View>
+      </View>
+
+      <Divider style={styles.divider} />
+
+      {/* 9. SHEET & KEYPAD DEMO TRIGGER */}
       <View style={styles.section}>
         <Text variant="heading" color="text1" style={styles.sectionTitle}>
           Sheet & Custom Keypad

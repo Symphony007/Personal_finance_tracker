@@ -19,6 +19,11 @@ export const colors = {
   backdrop: 'rgba(0, 0, 0, 0.55)',
   transparent: 'transparent',
 
+  // Chart tokens
+  chartBar: 'rgba(237,235,230,0.22)',
+  chartBarSelected: '#EDEBE6', // selected bar is plain white, NOT brass (matches text1)
+  chartBaseline: 'rgba(237,235,230,0.07)', // matches line
+
   // Categories: desaturated, similar lightness. Tune by eye on a device.
   category: [
     '#8FA9C9',

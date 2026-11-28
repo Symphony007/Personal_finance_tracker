@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Pressable, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { colors, space, componentSizes } from '../design/theme';
 import { Text } from './Text';
@@ -30,19 +30,15 @@ export function Row({
   onPress,
   style,
 }: RowProps) {
-  const [pressed, setPressed] = useState(false);
-
   return (
     <View style={style}>
       <Pressable
         onPress={onPress}
-        onPressIn={() => setPressed(true)}
-        onPressOut={() => setPressed(false)}
         accessibilityRole={onPress ? 'button' : undefined}
         accessibilityLabel={`${title}${subtitle ? ', ' + subtitle : ''}${
           amountMinor !== undefined ? ', ' + amountMinor : ''
         }`}
-        style={[
+        style={({ pressed }) => [
           styles.rowContainer,
           pressed && styles.pressed,
         ]}

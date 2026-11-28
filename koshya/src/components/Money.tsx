@@ -4,7 +4,7 @@ import { colors, fonts, type } from '../design/theme';
 import { splitMoney } from '../utils/money';
 
 export type MoneySize = 'hero' | 'heading' | 'body';
-export type MoneyTone = 'neutral' | 'positive' | 'negative';
+export type MoneyTone = 'neutral' | 'positive' | 'negative' | 'transfer';
 
 export interface MoneyProps {
   minor: number;
@@ -38,6 +38,8 @@ export function Money({
       ? colors.positive
       : tone === 'negative'
       ? colors.negative
+      : tone === 'transfer'
+      ? colors.text2
       : colors.text1;
 
   const signColor =
@@ -45,6 +47,8 @@ export function Money({
       ? colors.positive
       : tone === 'negative'
       ? colors.negative
+      : tone === 'transfer'
+      ? colors.text2
       : colors.text1;
 
   let sign = '';

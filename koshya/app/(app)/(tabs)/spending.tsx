@@ -1,27 +1,540 @@
-import React, { useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { useRouter } from 'expo-router';
+import { FlashList, FlashListProps } from '@shopify/flash-list';
+import Animated from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
+import {
+  colors,
+  space,
+  gutter,
+  componentSizes,
+  useAddPillOffset,
+} from '../../../src/design/theme';
 import { ScreenScaffold } from '../../../src/components/ScreenScaffold';
-import { Row } from '../../../src/components/Row';
-import { generateGalleryListItems } from '../../../src/mocks/gallery';
+import { Text } from '../../../src/components/Text';
+import { Button } from '../../../src/components/Button';
+import { AddPill } from '../../../src/components/AddPill';
+import { Segmented } from '../../../src/components/Segmented';
+import { Sheet } from '../../../src/components/Sheet';
+import { MonthNavigator } from '../../../src/features/spending/components/MonthNavigator';
+import { MonthTotalBlock } from '../../../src/features/spending/components/MonthTotalBlock';
+import { BarChart } from '../../../src/features/spending/components/BarChart';
+import { CategoryStrip } from '../../../src/features/spending/components/CategoryStrip';
+import { EntryRow } from '../../../src/features/spending/components/EntryRow';
+import { DayHeader } from '../../../src/features/spending/components/DayHeader';
+import { EntrySheet } from '../../../src/features/spending/components/EntrySheet';
+import { EmptyState } from '../../../src/features/spending/components/EmptyState';
+import { useSpendingData } from '../../../src/features/spending/useSpendingData';
+import { mockTransactionsRepository } from '../../../src/repositories/mockTransactionsRepository';
+import {
+  spentTotal,
+  dailyTotals,
+  weeklyBuckets,
+  categoryBreakdown,
+  groupByDay,
+} from '../../../src/domain/spending';
+import {
+  todayLocal,
+  monthKeyOf,
+  addMonths,
+  compareMonthKeys,
+  shortMonth,
+  formatDayLabel,
+} from '../../../src/utils/dates';
+import { Transaction } from '../../../src/domain/types';
+
+type ListItem =
+  | { kind: 'filterSummary'; title: string }
+  | { kind: 'dayHeader'; date: string; spentMinor: number }
+  | { kind: 'entry'; transaction: Transaction }
+  | { kind: 'seeAll'; totalCount: number }
+  | { kind: 'empty'; variant: 'emptyMonth' | 'filteredEmpty' };
+
+const AnimatedFlashList = Animated.createAnimatedComponent(
+  FlashList
+) as unknown as React.ComponentType<
+  FlashListProps<ListItem> & {
+    onScroll?: any;
+  }
+>;
 
 export default function SpendingScreen() {
-  const items = useMemo(() => {
-    return generateGalleryListItems(40).filter((item) => !item.isHeader).slice(0, 30);
+  const router = useRouter();
+  const currentMonthKey = monthKeyOf(todayLocal());
+
+  const [monthKey, setMonthKey] = useState(currentMonthKey);
+  const [navDirection, setNavDirection] = useState<'prev' | 'next' | 'none'>('none');
+  const [mode, setMode] = useState<'daily' | 'weekly'>('daily');
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+
+  const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+  const [addSheetVisible, setAddSheetVisible] = useState(false);
+
+  const {
+    transactions,
+    categories,
+    previousMonthTotal,
+    earliestMonthKey,
+  } = useSpendingData(monthKey);
+
+  const accounts = useMemo(() => mockTransactionsRepository.accounts(), []);
+  const addPillOffset = useAddPillOffset();
+
+  // Navigation bounds
+  const canPrev = earliestMonthKey ? compareMonthKeys(monthKey, earliestMonthKey) > 0 : true;
+  const canNext = compareMonthKeys(monthKey, currentMonthKey) < 0;
+
+  const handlePrevMonth = () => {
+    setNavDirection('prev');
+    setSelectedIndex(null);
+    setCategoryFilter(null);
+    setMonthKey((prev) => addMonths(prev, -1));
+  };
+
+  const handleNextMonth = () => {
+    setNavDirection('next');
+    setSelectedIndex(null);
+    setCategoryFilter(null);
+    setMonthKey((prev) => addMonths(prev, 1));
+  };
+
+  const handleModeChange = (val: string) => {
+    Haptics.selectionAsync();
+    setMode(val.toLowerCase() as 'daily' | 'weekly');
+    setSelectedIndex(null);
+  };
+
+  // Month-level aggregates for chart & total block
+  const monthSpentMinor = useMemo(() => spentTotal(transactions), [transactions]);
+  const dailyAmounts = useMemo(() => dailyTotals(transactions, monthKey), [transactions, monthKey]);
+  const weeklyB = useMemo(() => weeklyBuckets(transactions, monthKey), [transactions, monthKey]);
+
+  // Scoped transactions for category breakdown (scoped by selectedIndex)
+  const categoryScopedTxs = useMemo(() => {
+    if (selectedIndex === null) {
+      return transactions;
+    }
+    if (mode === 'daily') {
+      const dayNum = selectedIndex + 1;
+      const dayStr = String(dayNum).padStart(2, '0');
+      const targetDate = `${monthKey}-${dayStr}`;
+      return transactions.filter((tx) => tx.occurredOn === targetDate);
+    } else {
+      const bucket = weeklyB[selectedIndex];
+      if (!bucket) return transactions;
+      return transactions.filter((tx) => {
+        const parts = tx.occurredOn.split('-');
+        if (parts.length === 3) {
+          const d = parseInt(parts[2], 10);
+          return d >= bucket.startDay && d <= bucket.endDay;
+        }
+        return false;
+      });
+    }
+  }, [transactions, selectedIndex, mode, monthKey, weeklyB]);
+
+  // Category breakdown
+  const categoryItems = useMemo(() => {
+    return categoryBreakdown(categoryScopedTxs, categories);
+  }, [categoryScopedTxs, categories]);
+
+  // Scoped transactions for entries list (scoped by selectedIndex AND categoryFilter)
+  const entriesScopedTxs = useMemo(() => {
+    let list = categoryScopedTxs;
+    if (categoryFilter !== null) {
+      list = list.filter((tx) => tx.categoryId === categoryFilter);
+    }
+    return list;
+  }, [categoryScopedTxs, categoryFilter]);
+
+  // Is filter currently active?
+  const isFilterActive = selectedIndex !== null || categoryFilter !== null;
+
+  const handleClearFilters = useCallback(() => {
+    Haptics.selectionAsync();
+    setSelectedIndex(null);
+    setCategoryFilter(null);
+  }, []);
+
+  // Filter summary text
+  const filterSummaryTitle = useMemo(() => {
+    if (!isFilterActive) return '';
+    const parts: string[] = [];
+
+    if (categoryFilter !== null) {
+      const cat = categories.find((c) => c.id === categoryFilter);
+      parts.push(cat?.name ?? 'Others');
+    }
+
+    if (selectedIndex !== null) {
+      if (mode === 'daily') {
+        const dayNum = selectedIndex + 1;
+        const dayStr = String(dayNum).padStart(2, '0');
+        parts.push(formatDayLabel(`${monthKey}-${dayStr}`));
+      } else {
+        const b = weeklyB[selectedIndex];
+        if (b) {
+          parts.push(`${b.startDay}-${b.endDay} ${shortMonth(monthKey)}`);
+        }
+      }
+    }
+
+    return `Showing ${parts.join(' • ')}`;
+  }, [isFilterActive, categoryFilter, selectedIndex, categories, mode, monthKey, weeklyB]);
+
+  // Build flattened list data: at most 8 most recent entries
+  const { listData, totalEntriesCount } = useMemo(() => {
+    const items: ListItem[] = [];
+    const totalCount = entriesScopedTxs.length;
+
+    if (isFilterActive) {
+      items.push({ kind: 'filterSummary', title: filterSummaryTitle });
+    }
+
+    if (totalCount === 0) {
+      items.push({
+        kind: 'empty',
+        variant: isFilterActive ? 'filteredEmpty' : 'emptyMonth',
+      });
+      return { listData: items, totalEntriesCount: totalCount };
+    }
+
+    // Group entries by day
+    const dayGroups = groupByDay(entriesScopedTxs);
+    let count = 0;
+    const MAX_ENTRIES = 8;
+
+    for (const group of dayGroups) {
+      if (count >= MAX_ENTRIES) break;
+
+      const remainingSlots = MAX_ENTRIES - count;
+      const sliceItems = group.items.slice(0, remainingSlots);
+
+      items.push({
+        kind: 'dayHeader',
+        date: group.date,
+        spentMinor: group.spentMinor,
+      });
+
+      for (const tx of sliceItems) {
+        items.push({ kind: 'entry', transaction: tx });
+        count++;
+      }
+    }
+
+    if (totalCount > MAX_ENTRIES) {
+      items.push({ kind: 'seeAll', totalCount });
+    }
+
+    return { listData: items, totalEntriesCount: totalCount };
+  }, [entriesScopedTxs, isFilterActive, filterSummaryTitle]);
+
+  const handleSeeAll = () => {
+    Haptics.selectionAsync();
+
+    let fromDay: string | undefined;
+    let toDay: string | undefined;
+
+    if (selectedIndex !== null) {
+      if (mode === 'daily') {
+        const d = String(selectedIndex + 1);
+        fromDay = d;
+        toDay = d;
+      } else {
+        const b = weeklyB[selectedIndex];
+        if (b) {
+          fromDay = String(b.startDay);
+          toDay = String(b.endDay);
+        }
+      }
+    }
+
+    router.push({
+      pathname: '/(app)/entries',
+      params: {
+        month: monthKey,
+        category: categoryFilter ?? undefined,
+        from: fromDay,
+        to: toDay,
+      },
+    });
+  };
+
+  // Memoized ListHeaderComponent to prevent Skia remounting on list changes
+  const listHeaderComponent = useMemo(() => {
+    return (
+      <View style={styles.headerContent}>
+        {/* Month Navigator */}
+        <MonthNavigator
+          monthKey={monthKey}
+          onPrev={handlePrevMonth}
+          onNext={handleNextMonth}
+          canPrev={canPrev}
+          canNext={canNext}
+        />
+
+        {/* Month Total Block */}
+        <MonthTotalBlock
+          monthKey={monthKey}
+          spentTotalMinor={monthSpentMinor}
+          previousMonthTotalMinor={previousMonthTotal}
+          navDirection={navDirection}
+        />
+
+        {/* Daily | Weekly Segmented Control */}
+        <View style={styles.segmentedContainer}>
+          <Segmented
+            options={['Daily', 'Weekly']}
+            value={mode === 'daily' ? 'Daily' : 'Weekly'}
+            onChange={handleModeChange}
+          />
+        </View>
+
+        {/* Skia Bar Chart */}
+        <BarChart
+          mode={mode}
+          monthKey={monthKey}
+          dailyAmounts={dailyAmounts}
+          weeklyBuckets={weeklyB}
+          selectedIndex={selectedIndex}
+          onSelectIndex={setSelectedIndex}
+          monthTotalMinor={monthSpentMinor}
+        />
+
+        {/* Categories Strip & Rows */}
+        {monthSpentMinor > 0 && categoryItems.length > 0 ? (
+          <CategoryStrip
+            categories={categoryItems}
+            selectedCategoryId={categoryFilter}
+            onSelectCategory={setCategoryFilter}
+          />
+        ) : null}
+
+        {/* Section title for Entries */}
+        {totalEntriesCount > 0 && !isFilterActive ? (
+          <Text variant="heading" color="text1" style={styles.recentEntriesHeading}>
+            Recent entries
+          </Text>
+        ) : null}
+      </View>
+    );
+  }, [
+    monthKey,
+    canPrev,
+    canNext,
+    monthSpentMinor,
+    previousMonthTotal,
+    navDirection,
+    mode,
+    dailyAmounts,
+    weeklyB,
+    selectedIndex,
+    categoryItems,
+    categoryFilter,
+    totalEntriesCount,
+    isFilterActive,
+  ]);
+
+  const renderItem = useCallback(
+    ({ item }: { item: ListItem }) => {
+      switch (item.kind) {
+        case 'filterSummary':
+          return (
+            <View style={styles.filterSummaryRow}>
+              <Text variant="caption" color="text2" numberOfLines={1} style={styles.filterText}>
+                {item.title}
+              </Text>
+              <Button
+                label="Clear"
+                variant="ghost"
+                onPress={handleClearFilters}
+              />
+            </View>
+          );
+        case 'dayHeader':
+          return <DayHeader date={item.date} spentMinor={item.spentMinor} />;
+        case 'entry':
+          return (
+            <EntryRow
+              transaction={item.transaction}
+              categories={categories}
+              accounts={accounts}
+              onPress={setSelectedTx}
+            />
+          );
+        case 'seeAll':
+          return (
+            <View style={styles.seeAllContainer}>
+              <Button
+                label={`See all ${item.totalCount} entries`}
+                variant="secondary"
+                onPress={handleSeeAll}
+                style={styles.seeAllButton}
+              />
+            </View>
+          );
+        case 'empty':
+          return (
+            <EmptyState
+              variant={item.variant}
+              onClear={handleClearFilters}
+            />
+          );
+      }
+    },
+    [categories, accounts, handleClearFilters, handleSeeAll]
+  );
+
+  const getItemType = useCallback((item: ListItem) => item.kind, []);
+  const keyExtractor = useCallback((item: ListItem, index: number) => {
+    switch (item.kind) {
+      case 'filterSummary':
+        return 'filter-summary';
+      case 'dayHeader':
+        return `header-${item.date}`;
+      case 'entry':
+        return `tx-${item.transaction.id}`;
+      case 'seeAll':
+        return 'see-all-button';
+      case 'empty':
+        return `empty-${item.variant}`;
+      default:
+        return `item-${index}`;
+    }
   }, []);
 
   return (
-    <ScreenScaffold title="Spending" subtitle="Built in Stage 4">
-      {items.map((item) => (
-        <Row
-          key={item.id}
-          title={item.title}
-          subtitle={item.subtitle}
-          amountMinor={item.amountMinor}
-          tone={item.tone}
-          leadingDotColor={item.leadingDotColor}
-          hideZeroFraction
-          onPress={() => {}}
+    <View style={styles.root}>
+      <ScreenScaffold
+        title="Spending"
+        renderScroll={({ scrollHandler, largeTitle }) => (
+          <AnimatedFlashList
+            data={listData}
+            renderItem={renderItem}
+            getItemType={getItemType}
+            keyExtractor={keyExtractor}
+            onScroll={scrollHandler}
+            scrollEventThrottle={16}
+            showsVerticalScrollIndicator={false}
+            ListHeaderComponent={
+              <View>
+                {largeTitle}
+                {listHeaderComponent}
+              </View>
+            }
+            contentContainerStyle={{
+              paddingHorizontal: gutter,
+              paddingBottom: addPillOffset + space.xl,
+            }}
+          />
+        )}
+      />
+
+      {/* Floating AddPill (sole brass element on this screen) */}
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.addPillOverlay,
+          { bottom: addPillOffset - componentSizes.addPillHeight },
+        ]}
+      >
+        <AddPill
+          onPress={() => {
+            Haptics.selectionAsync();
+            setAddSheetVisible(true);
+          }}
         />
-      ))}
-    </ScreenScaffold>
+      </View>
+
+      {/* Add Stub Sheet */}
+      <Sheet
+        visible={addSheetVisible}
+        onClose={() => setAddSheetVisible(false)}
+      >
+        <View style={styles.stubSheetContent}>
+          <Text variant="heading" color="text1" style={styles.stubTitle}>
+            Add entry
+          </Text>
+          <Text variant="body" color="text2" style={styles.stubText}>
+            The add sheet arrives in Stage 5.
+          </Text>
+          <Button
+            label="Close"
+            variant="secondary"
+            onPress={() => setAddSheetVisible(false)}
+            style={styles.stubCloseButton}
+          />
+        </View>
+      </Sheet>
+
+      {/* Read-only Entry Detail Sheet */}
+      {selectedTx && (
+        <EntrySheet
+          transaction={selectedTx}
+          categories={categories}
+          accounts={accounts}
+          onClose={() => setSelectedTx(null)}
+        />
+      )}
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
+  headerContent: {
+    paddingBottom: space.sm,
+  },
+  segmentedContainer: {
+    marginVertical: space.sm,
+  },
+  recentEntriesHeading: {
+    marginTop: space.lg,
+    marginBottom: space.xs,
+  },
+  filterSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: space.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+    marginBottom: space.xs,
+  },
+  filterText: {
+    flex: 1,
+    marginRight: space.md,
+  },
+  seeAllContainer: {
+    marginTop: space.lg,
+    marginBottom: space.md,
+  },
+  seeAllButton: {
+    width: '100%',
+  },
+  addPillOverlay: {
+    position: 'absolute',
+    right: gutter,
+    zIndex: 15,
+  },
+  stubSheetContent: {
+    paddingHorizontal: gutter,
+    paddingBottom: space.xl,
+    alignItems: 'center',
+  },
+  stubTitle: {
+    marginBottom: space.sm,
+  },
+  stubText: {
+    textAlign: 'center',
+    marginBottom: space.xl,
+  },
+  stubCloseButton: {
+    width: '100%',
+  },
+});

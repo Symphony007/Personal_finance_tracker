@@ -37,6 +37,12 @@ export function Screen({
         >
           {children}
         </ScrollView>
+        {insets.bottom > 0 && (
+          <View
+            pointerEvents="none"
+            style={[styles.bottomCover, { height: insets.bottom }]}
+          />
+        )}
       </View>
     );
   }
@@ -63,5 +69,13 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.bg,
+  },
+  bottomCover: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: colors.bg,
+    zIndex: 1,
   },
 });
