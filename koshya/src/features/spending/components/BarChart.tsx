@@ -193,7 +193,7 @@ export function BarChart({
   const barGap = componentSizes.chartBarGap;
   const barRadius = componentSizes.chartBarRadius;
 
-  const { items, maxAmount, daysElapsed, isAnyClipped } = useMemo(() => {
+  const { items, maxAmount, daysElapsed } = useMemo(() => {
     if (isDaily) {
       const amounts = dailyAmounts.slice(0, numDays);
       const activeAmounts: number[] = [];
@@ -224,7 +224,6 @@ export function BarChart({
         items: barItems,
         maxAmount: capping.scaleMax,
         daysElapsed: Math.max(elapsed, 1),
-        isAnyClipped: capping.isClipped,
       };
     } else {
       const totals = weeklyBuckets.map((b) => b.total);
@@ -248,7 +247,6 @@ export function BarChart({
         items: barItems,
         maxAmount: capping.scaleMax,
         daysElapsed: isCurrentMonth ? Math.min(todayDay, numDays) : numDays,
-        isAnyClipped: capping.isClipped,
       };
     }
   }, [isDaily, dailyAmounts, weeklyBuckets, numDays, isCurrentMonth, todayDay]);
@@ -833,15 +831,6 @@ export function BarChart({
                 );
               })}
         </View>
-
-        {/* Caption when any bar is clipped */}
-        {isAnyClipped && (
-          <View style={styles.clippedCaptionWrapper}>
-            <Text variant="caption" color="text3">
-              Tallest bars are shortened
-            </Text>
-          </View>
-        )}
       </View>
     </View>
   );
@@ -876,9 +865,5 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 36,
     alignItems: 'center',
-  },
-  clippedCaptionWrapper: {
-    alignItems: 'center',
-    marginTop: space.xs,
   },
 });
