@@ -38,6 +38,8 @@ export const DEFAULT_DEBUG_FLAGS: DebugFlags = {
   jsFpsOverlay: false,
 };
 
+export const IS_DEBUG = Boolean(__DEV__ || process.env.EXPO_PUBLIC_KOSHYA_DEBUG === '1');
+
 const DEBUG_FLAGS_STORAGE_KEY = 'koshya.debugflags.v0';
 const LAST_RUN_STORAGE_KEY = 'koshya.lastRun';
 const UNEXPECTED_END_COUNT_KEY = 'koshya.unexpectedEndCount';
@@ -116,7 +118,7 @@ function JsFpsOverlay() {
 
 export function DebugFlagsProvider({ children }: { children: ReactNode }) {
   const [flags, setFlags] = useState<DebugFlags>(DEFAULT_DEBUG_FLAGS);
-  const [isLoaded, setIsLoaded] = useState<boolean>(!__DEV__);
+  const [isLoaded, setIsLoaded] = useState<boolean>(!IS_DEBUG);
   const [crashReport, setCrashReport] = useState<CrashReport | null>(null);
 
   const activePageRef = useRef<string>('Home');
@@ -124,7 +126,7 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
 
   // 1. Load flags & check crash marker on mount
   useEffect(() => {
-    if (!__DEV__) {
+    if (!IS_DEBUG) {
       setIsLoaded(true);
       return;
     }
@@ -245,7 +247,7 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setFlag = useCallback((key: keyof DebugFlags, value: boolean) => {
-    if (!__DEV__) return;
+    if (!IS_DEBUG) return;
     setFlags((prev) => {
       const next = { ...prev, [key]: value };
       if (key === 'haptics') {
@@ -262,7 +264,7 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
 
   const recordPageChange = useCallback((page: string) => {
     activePageRef.current = page;
-    if (!__DEV__) return;
+    if (!IS_DEBUG) return;
     try {
       SecureStore.setItemAsync(
         LAST_RUN_STORAGE_KEY,
@@ -287,7 +289,7 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      {__DEV__ && flags.jsFpsOverlay && <JsFpsOverlay />}
+      {IS_DEBUG && flags.jsFpsOverlay && <JsFpsOverlay />}
     </DebugFlagsContext.Provider>
   );
 }

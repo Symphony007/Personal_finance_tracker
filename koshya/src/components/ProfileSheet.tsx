@@ -14,7 +14,7 @@ import { Divider } from './Divider';
 import { Toggle } from './Toggle';
 import { Sheet } from './Sheet';
 import { useAuth } from '../auth/AuthContext';
-import { useDebugFlags } from '../dev/debugFlags';
+import { useDebugFlags, IS_DEBUG } from '../dev/debugFlags';
 
 // Wired to real settings in later stages
 
@@ -64,7 +64,7 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
         contentContainerStyle={styles.scrollContent}
       >
         {/* Crash marker banner (dev only) */}
-        {__DEV__ && crashReport && (
+        {IS_DEBUG && crashReport && (
           <View style={styles.crashMarkerBox}>
             <View style={styles.crashMarkerTextWrapper}>
               <Text variant="caption" color="negative">
@@ -143,8 +143,8 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
         </Text>
         <Divider />
 
-        {/* In __DEV__ only: Design gallery link */}
-        {__DEV__ && (
+        {/* In debug mode: Design gallery link */}
+        {IS_DEBUG && (
           <>
             <Pressable
               onPress={handleOpenGallery}
@@ -160,8 +160,8 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
           </>
         )}
 
-        {/* In __DEV__ only: Developer section */}
-        {__DEV__ && (
+        {/* In debug mode: Developer section */}
+        {IS_DEBUG && (
           <View style={styles.devSection}>
             <Text variant="label" color="text2" style={styles.devSectionTitle}>
               Developer
