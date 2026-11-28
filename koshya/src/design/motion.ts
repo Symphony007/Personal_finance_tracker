@@ -10,7 +10,7 @@ import {
   FadeInDown,
   ReduceMotion,
 } from 'react-native-reanimated';
-import { useDebugFlags } from '../dev/debugFlags';
+import { useBouncyMotion } from '../dev/flagStore';
 
 export const duration = { fast: 120, base: 220, slow: 360 } as const;
 export const splashHold = 1400;
@@ -47,14 +47,7 @@ export const springSoft: WithSpringConfig = {
 export function usePressScale(targetScale: number = 0.94) {
   const scale = useSharedValue(1);
   const reducedMotion = useReducedMotion();
-
-  let bouncyEnabled = true;
-  try {
-    const { flags } = useDebugFlags();
-    bouncyEnabled = flags.bouncyMotion;
-  } catch {
-    // If used outside DebugFlagsProvider, default to true
-  }
+  const bouncyEnabled = useBouncyMotion();
 
   const isBouncy = bouncyEnabled && !reducedMotion;
 

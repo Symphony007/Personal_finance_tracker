@@ -21,41 +21,18 @@ import {
   clearStoredBreadcrumbs,
   BreadcrumbItem,
 } from './breadcrumbs';
-import { colors, space, radius } from '../design/theme';
+import { colors } from '../design/colors';
+import { space, radius } from '../design/spacing';
+import {
+  DebugFlags,
+  DEFAULT_DEBUG_FLAGS,
+  updateDebugFlags,
+  getDebugFlags,
+  useBouncyMotion,
+} from './flagStore';
 
-export interface DebugFlags {
-  skiaChart: boolean;
-  pager: boolean;
-  keepPagesMounted: boolean;
-  headerCollapse: boolean;
-  haptics: boolean;
-  barAnimation: boolean;
-  jsFpsOverlay: boolean;
-  scrubPagerLock: boolean;
-  scrubListLock: boolean;
-  scrubTooltipText: boolean;
-  scrubTooltip: boolean;
-  scrubHaptics: boolean;
-  scrubEnabled: boolean;
-  bouncyMotion: boolean;
-}
-
-export const DEFAULT_DEBUG_FLAGS: DebugFlags = {
-  skiaChart: true,
-  pager: true,
-  keepPagesMounted: true,
-  headerCollapse: true,
-  haptics: true,
-  barAnimation: true,
-  jsFpsOverlay: false,
-  scrubPagerLock: true,
-  scrubListLock: true,
-  scrubTooltipText: true,
-  scrubTooltip: true,
-  scrubHaptics: true,
-  scrubEnabled: true,
-  bouncyMotion: true,
-};
+export type { DebugFlags };
+export { DEFAULT_DEBUG_FLAGS, getDebugFlags, useBouncyMotion };
 
 export { IS_DEBUG } from './debugConfig';
 import { IS_DEBUG } from './debugConfig';
@@ -187,6 +164,7 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
               };
               if (isMounted) {
                 setFlags(merged);
+                updateDebugFlags(merged);
                 setHapticsEnabled(merged.haptics);
               }
             }
@@ -296,6 +274,7 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
     if (!IS_DEBUG) return;
     setFlags((prev) => {
       const next = { ...prev, [key]: value };
+      updateDebugFlags(next);
       if (key === 'haptics') {
         setHapticsEnabled(value);
       }

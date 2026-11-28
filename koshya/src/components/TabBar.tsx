@@ -86,7 +86,7 @@ const TabSlot = memo(function TabSlot({
     return {
       width,
     };
-  }, [activeWidth, index]);
+  });
 
   // Animated active pill background (surface3, radius.pill, opacity = weight_i)
   const pillAnimatedStyle = useAnimatedStyle(() => {
@@ -96,7 +96,7 @@ const TabSlot = memo(function TabSlot({
     return {
       opacity: weight,
     };
-  }, [index]);
+  });
 
   // Animated label width and opacity
   // labelProgress_i = clamp((weight_i - 0.35) / 0.65, 0, 1)
@@ -109,7 +109,7 @@ const TabSlot = memo(function TabSlot({
       width: measuredLabelWidth * labelProgress,
       opacity: labelProgress,
     };
-  }, [measuredLabelWidth, index]);
+  });
 
   // Cross-fade light icon (text2, opacity 1 - weight_i)
   const lightIconStyle = useAnimatedStyle(() => {
@@ -119,7 +119,7 @@ const TabSlot = memo(function TabSlot({
     return {
       opacity: 1 - weight,
     };
-  }, [index]);
+  });
 
   // Regular icon (text1, opacity weight_i)
   const regularIconStyle = useAnimatedStyle(() => {
@@ -129,7 +129,7 @@ const TabSlot = memo(function TabSlot({
     return {
       opacity: weight,
     };
-  }, [index]);
+  });
 
   const iconPopStyle = useAnimatedStyle(() => {
     return {
