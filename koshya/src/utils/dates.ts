@@ -103,6 +103,15 @@ export function monthLabel(monthKey: string): string {
 }
 
 /**
+ * Full month name without year: e.g. "November", "October"
+ */
+export function fullMonthName(monthKey: string): string {
+  const [, monthStr] = monthKey.split('-');
+  const m = parseInt(monthStr, 10);
+  return MONTH_NAMES[m - 1] ?? '';
+}
+
+/**
  * Short month label: e.g. "Nov"
  */
 export function shortMonth(monthKey: string): string {

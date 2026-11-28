@@ -9,7 +9,13 @@ import Animated, {
 import { colors, space, duration, easeOut } from '../../../design/theme';
 import { Text } from '../../../components/Text';
 import { Money } from '../../../components/Money';
-import { monthLabel, shortMonth, addMonths } from '../../../utils/dates';
+import {
+  shortMonth,
+  addMonths,
+  fullMonthName,
+  todayLocal,
+  monthKeyOf,
+} from '../../../utils/dates';
 import { monthDeltaPercent } from '../../../domain/spending';
 
 export interface MonthTotalBlockProps {
@@ -58,6 +64,11 @@ export function MonthTotalBlock({
   const mName = shortMonth(monthKey);
   const prevMName = shortMonth(addMonths(monthKey, -1));
 
+  const isCurrentMonth = monthKey === monthKeyOf(todayLocal());
+  const captionText = isCurrentMonth
+    ? 'spent this month'
+    : `spent in ${fullMonthName(monthKey)}`;
+
   // Delta line calculation
   const delta = monthDeltaPercent(spentTotalMinor, previousMonthTotalMinor);
 
@@ -99,7 +110,7 @@ export function MonthTotalBlock({
         hideZeroFraction={false}
       />
       <Text variant="body" color="text2" style={styles.spentCaption}>
-        spent in {monthLabel(monthKey)}
+        {captionText}
       </Text>
       {deltaElement ? <View style={styles.deltaWrapper}>{deltaElement}</View> : null}
     </Animated.View>
