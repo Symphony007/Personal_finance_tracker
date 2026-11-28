@@ -32,6 +32,7 @@ import {
   shortMonth,
 } from '../../../utils/dates';
 import { useRenderLoopDetector } from '../../../utils/devUtils';
+import { usePagerLock } from '../../../context/PagerLockContext';
 
 export interface BarChartProps {
   mode: 'daily' | 'weekly';
@@ -53,6 +54,7 @@ export function BarChart({
   monthTotalMinor,
 }: BarChartProps) {
   useRenderLoopDetector('BarChart');
+  const { setChartLocked } = usePagerLock();
 
   const [canvasWidth, setCanvasWidth] = useState(0);
   const reducedMotion = useReducedMotion();
@@ -196,11 +198,20 @@ export function BarChart({
     .failOffsetY([-10, 10])
     .onStart((e) => {
       'worklet';
+      runOnJS(setChartLocked)(true);
       handleTouch(e.x, false);
     })
     .onUpdate((e) => {
       'worklet';
       handleTouch(e.x, false);
+    })
+    .onEnd(() => {
+      'worklet';
+      runOnJS(setChartLocked)(false);
+    })
+    .onFinalize(() => {
+      'worklet';
+      runOnJS(setChartLocked)(false);
     });
 
   const tapGesture = Gesture.Tap().onEnd((e) => {

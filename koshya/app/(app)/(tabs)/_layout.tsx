@@ -1,15 +1,30 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Tabs } from 'expo-router';
+import { withLayoutContext } from 'expo-router';
+import {
+  createMaterialTopTabNavigator,
+  MaterialTopTabNavigationOptions,
+  MaterialTopTabNavigationEventMap,
+} from '@react-navigation/material-top-tabs';
+import { ParamListBase, TabNavigationState } from '@react-navigation/native';
 import { TabBar } from '../../../src/components/TabBar';
 import { ProfileSheet } from '../../../src/components/ProfileSheet';
 import {
   ProfileSheetContext,
 } from '../../../src/components/ProfileSheetContext';
+import {
+  PagerLockProvider,
+  usePagerLock,
+} from '../../../src/context/PagerLockContext';
 import { colors } from '../../../src/design/theme';
 
-export default function TabsLayout() {
+const { Navigator } = createMaterialTopTabNavigator();
+
+export const MaterialTopTabs = withLayoutContext(Navigator);
+
+function TabsLayoutInner() {
   const [profileOpen, setProfileOpen] = useState(false);
+  const { swipeEnabled, setSheetLocked } = usePagerLock();
 
   const openProfile = useCallback(() => {
     setProfileOpen(true);
@@ -18,6 +33,11 @@ export default function TabsLayout() {
   const closeProfile = useCallback(() => {
     setProfileOpen(false);
   }, []);
+
+  // When profile sheet is open, lock pager swipe
+  useEffect(() => {
+    setSheetLocked(profileOpen);
+  }, [profileOpen, setSheetLocked]);
 
   return (
     <ProfileSheetContext.Provider
@@ -28,49 +48,54 @@ export default function TabsLayout() {
       }}
     >
       <View style={styles.container}>
-        <Tabs
+        <MaterialTopTabs
           tabBar={(props) => <TabBar {...props} />}
+          tabBarPosition="bottom"
           screenOptions={{
-            headerShown: false,
-            tabBarStyle: {
-              position: 'absolute',
-              backgroundColor: 'transparent',
-              borderTopWidth: 0,
-              elevation: 0,
-            },
-            sceneStyle: { backgroundColor: colors.bg },
+            swipeEnabled,
+            lazy: true,
+            lazyPreloadDistance: 1,
+            animationEnabled: true,
           }}
         >
-          <Tabs.Screen
+          <MaterialTopTabs.Screen
             name="home"
             options={{
               title: 'Home',
             }}
           />
-          <Tabs.Screen
+          <MaterialTopTabs.Screen
             name="spending"
             options={{
               title: 'Spending',
             }}
           />
-          <Tabs.Screen
+          <MaterialTopTabs.Screen
             name="portfolio"
             options={{
               title: 'Portfolio',
             }}
           />
-          <Tabs.Screen
+          <MaterialTopTabs.Screen
             name="insights"
             options={{
               title: 'Insights',
             }}
           />
-        </Tabs>
+        </MaterialTopTabs>
 
-        {/* ProfileSheet is rendered after the Tabs tree so it overlays the tab bar */}
+        {/* ProfileSheet is rendered after the Tabs tree so it overlays the tab bar and pager */}
         <ProfileSheet visible={profileOpen} onClose={closeProfile} />
       </View>
     </ProfileSheetContext.Provider>
+  );
+}
+
+export default function TabsLayout() {
+  return (
+    <PagerLockProvider>
+      <TabsLayoutInner />
+    </PagerLockProvider>
   );
 }
 

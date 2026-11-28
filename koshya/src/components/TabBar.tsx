@@ -4,91 +4,72 @@ import {
   Pressable,
   StyleSheet,
   LayoutChangeEvent,
+  Animated,
 } from 'react-native';
-import { Tabs } from 'expo-router';
+import { MaterialTopTabBarProps } from '@react-navigation/material-top-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  useReducedMotion,
-} from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import {
   colors,
   gutter,
   radius,
-  spring,
   componentSizes,
 } from '../design/theme';
 import { Text } from './Text';
 
-export type TabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
+export type TabBarProps = MaterialTopTabBarProps;
 
 export const TabBar = memo(function TabBar({
   state,
   descriptors,
-  emitter,
-  navigateToTab,
-}: TabBarProps) {
+  navigation,
+  position,
+}: MaterialTopTabBarProps) {
   const insets = useSafeAreaInsets();
-  const reducedMotion = useReducedMotion();
   const [containerWidth, setContainerWidth] = useState(0);
+  const prevIndexRef = useRef(state.index);
 
-  const selectedIndex = state.index;
-  const translateX = useSharedValue(0);
-  const isInitialized = useSharedValue(false);
-
-  const padding = 4;
   const numTabs = state.routes.length;
+  const padding = 4;
   const innerWidth = containerWidth > 0 ? containerWidth - 2 * padding : 0;
   const itemWidth = numTabs > 0 ? innerWidth / numTabs : 0;
 
+  // Haptic feedback once per focused tab change
   useEffect(() => {
-    if (itemWidth > 0) {
-      const targetX = selectedIndex * itemWidth;
-      if (!isInitialized.value) {
-        translateX.value = targetX;
-        isInitialized.value = true;
-      } else {
-        if (reducedMotion) {
-          translateX.value = targetX;
-        } else {
-          translateX.value = withSpring(targetX, spring);
-        }
-      }
+    if (prevIndexRef.current !== state.index) {
+      Haptics.selectionAsync();
+      prevIndexRef.current = state.index;
     }
-  }, [selectedIndex, itemWidth, reducedMotion]);
+  }, [state.index]);
 
   const onLayout = (e: LayoutChangeEvent) => {
-    const width = e.nativeEvent.layout.width;
-    setContainerWidth(width);
-    if (!isInitialized.value && numTabs > 0) {
-      const initialItemWidth = (width - 2 * padding) / numTabs;
-      translateX.value = selectedIndex * initialItemWidth;
-      isInitialized.value = true;
-    }
+    setContainerWidth(e.nativeEvent.layout.width);
   };
 
-  const animatedIndicatorStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.value }],
-    width: itemWidth,
-  }));
+  // Build interpolation ranges for the indicator translateX
+  const inputRange = state.routes.map((_, i) => i);
+  const outputRange = state.routes.map((_, i) => i * itemWidth);
+
+  const translateX = itemWidth > 0 && inputRange.length > 1
+    ? position.interpolate({
+        inputRange,
+        outputRange,
+        extrapolate: 'clamp',
+      })
+    : 0;
 
   const handleTabPress = (index: number, route: (typeof state.routes)[number]) => {
     const isFocused = state.index === index;
     if (isFocused) return; // Tapping active tab does nothing
 
-    Haptics.selectionAsync();
-
-    const event = emitter.emit({
+    const event = navigation.emit({
       type: 'tabPress',
       target: route.key,
       canPreventDefault: true,
     });
 
     if (!isFocused && !event.defaultPrevented) {
-      navigateToTab(route.key);
+      navigation.navigate(route.name);
     }
   };
 
@@ -106,12 +87,21 @@ export const TabBar = memo(function TabBar({
         style={styles.bar}
       >
         {containerWidth > 0 && itemWidth > 0 && (
-          <Animated.View style={[styles.indicator, animatedIndicatorStyle]} />
+          <Animated.View
+            style={[
+              styles.indicator,
+              {
+                width: itemWidth,
+                transform: [{ translateX }],
+              },
+            ]}
+          />
         )}
 
         <View style={styles.tabsRow}>
           {state.routes.map((route, index) => {
             const { options } = descriptors[route.key];
+            const isFocused = state.index === index;
             const label =
               options.tabBarLabel !== undefined
                 ? String(options.tabBarLabel)
@@ -119,23 +109,45 @@ export const TabBar = memo(function TabBar({
                 ? options.title
                 : route.name;
 
-            const isSelected = state.index === index;
+            // Opacity interpolation for stacked cross-fade
+            // Inactive label: 1 at index, 0 elsewhere
+            const activeOpacity = position.interpolate({
+              inputRange: [index - 1, index, index + 1],
+              outputRange: [0, 1, 0],
+              extrapolate: 'clamp',
+            });
+
+            const inactiveOpacity = position.interpolate({
+              inputRange: [index - 1, index, index + 1],
+              outputRange: [1, 0, 1],
+              extrapolate: 'clamp',
+            });
 
             return (
               <Pressable
                 key={route.key}
-                onPress={() => handleTabPress(index, route)}
                 accessibilityRole="tab"
-                accessibilityLabel={label}
-                accessibilityState={{ selected: isSelected }}
+                accessibilityState={{ selected: isFocused }}
+                accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
+                onPress={() => handleTabPress(index, route)}
                 style={styles.tabItem}
               >
-                <Text
-                  variant="label"
-                  color={isSelected ? 'text1' : 'text2'}
+                {/* Inactive label (text2) */}
+                <Animated.View style={{ opacity: inactiveOpacity }}>
+                  <Text variant="label" color="text2">
+                    {label}
+                  </Text>
+                </Animated.View>
+
+                {/* Active label (text1) stacked on top */}
+                <Animated.View
+                  pointerEvents="none"
+                  style={[StyleSheet.absoluteFill, styles.stackedLabel, { opacity: activeOpacity }]}
                 >
-                  {label}
-                </Text>
+                  <Text variant="label" color="text1">
+                    {label}
+                  </Text>
+                </Animated.View>
               </Pressable>
             );
           })}
@@ -148,38 +160,43 @@ export const TabBar = memo(function TabBar({
 const styles = StyleSheet.create({
   overlayContainer: {
     position: 'absolute',
-    left: gutter,
-    right: gutter,
-    zIndex: 10,
+    left: 0,
+    right: 0,
     alignItems: 'center',
+    zIndex: 20,
   },
   bar: {
-    width: '100%',
     height: componentSizes.tabBarHeight,
-    borderRadius: radius.pill,
+    padding: 4,
     backgroundColor: colors.surface2,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.lineStrong,
-    padding: 4,
-    justifyContent: 'center',
+    marginHorizontal: gutter,
+    width: 320,
+    maxWidth: '92%',
+    position: 'relative',
+  },
+  indicator: {
+    position: 'absolute',
+    top: 4,
+    left: 4,
+    bottom: 4,
+    backgroundColor: colors.surface3,
+    borderRadius: radius.pill,
   },
   tabsRow: {
-    flexDirection: 'row',
     flex: 1,
-    zIndex: 2,
+    flexDirection: 'row',
   },
   tabItem: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
-  indicator: {
-    position: 'absolute',
-    top: 4,
-    bottom: 4,
-    left: 4,
-    backgroundColor: colors.surface3,
-    borderRadius: radius.pill,
-    zIndex: 1,
+  stackedLabel: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

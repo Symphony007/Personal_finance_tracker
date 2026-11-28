@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
@@ -12,6 +12,7 @@ import {
   useAddPillOffset,
 } from '../../../src/design/theme';
 import { useRenderLoopDetector } from '../../../src/utils/devUtils';
+import { usePagerLock } from '../../../src/context/PagerLockContext';
 import { ScreenScaffold } from '../../../src/components/ScreenScaffold';
 import { Text } from '../../../src/components/Text';
 import { Button } from '../../../src/components/Button';
@@ -80,6 +81,17 @@ export default function SpendingScreen() {
 
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const [addSheetVisible, setAddSheetVisible] = useState(false);
+
+  const { setSheetLocked } = usePagerLock();
+
+  // Lock tab pager while any sheet on this screen is open
+  useEffect(() => {
+    const isSheetOpen = addSheetVisible || selectedTx !== null;
+    setSheetLocked(isSheetOpen);
+    return () => {
+      setSheetLocked(false);
+    };
+  }, [addSheetVisible, selectedTx, setSheetLocked]);
 
   const {
     transactions,
