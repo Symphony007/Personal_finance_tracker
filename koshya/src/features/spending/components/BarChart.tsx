@@ -1,16 +1,14 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   StyleSheet,
   LayoutChangeEvent,
-  TextInput,
 } from 'react-native';
 import { Canvas, Rect, RoundedRect, Group } from '@shopify/react-native-skia';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
   useDerivedValue,
-  useAnimatedProps,
   useAnimatedStyle,
   withTiming,
   withDelay,
@@ -42,11 +40,12 @@ import { formatMoney } from '../../../utils/money';
 import { computeOutlierCapping } from '../../../utils/chartScaling';
 import { useRenderLoopDetector } from '../../../utils/devUtils';
 import { usePagerLock } from '../../../context/PagerLockContext';
-
-const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
-
-const TOOLTIP_WIDTH = 104;
-const TOOLTIP_HEIGHT = 44;
+import {
+  ChartTooltip,
+  ChartTooltipHandle,
+  TOOLTIP_WIDTH,
+  TOOLTIP_HEIGHT,
+} from './ChartTooltip';
 
 export interface BarChartProps {
   mode: 'daily' | 'weekly';
@@ -93,6 +92,8 @@ export function BarChart({
   const tooltipUpdateCountShared = useSharedValue<number>(0);
   const scrubTooltipEnabled = useSharedValue<boolean>(flags.scrubTooltip);
   const scrubHapticsEnabled = useSharedValue<boolean>(flags.scrubHaptics);
+
+  const tooltipRef = useRef<ChartTooltipHandle>(null);
 
   useEffect(() => {
     scrubTooltipEnabled.value = flags.scrubTooltip;
@@ -396,71 +397,118 @@ export function BarChart({
     };
   });
 
-  const animatedLabelProps = useAnimatedProps(() => {
-    if (!flags.scrubTooltipText) {
-      return { text: '', value: '' } as any;
-    }
-    const idx = scrubIndexShared.value;
-    const text =
-      idx >= 0 && idx < dayLabelsShared.value.length
-        ? dayLabelsShared.value[idx]
-        : '';
-    return {
-      text,
-      value: text,
-    } as any;
-  });
+  const updateTooltipContent = useCallback(
+    (idx: number) => {
+      try {
+        breadcrumb('before tooltip text update');
+        if (!flags.scrubTooltipText || idx < 0 || idx >= numBars) {
+          tooltipRef.current?.setContent('', '');
+          breadcrumb('after tooltip text update');
+          return;
+        }
+        const label = precomputedDayLabels[idx] ?? '';
+        const amount = precomputedAmountTexts[idx] ?? '';
+        tooltipRef.current?.setContent(label, amount);
+        breadcrumb('after tooltip text update');
+      } catch (err) {
+        console.warn('[BarChart] Error updating tooltip content:', err);
+      }
+    },
+    [flags.scrubTooltipText, numBars, precomputedDayLabels, precomputedAmountTexts]
+  );
 
-  const animatedAmountProps = useAnimatedProps(() => {
-    if (!flags.scrubTooltipText) {
-      return { text: '', value: '' } as any;
-    }
-    const idx = scrubIndexShared.value;
-    const text =
-      idx >= 0 && idx < amountTextsShared.value.length
-        ? amountTextsShared.value[idx]
-        : '';
-    return {
-      text,
-      value: text,
-    } as any;
-  });
-
-  const handleScrubStart = () => {
-    if (flags.scrubPagerLock) {
-      breadcrumb('before pager lock');
-      lock();
-      breadcrumb('after pager lock');
-    }
-    if (flags.scrubListLock) {
-      onScrubStart?.();
-    }
-    if (flags.scrubHaptics) {
+  const triggerHaptic = useCallback(() => {
+    try {
       breadcrumb('before haptics');
-      Haptics.selectionAsync();
+      Haptics.selectionAsync().catch(() => {});
       breadcrumb('after haptics');
+    } catch (err) {
+      console.warn('[BarChart] Error triggering haptic:', err);
     }
-  };
+  }, []);
 
-  const handleScrubEnd = (commitIdx: number) => {
-    if (flags.scrubPagerLock) {
-      breadcrumb('before pager unlock');
-      unlock();
-      breadcrumb('after pager unlock');
+  const handleScrubStart = useCallback(() => {
+    try {
+      breadcrumb('before gesture activation');
+      if (flags.scrubPagerLock) {
+        breadcrumb('before pager lock');
+        lock();
+        breadcrumb('after pager lock');
+      }
+      if (flags.scrubListLock) {
+        breadcrumb('before list scroll lock');
+        onScrubStart?.();
+        breadcrumb('after list scroll lock');
+      }
+      if (flags.scrubHaptics) {
+        breadcrumb('before haptics');
+        Haptics.selectionAsync().catch(() => {});
+        breadcrumb('after haptics');
+      }
+      breadcrumb('after gesture activation');
+    } catch (err) {
+      console.warn('[BarChart] Error in handleScrubStart:', err);
     }
-    if (flags.scrubListLock) {
-      onScrubEnd?.();
+  }, [flags.scrubPagerLock, flags.scrubListLock, flags.scrubHaptics, lock, onScrubStart]);
+
+  const handleScrubEnd = useCallback(
+    (commitIdx: number) => {
+      try {
+        breadcrumb('before scrub end');
+        if (flags.scrubPagerLock) {
+          breadcrumb('before pager unlock');
+          unlock();
+          breadcrumb('after pager unlock');
+        }
+        if (flags.scrubListLock) {
+          breadcrumb('before list unlock');
+          onScrubEnd?.();
+          breadcrumb('after list unlock');
+        }
+        breadcrumb('before commitSelection');
+        if (commitIdx >= 0) {
+          selectedIndexShared.value = commitIdx;
+          onSelectIndex(commitIdx);
+        } else {
+          selectedIndexShared.value = -1;
+          onSelectIndex(null);
+        }
+        breadcrumb('after commitSelection');
+        breadcrumb('after scrub end');
+      } catch (err) {
+        console.warn('[BarChart] Error in handleScrubEnd:', err);
+      }
+    },
+    [flags.scrubPagerLock, flags.scrubListLock, unlock, onScrubEnd, onSelectIndex, selectedIndexShared]
+  );
+
+  const ensureUnlocked = useCallback(() => {
+    try {
+      if (flags.scrubPagerLock) {
+        breadcrumb('before pager unlock');
+        unlock();
+        breadcrumb('after pager unlock');
+      }
+    } catch (err) {
+      console.warn('[BarChart] Error unlocking pager:', err);
     }
-    breadcrumb('before commitSelection');
-    if (commitIdx >= 0) {
-      selectedIndexShared.value = commitIdx;
-      onSelectIndex(commitIdx);
-    } else {
-      selectedIndexShared.value = -1;
-      onSelectIndex(null);
+    try {
+      if (flags.scrubListLock) {
+        breadcrumb('before list unlock');
+        onScrubEnd?.();
+        breadcrumb('after list unlock');
+      }
+    } catch (err) {
+      console.warn('[BarChart] Error unlocking list:', err);
     }
-    breadcrumb('after commitSelection');
-  };
+  }, [flags.scrubPagerLock, flags.scrubListLock, unlock, onScrubEnd]);
+
+  // Safety unlock on unmount
+  useEffect(() => {
+    return () => {
+      ensureUnlocked();
+    };
+  }, [ensureUnlocked]);
 
   const updateScrubTouch = (touchX: number) => {
     'worklet';
@@ -480,18 +528,12 @@ export function BarChart({
         scrubIndexShared.value = targetIdx;
         runOnJS(breadcrumb)('after bar highlight update');
 
-        tooltipUpdateCountShared.value = tooltipUpdateCountShared.value + 1;
-        const cnt = tooltipUpdateCountShared.value;
-        if (cnt === 1 || cnt % 10 === 0) {
-          runOnJS(breadcrumb)('before tooltip text update');
-          runOnJS(breadcrumb)('after tooltip text update');
-        }
+        // Bridged setter only called when index changes (max ~10/sec)
+        runOnJS(updateTooltipContent)(targetIdx);
 
         if (scrubHapticsEnabled.value && lastHapticIndex.value !== targetIdx) {
           lastHapticIndex.value = targetIdx;
-          runOnJS(breadcrumb)('before haptics');
-          runOnJS(Haptics.selectionAsync)();
-          runOnJS(breadcrumb)('after haptics');
+          runOnJS(triggerHaptic)();
         }
       }
       if (scrubTooltipEnabled.value) {
@@ -504,6 +546,7 @@ export function BarChart({
       runOnJS(breadcrumb)('before tooltip hide');
       tooltipOpacity.value = withTiming(0, { duration: duration.fast });
       runOnJS(breadcrumb)('after tooltip hide');
+      runOnJS(updateTooltipContent)(-1);
     }
   };
 
@@ -512,9 +555,7 @@ export function BarChart({
     .activateAfterLongPress(150)
     .onStart((e) => {
       'worklet';
-      runOnJS(breadcrumb)('before gesture activation');
       runOnJS(handleScrubStart)();
-      runOnJS(breadcrumb)('after gesture activation');
       updateScrubTouch(e.x);
     })
     .onUpdate((e) => {
@@ -523,12 +564,10 @@ export function BarChart({
     })
     .onEnd(() => {
       'worklet';
-      runOnJS(breadcrumb)('before scrub end');
       runOnJS(breadcrumb)('before tooltip hide');
       tooltipOpacity.value = withDelay(600, withTiming(0, { duration: duration.fast }));
       runOnJS(breadcrumb)('after tooltip hide');
       runOnJS(handleScrubEnd)(scrubIndexShared.value);
-      runOnJS(breadcrumb)('after scrub end');
     })
     .onFinalize((success) => {
       'worklet';
@@ -538,13 +577,26 @@ export function BarChart({
         runOnJS(breadcrumb)('after tooltip hide');
         runOnJS(handleScrubEnd)(-1);
       }
-      runOnJS(breadcrumb)('before pager unlock');
-      runOnJS(unlock)();
-      runOnJS(breadcrumb)('after pager unlock');
-      if (onScrubEnd) {
-        runOnJS(onScrubEnd)();
-      }
+      runOnJS(ensureUnlocked)();
     });
+
+  const notifySelectionChange = useCallback(
+    (newIdx: number | null) => {
+      try {
+        if (flags.scrubHaptics) {
+          breadcrumb('before haptics');
+          Haptics.selectionAsync().catch(() => {});
+          breadcrumb('after haptics');
+        }
+        breadcrumb('before commitSelection');
+        onSelectIndex(newIdx);
+        breadcrumb('after commitSelection');
+      } catch (err) {
+        console.warn('[BarChart] Error in notifySelectionChange:', err);
+      }
+    },
+    [flags.scrubHaptics, onSelectIndex]
+  );
 
   const tapGesture = Gesture.Tap().onEnd((e) => {
     'worklet';
@@ -565,11 +617,6 @@ export function BarChart({
       }
     }
   });
-
-  const notifySelectionChange = (newIdx: number | null) => {
-    Haptics.selectionAsync();
-    onSelectIndex(newIdx);
-  };
 
   const gesture = Gesture.Race(panGesture, tapGesture);
 
@@ -717,23 +764,11 @@ export function BarChart({
               ))}
 
             {/* Floating tooltip following scrub finger */}
-            <Animated.View
-              pointerEvents="none"
-              style={[styles.tooltipBox, tooltipAnimatedStyle]}
-            >
-              <AnimatedTextInput
-                underlineColorAndroid="transparent"
-                editable={false}
-                animatedProps={animatedLabelProps}
-                style={styles.tooltipLabel}
-              />
-              <AnimatedTextInput
-                underlineColorAndroid="transparent"
-                editable={false}
-                animatedProps={animatedAmountProps}
-                style={styles.tooltipAmount}
-              />
-            </Animated.View>
+            <ChartTooltip
+              ref={tooltipRef}
+              animatedStyle={tooltipAnimatedStyle}
+              enabled={flags.scrubTooltip}
+            />
           </View>
         </GestureDetector>
 
@@ -809,40 +844,5 @@ const styles = StyleSheet.create({
   clippedCaptionWrapper: {
     alignItems: 'center',
     marginTop: space.xs,
-  },
-  tooltipBox: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: TOOLTIP_WIDTH,
-    height: TOOLTIP_HEIGHT,
-    backgroundColor: colors.surface3,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    borderRadius: radius.row,
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 100,
-  },
-  tooltipLabel: {
-    color: colors.text2,
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: '400',
-    textAlign: 'center',
-    padding: 0,
-    margin: 0,
-  },
-  tooltipAmount: {
-    color: colors.text1,
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
-    padding: 0,
-    margin: 0,
   },
 });

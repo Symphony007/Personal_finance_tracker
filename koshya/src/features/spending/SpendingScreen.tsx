@@ -104,17 +104,26 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
   const accounts = useMemo(() => mockTransactionsRepository.accounts(), []);
   const addButtonOffset = useAddButtonOffset();
   const listRef = useRef<any>(null);
+  const [scrollLocked, setScrollLocked] = useState(false);
 
   const handleScrubStart = useCallback(() => {
-    breadcrumb('before list scroll lock');
-    (listRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
-    breadcrumb('after list scroll lock');
+    try {
+      breadcrumb('before list scroll lock');
+      setScrollLocked(true);
+      breadcrumb('after list scroll lock');
+    } catch (err) {
+      console.warn('[Spending] Error locking list scroll:', err);
+    }
   }, []);
 
   const handleScrubEnd = useCallback(() => {
-    breadcrumb('before list unlock');
-    (listRef.current as any)?.setNativeProps?.({ scrollEnabled: true });
-    breadcrumb('after list unlock');
+    try {
+      breadcrumb('before list unlock');
+      setScrollLocked(false);
+      breadcrumb('after list unlock');
+    } catch (err) {
+      console.warn('[Spending] Error unlocking list scroll:', err);
+    }
   }, []);
 
   // Navigation bounds
@@ -459,6 +468,7 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
             keyExtractor={keyExtractor}
             onScroll={onScrollJS}
             scrollEventThrottle={16}
+            scrollEnabled={!scrollLocked}
             showsVerticalScrollIndicator={false}
             ListHeaderComponent={
               <SpendingHeader
