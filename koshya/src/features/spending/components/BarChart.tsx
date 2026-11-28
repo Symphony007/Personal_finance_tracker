@@ -38,6 +38,7 @@ import {
   shortMonth,
 } from '../../../utils/dates';
 import { formatMoney } from '../../../utils/money';
+import { computeOutlierCapping } from '../../../utils/chartScaling';
 import { useRenderLoopDetector } from '../../../utils/devUtils';
 import { usePagerLock } from '../../../context/PagerLockContext';
 
@@ -152,40 +153,58 @@ export function BarChart({
   const barGap = componentSizes.chartBarGap;
   const barRadius = componentSizes.chartBarRadius;
 
-  const { items, maxAmount, daysElapsed } = useMemo(() => {
+  const { items, maxAmount, daysElapsed, isAnyClipped } = useMemo(() => {
     if (isDaily) {
       const amounts = dailyAmounts.slice(0, numDays);
-      let max = 0;
+      const activeAmounts: number[] = [];
       for (let i = 0; i < amounts.length; i++) {
         if (!isCurrentMonth || i + 1 <= todayDay) {
-          if (amounts[i] > max) max = amounts[i];
+          activeAmounts.push(amounts[i]);
         }
       }
+      const capping = computeOutlierCapping(activeAmounts);
       const elapsed = isCurrentMonth ? Math.min(todayDay, numDays) : numDays;
-      return {
-        items: amounts.map((amt, idx) => ({
+
+      const barItems = amounts.map((amt, idx) => {
+        const isFuture = isCurrentMonth && idx + 1 > todayDay;
+        const isStub = (!isCurrentMonth || idx + 1 <= todayDay) && amt === 0;
+        const isClipped = capping.isClipped && !isFuture && amt > capping.cap;
+        return {
           label: String(idx + 1),
           amount: amt,
-          isFuture: isCurrentMonth && idx + 1 > todayDay,
-          isStub: (!isCurrentMonth || idx + 1 <= todayDay) && amt === 0,
-        })),
-        maxAmount: Math.max(max, 1),
+          isFuture,
+          isStub,
+          isClipped,
+        };
+      });
+
+      return {
+        items: barItems,
+        maxAmount: capping.scaleMax,
         daysElapsed: Math.max(elapsed, 1),
+        isAnyClipped: capping.isClipped,
       };
     } else {
-      let max = 0;
-      for (const b of weeklyBuckets) {
-        if (b.total > max) max = b.total;
-      }
-      return {
-        items: weeklyBuckets.map((b) => ({
+      const totals = weeklyBuckets.map((b) => b.total);
+      const capping = computeOutlierCapping(totals);
+
+      const barItems = weeklyBuckets.map((b) => {
+        const isStub = b.total === 0;
+        const isClipped = capping.isClipped && b.total > capping.cap;
+        return {
           label: b.label,
           amount: b.total,
           isFuture: false,
-          isStub: b.total === 0,
-        })),
-        maxAmount: Math.max(max, 1),
+          isStub,
+          isClipped,
+        };
+      });
+
+      return {
+        items: barItems,
+        maxAmount: capping.scaleMax,
         daysElapsed: isCurrentMonth ? Math.min(todayDay, numDays) : numDays,
+        isAnyClipped: capping.isClipped,
       };
     }
   }, [isDaily, dailyAmounts, weeklyBuckets, numDays, isCurrentMonth, todayDay]);
@@ -199,7 +218,13 @@ export function BarChart({
     if (canvasWidth === 0 || numBars === 0) return [];
     return items.map((item, idx) => {
       const x = idx * slotWidth + barGap / 2;
-      const heightRatio = item.isFuture ? 0 : item.isStub ? 0 : item.amount / maxAmount;
+      const heightRatio = item.isFuture
+        ? 0
+        : item.isStub
+        ? 0
+        : item.isClipped
+        ? 1
+        : item.amount / maxAmount;
       const targetHeight = Math.max(item.isStub ? 2 : 0, heightRatio * plotHeight);
       const h = Math.max(2, targetHeight);
       const y = chartHeight - h;
@@ -213,6 +238,7 @@ export function BarChart({
         radius: r,
         isStub: item.isStub,
         isFuture: item.isFuture,
+        isClipped: item.isClipped,
       };
     });
   }, [items, canvasWidth, numBars, slotWidth, barWidth, maxAmount, plotHeight, barGap, barRadius, chartHeight]);
@@ -313,6 +339,24 @@ export function BarChart({
       return 0;
     }
     return 1;
+  });
+
+  // Derived values for 2px break cut across clipped bar during scrub
+  const activeBreakX = useDerivedValue(() => selectedBarX.value - 0.5);
+  const activeBreakY = useDerivedValue(() => selectedBarY.value + 6);
+  const activeBreakWidth = useDerivedValue(() => selectedBarWidth.value + 1);
+  const activeBreakOpacity = useDerivedValue(() => {
+    const scrubIdx = scrubIndexShared.value;
+    const selectedIdx = selectedIndexShared.value;
+    const activeIdx = scrubIdx >= 0 ? scrubIdx : selectedIdx;
+    if (
+      activeIdx >= 0 &&
+      activeIdx < barGeometries.length &&
+      barGeometries[activeIdx]?.isClipped
+    ) {
+      return 1;
+    }
+    return 0;
   });
 
   // Animated styles and props for Tooltip
@@ -553,15 +597,25 @@ export function BarChart({
                         selectedIndex >= 0 &&
                         selectedIndex === bar.index;
                       return (
-                        <RoundedRect
-                          key={bar.index}
-                          x={bar.x}
-                          y={bar.y}
-                          width={bar.width}
-                          height={bar.height}
-                          r={bar.radius}
-                          color={isSelected ? colors.chartBarSelected : colors.chartBar}
-                        />
+                        <React.Fragment key={bar.index}>
+                          <RoundedRect
+                            x={bar.x}
+                            y={bar.y}
+                            width={bar.width}
+                            height={bar.height}
+                            r={bar.radius}
+                            color={isSelected ? colors.chartBarSelected : colors.chartBar}
+                          />
+                          {bar.isClipped && (
+                            <Rect
+                              x={bar.x - 0.5}
+                              y={bar.y + 6}
+                              width={bar.width + 1}
+                              height={2}
+                              color={colors.bg}
+                            />
+                          )}
+                        </React.Fragment>
                       );
                     })}
                     {/* UI-thread active bar highlight during scrub */}
@@ -574,6 +628,15 @@ export function BarChart({
                         r={selectedBarRadius}
                         color={colors.chartBarSelected}
                       />
+                      <Group opacity={activeBreakOpacity}>
+                        <Rect
+                          x={activeBreakX}
+                          y={activeBreakY}
+                          width={activeBreakWidth}
+                          height={2}
+                          color={colors.bg}
+                        />
+                      </Group>
                     </Group>
                   </Group>
                 </Canvas>
@@ -627,6 +690,15 @@ export function BarChart({
                 );
               })}
         </View>
+
+        {/* Caption when any bar is clipped */}
+        {isAnyClipped && (
+          <View style={styles.clippedCaptionWrapper}>
+            <Text variant="caption" color="text3">
+              Tallest bars are shortened
+            </Text>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -661,6 +733,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 36,
     alignItems: 'center',
+  },
+  clippedCaptionWrapper: {
+    alignItems: 'center',
+    marginTop: space.xs,
   },
   tooltipBox: {
     position: 'absolute',

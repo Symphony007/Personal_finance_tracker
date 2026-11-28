@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -27,6 +27,7 @@ import { Text } from '../../src/components/Text';
 import { Button } from '../../src/components/Button';
 import { Money } from '../../src/components/Money';
 import { CHART_SAMPLE_DATA } from '../../src/mocks/gallery';
+import { computeOutlierCapping } from '../../src/utils/chartScaling';
 
 const CANVAS_HEIGHT = 200;
 const MAX_BAR_HEIGHT = 160;
@@ -75,6 +76,29 @@ export default function ChartGallery() {
   ]);
 
   const selectedItem = CHART_SAMPLE_DATA[selectedIndex] ?? CHART_SAMPLE_DATA[0];
+
+  const devChecks = useMemo(() => {
+    // 1. Even data: no clipping
+    const evenData = [1000, 1200, 1100, 1300, 1150, 1250];
+    const r1 = computeOutlierCapping(evenData);
+    const pass1 = !r1.isClipped;
+
+    // 2. 1 huge bar: clipping
+    const outlierData = [1000, 1200, 1100, 1300, 1150, 20000];
+    const r2 = computeOutlierCapping(outlierData);
+    const pass2 = r2.isClipped && r2.clippedIndices.has(5);
+
+    // 3. Fewer than 5 non-zero bars: no clipping
+    const fewBars = [1000, 20000, 0, 0, 0];
+    const r3 = computeOutlierCapping(fewBars);
+    const pass3 = !r3.isClipped;
+
+    return [
+      { id: '1', title: 'Even data', result: pass1 ? 'PASS (no clipping)' : 'FAIL', pass: pass1 },
+      { id: '2', title: '1 huge bar', result: pass2 ? `PASS (clipped at ₹${r2.cap})` : 'FAIL', pass: pass2 },
+      { id: '3', title: '< 5 non-zero bars', result: pass3 ? 'PASS (no clipping)' : 'FAIL', pass: pass3 },
+    ];
+  }, []);
 
   const slotWidth = canvasWidth > 0 ? canvasWidth / CHART_SAMPLE_DATA.length : 0;
   const barWidth = Math.max(8, slotWidth * 0.6);
@@ -162,6 +186,23 @@ export default function ChartGallery() {
           shared value. Zero frame allocations during touch selection.
         </Text>
       </View>
+
+      {/* Dev-check for Outlier Clipping */}
+      <View style={styles.devCheckCard}>
+        <Text variant="heading" color="text1" style={styles.devCheckTitle}>
+          Dev Checks: Outlier Clipping
+        </Text>
+        {devChecks.map((chk: { id: string; title: string; result: string; pass: boolean }) => (
+          <View key={chk.id} style={styles.devCheckRow}>
+            <Text variant="body" color="text2">
+              {chk.title}
+            </Text>
+            <Text variant="label" color={chk.pass ? 'positive' : 'negative'}>
+              {chk.result}
+            </Text>
+          </View>
+        ))}
+      </View>
     </Screen>
   );
 }
@@ -215,5 +256,21 @@ const styles = StyleSheet.create({
     padding: space.md,
     backgroundColor: colors.surface1,
     borderRadius: radius.row,
+  },
+  devCheckCard: {
+    marginTop: space.lg,
+    marginBottom: space.xl,
+    padding: space.lg,
+    backgroundColor: colors.surface2,
+    borderRadius: radius.row,
+  },
+  devCheckTitle: {
+    marginBottom: space.sm,
+  },
+  devCheckRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: space.xs,
   },
 });
