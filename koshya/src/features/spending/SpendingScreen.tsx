@@ -11,6 +11,7 @@ import {
   componentSizes,
   useAddButtonOffset,
 } from '../../design/theme';
+import { breadcrumb } from '../../dev/breadcrumbs';
 import { useRenderLoopDetector } from '../../utils/devUtils';
 import { usePagerLock } from '../../context/PagerLockContext';
 import { ScreenScaffold } from '../../components/ScreenScaffold';
@@ -105,11 +106,15 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
   const listRef = useRef<any>(null);
 
   const handleScrubStart = useCallback(() => {
+    breadcrumb('before list scroll lock');
     (listRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
+    breadcrumb('after list scroll lock');
   }, []);
 
   const handleScrubEnd = useCallback(() => {
+    breadcrumb('before list unlock');
     (listRef.current as any)?.setNativeProps?.({ scrollEnabled: true });
+    breadcrumb('after list unlock');
   }, []);
 
   // Navigation bounds

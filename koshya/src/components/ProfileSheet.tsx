@@ -70,6 +70,18 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
               <Text variant="caption" color="negative">
                 Previous session ended unexpectedly at {crashReport.time}. Last page: {crashReport.lastPage}.
               </Text>
+              {crashReport.breadcrumbs && crashReport.breadcrumbs.length > 0 && (
+                <View style={styles.breadcrumbsContainer}>
+                  <Text variant="caption" color="text2" style={styles.breadcrumbsTitle}>
+                    Last breadcrumbs:
+                  </Text>
+                  {crashReport.breadcrumbs.map((b, idx) => (
+                    <Text key={`${b.timestamp}-${idx}`} variant="caption" color="text3">
+                      • {b.name}
+                    </Text>
+                  ))}
+                </View>
+              )}
             </View>
             <Pressable
               onPress={dismissCrashReport}
@@ -328,6 +340,15 @@ const styles = StyleSheet.create({
   crashMarkerTextWrapper: {
     flex: 1,
     marginRight: space.sm,
+  },
+  breadcrumbsContainer: {
+    marginTop: space.xs,
+    paddingTop: space.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+  },
+  breadcrumbsTitle: {
+    marginBottom: 2,
   },
   dismissButton: {
     paddingHorizontal: space.xs,

@@ -16,6 +16,11 @@ import {
 } from 'react-native';
 import { safeGetItem, safeSetItem } from '../utils/secureStore';
 import { setHapticsEnabled } from '../utils/haptics';
+import {
+  getStoredBreadcrumbsAsync,
+  clearStoredBreadcrumbs,
+  BreadcrumbItem,
+} from './breadcrumbs';
 import { colors, space, radius } from '../design/theme';
 
 export interface DebugFlags {
@@ -47,6 +52,7 @@ const UNEXPECTED_END_COUNT_KEY = 'koshya.unexpectedEndCount';
 export interface CrashReport {
   time: string;
   lastPage: string;
+  breadcrumbs?: BreadcrumbItem[];
 }
 
 interface DebugFlagsContextType {
@@ -190,10 +196,16 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
                 }
               } catch {}
 
+              let storedCrumbs: BreadcrumbItem[] = [];
+              try {
+                storedCrumbs = await getStoredBreadcrumbsAsync();
+              } catch {}
+
               if (isMounted) {
                 setCrashReport({
                   time: formattedTime,
                   lastPage: lastRun.lastPage || 'Unknown',
+                  breadcrumbs: storedCrumbs.slice(-8),
                 });
               }
             }
@@ -271,6 +283,7 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const dismissCrashReport = useCallback(() => {
+    clearStoredBreadcrumbs();
     setCrashReport(null);
   }, []);
 
