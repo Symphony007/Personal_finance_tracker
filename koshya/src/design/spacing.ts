@@ -22,10 +22,10 @@ export const componentSizes = {
   keypadCellHeight: 56,
   dividerHeight: 1,
 
-  tabBarHeight: 64,
+  tabBarHeight: 68,
   tabBarBottomGap: 12,      // gap between the bar and the bottom safe-area inset
-  tabSlotHeight: 48,
-  tabSlotCompact: 56,
+  tabSlotHeight: 52,
+  tabIconLift: 8,
   headerHeight: 56,         // fixed compact header row
   avatarSmall: 32,
   avatarLarge: 56,

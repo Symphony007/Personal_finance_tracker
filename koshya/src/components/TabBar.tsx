@@ -42,7 +42,7 @@ interface TabSlotProps {
   index: number;
   currentIndex: number;
   progress: SharedValue<number>;
-  measuredLabelWidth: number;
+  slotWidth: number;
   onPress: (index: number) => void;
   reduceMotion: boolean;
 }
@@ -52,7 +52,7 @@ const TabSlot = memo(function TabSlot({
   index,
   currentIndex,
   progress,
-  measuredLabelWidth,
+  slotWidth,
   onPress,
   reduceMotion,
 }: TabSlotProps) {
@@ -74,44 +74,20 @@ const TabSlot = memo(function TabSlot({
     wasActiveRef.current = isSelected;
   }, [isSelected, reduceMotion, popScale]);
 
-  // Active slot width = compact width (56) + label width + gap (6)
-  const activeWidth = componentSizes.tabSlotCompact + measuredLabelWidth + 6;
-
-  // Animated slot width (documented exception: width animation on tab slots)
-  const slotAnimatedStyle = useAnimatedStyle(() => {
-    'worklet';
-    const p = progress.value;
-    const weight = Math.max(0, Math.min(1, 1 - Math.abs(p - index)));
-    const width = componentSizes.tabSlotCompact + (activeWidth - componentSizes.tabSlotCompact) * weight;
-    return {
-      width,
-    };
-  });
-
-  // Animated active pill background (surface3, radius.pill, opacity = weight_i)
-  const pillAnimatedStyle = useAnimatedStyle(() => {
+  // Icon lift & pop: transform translateY and scale only
+  const iconContainerAnimatedStyle = useAnimatedStyle(() => {
     'worklet';
     const p = progress.value;
     const weight = Math.max(0, Math.min(1, 1 - Math.abs(p - index)));
     return {
-      opacity: weight,
+      transform: [
+        { translateY: -componentSizes.tabIconLift * weight },
+        { scale: popScale.value },
+      ],
     };
   });
 
-  // Animated label width and opacity
-  // labelProgress_i = clamp((weight_i - 0.35) / 0.65, 0, 1)
-  const labelAnimatedStyle = useAnimatedStyle(() => {
-    'worklet';
-    const p = progress.value;
-    const weight = Math.max(0, Math.min(1, 1 - Math.abs(p - index)));
-    const labelProgress = Math.max(0, Math.min(1, (weight - 0.35) / 0.65));
-    return {
-      width: measuredLabelWidth * labelProgress,
-      opacity: labelProgress,
-    };
-  });
-
-  // Cross-fade light icon (text2, opacity 1 - weight_i)
+  // Cross-fade light icon (text2, opacity 1 - weight)
   const lightIconStyle = useAnimatedStyle(() => {
     'worklet';
     const p = progress.value;
@@ -121,7 +97,7 @@ const TabSlot = memo(function TabSlot({
     };
   });
 
-  // Regular icon (text1, opacity weight_i)
+  // Regular icon (text1, opacity weight)
   const regularIconStyle = useAnimatedStyle(() => {
     'worklet';
     const p = progress.value;
@@ -131,9 +107,17 @@ const TabSlot = memo(function TabSlot({
     };
   });
 
-  const iconPopStyle = useAnimatedStyle(() => {
+  // Label opacity & translateY: transform and opacity only
+  // labelOpacity = clamp((weight - 0.4) / 0.6, 0, 1), translateY = (1 - labelOpacity) * 4
+  const labelAnimatedStyle = useAnimatedStyle(() => {
+    'worklet';
+    const p = progress.value;
+    const weight = Math.max(0, Math.min(1, 1 - Math.abs(p - index)));
+    const labelOpacity = Math.max(0, Math.min(1, (weight - 0.4) / 0.6));
+    const labelTranslateY = (1 - labelOpacity) * 4;
     return {
-      transform: [{ scale: popScale.value }],
+      opacity: labelOpacity,
+      transform: [{ translateY: labelTranslateY }],
     };
   });
 
@@ -142,55 +126,49 @@ const TabSlot = memo(function TabSlot({
   }, [onPress, index]);
 
   return (
-    <Animated.View style={[styles.slot, slotAnimatedStyle]}>
-      {/* Active pill background */}
-      <Animated.View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, styles.activePill, pillAnimatedStyle]}
-      />
-
-      <Pressable
-        accessibilityRole="tab"
-        accessibilityState={{ selected: isSelected }}
-        accessibilityLabel={item.label}
-        onPress={handlePress}
-        style={styles.pressableSlot}
-      >
-        <Animated.View style={[styles.iconWrapper, iconPopStyle]}>
-          {/* Light inactive icon (text2) */}
-          <Animated.View style={[StyleSheet.absoluteFill, styles.iconCenter, lightIconStyle]}>
-            <Icon
-              name={item.icon}
-              size={componentSizes.iconSize.tab}
-              color="text2"
-              weight="light"
-            />
-          </Animated.View>
-
-          {/* Regular active icon (text1) */}
-          <Animated.View style={[StyleSheet.absoluteFill, styles.iconCenter, regularIconStyle]}>
-            <Icon
-              name={item.icon}
-              size={componentSizes.iconSize.tab}
-              color="text1"
-              weight="regular"
-            />
-          </Animated.View>
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected: isSelected }}
+      accessibilityLabel={item.label}
+      onPress={handlePress}
+      style={[styles.slot, { width: slotWidth }]}
+    >
+      {/* Icon with lift & pop transform */}
+      <Animated.View style={[styles.iconWrapper, iconContainerAnimatedStyle]}>
+        {/* Light inactive icon (text2) */}
+        <Animated.View style={[StyleSheet.absoluteFill, styles.iconCenter, lightIconStyle]}>
+          <Icon
+            name={item.icon}
+            size={componentSizes.iconSize.tab}
+            color="text2"
+            weight="light"
+          />
         </Animated.View>
 
-        {/* Expanding label container */}
-        <Animated.View style={[styles.labelContainer, labelAnimatedStyle]}>
-          <Text
-            variant="label"
+        {/* Regular active icon (text1) */}
+        <Animated.View style={[StyleSheet.absoluteFill, styles.iconCenter, regularIconStyle]}>
+          <Icon
+            name={item.icon}
+            size={componentSizes.iconSize.tab}
             color="text1"
-            numberOfLines={1}
-            style={styles.labelText}
-          >
-            {item.label}
-          </Text>
+            weight="regular"
+          />
         </Animated.View>
-      </Pressable>
-    </Animated.View>
+      </Animated.View>
+
+      {/* Label directly under lifted icon */}
+      <Animated.View pointerEvents="none" style={[styles.labelWrapper, labelAnimatedStyle]}>
+        <Text
+          variant="tabLabel"
+          color="text1"
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.1}
+          style={styles.labelText}
+        >
+          {item.label}
+        </Text>
+      </Animated.View>
+    </Pressable>
   );
 });
 
@@ -201,24 +179,27 @@ export const TabBar = memo(function TabBar({
 }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
+  const [containerWidth, setContainerWidth] = useState(328);
 
-  // Initial estimate to avoid layout flicker before onLayout
-  const [labelWidths, setLabelWidths] = useState<Record<number, number>>({
-    0: 40, // Home
-    1: 64, // Spending
-    2: 64, // Portfolio
-    3: 56, // Insights
-  });
+  const padding = space.sm; // 8px
+  const innerWidth = containerWidth > 0 ? containerWidth - padding * 2 : 312;
+  const slotWidth = innerWidth / 4;
+  const pillWidth = Math.max(0, slotWidth - 8);
 
-  const handleLabelLayout = useCallback((index: number, e: LayoutChangeEvent) => {
-    const width = Math.ceil(e.nativeEvent.layout.width);
-    if (width > 0) {
-      setLabelWidths((prev) => {
-        if (prev[index] === width) return prev;
-        return { ...prev, [index]: width };
-      });
+  const handleLayout = useCallback((e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 0) {
+      setContainerWidth(w);
     }
   }, []);
+
+  // Single highlight pill sliding behind the slots: translateX = progress * slotWidth + 4
+  const highlightAnimatedStyle = useAnimatedStyle(() => {
+    'worklet';
+    return {
+      transform: [{ translateX: progress.value * slotWidth + 4 }],
+    };
+  });
 
   return (
     <View
@@ -228,32 +209,36 @@ export const TabBar = memo(function TabBar({
         { bottom: insets.bottom + componentSizes.tabBarBottomGap },
       ]}
     >
-      {/* Hidden offscreen row to accurately measure label widths */}
-      <View aria-hidden style={styles.measureContainer} pointerEvents="none">
-        {TABS.map((item, index) => (
-          <Text
-            key={`measure-${item.key}`}
-            variant="label"
-            onLayout={(e) => handleLabelLayout(index, e)}
-          >
-            {item.label}
-          </Text>
-        ))}
-      </View>
+      <View
+        onLayout={handleLayout}
+        accessibilityRole="tablist"
+        style={styles.bar}
+      >
+        {/* Sliding highlight pill behind the slots */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.highlightPill,
+            { width: pillWidth, height: componentSizes.tabSlotHeight },
+            highlightAnimatedStyle,
+          ]}
+        />
 
-      <View accessibilityRole="tablist" style={styles.bar}>
-        {TABS.map((item, index) => (
-          <TabSlot
-            key={item.key}
-            item={item}
-            index={index}
-            currentIndex={currentIndex}
-            progress={progress}
-            measuredLabelWidth={labelWidths[index] ?? 60}
-            onPress={onTabPress}
-            reduceMotion={reduceMotion}
-          />
-        ))}
+        {/* Four equal-width slots */}
+        <View style={styles.slotsRow}>
+          {TABS.map((item, index) => (
+            <TabSlot
+              key={item.key}
+              item={item}
+              index={index}
+              currentIndex={currentIndex}
+              progress={progress}
+              slotWidth={slotWidth}
+              onPress={onTabPress}
+              reduceMotion={reduceMotion}
+            />
+          ))}
+        </View>
       </View>
     </View>
   );
@@ -268,53 +253,57 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   bar: {
-    height: componentSizes.tabBarHeight,
-    padding: space.sm, // 8px padding all around
+    height: componentSizes.tabBarHeight, // 68
+    padding: space.sm, // 8px all around
     backgroundColor: colors.surface2,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.lineStrong,
-    flexDirection: 'row',
-    alignItems: 'center',
+    width: 328,
+    maxWidth: '92%',
     alignSelf: 'center',
-  },
-  slot: {
-    height: componentSizes.tabSlotHeight, // 48
-    borderRadius: radius.pill,
-    overflow: 'hidden',
     position: 'relative',
     justifyContent: 'center',
   },
-  pressableSlot: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  activePill: {
+  highlightPill: {
+    position: 'absolute',
+    top: space.sm, // 8px
+    left: space.sm, // 8px
     backgroundColor: colors.surface3,
     borderRadius: radius.pill,
   },
+  slotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: componentSizes.tabSlotHeight, // 52
+    width: '100%',
+  },
+  slot: {
+    height: componentSizes.tabSlotHeight, // 52
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
   iconWrapper: {
-    width: componentSizes.iconSize.tab,
-    height: componentSizes.iconSize.tab,
+    width: componentSizes.iconSize.tab, // 22
+    height: componentSizes.iconSize.tab, // 22
     position: 'relative',
   },
   iconCenter: {
     alignItems: 'center',
     justifyContent: 'center',
   },
-  labelContainer: {
-    overflow: 'hidden',
+  labelWrapper: {
+    position: 'absolute',
+    bottom: 6,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
     justifyContent: 'center',
   },
   labelText: {
-    marginLeft: 6,
-  },
-  measureContainer: {
-    position: 'absolute',
-    opacity: 0,
-    top: -9999,
-    left: -9999,
+    textAlign: 'center',
+    includeFontPadding: false,
   },
 });

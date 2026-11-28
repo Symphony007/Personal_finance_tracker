@@ -13,6 +13,7 @@ export const type = {
   heading:   { fontFamily: fonts.medium,  fontSize: 20, lineHeight: 26 },
   body:      { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24 },
   label:     { fontFamily: fonts.medium,  fontSize: 13, lineHeight: 18, letterSpacing: 0.2 },
+  tabLabel:  { fontFamily: fonts.medium,  fontSize: 11, lineHeight: 14, letterSpacing: 0.2 },
   caption:   { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16 },
   keypad:    { fontFamily: fonts.medium,  fontSize: 24, lineHeight: 30 },
 } as const;
