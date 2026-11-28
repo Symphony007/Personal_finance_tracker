@@ -15,6 +15,7 @@ import {
 import { Screen } from '../../src/components/Screen';
 import { Text } from '../../src/components/Text';
 import { Button } from '../../src/components/Button';
+import { BackButton } from '../../src/components/BackButton';
 import { TextField } from '../../src/components/TextField';
 import { useAuth } from '../../src/auth/AuthContext';
 import { isValidEmail, isValidPassword } from '../../src/utils/validation';
@@ -72,12 +73,7 @@ export default function SignInScreen() {
             .reduceMotion(ReduceMotion.System)}
           style={styles.topNav}
         >
-          <Button
-            variant="ghost"
-            label="Back"
-            onPress={() => router.back()}
-            style={styles.backButton}
-          />
+          <BackButton />
         </Animated.View>
 
         <Animated.View

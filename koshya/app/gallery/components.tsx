@@ -11,6 +11,7 @@ import {
 import { Screen } from '../../src/components/Screen';
 import { Text } from '../../src/components/Text';
 import { Button } from '../../src/components/Button';
+import { BackButton } from '../../src/components/BackButton';
 import { AddButton } from '../../src/components/AddButton';
 import { Segmented } from '../../src/components/Segmented';
 import { Row } from '../../src/components/Row';
@@ -98,12 +99,7 @@ export default function ComponentsGallery() {
   return (
     <Screen scroll>
       <View style={styles.topNav}>
-        <Button
-          variant="ghost"
-          label="Back"
-          onPress={() => router.back()}
-          style={styles.backButton}
-        />
+        <BackButton />
       </View>
 
       <View style={styles.header}>

@@ -7,6 +7,7 @@ import { colors, space, gutter } from '../../src/design/theme';
 import { Screen } from '../../src/components/Screen';
 import { Text } from '../../src/components/Text';
 import { Button } from '../../src/components/Button';
+import { BackButton } from '../../src/components/BackButton';
 import { Segmented } from '../../src/components/Segmented';
 import { DayHeader } from '../../src/features/spending/components/DayHeader';
 import { EntryRow } from '../../src/features/spending/components/EntryRow';
@@ -138,12 +139,7 @@ export default function EntriesScreen() {
     <Screen scroll={false}>
       {/* Top Bar with Back action */}
       <View style={styles.topNav}>
-        <Button
-          variant="ghost"
-          label="Back"
-          onPress={() => router.back()}
-          style={styles.backButton}
-        />
+        <BackButton />
       </View>
 
       {/* Header title */}

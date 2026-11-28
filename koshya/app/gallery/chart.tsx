@@ -25,6 +25,7 @@ import {
 import { Screen } from '../../src/components/Screen';
 import { Text } from '../../src/components/Text';
 import { Button } from '../../src/components/Button';
+import { BackButton } from '../../src/components/BackButton';
 import { Money } from '../../src/components/Money';
 import { CHART_SAMPLE_DATA } from '../../src/mocks/gallery';
 import { computeOutlierCapping } from '../../src/utils/chartScaling';
@@ -107,12 +108,7 @@ export default function ChartGallery() {
   return (
     <Screen scroll>
       <View style={styles.topNav}>
-        <Button
-          variant="ghost"
-          label="Back"
-          onPress={() => router.back()}
-          style={styles.backButton}
-        />
+        <BackButton />
       </View>
 
       <View style={styles.header}>

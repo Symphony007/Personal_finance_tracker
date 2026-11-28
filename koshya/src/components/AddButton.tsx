@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Pressable, StyleSheet, StyleProp, ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -14,6 +14,7 @@ import {
   pressScale,
   componentSizes,
 } from '../design/theme';
+import { Icon } from './icons/Icon';
 
 export interface AddButtonProps {
   onPress?: () => void;
@@ -62,12 +63,12 @@ export function AddButton({ onPress, style }: AddButtonProps) {
       accessibilityLabel="Add entry"
       style={[styles.button, animatedStyle, style]}
     >
-      <View style={styles.plusContainer}>
-        {/* Horizontal bar: 20px wide, 2px stroke */}
-        <View style={styles.plusHorizontal} />
-        {/* Vertical bar: 2px wide, 20px tall */}
-        <View style={styles.plusVertical} />
-      </View>
+      <Icon
+        name="plus"
+        size={componentSizes.iconSize.add}
+        color="accentText"
+        weight="regular"
+      />
     </AnimatedPressable>
   );
 }
@@ -80,25 +81,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  plusContainer: {
-    width: componentSizes.addButtonPlusSize,
-    height: componentSizes.addButtonPlusSize,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  plusHorizontal: {
-    position: 'absolute',
-    width: componentSizes.addButtonPlusSize,
-    height: componentSizes.addButtonPlusStroke,
-    backgroundColor: colors.accentText,
-    borderRadius: 1,
-  },
-  plusVertical: {
-    position: 'absolute',
-    width: componentSizes.addButtonPlusStroke,
-    height: componentSizes.addButtonPlusSize,
-    backgroundColor: colors.accentText,
-    borderRadius: 1,
   },
 });

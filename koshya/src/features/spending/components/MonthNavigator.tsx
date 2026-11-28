@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import * as Haptics from '../../../utils/haptics';
-import { colors, space, minTouch } from '../../../design/theme';
+import { colors, space, minTouch, componentSizes } from '../../../design/theme';
 import { Text } from '../../../components/Text';
-import { Chevron } from './Chevron';
+import { Icon } from '../../../components/icons/Icon';
 import { monthLabel } from '../../../utils/dates';
 
 export interface MonthNavigatorProps {
@@ -53,9 +53,11 @@ export function MonthNavigator({
             pressed && canPrev && styles.buttonPressed,
           ]}
         >
-          <Chevron
-            direction="left"
-            color={canPrev ? colors.text1 : colors.text3}
+          <Icon
+            name="caret-left"
+            size={componentSizes.iconSize.control}
+            color={canPrev ? 'text1' : 'text3'}
+            weight="regular"
           />
         </Pressable>
 
@@ -70,9 +72,11 @@ export function MonthNavigator({
             pressed && canNext && styles.buttonPressed,
           ]}
         >
-          <Chevron
-            direction="right"
-            color={canNext ? colors.text1 : colors.text3}
+          <Icon
+            name="caret-right"
+            size={componentSizes.iconSize.control}
+            color={canNext ? 'text1' : 'text3'}
+            weight="regular"
           />
         </Pressable>
       </View>

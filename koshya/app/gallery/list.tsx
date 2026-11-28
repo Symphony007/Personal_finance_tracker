@@ -10,6 +10,7 @@ import {
 import { Screen } from '../../src/components/Screen';
 import { Text } from '../../src/components/Text';
 import { Button } from '../../src/components/Button';
+import { BackButton } from '../../src/components/BackButton';
 import { Row } from '../../src/components/Row';
 import {
   GalleryListItem,
@@ -46,12 +47,7 @@ export default function ListGallery() {
   return (
     <Screen scroll={false}>
       <View style={styles.topNav}>
-        <Button
-          variant="ghost"
-          label="Back"
-          onPress={() => router.back()}
-          style={styles.backButton}
-        />
+        <BackButton />
       </View>
 
       <View style={styles.header}>
