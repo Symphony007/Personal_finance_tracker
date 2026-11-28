@@ -39,6 +39,7 @@ export default function TokensGallery() {
     { key: 'display', name: 'Display (40/44 Instrument Serif)' },
     { key: 'hero', name: 'Hero (48/52 Geist Light)' },
     { key: 'title', name: 'Title (32/36 Instrument Serif)' },
+    { key: 'pageTitle', name: 'Page Title (28/34 Geist Medium)' },
     { key: 'heading', name: 'Heading (20/26 Geist Medium)' },
     { key: 'body', name: 'Body (16/24 Geist Regular)' },
     { key: 'label', name: 'Label (13/18 Geist Medium)' },

@@ -120,7 +120,7 @@ export function ScreenScaffold({
 
   const largeTitle = (
     <Animated.View style={[styles.largeTitleWrapper, largeTitleStyle]}>
-      <Text variant="title" color="text1">
+      <Text variant="pageTitle" color="text1">
         {title}
       </Text>
       {subtitle ? (

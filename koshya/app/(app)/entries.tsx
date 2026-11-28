@@ -148,7 +148,7 @@ export default function EntriesScreen() {
 
       {/* Header title */}
       <View style={styles.header}>
-        <Text variant="title" color="text1">
+        <Text variant="pageTitle" color="text1">
           Entries
         </Text>
         <Text variant="caption" color="text2" style={styles.monthCaption}>
