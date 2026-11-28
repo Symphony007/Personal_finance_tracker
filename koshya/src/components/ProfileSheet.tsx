@@ -265,6 +265,78 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
               />
             </View>
             <Divider />
+
+            <View style={styles.settingsRow}>
+              <Text variant="body" color="text1">
+                Scrub enabled
+              </Text>
+              <Toggle
+                value={flags.scrubEnabled}
+                onValueChange={(val) => setFlag('scrubEnabled', val)}
+                accessibilityLabel="Toggle Scrub enabled"
+              />
+            </View>
+            <Divider />
+
+            <View style={styles.settingsRow}>
+              <Text variant="body" color="text1">
+                Scrub pager lock
+              </Text>
+              <Toggle
+                value={flags.scrubPagerLock}
+                onValueChange={(val) => setFlag('scrubPagerLock', val)}
+                accessibilityLabel="Toggle Scrub pager lock"
+              />
+            </View>
+            <Divider />
+
+            <View style={styles.settingsRow}>
+              <Text variant="body" color="text1">
+                Scrub list lock
+              </Text>
+              <Toggle
+                value={flags.scrubListLock}
+                onValueChange={(val) => setFlag('scrubListLock', val)}
+                accessibilityLabel="Toggle Scrub list lock"
+              />
+            </View>
+            <Divider />
+
+            <View style={styles.settingsRow}>
+              <Text variant="body" color="text1">
+                Scrub tooltip
+              </Text>
+              <Toggle
+                value={flags.scrubTooltip}
+                onValueChange={(val) => setFlag('scrubTooltip', val)}
+                accessibilityLabel="Toggle Scrub tooltip"
+              />
+            </View>
+            <Divider />
+
+            <View style={styles.settingsRow}>
+              <Text variant="body" color="text1">
+                Scrub tooltip text
+              </Text>
+              <Toggle
+                value={flags.scrubTooltipText}
+                onValueChange={(val) => setFlag('scrubTooltipText', val)}
+                accessibilityLabel="Toggle Scrub tooltip text"
+              />
+            </View>
+            <Divider />
+
+            <View style={styles.settingsRow}>
+              <Text variant="body" color="text1">
+                Scrub haptics
+              </Text>
+              <Toggle
+                value={flags.scrubHaptics}
+                onValueChange={(val) => setFlag('scrubHaptics', val)}
+                accessibilityLabel="Toggle Scrub haptics"
+              />
+            </View>
+            <Divider />
           </View>
         )}
 

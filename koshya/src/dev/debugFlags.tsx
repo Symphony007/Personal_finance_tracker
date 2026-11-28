@@ -31,6 +31,12 @@ export interface DebugFlags {
   haptics: boolean;
   barAnimation: boolean;
   jsFpsOverlay: boolean;
+  scrubPagerLock: boolean;
+  scrubListLock: boolean;
+  scrubTooltipText: boolean;
+  scrubTooltip: boolean;
+  scrubHaptics: boolean;
+  scrubEnabled: boolean;
 }
 
 export const DEFAULT_DEBUG_FLAGS: DebugFlags = {
@@ -41,6 +47,12 @@ export const DEFAULT_DEBUG_FLAGS: DebugFlags = {
   haptics: true,
   barAnimation: true,
   jsFpsOverlay: false,
+  scrubPagerLock: true,
+  scrubListLock: true,
+  scrubTooltipText: true,
+  scrubTooltip: true,
+  scrubHaptics: true,
+  scrubEnabled: true,
 };
 
 export const IS_DEBUG = Boolean(__DEV__ || process.env.EXPO_PUBLIC_KOSHYA_DEBUG === '1');
@@ -162,6 +174,12 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
                 haptics: typeof parsed.haptics === 'boolean' ? parsed.haptics : DEFAULT_DEBUG_FLAGS.haptics,
                 barAnimation: typeof parsed.barAnimation === 'boolean' ? parsed.barAnimation : DEFAULT_DEBUG_FLAGS.barAnimation,
                 jsFpsOverlay: typeof parsed.jsFpsOverlay === 'boolean' ? parsed.jsFpsOverlay : DEFAULT_DEBUG_FLAGS.jsFpsOverlay,
+                scrubPagerLock: typeof parsed.scrubPagerLock === 'boolean' ? parsed.scrubPagerLock : DEFAULT_DEBUG_FLAGS.scrubPagerLock,
+                scrubListLock: typeof parsed.scrubListLock === 'boolean' ? parsed.scrubListLock : DEFAULT_DEBUG_FLAGS.scrubListLock,
+                scrubTooltipText: typeof parsed.scrubTooltipText === 'boolean' ? parsed.scrubTooltipText : DEFAULT_DEBUG_FLAGS.scrubTooltipText,
+                scrubTooltip: typeof parsed.scrubTooltip === 'boolean' ? parsed.scrubTooltip : DEFAULT_DEBUG_FLAGS.scrubTooltip,
+                scrubHaptics: typeof parsed.scrubHaptics === 'boolean' ? parsed.scrubHaptics : DEFAULT_DEBUG_FLAGS.scrubHaptics,
+                scrubEnabled: typeof parsed.scrubEnabled === 'boolean' ? parsed.scrubEnabled : DEFAULT_DEBUG_FLAGS.scrubEnabled,
               };
               if (isMounted) {
                 setFlags(merged);

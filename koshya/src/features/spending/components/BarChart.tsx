@@ -91,6 +91,13 @@ export function BarChart({
   const dayLabelsShared = useSharedValue<string[]>([]);
   const amountTextsShared = useSharedValue<string[]>([]);
   const tooltipUpdateCountShared = useSharedValue<number>(0);
+  const scrubTooltipEnabled = useSharedValue<boolean>(flags.scrubTooltip);
+  const scrubHapticsEnabled = useSharedValue<boolean>(flags.scrubHaptics);
+
+  useEffect(() => {
+    scrubTooltipEnabled.value = flags.scrubTooltip;
+    scrubHapticsEnabled.value = flags.scrubHaptics;
+  }, [flags.scrubTooltip, flags.scrubHaptics]);
 
   const hasAnimatedRef = useRef<Record<string, boolean>>({});
 
@@ -390,6 +397,9 @@ export function BarChart({
   });
 
   const animatedLabelProps = useAnimatedProps(() => {
+    if (!flags.scrubTooltipText) {
+      return { text: '', value: '' } as any;
+    }
     const idx = scrubIndexShared.value;
     const text =
       idx >= 0 && idx < dayLabelsShared.value.length
@@ -402,6 +412,9 @@ export function BarChart({
   });
 
   const animatedAmountProps = useAnimatedProps(() => {
+    if (!flags.scrubTooltipText) {
+      return { text: '', value: '' } as any;
+    }
     const idx = scrubIndexShared.value;
     const text =
       idx >= 0 && idx < amountTextsShared.value.length
@@ -414,20 +427,30 @@ export function BarChart({
   });
 
   const handleScrubStart = () => {
-    breadcrumb('before pager lock');
-    lock();
-    breadcrumb('after pager lock');
-    onScrubStart?.();
-    breadcrumb('before haptics');
-    Haptics.selectionAsync();
-    breadcrumb('after haptics');
+    if (flags.scrubPagerLock) {
+      breadcrumb('before pager lock');
+      lock();
+      breadcrumb('after pager lock');
+    }
+    if (flags.scrubListLock) {
+      onScrubStart?.();
+    }
+    if (flags.scrubHaptics) {
+      breadcrumb('before haptics');
+      Haptics.selectionAsync();
+      breadcrumb('after haptics');
+    }
   };
 
   const handleScrubEnd = (commitIdx: number) => {
-    breadcrumb('before pager unlock');
-    unlock();
-    breadcrumb('after pager unlock');
-    onScrubEnd?.();
+    if (flags.scrubPagerLock) {
+      breadcrumb('before pager unlock');
+      unlock();
+      breadcrumb('after pager unlock');
+    }
+    if (flags.scrubListLock) {
+      onScrubEnd?.();
+    }
     breadcrumb('before commitSelection');
     if (commitIdx >= 0) {
       selectedIndexShared.value = commitIdx;
@@ -464,16 +487,18 @@ export function BarChart({
           runOnJS(breadcrumb)('after tooltip text update');
         }
 
-        if (lastHapticIndex.value !== targetIdx) {
+        if (scrubHapticsEnabled.value && lastHapticIndex.value !== targetIdx) {
           lastHapticIndex.value = targetIdx;
           runOnJS(breadcrumb)('before haptics');
           runOnJS(Haptics.selectionAsync)();
           runOnJS(breadcrumb)('after haptics');
         }
       }
-      runOnJS(breadcrumb)('before tooltip show');
-      tooltipOpacity.value = withTiming(1, { duration: duration.fast });
-      runOnJS(breadcrumb)('after tooltip show');
+      if (scrubTooltipEnabled.value) {
+        runOnJS(breadcrumb)('before tooltip show');
+        tooltipOpacity.value = withTiming(1, { duration: duration.fast });
+        runOnJS(breadcrumb)('after tooltip show');
+      }
     } else {
       scrubIndexShared.value = -1;
       runOnJS(breadcrumb)('before tooltip hide');
@@ -483,6 +508,7 @@ export function BarChart({
   };
 
   const panGesture = Gesture.Pan()
+    .enabled(flags.scrubEnabled)
     .activateAfterLongPress(150)
     .onStart((e) => {
       'worklet';
