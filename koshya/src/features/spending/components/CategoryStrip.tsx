@@ -27,6 +27,63 @@ export interface CategoryStripProps {
   onSelectCategory: (categoryId: string | null) => void;
 }
 
+export interface CategoryRowProps {
+  cat: CategoryBreakdownItem;
+  isSelected: boolean;
+  isFilterActive: boolean;
+  onPress: (categoryId: string | null) => void;
+}
+
+export const CategoryRow = React.memo(function CategoryRow({
+  cat,
+  isSelected,
+  isFilterActive,
+  onPress,
+}: CategoryRowProps) {
+  const opacity = isFilterActive && !isSelected ? 0.35 : 1.0;
+
+  return (
+    <Pressable
+      onPress={() => onPress(cat.categoryId)}
+      accessibilityRole="button"
+      accessibilityLabel={`${cat.name}, ${cat.percent} percent, ₹${Math.round(
+        cat.totalMinor / 100
+      )}`}
+      style={({ pressed }) => [
+        styles.categoryRow,
+        { opacity: pressed ? 0.6 : opacity },
+      ]}
+    >
+      <View style={styles.rowLeft}>
+        <View
+          style={[
+            styles.dot,
+            {
+              backgroundColor:
+                colors.category[cat.colorIndex] ?? colors.category[7],
+            },
+          ]}
+        />
+        <Text variant="body" color="text1" numberOfLines={1}>
+          {cat.name}
+        </Text>
+      </View>
+
+      <View style={styles.rowRight}>
+        <Money
+          minor={cat.totalMinor}
+          size="body"
+          tone="neutral"
+          hideZeroFraction
+        />
+        <Text variant="caption" color="text2" tabular style={styles.percentText}>
+          {cat.percent}%
+        </Text>
+      </View>
+    </Pressable>
+  );
+});
+
 export function CategoryStrip({
   categories,
   selectedCategoryId,
@@ -103,52 +160,15 @@ export function CategoryStrip({
 
       {/* Category Rows */}
       <View style={styles.rowsContainer}>
-        {visibleCategories.map((cat) => {
-          const isSelected = selectedCategoryId === cat.categoryId;
-          const opacity = isFilterActive && !isSelected ? 0.35 : 1.0;
-
-          return (
-            <Pressable
-              key={cat.categoryId ?? 'others'}
-              onPress={() => handleCategoryPress(cat.categoryId)}
-              accessibilityRole="button"
-              accessibilityLabel={`${cat.name}, ${cat.percent} percent, ₹${Math.round(
-                cat.totalMinor / 100
-              )}`}
-              style={({ pressed }) => [
-                styles.categoryRow,
-                { opacity: pressed ? 0.6 : opacity },
-              ]}
-            >
-              <View style={styles.rowLeft}>
-                <View
-                  style={[
-                    styles.dot,
-                    {
-                      backgroundColor:
-                        colors.category[cat.colorIndex] ?? colors.category[7],
-                    },
-                  ]}
-                />
-                <Text variant="body" color="text1" numberOfLines={1}>
-                  {cat.name}
-                </Text>
-              </View>
-
-              <View style={styles.rowRight}>
-                <Money
-                  minor={cat.totalMinor}
-                  size="body"
-                  tone="neutral"
-                  hideZeroFraction
-                />
-                <Text variant="caption" color="text2" tabular style={styles.percentText}>
-                  {cat.percent}%
-                </Text>
-              </View>
-            </Pressable>
-          );
-        })}
+        {visibleCategories.map((cat) => (
+          <CategoryRow
+            key={cat.categoryId ?? 'others'}
+            cat={cat}
+            isSelected={selectedCategoryId === cat.categoryId}
+            isFilterActive={isFilterActive}
+            onPress={handleCategoryPress}
+          />
+        ))}
       </View>
 
       {/* Show all / Show fewer toggle */}

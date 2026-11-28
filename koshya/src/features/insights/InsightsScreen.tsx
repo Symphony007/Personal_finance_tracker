@@ -3,7 +3,7 @@ import { ScreenScaffold } from '../../components/ScreenScaffold';
 import { Row } from '../../components/Row';
 import { generateGalleryListItems } from '../../mocks/gallery';
 
-export default function InsightsScreen() {
+export default function InsightsScreen({ isFocused = true }: { isFocused?: boolean } = {}) {
   const items = useMemo(() => {
     return generateGalleryListItems(40).filter((item) => !item.isHeader).slice(0, 30);
   }, []);

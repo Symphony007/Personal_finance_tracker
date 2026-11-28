@@ -68,7 +68,7 @@ const SpendingHeader = React.memo(function SpendingHeader({
   );
 });
 
-export default function SpendingScreen() {
+export default function SpendingScreen({ isFocused = true }: { isFocused?: boolean } = {}) {
   useRenderLoopDetector('SpendingScreen');
   const router = useRouter();
   const currentMonthKey = monthKeyOf(todayLocal());
@@ -322,6 +322,7 @@ export default function SpendingScreen() {
           selectedIndex={selectedIndex}
           onSelectIndex={setSelectedIndex}
           monthTotalMinor={monthSpentMinor}
+          isFocused={isFocused}
         />
 
         {/* Categories Strip & Rows */}
@@ -356,6 +357,7 @@ export default function SpendingScreen() {
     categoryFilter,
     totalEntriesCount,
     isFilterActive,
+    isFocused,
   ]);
 
   const renderItem = useCallback(

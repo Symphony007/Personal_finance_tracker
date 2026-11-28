@@ -13,11 +13,19 @@ export interface SpendingDataResult {
   earliestMonthKey: string | null;
 }
 
+const spendingDataCache = new Map<string, SpendingDataResult>();
+
 export function useSpendingData(
   monthKey: string,
   repository: TransactionsRepository = mockTransactionsRepository
 ): SpendingDataResult {
   return useMemo(() => {
+    const cacheKey = monthKey;
+    const cached = spendingDataCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
     const transactions = repository.listByMonth(monthKey);
     const categories = repository.categories();
     const prevMonthKey = addMonths(monthKey, -1);
@@ -25,12 +33,14 @@ export function useSpendingData(
     const previousMonthTotal = spentTotal(prevTransactions);
     const earliestMonthKey = repository.earliestMonthKey();
 
-    return {
+    const result: SpendingDataResult = {
       status: 'ready' as const,
       transactions,
       categories,
       previousMonthTotal,
       earliestMonthKey,
     };
+    spendingDataCache.set(cacheKey, result);
+    return result;
   }, [monthKey, repository]);
 }

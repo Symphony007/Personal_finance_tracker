@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -43,6 +43,7 @@ export interface BarChartProps {
   selectedIndex: number | null;
   onSelectIndex: (index: number | null) => void;
   monthTotalMinor: number;
+  isFocused?: boolean;
 }
 
 export function BarChart({
@@ -53,6 +54,7 @@ export function BarChart({
   selectedIndex,
   onSelectIndex,
   monthTotalMinor,
+  isFocused = true,
 }: BarChartProps) {
   useRenderLoopDetector('BarChart');
   const { setChartLocked } = usePagerLock();
@@ -63,25 +65,38 @@ export function BarChart({
 
   const progress = useSharedValue(0);
   const selectedIndexShared = useSharedValue<number>(selectedIndex ?? -1);
+  const hasAnimatedRef = useRef<Record<string, boolean>>({});
 
   // Sync selectedIndexShared when prop changes externally (e.g. cleared by filter)
   useEffect(() => {
     selectedIndexShared.value = selectedIndex ?? -1;
   }, [selectedIndex]);
 
-  // Animate draw-in on mount and whenever month or mode changes
+  // Animate draw-in on mount and whenever month or mode changes while focused
   useEffect(() => {
     if (!flags.barAnimation) {
       progress.value = 1;
       return;
     }
+
+    if (!isFocused) {
+      return;
+    }
+
+    const animKey = `${monthKey}-${mode}`;
+    if (hasAnimatedRef.current[animKey]) {
+      progress.value = 1;
+      return;
+    }
+
+    hasAnimatedRef.current[animKey] = true;
     progress.value = 0;
     if (reducedMotion) {
       progress.value = withTiming(1, { duration: duration.fast });
     } else {
       progress.value = withTiming(1, { duration: duration.slow, easing: easeOut });
     }
-  }, [monthKey, mode, reducedMotion, flags.barAnimation]);
+  }, [isFocused, monthKey, mode, reducedMotion, flags.barAnimation]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     setCanvasWidth(e.nativeEvent.layout.width);

@@ -32,21 +32,47 @@ function PagerShellInner() {
 
   const prevPageRef = useRef(0);
 
-  // Lazy mounting: start with page 0 mounted; mount adjacent pages on demand; never unmount
+  // Staged mounting: Home is mounted immediately. Other pages mount sequentially
+  // after the first frame and interactions (~250ms apart). Never in response to a swipe.
   const [mountedPages, setMountedPages] = useState<Record<number, boolean>>({
     0: true,
-    1: true, // Also mount Spending so swipe is immediate
   });
 
   useEffect(() => {
-    setMountedPages((prev) => {
-      const updated = { ...prev };
-      for (let p = Math.max(0, currentPage - 1); p <= Math.min(3, currentPage + 1); p++) {
-        updated[p] = true;
-      }
-      return updated;
+    let isCancelled = false;
+    let timer1: ReturnType<typeof setTimeout> | null = null;
+    let timer2: ReturnType<typeof setTimeout> | null = null;
+    let timer3: ReturnType<typeof setTimeout> | null = null;
+
+    // After first frame and interactions, mount remaining pages sequentially (~250ms apart)
+    const rafId = requestAnimationFrame(() => {
+      // Stage 1: mount Spending (~250ms after first frame)
+      timer1 = setTimeout(() => {
+        if (isCancelled) return;
+        setMountedPages((prev) => ({ ...prev, 1: true }));
+
+        // Stage 2: mount Portfolio (~250ms later)
+        timer2 = setTimeout(() => {
+          if (isCancelled) return;
+          setMountedPages((prev) => ({ ...prev, 2: true }));
+
+          // Stage 3: mount Insights (~250ms later)
+          timer3 = setTimeout(() => {
+            if (isCancelled) return;
+            setMountedPages((prev) => ({ ...prev, 3: true }));
+          }, 250);
+        }, 250);
+      }, 250);
     });
-  }, [currentPage]);
+
+    return () => {
+      isCancelled = true;
+      cancelAnimationFrame(rafId);
+      if (timer1) clearTimeout(timer1);
+      if (timer2) clearTimeout(timer2);
+      if (timer3) clearTimeout(timer3);
+    };
+  }, []);
 
   // Haptic feedback once per page change and update crash marker
   useEffect(() => {
@@ -136,20 +162,23 @@ function PagerShellInner() {
     return mountedPages[pageIndex] ?? false;
   }, [flags.keepPagesMounted, currentPage, mountedPages]);
 
-  const renderPages = () => [
-    <View key="page-home" style={styles.page}>
-      {shouldMount(0) ? <HomeScreen /> : null}
-    </View>,
-    <View key="page-spending" style={styles.page}>
-      {shouldMount(1) ? <SpendingScreen /> : null}
-    </View>,
-    <View key="page-portfolio" style={styles.page}>
-      {shouldMount(2) ? <PortfolioScreen /> : null}
-    </View>,
-    <View key="page-insights" style={styles.page}>
-      {shouldMount(3) ? <InsightsScreen /> : null}
-    </View>,
-  ];
+  const renderPages = useMemo(
+    () => [
+      <View key="page-home" style={styles.page}>
+        {shouldMount(0) ? <HomeScreen isFocused={currentPage === 0} /> : null}
+      </View>,
+      <View key="page-spending" style={styles.page}>
+        {shouldMount(1) ? <SpendingScreen isFocused={currentPage === 1} /> : null}
+      </View>,
+      <View key="page-portfolio" style={styles.page}>
+        {shouldMount(2) ? <PortfolioScreen isFocused={currentPage === 2} /> : null}
+      </View>,
+      <View key="page-insights" style={styles.page}>
+        {shouldMount(3) ? <InsightsScreen isFocused={currentPage === 3} /> : null}
+      </View>,
+    ],
+    [shouldMount, currentPage]
+  );
 
   return (
     <ProfileSheetContext.Provider
@@ -165,16 +194,19 @@ function PagerShellInner() {
             ref={pagerRef}
             style={styles.pager}
             initialPage={0}
+            offscreenPageLimit={1}
+            overScrollMode="never"
+            overdrag={false}
+            keyboardDismissMode="on-drag"
             scrollEnabled={swipeEnabled}
             onPageScroll={onPageScroll}
             onPageSelected={handlePageSelected}
-            overdrag={false}
           >
-            {renderPages()}
+            {renderPages}
           </AnimatedPagerView>
         ) : (
           <View style={styles.pager}>
-            {renderPages()[currentPage]}
+            {renderPages[currentPage]}
           </View>
         )}
 

@@ -10,7 +10,7 @@ export interface DayHeaderProps {
   spentMinor: number;
 }
 
-export function DayHeader({ date, spentMinor }: DayHeaderProps) {
+export const DayHeader = React.memo(function DayHeader({ date, spentMinor }: DayHeaderProps) {
   const dayLabel = formatDayLabel(date);
 
   return (
@@ -30,7 +30,7 @@ export function DayHeader({ date, spentMinor }: DayHeaderProps) {
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

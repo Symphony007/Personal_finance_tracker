@@ -13,7 +13,7 @@ export interface EntryRowProps {
   onPress: (transaction: Transaction) => void;
 }
 
-export function EntryRow({
+export const EntryRow = React.memo(function EntryRow({
   transaction,
   categories,
   accounts,
@@ -113,7 +113,7 @@ export function EntryRow({
       <Divider />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   rowContainer: {

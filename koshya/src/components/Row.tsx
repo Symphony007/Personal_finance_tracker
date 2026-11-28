@@ -18,7 +18,7 @@ export interface RowProps {
   style?: StyleProp<ViewStyle>;
 }
 
-export function Row({
+export const Row = React.memo(function Row({
   title,
   subtitle,
   amountMinor,
@@ -80,7 +80,7 @@ export function Row({
       <Divider />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   rowContainer: {
