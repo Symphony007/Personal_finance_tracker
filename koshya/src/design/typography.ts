@@ -6,6 +6,7 @@ export const fonts = {
 } as const;
 
 export const type = {
+  display: { fontFamily: fonts.serif,   fontSize: 40, lineHeight: 44 },
   hero:    { fontFamily: fonts.light,   fontSize: 48, lineHeight: 52 },
   title:   { fontFamily: fonts.serif,   fontSize: 32, lineHeight: 36 },
   heading: { fontFamily: fonts.medium,  fontSize: 20, lineHeight: 26 },

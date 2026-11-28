@@ -12,6 +12,7 @@ export interface MoneyProps {
   size?: MoneySize;
   tone?: MoneyTone;
   showFraction?: boolean;
+  hideZeroFraction?: boolean;
   signed?: boolean;
   style?: StyleProp<TextStyle>;
 }
@@ -22,6 +23,7 @@ export function Money({
   size = 'body',
   tone = 'neutral',
   showFraction = true,
+  hideZeroFraction = false,
   signed = false,
   style,
 }: MoneyProps) {
@@ -38,18 +40,31 @@ export function Money({
       ? colors.negative
       : colors.text1;
 
-  let prefix = '';
+  const signColor =
+    tone === 'positive'
+      ? colors.positive
+      : tone === 'negative'
+      ? colors.negative
+      : colors.text1;
+
+  let sign = '';
   if (p.negative) {
-    prefix = `-${p.symbol}`;
+    sign = '-';
   } else if (signed && minor > 0) {
-    prefix = `+${p.symbol}`;
-  } else {
-    prefix = p.symbol;
+    sign = '+';
   }
+
+  // Fraction font size: 60% for hero and heading, full for body
+  const fractionFontSize =
+    size === 'hero' || size === 'heading'
+      ? Math.round(typeStyle.fontSize * 0.6)
+      : typeStyle.fontSize;
+
+  const shouldOmitFraction = !showFraction || (hideZeroFraction && p.fraction === '00');
 
   const accessibleLabel = `${p.negative ? 'minus ' : signed && minor > 0 ? 'plus ' : ''}${
     currency === 'INR' ? 'rupees' : 'dollars'
-  } ${p.whole}${showFraction ? ' and ' + p.fraction + ' paise' : ''}`;
+  } ${p.whole}${!shouldOmitFraction ? ' and ' + p.fraction + ' paise' : ''}`;
 
   return (
     <RNText
@@ -57,6 +72,18 @@ export function Money({
       accessibilityRole="text"
       accessibilityLabel={accessibleLabel}
     >
+      {sign ? (
+        <RNText
+          style={{
+            color: signColor,
+            fontFamily: typeStyle.fontFamily,
+            fontSize: typeStyle.fontSize,
+            lineHeight: typeStyle.lineHeight,
+          }}
+        >
+          {sign}
+        </RNText>
+      ) : null}
       <RNText
         style={{
           color: colors.text2,
@@ -65,7 +92,7 @@ export function Money({
           lineHeight: typeStyle.lineHeight,
         }}
       >
-        {prefix}
+        {p.symbol}
       </RNText>
       <RNText
         style={{
@@ -77,12 +104,12 @@ export function Money({
       >
         {p.whole}
       </RNText>
-      {showFraction ? (
+      {!shouldOmitFraction ? (
         <RNText
           style={{
             color: colors.text2,
             fontFamily: secondaryFont,
-            fontSize: typeStyle.fontSize,
+            fontSize: fractionFontSize,
             lineHeight: typeStyle.lineHeight,
           }}
         >

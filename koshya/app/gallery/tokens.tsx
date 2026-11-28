@@ -36,6 +36,7 @@ export default function TokensGallery() {
   ];
 
   const typeVariants: Array<{ key: TypeVariant; name: string }> = [
+    { key: 'display', name: 'Display (40/44 Instrument Serif)' },
     { key: 'hero', name: 'Hero (48/52 Geist Light)' },
     { key: 'title', name: 'Title (32/36 Instrument Serif)' },
     { key: 'heading', name: 'Heading (20/26 Geist Medium)' },
@@ -44,15 +45,15 @@ export default function TokensGallery() {
     { key: 'caption', name: 'Caption (12/16 Geist Regular)' },
   ];
 
-  const spacingList: Array<{ name: string; value: number }> = [
-    { name: 'xs (4px)', value: space.xs },
-    { name: 'sm (8px)', value: space.sm },
-    { name: 'md (12px)', value: space.md },
-    { name: 'lg (16px)', value: space.lg },
-    { name: 'xl (24px)', value: space.xl },
-    { name: 'xxl (32px)', value: space.xxl },
-    { name: 'huge (48px)', value: space.huge },
-    { name: 'giant (64px)', value: space.giant },
+  const spacingList: Array<{ name: string; pixels: number }> = [
+    { name: 'xs (4px)', pixels: space.xs },
+    { name: 'sm (8px)', pixels: space.sm },
+    { name: 'md (12px)', pixels: space.md },
+    { name: 'lg (16px)', pixels: space.lg },
+    { name: 'xl (24px)', pixels: space.xl },
+    { name: 'xxl (32px)', pixels: space.xxl },
+    { name: 'huge (48px)', pixels: space.huge },
+    { name: 'giant (64px)', pixels: space.giant },
   ];
 
   return (
@@ -75,7 +76,7 @@ export default function TokensGallery() {
 
       {/* 1. COLOURS */}
       <View style={styles.section}>
-        <Text variant="heading" color="accent" style={styles.sectionTitle}>
+        <Text variant="heading" color="text1" style={styles.sectionTitle}>
           Colours
         </Text>
         <Text variant="caption" color="text2" style={styles.sectionSubtitle}>
@@ -117,7 +118,7 @@ export default function TokensGallery() {
 
       {/* 2. TYPOGRAPHY */}
       <View style={styles.section}>
-        <Text variant="heading" color="accent" style={styles.sectionTitle}>
+        <Text variant="heading" color="text1" style={styles.sectionTitle}>
           Typography & Numerals
         </Text>
         <Text variant="caption" color="text2" style={styles.sectionSubtitle}>
@@ -186,7 +187,7 @@ export default function TokensGallery() {
 
       {/* 3. SPACING */}
       <View style={styles.section}>
-        <Text variant="heading" color="accent" style={styles.sectionTitle}>
+        <Text variant="heading" color="text1" style={styles.sectionTitle}>
           Spacing Scale
         </Text>
         {spacingList.map((item) => (
@@ -194,7 +195,7 @@ export default function TokensGallery() {
             <Text variant="caption" color="text2" style={styles.spacingLabel}>
               {item.name}
             </Text>
-            <View style={[styles.spacingBar, { width: item.value }]} />
+            <View style={[styles.spacingBar, { width: item.pixels }]} />
           </View>
         ))}
       </View>
@@ -203,7 +204,7 @@ export default function TokensGallery() {
 
       {/* 4. RADIUS */}
       <View style={styles.section}>
-        <Text variant="heading" color="accent" style={styles.sectionTitle}>
+        <Text variant="heading" color="text1" style={styles.sectionTitle}>
           Radius Tokens
         </Text>
         <View style={styles.radiusRow}>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, ScrollView, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, gutter } from '../design/theme';
+import { colors, gutter, space } from '../design/theme';
 
 export interface ScreenProps {
   children: React.ReactNode;
@@ -18,20 +18,22 @@ export function Screen({
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
 
-  const containerPadding = {
-    paddingTop: insets.top,
-    paddingBottom: insets.bottom,
-    paddingLeft: insets.left + gutter,
-    paddingRight: insets.right + gutter,
-  };
-
+  // A5: Outer container has paddingTop = insets.top so scroll content clips cleanly
+  // at the status bar boundary and never touches the system clock or icons.
   if (scroll) {
     return (
-      <View style={[styles.root, style]}>
+      <View style={[styles.root, { paddingTop: insets.top }, style]}>
         <ScrollView
           style={styles.root}
-          contentContainerStyle={[containerPadding, contentContainerStyle]}
+          contentContainerStyle={[
+            {
+              paddingHorizontal: gutter,
+              paddingBottom: insets.bottom + space.xl,
+            },
+            contentContainerStyle,
+          ]}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           {children}
         </ScrollView>
@@ -39,8 +41,19 @@ export function Screen({
     );
   }
 
+  // Fixed (non-scroll) variant pads bottom by the bottom inset
   return (
-    <View style={[styles.root, containerPadding, style]}>
+    <View
+      style={[
+        styles.root,
+        {
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          paddingHorizontal: gutter,
+        },
+        style,
+      ]}
+    >
       {children}
     </View>
   );

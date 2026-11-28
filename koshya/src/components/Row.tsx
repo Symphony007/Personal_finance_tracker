@@ -12,6 +12,8 @@ export interface RowProps {
   currency?: 'INR' | 'USD';
   tone?: MoneyTone;
   leadingDotColor?: string;
+  showDot?: boolean;
+  hideZeroFraction?: boolean;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
 }
@@ -23,6 +25,8 @@ export function Row({
   currency = 'INR',
   tone = 'neutral',
   leadingDotColor,
+  showDot = true,
+  hideZeroFraction = false,
   onPress,
   style,
 }: RowProps) {
@@ -44,11 +48,11 @@ export function Row({
         ]}
       >
         <View style={styles.left}>
-          {leadingDotColor ? (
+          {showDot ? (
             <View
               style={[
                 styles.dot,
-                { backgroundColor: leadingDotColor },
+                leadingDotColor ? { backgroundColor: leadingDotColor } : styles.dotPlaceholder,
               ]}
             />
           ) : null}
@@ -72,6 +76,7 @@ export function Row({
               tone={tone}
               size="body"
               signed={tone === 'positive'}
+              hideZeroFraction={hideZeroFraction}
             />
           </View>
         ) : null}
@@ -103,6 +108,9 @@ const styles = StyleSheet.create({
     height: componentSizes.rowDotSize,
     borderRadius: componentSizes.rowDotSize / 2,
     marginRight: space.md,
+  },
+  dotPlaceholder: {
+    backgroundColor: colors.transparent,
   },
   textContainer: {
     flex: 1,

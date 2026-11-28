@@ -18,6 +18,10 @@ import { Money } from '../../src/components/Money';
 import { Divider } from '../../src/components/Divider';
 import { Sheet } from '../../src/components/Sheet';
 import { Keypad } from '../../src/components/Keypad';
+import { TextField } from '../../src/components/TextField';
+import { AmountField } from '../../src/components/AmountField';
+import { AmountSheet } from '../../src/components/AmountSheet';
+import { appendKey, parseAmountToMinor, formatAmountInput } from '../../src/utils/amount';
 
 export default function ComponentsGallery() {
   const router = useRouter();
@@ -26,6 +30,10 @@ export default function ComponentsGallery() {
   const [segmented3, setSegmented3] = useState('6M');
   const [sheetVisible, setSheetVisible] = useState(false);
   const [amountStr, setAmountStr] = useState('0');
+  const [demoAmountMinor, setDemoAmountMinor] = useState(2450000);
+  const [amountSheetVisible, setAmountSheetVisible] = useState(false);
+  const [demoText, setDemoText] = useState('');
+  const [demoPassword, setDemoPassword] = useState('');
 
   const handleKey = (key: string) => {
     if (key === 'delete') {
@@ -96,7 +104,7 @@ export default function ComponentsGallery() {
 
       {/* 1. BUTTONS & PILL */}
       <View style={styles.section}>
-        <Text variant="heading" color="accent" style={styles.sectionTitle}>
+        <Text variant="heading" color="text1" style={styles.sectionTitle}>
           Buttons & Pill
         </Text>
         <View style={styles.buttonStack}>
@@ -118,7 +126,7 @@ export default function ComponentsGallery() {
 
       {/* 2. SEGMENTED CONTROL */}
       <View style={styles.section}>
-        <Text variant="heading" color="accent" style={styles.sectionTitle}>
+        <Text variant="heading" color="text1" style={styles.sectionTitle}>
           Segmented Controls
         </Text>
         <Text variant="caption" color="text2" style={styles.sectionSubtitle}>
@@ -142,7 +150,7 @@ export default function ComponentsGallery() {
 
       {/* 3. ROWS */}
       <View style={styles.section}>
-        <Text variant="heading" color="accent" style={styles.sectionTitle}>
+        <Text variant="heading" color="text1" style={styles.sectionTitle}>
           Row Component
         </Text>
         <Text variant="caption" color="text2" style={styles.sectionSubtitle}>
@@ -188,7 +196,7 @@ export default function ComponentsGallery() {
 
       {/* 4. MONEY COMPONENT */}
       <View style={styles.section}>
-        <Text variant="heading" color="accent" style={styles.sectionTitle}>
+        <Text variant="heading" color="text1" style={styles.sectionTitle}>
           Money Component
         </Text>
         <Text variant="caption" color="text2" style={styles.sectionSubtitle}>
@@ -231,9 +239,103 @@ export default function ComponentsGallery() {
 
       <Divider style={styles.divider} />
 
-      {/* 5. SHEET & KEYPAD DEMO TRIGGER */}
+      {/* 5. TEXT FIELDS */}
       <View style={styles.section}>
-        <Text variant="heading" color="accent" style={styles.sectionTitle}>
+        <Text variant="heading" color="text1" style={styles.sectionTitle}>
+          Text Fields
+        </Text>
+        <Text variant="caption" color="text2" style={styles.sectionSubtitle}>
+          Underline style, animated focus line, secure show/hide toggle
+        </Text>
+        <TextField
+          label="Email address"
+          value={demoText}
+          onChangeText={setDemoText}
+          keyboardType="email-address"
+          helper="We'll never share your email"
+        />
+        <TextField
+          label="Password"
+          value={demoPassword}
+          onChangeText={setDemoPassword}
+          secure
+          helper="At least 8 characters"
+        />
+        <TextField
+          label="With Error"
+          value="invalid"
+          onChangeText={() => {}}
+          error="Enter a valid email address."
+        />
+      </View>
+
+      <Divider style={styles.divider} />
+
+      {/* 6. AMOUNT FIELD & AMOUNT SHEET */}
+      <View style={styles.section}>
+        <Text variant="heading" color="text1" style={styles.sectionTitle}>
+          Amount Field & Sheet
+        </Text>
+        <Text variant="caption" color="text2" style={styles.sectionSubtitle}>
+          Pressable row for setup flow connected to AmountSheet
+        </Text>
+        <AmountField
+          label="Bank and UPI"
+          amountMinor={demoAmountMinor}
+          onPress={() => setAmountSheetVisible(true)}
+        />
+        <AmountField
+          label="Cash"
+          amountMinor={0}
+          onPress={() => setAmountSheetVisible(true)}
+        />
+      </View>
+
+      <Divider style={styles.divider} />
+
+      {/* 7. AMOUNT UTILITIES VERIFICATION */}
+      <View style={styles.section}>
+        <Text variant="heading" color="text1" style={styles.sectionTitle}>
+          Amount Utility Verification
+        </Text>
+        <Text variant="caption" color="text2" style={styles.sectionSubtitle}>
+          Unit test checks for appendKey, parseAmountToMinor, and formatAmountInput
+        </Text>
+        <View style={styles.testTable}>
+          {[
+            { name: "appendKey('', '0')", actual: appendKey('', '0'), expected: '0' },
+            { name: "appendKey('0', '5')", actual: appendKey('0', '5'), expected: '5' },
+            { name: "appendKey('12', '.')", actual: appendKey('12', '.'), expected: '12.' },
+            { name: "appendKey('12.5', '.')", actual: appendKey('12.5', '.'), expected: '12.5' },
+            { name: "appendKey('12.50', '7')", actual: appendKey('12.50', '7'), expected: '12.50' },
+            { name: "parseAmountToMinor('124560.5')", actual: String(parseAmountToMinor('124560.5')), expected: '12456050' },
+            { name: "parseAmountToMinor('0.05')", actual: String(parseAmountToMinor('0.05')), expected: '5' },
+            { name: "formatAmountInput('1245600')", actual: formatAmountInput('1245600'), expected: '12,45,600' },
+            { name: "formatAmountInput('1245.')", actual: formatAmountInput('1245.'), expected: '1,245.' },
+          ].map((tc) => {
+            const passed = tc.actual === tc.expected;
+            return (
+              <View key={tc.name} style={styles.testRow}>
+                <Text variant="caption" color="text3" style={styles.testName}>
+                  {tc.name}
+                </Text>
+                <Text variant="caption" color="text1" tabular style={styles.testActual}>
+                  {tc.actual}
+                </Text>
+                <Text variant="label" color={passed ? 'positive' : 'negative'}>
+                  {passed ? 'PASS' : 'FAIL'}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+
+      <Divider style={styles.divider} />
+
+      {/* 8. SHEET & KEYPAD DEMO TRIGGER */}
+      <View style={styles.section}>
+        <Text variant="heading" color="text1" style={styles.sectionTitle}>
           Sheet & Custom Keypad
         </Text>
         <Text variant="caption" color="text2" style={styles.sectionSubtitle}>
@@ -246,6 +348,15 @@ export default function ComponentsGallery() {
           onPress={() => setSheetVisible(true)}
         />
       </View>
+
+      {/* AMOUNT SHEET DEMO */}
+      <AmountSheet
+        visible={amountSheetVisible}
+        onClose={() => setAmountSheetVisible(false)}
+        title="Bank and UPI"
+        initialMinor={demoAmountMinor}
+        onDone={(minor) => setDemoAmountMinor(minor)}
+      />
 
       {/* IN-TREE SHEET OVERLAY */}
       <Sheet visible={sheetVisible} onClose={() => setSheetVisible(false)}>
@@ -386,5 +497,26 @@ const styles = StyleSheet.create({
   },
   sheetButton: {
     flex: 1,
+  },
+  testTable: {
+    backgroundColor: colors.surface1,
+    borderRadius: radius.row,
+    padding: space.md,
+    marginTop: space.sm,
+  },
+  testRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: space.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
+  testName: {
+    flex: 1,
+  },
+  testActual: {
+    width: 90,
+    textAlign: 'center',
   },
 });
