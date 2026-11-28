@@ -1,12 +1,12 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   StyleSheet,
   LayoutChangeEvent,
 } from 'react-native';
-import { Canvas, Path, Rect, Skia } from '@shopify/react-native-skia';
+import { Canvas, Rect, RoundedRect, Group } from '@shopify/react-native-skia';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, {
+import {
   useSharedValue,
   useDerivedValue,
   withTiming,
@@ -31,6 +31,7 @@ import {
   formatDayLabel,
   shortMonth,
 } from '../../../utils/dates';
+import { useRenderLoopDetector } from '../../../utils/devUtils';
 
 export interface BarChartProps {
   mode: 'daily' | 'weekly';
@@ -51,6 +52,8 @@ export function BarChart({
   onSelectIndex,
   monthTotalMinor,
 }: BarChartProps) {
+  useRenderLoopDetector('BarChart');
+
   const [canvasWidth, setCanvasWidth] = useState(0);
   const reducedMotion = useReducedMotion();
 
@@ -137,60 +140,26 @@ export function BarChart({
       const x = idx * slotWidth + barGap / 2;
       const heightRatio = item.isFuture ? 0 : item.isStub ? 0 : item.amount / maxAmount;
       const targetHeight = Math.max(item.isStub ? 2 : 0, heightRatio * plotHeight);
+      const h = Math.max(2, targetHeight);
+      const y = chartHeight - h;
+      const r = Math.min(barRadius, h / 2);
       return {
         index: idx,
         x,
+        y,
         width: barWidth,
-        targetHeight,
+        height: h,
+        radius: r,
         isStub: item.isStub,
         isFuture: item.isFuture,
       };
     });
-  }, [items, canvasWidth, numBars, slotWidth, barWidth, maxAmount, plotHeight, barGap]);
+  }, [items, canvasWidth, numBars, slotWidth, barWidth, maxAmount, plotHeight, barGap, barRadius, chartHeight]);
 
-  // Unselected bars Path (GPU accelerated, animated on UI thread)
-  const unselectedPath = useDerivedValue(() => {
-    const N = barGeometries.length;
-    if (N === 0) return Skia.Path.Make();
-
-    const builder = Skia.PathBuilder.Make();
-    const p = progress.value;
-    const currentSel = selectedIndexShared.value;
-
-    for (let i = 0; i < N; i++) {
-      if (i === currentSel) continue;
-      const bar = barGeometries[i];
-      if (bar.isFuture) continue;
-
-      let barProgress = p;
-      if (!reducedMotion) {
-        const start = (i / N) * 0.4;
-        barProgress = Math.min(Math.max((p - start) / 0.6, 0), 1);
-      }
-
-      const h = bar.isStub ? 2 : Math.max(2, bar.targetHeight * barProgress);
-      const y = chartHeight - h;
-      const r = Math.min(barRadius, h / 2);
-      builder.addRRect(Skia.RRectXY(Skia.XYWHRect(bar.x, y, bar.width, h), r, r));
-    }
-    return builder.build();
-  }, [barGeometries, reducedMotion]);
-
-  // Selected bar Path (plain white, NOT brass)
-  const selectedPath = useDerivedValue(() => {
-    const currentSel = selectedIndexShared.value;
-    if (currentSel < 0 || currentSel >= barGeometries.length) return Skia.Path.Make();
-
-    const bar = barGeometries[currentSel];
-    if (bar.isFuture) return Skia.Path.Make();
-
-    const builder = Skia.PathBuilder.Make();
-    const h = bar.isStub ? 2 : Math.max(2, bar.targetHeight * progress.value);
-    const y = chartHeight - h;
-    const r = Math.min(barRadius, h / 2);
-    builder.addRRect(Skia.RRectXY(Skia.XYWHRect(bar.x, y, bar.width, h), r, r));
-    return builder.build();
-  }, [barGeometries]);
+  // Transform for grow-in from baseline (no dependencies array)
+  const transform = useDerivedValue(() => [
+    { scaleY: progress.value },
+  ]);
 
   // Worklet touch handler
   const handleTouch = (touchX: number, isTap: boolean) => {
@@ -221,8 +190,11 @@ export function BarChart({
     onSelectIndex(newIdx);
   };
 
+  // Pan gesture ignores vertical drags so list scrolling takes over
   const panGesture = Gesture.Pan()
-    .onBegin((e) => {
+    .activeOffsetX([-10, 10])
+    .failOffsetY([-10, 10])
+    .onStart((e) => {
       'worklet';
       handleTouch(e.x, false);
     })
@@ -319,10 +291,24 @@ export function BarChart({
                   height={1}
                   color={colors.chartBaseline}
                 />
-                {/* Staggered unselected bars */}
-                <Path path={unselectedPath} color={colors.chartBar} />
-                {/* Highlighted selected bar (white) */}
-                <Path path={selectedPath} color={colors.chartBarSelected} />
+                {/* GPU-accelerated group scaling from baseline */}
+                <Group origin={{ x: 0, y: chartHeight }} transform={transform}>
+                  {barGeometries.map((bar) => {
+                    if (bar.isFuture) return null;
+                    const isSelected = selectedIndex === bar.index;
+                    return (
+                      <RoundedRect
+                        key={bar.index}
+                        x={bar.x}
+                        y={bar.y}
+                        width={bar.width}
+                        height={bar.height}
+                        r={bar.radius}
+                        color={isSelected ? colors.chartBarSelected : colors.chartBar}
+                      />
+                    );
+                  })}
+                </Group>
               </Canvas>
             )}
           </View>

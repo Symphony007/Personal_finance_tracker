@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
-import { FlashList, FlashListProps } from '@shopify/flash-list';
+import { FlashList } from '@shopify/flash-list';
 import Animated from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import {
@@ -11,6 +11,7 @@ import {
   componentSizes,
   useAddPillOffset,
 } from '../../../src/design/theme';
+import { useRenderLoopDetector } from '../../../src/utils/devUtils';
 import { ScreenScaffold } from '../../../src/components/ScreenScaffold';
 import { Text } from '../../../src/components/Text';
 import { Button } from '../../../src/components/Button';
@@ -51,15 +52,23 @@ type ListItem =
   | { kind: 'seeAll'; totalCount: number }
   | { kind: 'empty'; variant: 'emptyMonth' | 'filteredEmpty' };
 
-const AnimatedFlashList = Animated.createAnimatedComponent(
-  FlashList
-) as unknown as React.ComponentType<
-  FlashListProps<ListItem> & {
-    onScroll?: any;
-  }
->;
+const SpendingHeader = React.memo(function SpendingHeader({
+  largeTitle,
+  content,
+}: {
+  largeTitle: React.ReactNode;
+  content: React.ReactNode;
+}) {
+  return (
+    <View>
+      {largeTitle}
+      {content}
+    </View>
+  );
+});
 
 export default function SpendingScreen() {
+  useRenderLoopDetector('SpendingScreen');
   const router = useRouter();
   const currentMonthKey = monthKeyOf(todayLocal());
 
@@ -410,24 +419,26 @@ export default function SpendingScreen() {
       <ScreenScaffold
         title="Spending"
         renderScroll={({ scrollHandler, largeTitle }) => (
-          <AnimatedFlashList
+          <FlashList<ListItem>
             data={listData}
             renderItem={renderItem}
             getItemType={getItemType}
             keyExtractor={keyExtractor}
-            onScroll={scrollHandler}
+            renderScrollComponent={Animated.ScrollView}
+            onScroll={scrollHandler as any}
             scrollEventThrottle={16}
             showsVerticalScrollIndicator={false}
             ListHeaderComponent={
-              <View>
-                {largeTitle}
-                {listHeaderComponent}
-              </View>
+              <SpendingHeader
+                largeTitle={largeTitle}
+                content={listHeaderComponent}
+              />
             }
             contentContainerStyle={{
               paddingHorizontal: gutter,
               paddingBottom: addPillOffset + space.xl,
             }}
+            style={styles.list}
           />
         )}
       />
@@ -486,6 +497,9 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.bg,
+  },
+  list: {
+    flex: 1,
   },
   headerContent: {
     paddingBottom: space.sm,

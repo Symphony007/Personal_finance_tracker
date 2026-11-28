@@ -141,7 +141,9 @@ export function ScreenScaffold({
 
       {/* 2. Scrollable content: custom scroller (e.g. FlashList) or default ScrollView */}
       {renderScroll ? (
-        renderScroll({ scrollHandler, largeTitle, contentPaddingBottom })
+        <View style={styles.scrollWrapper}>
+          {renderScroll({ scrollHandler, largeTitle, contentPaddingBottom })}
+        </View>
       ) : (
         <Animated.ScrollView
           onScroll={scrollHandler}
@@ -175,6 +177,9 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.bg,
+  },
+  scrollWrapper: {
+    flex: 1,
   },
   bottomCover: {
     position: 'absolute',
