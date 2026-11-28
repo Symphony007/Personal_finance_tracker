@@ -33,6 +33,8 @@ import {
   daysInMonth,
   addMonths,
 } from '../../src/utils/dates';
+import { categorise } from '../../src/ai/localCategoriser';
+import { mockTransactionsRepository } from '../../src/repositories/mockTransactionsRepository';
 import { Transaction } from '../../src/domain/types';
 
 export default function ComponentsGallery() {
@@ -367,6 +369,14 @@ export default function ComponentsGallery() {
             const buckets = weeklyBuckets(dummyTxs, '2026-11');
             const bucketSum = buckets.reduce((acc, b) => acc + b.total, 0);
 
+            const catSwiggy = categorise('Swiggy order', 'expense');
+            const catHaircut = categorise('Haircut', 'expense');
+            const catEmpty = categorise('', 'expense');
+            const catSalary = categorise('Salary', 'income');
+            const cat1 = mockTransactionsRepository.ensureCategory('personal care');
+            const cat2 = mockTransactionsRepository.ensureCategory('personal care');
+            const catSame = cat1.id === cat2.id;
+
             return [
               { name: 'percentages([10,20,70]) sum', actual: String(p1), expected: '100' },
               { name: 'percentages([1,1,1]) sum', actual: String(p2), expected: '100' },
@@ -379,6 +389,11 @@ export default function ComponentsGallery() {
               { name: "daysInMonth('2027-02')", actual: String(daysInMonth('2027-02')), expected: '28' },
               { name: "daysInMonth('2028-02') leap", actual: String(daysInMonth('2028-02')), expected: '29' },
               { name: "addMonths('2026-01', -1)", actual: addMonths('2026-01', -1), expected: '2025-12' },
+              { name: "categorise('Swiggy order','expense')", actual: String(catSwiggy), expected: 'Food and Dining' },
+              { name: "categorise('Haircut','expense')", actual: String(catHaircut), expected: 'null' },
+              { name: "categorise('','expense')", actual: String(catEmpty), expected: 'null' },
+              { name: "categorise('Salary','income')", actual: String(catSalary), expected: 'Income' },
+              { name: "ensureCategory('personal care') idempotent", actual: String(catSame), expected: 'true' },
             ].map((tc) => {
               const passed = tc.actual === tc.expected;
               return (

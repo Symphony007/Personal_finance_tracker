@@ -15,6 +15,7 @@ import { Toggle } from './Toggle';
 import { Sheet } from './Sheet';
 import { useAuth } from '../auth/AuthContext';
 import { useDebugFlags, IS_DEBUG } from '../dev/debugFlags';
+import { useSettings } from '../settings/settingsStore';
 
 // Wired to real settings in later stages
 
@@ -28,9 +29,8 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
   const { profile, signOut } = useAuth();
   const { flags, setFlag, crashReport, dismissCrashReport } = useDebugFlags();
 
-  // Local state for settings toggles (retains state while sheet is mounted)
-  const [appLock, setAppLock] = useState(false);
-  const [aiCategorisation, setAiCategorisation] = useState(false);
+  // Persistent in-memory settings store
+  const [settings, updateSettings] = useSettings();
 
   const handleOpenGallery = () => {
     onClose();
@@ -133,8 +133,8 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
             App lock
           </Text>
           <Toggle
-            value={appLock}
-            onValueChange={setAppLock}
+            value={settings.appLock}
+            onValueChange={(val) => updateSettings({ appLock: val })}
             accessibilityLabel="Toggle app lock"
           />
         </View>
@@ -145,8 +145,8 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
             AI categorisation
           </Text>
           <Toggle
-            value={aiCategorisation}
-            onValueChange={setAiCategorisation}
+            value={settings.aiCategorisation}
+            onValueChange={(val) => updateSettings({ aiCategorisation: val })}
             accessibilityLabel="Toggle AI categorisation"
           />
         </View>

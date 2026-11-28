@@ -11,6 +11,7 @@ export interface EntryRowProps {
   categories: Category[];
   accounts: Account[];
   onPress: (transaction: Transaction) => void;
+  isHighlighted?: boolean;
 }
 
 export const EntryRow = React.memo(function EntryRow({
@@ -18,6 +19,7 @@ export const EntryRow = React.memo(function EntryRow({
   categories,
   accounts,
   onPress,
+  isHighlighted = false,
 }: EntryRowProps) {
   const isTransfer = transaction.type === 'transfer';
   const isIncome = transaction.type === 'income';
@@ -35,10 +37,13 @@ export const EntryRow = React.memo(function EntryRow({
   }
 
   // Subtitle formatting:
+  // While pending: "Categorising..."
   // For transfer: "Bank to Cash" style
   // For expense/income: "{Category name or Others} • {UPI or Cash}"
   let subtitle = '';
-  if (isTransfer) {
+  if (transaction.pendingCategorisation) {
+    subtitle = 'Categorising...';
+  } else if (isTransfer) {
     const fromAcc = accounts.find((a) => a.id === transaction.accountId)?.name ?? 'Bank';
     const toAcc = accounts.find((a) => a.id === transaction.toAccountId)?.name ?? 'Cash';
     subtitle = `${fromAcc} to ${toAcc}`;
@@ -61,9 +66,12 @@ export const EntryRow = React.memo(function EntryRow({
   }
 
   // Leading dot color:
+  // While pending: neutral dot (text3)
   // Category color; text3 for transfers; Others uses category[7]
   let dotColor: string = colors.category[7];
-  if (isTransfer) {
+  if (transaction.pendingCategorisation) {
+    dotColor = colors.text3;
+  } else if (isTransfer) {
     dotColor = colors.text3;
   } else if (transaction.categoryId) {
     const cat = categories.find((c) => c.id === transaction.categoryId);
@@ -80,6 +88,7 @@ export const EntryRow = React.memo(function EntryRow({
         accessibilityLabel={`${title}, ${subtitle}, ${transaction.amountMinor} paise`}
         style={({ pressed }) => [
           styles.rowContainer,
+          isHighlighted && { backgroundColor: colors.surface2 },
           pressed && styles.pressed,
         ]}
       >
