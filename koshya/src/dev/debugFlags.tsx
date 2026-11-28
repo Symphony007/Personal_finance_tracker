@@ -55,7 +55,8 @@ export const DEFAULT_DEBUG_FLAGS: DebugFlags = {
   scrubEnabled: true,
 };
 
-export const IS_DEBUG = Boolean(__DEV__ || process.env.EXPO_PUBLIC_KOSHYA_DEBUG === '1');
+export { IS_DEBUG } from './debugConfig';
+import { IS_DEBUG } from './debugConfig';
 
 const DEBUG_FLAGS_STORAGE_KEY = 'koshya.debugflags.v0';
 const LAST_RUN_STORAGE_KEY = 'koshya.lastRun';

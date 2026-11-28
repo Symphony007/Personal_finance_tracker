@@ -1,5 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-import { IS_DEBUG } from './debugFlags';
+import { IS_DEBUG } from './debugConfig';
 
 export interface BreadcrumbItem {
   name: string;
