@@ -7,6 +7,9 @@ export const minTouch = 48;
 
 export const componentSizes = {
   buttonHeight: 48,
+  addButtonSize: 56,
+  addButtonPlusSize: 20,
+  addButtonPlusStroke: 2,
   addPillHeight: 44,
   addPillPlusWidth: 10,
   addPillPlusHeight: 2,
@@ -49,13 +52,17 @@ export function useTabBarInset(): number {
   return componentSizes.tabBarHeight + componentSizes.tabBarBottomGap + insets.bottom;
 }
 
-export function useAddPillOffset(): number {
+export function useAddButtonOffset(): number {
   const insets = useSafeAreaInsets();
   return (
     componentSizes.tabBarHeight +
     componentSizes.tabBarBottomGap +
     insets.bottom +
     space.md +
-    componentSizes.addPillHeight
+    componentSizes.addButtonSize
   );
+}
+
+export function useAddPillOffset(): number {
+  return useAddButtonOffset();
 }

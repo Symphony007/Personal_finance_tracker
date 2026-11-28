@@ -11,7 +11,7 @@ import {
 import { Screen } from '../../src/components/Screen';
 import { Text } from '../../src/components/Text';
 import { Button } from '../../src/components/Button';
-import { AddPill } from '../../src/components/AddPill';
+import { AddButton } from '../../src/components/AddButton';
 import { Segmented } from '../../src/components/Segmented';
 import { Row } from '../../src/components/Row';
 import { Money } from '../../src/components/Money';
@@ -126,10 +126,10 @@ export default function ComponentsGallery() {
         </View>
 
         <Text variant="label" color="text2" style={styles.subHeading}>
-          Add Pill (Single Approved Icon Glyph)
+          Add Button (Circular 56px Brass Action)
         </Text>
         <View style={styles.pillContainer}>
-          <AddPill onPress={() => setSheetVisible(true)} />
+          <AddButton onPress={() => setSheetVisible(true)} />
         </View>
       </View>
 

@@ -9,14 +9,14 @@ import {
   space,
   gutter,
   componentSizes,
-  useAddPillOffset,
+  useAddButtonOffset,
 } from '../../design/theme';
 import { useRenderLoopDetector } from '../../utils/devUtils';
 import { usePagerLock } from '../../context/PagerLockContext';
 import { ScreenScaffold } from '../../components/ScreenScaffold';
 import { Text } from '../../components/Text';
 import { Button } from '../../components/Button';
-import { AddPill } from '../../components/AddPill';
+import { AddButton } from '../../components/AddButton';
 import { Segmented } from '../../components/Segmented';
 import { Sheet } from '../../components/Sheet';
 import { MonthNavigator } from './components/MonthNavigator';
@@ -101,7 +101,7 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
   } = useSpendingData(monthKey);
 
   const accounts = useMemo(() => mockTransactionsRepository.accounts(), []);
-  const addPillOffset = useAddPillOffset();
+  const addButtonOffset = useAddButtonOffset();
   const listRef = useRef<any>(null);
 
   const handleScrubStart = useCallback(() => {
@@ -463,22 +463,22 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
             }
             contentContainerStyle={{
               paddingHorizontal: gutter,
-              paddingBottom: addPillOffset + space.xl,
+              paddingBottom: addButtonOffset + space.xl,
             }}
             style={styles.list}
           />
         )}
       />
 
-      {/* Floating AddPill (sole brass element on this screen) */}
+      {/* Floating AddButton (sole brass element on this screen) */}
       <View
         pointerEvents="box-none"
         style={[
-          styles.addPillOverlay,
-          { bottom: addPillOffset - componentSizes.addPillHeight },
+          styles.addButtonOverlay,
+          { bottom: addButtonOffset - componentSizes.addButtonSize },
         ]}
       >
-        <AddPill
+        <AddButton
           onPress={() => {
             Haptics.selectionAsync();
             setAddSheetVisible(true);
@@ -558,7 +558,7 @@ const styles = StyleSheet.create({
   seeAllButton: {
     width: '100%',
   },
-  addPillOverlay: {
+  addButtonOverlay: {
     position: 'absolute',
     right: gutter,
     zIndex: 15,
