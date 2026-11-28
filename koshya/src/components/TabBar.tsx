@@ -214,6 +214,9 @@ export const TabBar = memo(function TabBar({
         accessibilityRole="tablist"
         style={styles.bar}
       >
+        {/* Top edge glass highlight line */}
+        <View pointerEvents="none" style={styles.topHighlight} />
+
         {/* Sliding highlight pill behind the slots */}
         <Animated.View
           pointerEvents="none"
@@ -255,21 +258,31 @@ const styles = StyleSheet.create({
   bar: {
     height: componentSizes.tabBarHeight, // 68
     padding: space.sm, // 8px all around
-    backgroundColor: colors.surface2,
+    backgroundColor: colors.glass,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.lineStrong,
+    borderColor: colors.glassBorder,
     width: 328,
     maxWidth: '92%',
     alignSelf: 'center',
     position: 'relative',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  topHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 24,
+    right: 24,
+    height: 1,
+    backgroundColor: colors.glassHighlight,
+    zIndex: 1,
   },
   highlightPill: {
     position: 'absolute',
     top: space.sm, // 8px
     left: space.sm, // 8px
-    backgroundColor: colors.surface3,
+    backgroundColor: colors.glassPill,
     borderRadius: radius.pill,
   },
   slotsRow: {

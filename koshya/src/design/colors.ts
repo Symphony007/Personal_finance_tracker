@@ -19,6 +19,12 @@ export const colors = {
   backdrop: 'rgba(0, 0, 0, 0.55)',
   transparent: 'transparent',
 
+  // Glass tokens (translucent surfaces without blur)
+  glass: 'rgba(28,28,31,0.84)',
+  glassBorder: 'rgba(237,235,230,0.10)',
+  glassHighlight: 'rgba(237,235,230,0.14)',
+  glassPill: 'rgba(38,38,42,0.85)',
+
   // Chart tokens
   chartBar: 'rgba(237,235,230,0.22)',
   chartBarSelected: '#EDEBE6', // selected bar is plain white, NOT brass (matches text1)
