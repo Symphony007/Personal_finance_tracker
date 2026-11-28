@@ -430,14 +430,13 @@ export default function SpendingScreen() {
     <View style={styles.root}>
       <ScreenScaffold
         title="Spending"
-        renderScroll={({ scrollHandler, largeTitle }) => (
+        renderScroll={({ onScrollJS, largeTitle }) => (
           <FlashList<ListItem>
             data={listData}
             renderItem={renderItem}
             getItemType={getItemType}
             keyExtractor={keyExtractor}
-            renderScrollComponent={Animated.ScrollView}
-            onScroll={scrollHandler as any}
+            onScroll={onScrollJS}
             scrollEventThrottle={16}
             showsVerticalScrollIndicator={false}
             ListHeaderComponent={

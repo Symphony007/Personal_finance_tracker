@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   StyleSheet,
   StyleProp,
   ViewStyle,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -34,6 +36,7 @@ export interface ScreenScaffoldProps {
   contentContainerStyle?: StyleProp<ViewStyle>;
   renderScroll?: (props: {
     scrollHandler: (event: any) => void;
+    onScrollJS: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
     largeTitle: React.ReactNode;
     contentPaddingBottom: number;
   }) => React.ReactNode;
@@ -41,21 +44,29 @@ export interface ScreenScaffoldProps {
 
 /**
  * Hook to share collapsing header scroll behavior between ScreenScaffold (ScrollView)
- * and FlashList screens in Stage 4 without rewriting header logic.
+ * and FlashList screens without rewriting header logic.
  *
- * Stage 4 FlashList usage:
- * const { scrollHandler, compactTitleStyle, largeTitleStyle, hairlineStyle } = useCollapsingHeader();
- * <FlashList onScroll={scrollHandler} scrollEventThrottle={16} ... />
+ * NOTE: Never pass a useAnimatedScrollHandler result to a non-Reanimated component.
+ * - Use scrollHandler for Reanimated components (e.g. Animated.ScrollView).
+ * - Use onScrollJS for non-Reanimated components (e.g. FlashList, FlatList).
  */
 export function useCollapsingHeader() {
   const scrollY = useSharedValue(0);
 
+  // Never pass a useAnimatedScrollHandler result to a non-Reanimated component.
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
       'worklet';
       scrollY.value = event.contentOffset.y;
     },
   });
+
+  const onScrollJS = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollY.value = event.nativeEvent.contentOffset.y;
+    },
+    [scrollY],
+  );
 
   const compactTitleStyle = useAnimatedStyle(() => ({
     opacity: interpolate(scrollY.value, [20, 48], [0, 1], Extrapolation.CLAMP),
@@ -72,6 +83,7 @@ export function useCollapsingHeader() {
   return {
     scrollY,
     scrollHandler,
+    onScrollJS,
     compactTitleStyle,
     largeTitleStyle,
     hairlineStyle,
@@ -96,6 +108,7 @@ export function ScreenScaffold({
 
   const {
     scrollHandler,
+    onScrollJS,
     compactTitleStyle,
     largeTitleStyle,
     hairlineStyle,
@@ -142,7 +155,12 @@ export function ScreenScaffold({
       {/* 2. Scrollable content: custom scroller (e.g. FlashList) or default ScrollView */}
       {renderScroll ? (
         <View style={styles.scrollWrapper}>
-          {renderScroll({ scrollHandler, largeTitle, contentPaddingBottom })}
+          {renderScroll({
+            scrollHandler,
+            onScrollJS,
+            largeTitle,
+            contentPaddingBottom,
+          })}
         </View>
       ) : (
         <Animated.ScrollView
