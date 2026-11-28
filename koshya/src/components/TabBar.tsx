@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, memo } from 'react';
+import React, { useState, memo } from 'react';
 import {
   View,
   Pressable,
@@ -6,9 +6,7 @@ import {
   LayoutChangeEvent,
   Animated,
 } from 'react-native';
-import { MaterialTopTabBarProps } from '@react-navigation/material-top-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
 import {
   colors,
   gutter,
@@ -17,38 +15,35 @@ import {
 } from '../design/theme';
 import { Text } from './Text';
 
-export type TabBarProps = MaterialTopTabBarProps;
+export interface TabBarProps {
+  currentIndex: number;
+  position: Animated.AnimatedInterpolation<number>;
+  onTabPress: (index: number) => void;
+  tabs?: string[];
+}
+
+const DEFAULT_TABS = ['Home', 'Spending', 'Portfolio', 'Insights'];
 
 export const TabBar = memo(function TabBar({
-  state,
-  descriptors,
-  navigation,
+  currentIndex,
   position,
-}: MaterialTopTabBarProps) {
+  onTabPress,
+  tabs = DEFAULT_TABS,
+}: TabBarProps) {
   const insets = useSafeAreaInsets();
   const [containerWidth, setContainerWidth] = useState(0);
-  const prevIndexRef = useRef(state.index);
 
-  const numTabs = state.routes.length;
+  const numTabs = tabs.length;
   const padding = 4;
   const innerWidth = containerWidth > 0 ? containerWidth - 2 * padding : 0;
   const itemWidth = numTabs > 0 ? innerWidth / numTabs : 0;
-
-  // Haptic feedback once per focused tab change
-  useEffect(() => {
-    if (prevIndexRef.current !== state.index) {
-      Haptics.selectionAsync();
-      prevIndexRef.current = state.index;
-    }
-  }, [state.index]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     setContainerWidth(e.nativeEvent.layout.width);
   };
 
-  // Build interpolation ranges for the indicator translateX
-  const inputRange = state.routes.map((_, i) => i);
-  const outputRange = state.routes.map((_, i) => i * itemWidth);
+  const inputRange = tabs.map((_, i) => i);
+  const outputRange = tabs.map((_, i) => i * itemWidth);
 
   const translateX = itemWidth > 0 && inputRange.length > 1
     ? position.interpolate({
@@ -57,21 +52,6 @@ export const TabBar = memo(function TabBar({
         extrapolate: 'clamp',
       })
     : 0;
-
-  const handleTabPress = (index: number, route: (typeof state.routes)[number]) => {
-    const isFocused = state.index === index;
-    if (isFocused) return; // Tapping active tab does nothing
-
-    const event = navigation.emit({
-      type: 'tabPress',
-      target: route.key,
-      canPreventDefault: true,
-    });
-
-    if (!isFocused && !event.defaultPrevented) {
-      navigation.navigate(route.name);
-    }
-  };
 
   return (
     <View
@@ -99,18 +79,9 @@ export const TabBar = memo(function TabBar({
         )}
 
         <View style={styles.tabsRow}>
-          {state.routes.map((route, index) => {
-            const { options } = descriptors[route.key];
-            const isFocused = state.index === index;
-            const label =
-              options.tabBarLabel !== undefined
-                ? String(options.tabBarLabel)
-                : options.title !== undefined
-                ? options.title
-                : route.name;
+          {tabs.map((label, index) => {
+            const isFocused = currentIndex === index;
 
-            // Opacity interpolation for stacked cross-fade
-            // Inactive label: 1 at index, 0 elsewhere
             const activeOpacity = position.interpolate({
               inputRange: [index - 1, index, index + 1],
               outputRange: [0, 1, 0],
@@ -125,11 +96,15 @@ export const TabBar = memo(function TabBar({
 
             return (
               <Pressable
-                key={route.key}
+                key={label}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isFocused }}
-                accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
-                onPress={() => handleTabPress(index, route)}
+                accessibilityLabel={label}
+                onPress={() => {
+                  if (currentIndex !== index) {
+                    onTabPress(index);
+                  }
+                }}
                 style={styles.tabItem}
               >
                 {/* Inactive label (text2) */}

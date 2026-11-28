@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import Animated from 'react-native-reanimated';
@@ -10,32 +10,32 @@ import {
   gutter,
   componentSizes,
   useAddPillOffset,
-} from '../../../src/design/theme';
-import { useRenderLoopDetector } from '../../../src/utils/devUtils';
-import { usePagerLock } from '../../../src/context/PagerLockContext';
-import { ScreenScaffold } from '../../../src/components/ScreenScaffold';
-import { Text } from '../../../src/components/Text';
-import { Button } from '../../../src/components/Button';
-import { AddPill } from '../../../src/components/AddPill';
-import { Segmented } from '../../../src/components/Segmented';
-import { Sheet } from '../../../src/components/Sheet';
-import { MonthNavigator } from '../../../src/features/spending/components/MonthNavigator';
-import { MonthTotalBlock } from '../../../src/features/spending/components/MonthTotalBlock';
-import { BarChart } from '../../../src/features/spending/components/BarChart';
-import { CategoryStrip } from '../../../src/features/spending/components/CategoryStrip';
-import { EntryRow } from '../../../src/features/spending/components/EntryRow';
-import { DayHeader } from '../../../src/features/spending/components/DayHeader';
-import { EntrySheet } from '../../../src/features/spending/components/EntrySheet';
-import { EmptyState } from '../../../src/features/spending/components/EmptyState';
-import { useSpendingData } from '../../../src/features/spending/useSpendingData';
-import { mockTransactionsRepository } from '../../../src/repositories/mockTransactionsRepository';
+} from '../../design/theme';
+import { useRenderLoopDetector } from '../../utils/devUtils';
+import { usePagerLock } from '../../context/PagerLockContext';
+import { ScreenScaffold } from '../../components/ScreenScaffold';
+import { Text } from '../../components/Text';
+import { Button } from '../../components/Button';
+import { AddPill } from '../../components/AddPill';
+import { Segmented } from '../../components/Segmented';
+import { Sheet } from '../../components/Sheet';
+import { MonthNavigator } from './components/MonthNavigator';
+import { MonthTotalBlock } from './components/MonthTotalBlock';
+import { BarChart } from './components/BarChart';
+import { CategoryStrip } from './components/CategoryStrip';
+import { EntryRow } from './components/EntryRow';
+import { DayHeader } from './components/DayHeader';
+import { EntrySheet } from './components/EntrySheet';
+import { EmptyState } from './components/EmptyState';
+import { useSpendingData } from './useSpendingData';
+import { mockTransactionsRepository } from '../../repositories/mockTransactionsRepository';
 import {
   spentTotal,
   dailyTotals,
   weeklyBuckets,
   categoryBreakdown,
   groupByDay,
-} from '../../../src/domain/spending';
+} from '../../domain/spending';
 import {
   todayLocal,
   monthKeyOf,
@@ -43,8 +43,8 @@ import {
   compareMonthKeys,
   shortMonth,
   formatDayLabel,
-} from '../../../src/utils/dates';
-import { Transaction } from '../../../src/domain/types';
+} from '../../utils/dates';
+import { Transaction } from '../../domain/types';
 
 type ListItem =
   | { kind: 'filterSummary'; title: string }

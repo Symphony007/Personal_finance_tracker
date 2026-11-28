@@ -1,15 +1,15 @@
 import React, { useMemo } from 'react';
-import { ScreenScaffold } from '../../../src/components/ScreenScaffold';
-import { Row } from '../../../src/components/Row';
-import { generateGalleryListItems } from '../../../src/mocks/gallery';
+import { ScreenScaffold } from '../../components/ScreenScaffold';
+import { Row } from '../../components/Row';
+import { generateGalleryListItems } from '../../mocks/gallery';
 
-export default function HomeScreen() {
+export default function PortfolioScreen() {
   const items = useMemo(() => {
     return generateGalleryListItems(40).filter((item) => !item.isHeader).slice(0, 30);
   }, []);
 
   return (
-    <ScreenScaffold title="Home" subtitle="Built in Stage 7">
+    <ScreenScaffold title="Portfolio" subtitle="Built in Stage 6">
       {items.map((item) => (
         <Row
           key={item.id}
