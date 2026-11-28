@@ -11,6 +11,7 @@ import {
   componentSizes,
   useAddButtonOffset,
 } from '../../design/theme';
+import { useFocusEntrance } from '../../design/motion';
 import { breadcrumb } from '../../dev/breadcrumbs';
 import { useRenderLoopDetector } from '../../utils/devUtils';
 import { usePagerLock } from '../../context/PagerLockContext';
@@ -73,6 +74,8 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
   useRenderLoopDetector('SpendingScreen');
   const router = useRouter();
   const currentMonthKey = monthKeyOf(todayLocal());
+
+  const { styles: entranceStyles } = useFocusEntrance(1, 5);
 
   const [monthKey, setMonthKey] = useState(currentMonthKey);
   const [navDirection, setNavDirection] = useState<'prev' | 'next' | 'none'>('none');
@@ -310,61 +313,69 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
   const listHeaderComponent = useMemo(() => {
     return (
       <View style={styles.headerContent}>
-        {/* Month Navigator */}
-        <MonthNavigator
-          monthKey={monthKey}
-          onPrev={handlePrevMonth}
-          onNext={handleNextMonth}
-          canPrev={canPrev}
-          canNext={canNext}
-        />
+        {/* Block 0: Month Navigator */}
+        <Animated.View style={entranceStyles[0]}>
+          <MonthNavigator
+            monthKey={monthKey}
+            onPrev={handlePrevMonth}
+            onNext={handleNextMonth}
+            canPrev={canPrev}
+            canNext={canNext}
+          />
+        </Animated.View>
 
-        {/* Month Total Block */}
-        <MonthTotalBlock
-          monthKey={monthKey}
-          spentTotalMinor={monthSpentMinor}
-          previousMonthTotalMinor={previousMonthTotal}
-          navDirection={navDirection}
-        />
+        {/* Block 1: Month Total Block */}
+        <Animated.View style={entranceStyles[1]}>
+          <MonthTotalBlock
+            monthKey={monthKey}
+            spentTotalMinor={monthSpentMinor}
+            previousMonthTotalMinor={previousMonthTotal}
+            navDirection={navDirection}
+          />
+        </Animated.View>
 
-        {/* Daily | Weekly Segmented Control */}
-        <View style={styles.segmentedContainer}>
+        {/* Block 2: Daily | Weekly Segmented Control */}
+        <Animated.View style={[styles.segmentedContainer, entranceStyles[2]]}>
           <Segmented
             options={['Daily', 'Weekly']}
             value={mode === 'daily' ? 'Daily' : 'Weekly'}
             onChange={handleModeChange}
           />
-        </View>
+        </Animated.View>
 
-        {/* Skia Bar Chart */}
-        <BarChart
-          mode={mode}
-          monthKey={monthKey}
-          dailyAmounts={dailyAmounts}
-          weeklyBuckets={weeklyB}
-          selectedIndex={selectedIndex}
-          onSelectIndex={setSelectedIndex}
-          monthTotalMinor={monthSpentMinor}
-          isFocused={isFocused}
-          onScrubStart={handleScrubStart}
-          onScrubEnd={handleScrubEnd}
-        />
-
-        {/* Categories Strip & Rows */}
-        {monthSpentMinor > 0 && categoryItems.length > 0 ? (
-          <CategoryStrip
-            categories={categoryItems}
-            selectedCategoryId={categoryFilter}
-            onSelectCategory={setCategoryFilter}
+        {/* Block 3: Skia Bar Chart */}
+        <Animated.View style={entranceStyles[3]}>
+          <BarChart
+            mode={mode}
+            monthKey={monthKey}
+            dailyAmounts={dailyAmounts}
+            weeklyBuckets={weeklyB}
+            selectedIndex={selectedIndex}
+            onSelectIndex={setSelectedIndex}
+            monthTotalMinor={monthSpentMinor}
+            isFocused={isFocused}
+            onScrubStart={handleScrubStart}
+            onScrubEnd={handleScrubEnd}
           />
-        ) : null}
+        </Animated.View>
 
-        {/* Section title for Entries */}
-        {totalEntriesCount > 0 && !isFilterActive ? (
-          <Text variant="heading" color="text1" style={styles.recentEntriesHeading}>
-            Recent entries
-          </Text>
-        ) : null}
+        {/* Block 4: Categories Strip & Section Header */}
+        <Animated.View style={entranceStyles[4]}>
+          {monthSpentMinor > 0 && categoryItems.length > 0 ? (
+            <CategoryStrip
+              categories={categoryItems}
+              selectedCategoryId={categoryFilter}
+              onSelectCategory={setCategoryFilter}
+            />
+          ) : null}
+
+          {/* Section title for Entries */}
+          {totalEntriesCount > 0 && !isFilterActive ? (
+            <Text variant="heading" color="text1" style={styles.recentEntriesHeading}>
+              Recent entries
+            </Text>
+          ) : null}
+        </Animated.View>
       </View>
     );
   }, [
@@ -385,6 +396,7 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
     isFocused,
     handleScrubStart,
     handleScrubEnd,
+    entranceStyles,
   ]);
 
   const renderItem = useCallback(

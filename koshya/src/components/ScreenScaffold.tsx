@@ -35,6 +35,7 @@ export interface ScreenScaffoldProps {
   onPressAvatar?: () => void;
   style?: StyleProp<ViewStyle>;
   contentContainerStyle?: StyleProp<ViewStyle>;
+  titleEntranceStyle?: any;
   renderScroll?: (props: {
     scrollHandler: (event: any) => void;
     onScrollJS: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -101,6 +102,7 @@ export function ScreenScaffold({
   onPressAvatar,
   style,
   contentContainerStyle,
+  titleEntranceStyle,
   renderScroll,
 }: ScreenScaffoldProps) {
   const insets = useSafeAreaInsets();
@@ -119,7 +121,7 @@ export function ScreenScaffold({
   } = useCollapsingHeader();
 
   const largeTitle = (
-    <Animated.View style={[styles.largeTitleWrapper, largeTitleStyle]}>
+    <Animated.View style={[styles.largeTitleWrapper, largeTitleStyle, titleEntranceStyle]}>
       <Text variant="pageTitle" color="text1">
         {title}
       </Text>

@@ -15,10 +15,12 @@ import Animated, {
   withDelay,
   useReducedMotion,
   runOnJS,
+  useAnimatedReaction,
 } from 'react-native-reanimated';
 import * as Haptics from '../../../utils/haptics';
 import { useDebugFlags } from '../../../dev/debugFlags';
 import { breadcrumb } from '../../../dev/breadcrumbs';
+import { usePagerProgress } from '../../../context/PagerProgressContext';
 import {
   colors,
   space,
@@ -125,7 +127,37 @@ export function BarChart({
     tooltipOpacity.value = 0;
   }, [selectedIndex, monthKey, mode]);
 
-  // Animate draw-in on mount and whenever month or mode changes while focused
+  const pagerProgress = usePagerProgress();
+  const fallbackPagerProgress = useSharedValue(1);
+  const activePagerProgress = pagerProgress ?? fallbackPagerProgress;
+
+  // Replay bar grow animation every time Spending tab is focused
+  useAnimatedReaction(
+    () => {
+      'worklet';
+      const diff = Math.abs(activePagerProgress.value - 1);
+      return Math.max(0, Math.min(1, 1 - diff));
+    },
+    (weight, previous) => {
+      'worklet';
+      if (!flags.barAnimation) {
+        progress.value = 1;
+        return;
+      }
+      if (weight < 0.05) {
+        progress.value = 0;
+      } else if (weight >= 0.5 && (previous === null || previous < 0.5)) {
+        const allowSpring = flags.bouncyMotion && !reducedMotion;
+        if (allowSpring) {
+          progress.value = withSpring(1, springBouncy);
+        } else {
+          progress.value = withTiming(1, { duration: 120 });
+        }
+      }
+    }
+  );
+
+  // Animate draw-in whenever month or mode changes while focused
   useEffect(() => {
     if (!flags.barAnimation) {
       progress.value = 1;
@@ -136,13 +168,6 @@ export function BarChart({
       return;
     }
 
-    const animKey = `${monthKey}-${mode}`;
-    if (hasAnimatedRef.current[animKey]) {
-      progress.value = 1;
-      return;
-    }
-
-    hasAnimatedRef.current[animKey] = true;
     progress.value = 0;
     const allowSpring = flags.bouncyMotion && !reducedMotion;
     if (allowSpring) {

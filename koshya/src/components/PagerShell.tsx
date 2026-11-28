@@ -14,6 +14,7 @@ import * as Haptics from '../utils/haptics';
 import { TabBar } from './TabBar';
 import { ProfileSheet } from './ProfileSheet';
 import { ProfileSheetContext } from './ProfileSheetContext';
+import { PagerProgressContext } from '../context/PagerProgressContext';
 import { useDebugFlags } from '../dev/debugFlags';
 import {
   PagerLockProvider,
@@ -177,46 +178,48 @@ function PagerShellInner() {
   );
 
   return (
-    <ProfileSheetContext.Provider
-      value={{
-        openProfile,
-        closeProfile,
-        isProfileOpen: profileOpen,
-      }}
-    >
-      <View style={styles.container}>
-        {flags.pager ? (
-          <AnimatedPagerView
-            ref={pagerRef}
-            style={styles.pager}
-            initialPage={0}
-            offscreenPageLimit={1}
-            overScrollMode="never"
-            overdrag={false}
-            keyboardDismissMode="on-drag"
-            scrollEnabled={swipeEnabled}
-            onPageScroll={onPageScroll}
-            onPageSelected={handlePageSelected}
-          >
-            {renderPages}
-          </AnimatedPagerView>
-        ) : (
-          <View style={styles.pager}>
-            {renderPages[currentPage]}
-          </View>
-        )}
+    <PagerProgressContext.Provider value={progress}>
+      <ProfileSheetContext.Provider
+        value={{
+          openProfile,
+          closeProfile,
+          isProfileOpen: profileOpen,
+        }}
+      >
+        <View style={styles.container}>
+          {flags.pager ? (
+            <AnimatedPagerView
+              ref={pagerRef}
+              style={styles.pager}
+              initialPage={0}
+              offscreenPageLimit={1}
+              overScrollMode="never"
+              overdrag={false}
+              keyboardDismissMode="on-drag"
+              scrollEnabled={swipeEnabled}
+              onPageScroll={onPageScroll}
+              onPageSelected={handlePageSelected}
+            >
+              {renderPages}
+            </AnimatedPagerView>
+          ) : (
+            <View style={styles.pager}>
+              {renderPages[currentPage]}
+            </View>
+          )}
 
-        {/* Floating bottom TabBar */}
-        <TabBar
-          currentIndex={currentPage}
-          progress={progress}
-          onTabPress={handleTabPress}
-        />
+          {/* Floating bottom TabBar */}
+          <TabBar
+            currentIndex={currentPage}
+            progress={progress}
+            onTabPress={handleTabPress}
+          />
 
-        {/* ProfileSheet rendered after pager so it overlays the tab bar */}
-        <ProfileSheet visible={profileOpen} onClose={closeProfile} />
-      </View>
-    </ProfileSheetContext.Provider>
+          {/* ProfileSheet rendered after pager so it overlays the tab bar */}
+          <ProfileSheet visible={profileOpen} onClose={closeProfile} />
+        </View>
+      </ProfileSheetContext.Provider>
+    </PagerProgressContext.Provider>
   );
 }
 
