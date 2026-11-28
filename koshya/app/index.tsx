@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useCallback } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import Animated, {
@@ -17,7 +17,7 @@ import {
 } from '../src/design/theme';
 import { Wordmark } from '../src/components/Wordmark';
 import { Text } from '../src/components/Text';
-import { useAuth } from '../src/auth/AuthContext';
+import { useAuth, AuthStatus } from '../src/auth/AuthContext';
 import { useDebugFlags } from '../src/dev/debugFlags';
 
 export default function SplashScreen() {
@@ -26,6 +26,27 @@ export default function SplashScreen() {
   const { isLoaded: debugFlagsLoaded } = useDebugFlags();
   const reducedMotion = useReducedMotion();
   const startTimeRef = useRef(Date.now());
+  const hasNavigatedRef = useRef(false);
+
+  // Keep latest status in ref for timeout safety net
+  const statusRef = useRef<AuthStatus>(status);
+  statusRef.current = status;
+
+  const navigateToDestination = useCallback(
+    (targetStatus: AuthStatus) => {
+      if (hasNavigatedRef.current) return;
+      hasNavigatedRef.current = true;
+
+      if (targetStatus === 'signedIn') {
+        router.replace('/(app)/(tabs)');
+      } else if (targetStatus === 'needsSetup') {
+        router.replace('/(auth)/setup');
+      } else {
+        router.replace('/(auth)/welcome');
+      }
+    },
+    [router]
+  );
 
   const wordmarkOpacity = useSharedValue(0);
   const wordmarkTranslateY = useSharedValue(reducedMotion ? 0 : 8);
@@ -74,6 +95,7 @@ export default function SplashScreen() {
     };
   }, [reducedMotion]);
 
+  // Primary navigation effect: transitions when auth & debug flags are ready
   useEffect(() => {
     if (status === 'loading' || !debugFlagsLoaded) return;
 
@@ -81,17 +103,25 @@ export default function SplashScreen() {
     const remaining = Math.max(0, splashHold - elapsed);
 
     const navTimer = setTimeout(() => {
-      if (status === 'signedIn') {
-        router.replace('/(app)/(tabs)');
-      } else if (status === 'needsSetup') {
-        router.replace('/(auth)/setup');
-      } else {
-        router.replace('/(auth)/welcome');
-      }
+      navigateToDestination(status);
     }, remaining);
 
     return () => clearTimeout(navTimer);
-  }, [status]);
+  }, [status, debugFlagsLoaded, navigateToDestination]);
+
+  // Global safety net: if splash is still displayed after 4 seconds, force navigation
+  useEffect(() => {
+    const safetyNetTimer = setTimeout(() => {
+      if (!hasNavigatedRef.current) {
+        console.warn(
+          `[Splash] Safety net triggered after 4000ms (status=${statusRef.current}, debugFlagsLoaded=${debugFlagsLoaded}). Proceeding.`
+        );
+        navigateToDestination(statusRef.current);
+      }
+    }, 4000);
+
+    return () => clearTimeout(safetyNetTimer);
+  }, [debugFlagsLoaded, navigateToDestination]);
 
   const animatedWordmarkStyle = useAnimatedStyle(() => ({
     opacity: wordmarkOpacity.value,

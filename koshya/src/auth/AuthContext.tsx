@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import * as SecureStore from 'expo-secure-store';
+import { safeGetItem, safeSetItem, safeDeleteItem } from '../utils/secureStore';
 
 // Replaced by real Supabase auth in Stage 14
 // Session is a fake local stand-in; no real credentials are stored
@@ -68,36 +68,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let isMounted = true;
 
     async function loadStoredSession() {
-      try {
-        const raw = await SecureStore.getItemAsync(SESSION_STORAGE_KEY);
-        if (!raw) {
-          if (isMounted) setStatus('signedOut');
-          return;
-        }
+      let resolvedStatus: AuthStatus = 'signedOut';
+      let resolvedProfile: Profile | null = null;
+      let resolvedOpening: Opening | null = null;
 
-        const parsed = JSON.parse(raw);
-        if (isValidSession(parsed)) {
-          if (isMounted) {
-            setProfile(parsed.profile);
-            setOpening(parsed.opening ?? null);
-            setStatus(parsed.status);
-          }
-        } else {
-          // Corrupted or invalid session data: treat as signed out
-          await SecureStore.deleteItemAsync(SESSION_STORAGE_KEY).catch(() => {});
-          if (isMounted) {
-            setProfile(null);
-            setOpening(null);
-            setStatus('signedOut');
+      try {
+        const raw = await safeGetItem(SESSION_STORAGE_KEY);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (isValidSession(parsed)) {
+              resolvedProfile = parsed.profile;
+              resolvedOpening = parsed.opening ?? null;
+              resolvedStatus = parsed.status;
+            } else {
+              // Corrupted or invalid session data: treat as signed out and clear
+              safeDeleteItem(SESSION_STORAGE_KEY).catch(() => {});
+            }
+          } catch (parseErr) {
+            console.warn('[Auth] Failed to parse session JSON:', parseErr);
+            safeDeleteItem(SESSION_STORAGE_KEY).catch(() => {});
           }
         }
       } catch (err) {
-        // Defensive: never crash on storage failure or JSON parse error
-        await SecureStore.deleteItemAsync(SESSION_STORAGE_KEY).catch(() => {});
+        console.warn('[Auth] Unexpected error during session load:', err);
+      } finally {
         if (isMounted) {
-          setProfile(null);
-          setOpening(null);
-          setStatus('signedOut');
+          setProfile(resolvedProfile);
+          setOpening(resolvedOpening);
+          setStatus(resolvedStatus);
         }
       }
     }
@@ -120,15 +119,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile: newProfile,
         opening: newOpening,
       };
-      await SecureStore.setItemAsync(
-        SESSION_STORAGE_KEY,
-        JSON.stringify(sessionData)
-      );
+      await safeSetItem(SESSION_STORAGE_KEY, JSON.stringify(sessionData));
     } catch (e) {
-      // Storage error logged in dev, never crashes app
-      if (__DEV__) {
-        console.warn('Failed to persist session to SecureStore', e);
-      }
+      console.warn('[Auth] Failed to persist session:', e);
     }
   };
 
@@ -172,11 +165,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     try {
-      await SecureStore.deleteItemAsync(SESSION_STORAGE_KEY);
+      await safeDeleteItem(SESSION_STORAGE_KEY);
     } catch (e) {
-      if (__DEV__) {
-        console.warn('Failed to delete session from SecureStore', e);
-      }
+      console.warn('[Auth] Failed to delete session:', e);
     }
     setProfile(null);
     setOpening(null);

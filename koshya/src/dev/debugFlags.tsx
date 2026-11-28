@@ -14,7 +14,7 @@ import {
   AppState,
   AppStateStatus,
 } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
+import { safeGetItem, safeSetItem } from '../utils/secureStore';
 import { setHapticsEnabled } from '../utils/haptics';
 import { colors, space, radius } from '../design/theme';
 
@@ -71,10 +71,16 @@ const DebugFlagsContext = createContext<DebugFlagsContextType>({
  * JS-thread FPS overlay measured with requestAnimationFrame.
  * Updates roughly twice per second (~500ms). Dev only.
  */
+function nowMs(): number {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+}
+
 function JsFpsOverlay() {
   const [fps, setFps] = useState<number>(60);
   const frameCountRef = useRef(0);
-  const lastTimeRef = useRef(performance.now());
+  const lastTimeRef = useRef(nowMs());
   const rafIdRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -82,7 +88,8 @@ function JsFpsOverlay() {
 
     const loop = (now: number) => {
       frameCountRef.current++;
-      const elapsed = now - lastTimeRef.current;
+      const currentNow = typeof now === 'number' && now > 0 ? now : nowMs();
+      const elapsed = currentNow - lastTimeRef.current;
 
       if (elapsed >= 500) {
         const measuredFps = Math.round((frameCountRef.current * 1000) / elapsed);
@@ -90,7 +97,7 @@ function JsFpsOverlay() {
           setFps(measuredFps);
         }
         frameCountRef.current = 0;
-        lastTimeRef.current = now;
+        lastTimeRef.current = currentNow;
       }
 
       if (active) {
@@ -98,7 +105,7 @@ function JsFpsOverlay() {
       }
     };
 
-    lastTimeRef.current = performance.now();
+    lastTimeRef.current = nowMs();
     rafIdRef.current = requestAnimationFrame(loop);
 
     return () => {
@@ -134,67 +141,71 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
     let isMounted = true;
 
     async function initializeDevState() {
-      // A. Load debug flags
       try {
-        const rawFlags = await SecureStore.getItemAsync(DEBUG_FLAGS_STORAGE_KEY);
+        // A. Load debug flags with timeout and safe fallback
+        const rawFlags = await safeGetItem(DEBUG_FLAGS_STORAGE_KEY);
         if (rawFlags) {
-          const parsed = JSON.parse(rawFlags);
-          if (parsed && typeof parsed === 'object') {
-            const merged: DebugFlags = {
-              skiaChart: typeof parsed.skiaChart === 'boolean' ? parsed.skiaChart : DEFAULT_DEBUG_FLAGS.skiaChart,
-              pager: typeof parsed.pager === 'boolean' ? parsed.pager : DEFAULT_DEBUG_FLAGS.pager,
-              keepPagesMounted: typeof parsed.keepPagesMounted === 'boolean' ? parsed.keepPagesMounted : DEFAULT_DEBUG_FLAGS.keepPagesMounted,
-              headerCollapse: typeof parsed.headerCollapse === 'boolean' ? parsed.headerCollapse : DEFAULT_DEBUG_FLAGS.headerCollapse,
-              haptics: typeof parsed.haptics === 'boolean' ? parsed.haptics : DEFAULT_DEBUG_FLAGS.haptics,
-              barAnimation: typeof parsed.barAnimation === 'boolean' ? parsed.barAnimation : DEFAULT_DEBUG_FLAGS.barAnimation,
-              jsFpsOverlay: typeof parsed.jsFpsOverlay === 'boolean' ? parsed.jsFpsOverlay : DEFAULT_DEBUG_FLAGS.jsFpsOverlay,
-            };
-            if (isMounted) {
-              setFlags(merged);
-              setHapticsEnabled(merged.haptics);
+          try {
+            const parsed = JSON.parse(rawFlags);
+            if (parsed && typeof parsed === 'object') {
+              const merged: DebugFlags = {
+                skiaChart: typeof parsed.skiaChart === 'boolean' ? parsed.skiaChart : DEFAULT_DEBUG_FLAGS.skiaChart,
+                pager: typeof parsed.pager === 'boolean' ? parsed.pager : DEFAULT_DEBUG_FLAGS.pager,
+                keepPagesMounted: typeof parsed.keepPagesMounted === 'boolean' ? parsed.keepPagesMounted : DEFAULT_DEBUG_FLAGS.keepPagesMounted,
+                headerCollapse: typeof parsed.headerCollapse === 'boolean' ? parsed.headerCollapse : DEFAULT_DEBUG_FLAGS.headerCollapse,
+                haptics: typeof parsed.haptics === 'boolean' ? parsed.haptics : DEFAULT_DEBUG_FLAGS.haptics,
+                barAnimation: typeof parsed.barAnimation === 'boolean' ? parsed.barAnimation : DEFAULT_DEBUG_FLAGS.barAnimation,
+                jsFpsOverlay: typeof parsed.jsFpsOverlay === 'boolean' ? parsed.jsFpsOverlay : DEFAULT_DEBUG_FLAGS.jsFpsOverlay,
+              };
+              if (isMounted) {
+                setFlags(merged);
+                setHapticsEnabled(merged.haptics);
+              }
             }
+          } catch (parseErr) {
+            console.warn('[DebugFlags] Failed to parse debug flags:', parseErr);
           }
         }
-      } catch (err) {
-        // Fall back to defaults on any error
-      }
 
-      // B. Check crash marker (koshya.lastRun)
-      try {
-        const rawLastRun = await SecureStore.getItemAsync(LAST_RUN_STORAGE_KEY);
+        // B. Check crash marker (koshya.lastRun) with timeout and safe fallback
+        const rawLastRun = await safeGetItem(LAST_RUN_STORAGE_KEY);
         if (rawLastRun) {
-          const lastRun = JSON.parse(rawLastRun);
-          if (lastRun && lastRun.state === 'active') {
-            // Previous session ended unexpectedly without a clean exit
-            let count = 0;
-            try {
-              const rawCount = await SecureStore.getItemAsync(UNEXPECTED_END_COUNT_KEY);
-              count = rawCount ? parseInt(rawCount, 10) || 0 : 0;
-            } catch {}
-            count += 1;
-            await SecureStore.setItemAsync(UNEXPECTED_END_COUNT_KEY, String(count)).catch(() => {});
+          try {
+            const lastRun = JSON.parse(rawLastRun);
+            if (lastRun && lastRun.state === 'active') {
+              // Previous session ended unexpectedly without a clean exit
+              let count = 0;
+              try {
+                const rawCount = await safeGetItem(UNEXPECTED_END_COUNT_KEY);
+                count = rawCount ? parseInt(rawCount, 10) || 0 : 0;
+              } catch {}
+              count += 1;
+              safeSetItem(UNEXPECTED_END_COUNT_KEY, String(count)).catch(() => {});
 
-            let formattedTime = 'earlier';
-            try {
-              if (lastRun.startedAt) {
-                const date = new Date(lastRun.startedAt);
-                formattedTime = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              let formattedTime = 'earlier';
+              try {
+                if (lastRun.startedAt) {
+                  const date = new Date(lastRun.startedAt);
+                  formattedTime = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                }
+              } catch {}
+
+              if (isMounted) {
+                setCrashReport({
+                  time: formattedTime,
+                  lastPage: lastRun.lastPage || 'Unknown',
+                });
               }
-            } catch {}
-
-            if (isMounted) {
-              setCrashReport({
-                time: formattedTime,
-                lastPage: lastRun.lastPage || 'Unknown',
-              });
             }
+          } catch (crashErr) {
+            console.warn('[DebugFlags] Failed to parse crash marker:', crashErr);
           }
         }
 
         // Initialize new active session
         const nowIso = new Date().toISOString();
         startedAtRef.current = nowIso;
-        await SecureStore.setItemAsync(
+        safeSetItem(
           LAST_RUN_STORAGE_KEY,
           JSON.stringify({
             state: 'active',
@@ -203,11 +214,12 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
           })
         ).catch(() => {});
       } catch (err) {
-        // Never crash on storage errors
-      }
-
-      if (isMounted) {
-        setIsLoaded(true);
+        console.warn('[DebugFlags] Unexpected error during initializeDevState:', err);
+      } finally {
+        // ALWAYS mark debug flags as loaded, so startup is never blocked
+        if (isMounted) {
+          setIsLoaded(true);
+        }
       }
     }
 
@@ -217,23 +229,23 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
     const handleAppStateChange = async (nextState: AppStateStatus) => {
       try {
         if (nextState === 'background' || nextState === 'inactive') {
-          await SecureStore.setItemAsync(
+          await safeSetItem(
             LAST_RUN_STORAGE_KEY,
             JSON.stringify({
               state: 'clean',
               startedAt: startedAtRef.current,
               lastPage: activePageRef.current,
             })
-          ).catch(() => {});
+          );
         } else if (nextState === 'active') {
-          await SecureStore.setItemAsync(
+          await safeSetItem(
             LAST_RUN_STORAGE_KEY,
             JSON.stringify({
               state: 'active',
               startedAt: startedAtRef.current,
               lastPage: activePageRef.current,
             })
-          ).catch(() => {});
+          );
         }
       } catch {}
     };
@@ -253,7 +265,7 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
       if (key === 'haptics') {
         setHapticsEnabled(value);
       }
-      SecureStore.setItemAsync(DEBUG_FLAGS_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      safeSetItem(DEBUG_FLAGS_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
       return next;
     });
   }, []);
@@ -266,7 +278,7 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
     activePageRef.current = page;
     if (!IS_DEBUG) return;
     try {
-      SecureStore.setItemAsync(
+      safeSetItem(
         LAST_RUN_STORAGE_KEY,
         JSON.stringify({
           state: 'active',
