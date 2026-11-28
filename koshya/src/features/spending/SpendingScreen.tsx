@@ -15,6 +15,7 @@ import { useFocusEntrance } from '../../design/motion';
 import { breadcrumb } from '../../dev/breadcrumbs';
 import { useRenderLoopDetector } from '../../utils/devUtils';
 import { usePagerLock } from '../../context/PagerLockContext';
+import { useToast } from '../../context/ToastContext';
 import { ScreenScaffold } from '../../components/ScreenScaffold';
 import { Text } from '../../components/Text';
 import { Button } from '../../components/Button';
@@ -90,6 +91,66 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
   const [highlightId, setHighlightId] = useState<string | null>(null);
 
   const { setSheetLocked } = usePagerLock();
+  const { showToast } = useToast();
+
+  const handleEditTx = useCallback((tx: Transaction) => {
+    setSelectedTx(null);
+    setEditingTx(tx);
+  }, []);
+
+  const handleDeleteTx = useCallback(
+    (tx: Transaction) => {
+      setSelectedTx(null);
+      const removed = mockTransactionsRepository.remove(tx.id);
+      if (!removed) return;
+
+      // Clear selection when underlying data changes
+      setSelectedIndex(null);
+
+      showToast({
+        message: 'Entry deleted',
+        actionLabel: 'Undo',
+        onAction: () => {
+          mockTransactionsRepository.restore(tx.id);
+          Haptics.selectionAsync();
+        },
+      });
+    },
+    [showToast]
+  );
+
+  const handleSaved = useCallback(
+    (savedTx: Transaction, isNew: boolean, message: string) => {
+      setAddSheetVisible(false);
+      setEditingTx(null);
+      setSelectedIndex(null);
+
+      const txMonth = monthKeyOf(savedTx.occurredOn);
+      if (txMonth !== monthKey) {
+        setMonthKey(txMonth);
+      }
+      setHighlightId(savedTx.id);
+      setTimeout(() => {
+        setHighlightId(null);
+      }, 1200);
+
+      if (isNew) {
+        showToast({
+          message,
+          actionLabel: 'Undo',
+          onAction: () => {
+            mockTransactionsRepository.remove(savedTx.id);
+            Haptics.selectionAsync();
+          },
+        });
+      } else {
+        showToast({
+          message,
+        });
+      }
+    },
+    [monthKey, showToast]
+  );
 
   // Lock tab pager while any sheet on this screen is open
   useEffect(() => {
@@ -526,27 +587,18 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
           setAddSheetVisible(false);
           setEditingTx(null);
         }}
-        onSaved={(savedTx) => {
-          setAddSheetVisible(false);
-          setEditingTx(null);
-          const txMonth = monthKeyOf(savedTx.occurredOn);
-          if (txMonth !== monthKey) {
-            setMonthKey(txMonth);
-          }
-          setHighlightId(savedTx.id);
-          setTimeout(() => {
-            setHighlightId(null);
-          }, 1200);
-        }}
+        onSaved={handleSaved}
       />
 
-      {/* Read-only Entry Detail Sheet */}
+      {/* Read-only Entry Detail Sheet with Edit and Delete actions */}
       {selectedTx && (
         <EntrySheet
           transaction={selectedTx}
           categories={categories}
           accounts={accounts}
           onClose={() => setSelectedTx(null)}
+          onEdit={handleEditTx}
+          onDelete={handleDeleteTx}
         />
       )}
     </View>

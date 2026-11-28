@@ -3,18 +3,19 @@ import { View, StyleSheet } from 'react-native';
 import { colors, space, gutter, componentSizes } from '../../../design/theme';
 import { Sheet } from '../../../components/Sheet';
 import { Text } from '../../../components/Text';
+import { Button } from '../../../components/Button';
 import { Money, MoneyTone } from '../../../components/Money';
 import { Divider } from '../../../components/Divider';
 import { Transaction, Category, Account } from '../../../domain/types';
 import { formatFullDate } from '../../../utils/dates';
-
-// Edit and delete arrive with the Add sheet in Stage 5
 
 export interface EntrySheetProps {
   transaction: Transaction | null;
   categories: Category[];
   accounts: Account[];
   onClose: () => void;
+  onEdit?: (transaction: Transaction) => void;
+  onDelete?: (transaction: Transaction) => void;
 }
 
 export function EntrySheet({
@@ -22,6 +23,8 @@ export function EntrySheet({
   categories,
   accounts,
   onClose,
+  onEdit,
+  onDelete,
 }: EntrySheetProps) {
   if (!transaction) {
     return null;
@@ -118,6 +121,29 @@ export function EntrySheet({
             {categoryName}
           </Text>
         </View>
+
+        {/* Actions: Edit (secondary) and Delete (ghost with negative color) */}
+        <View style={styles.actionsRow}>
+          <Button
+            label="Edit"
+            variant="secondary"
+            onPress={() => {
+              onClose();
+              onEdit?.(transaction);
+            }}
+            style={styles.editButton}
+          />
+          <Button
+            label="Delete"
+            variant="ghost"
+            labelColor="negative"
+            onPress={() => {
+              onClose();
+              onDelete?.(transaction);
+            }}
+            style={styles.deleteButton}
+          />
+        </View>
       </View>
     </Sheet>
   );
@@ -145,5 +171,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: space.sm,
+  },
+  actionsRow: {
+    marginTop: space.xl,
+    gap: space.sm,
+  },
+  editButton: {
+    width: '100%',
+  },
+  deleteButton: {
+    width: '100%',
   },
 });

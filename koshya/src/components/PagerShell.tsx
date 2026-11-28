@@ -15,6 +15,7 @@ import { TabBar } from './TabBar';
 import { ProfileSheet } from './ProfileSheet';
 import { ProfileSheetContext } from './ProfileSheetContext';
 import { PagerProgressContext } from '../context/PagerProgressContext';
+import { ToastProvider } from '../context/ToastContext';
 import { useDebugFlags } from '../dev/debugFlags';
 import {
   PagerLockProvider,
@@ -226,7 +227,9 @@ function PagerShellInner() {
 export function PagerShell() {
   return (
     <PagerLockProvider>
-      <PagerShellInner />
+      <ToastProvider>
+        <PagerShellInner />
+      </ToastProvider>
     </PagerLockProvider>
   );
 }

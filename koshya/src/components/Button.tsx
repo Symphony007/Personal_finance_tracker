@@ -25,6 +25,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 export interface ButtonProps {
   label: string;
   variant?: ButtonVariant;
+  labelColor?: 'text1' | 'text2' | 'text3' | 'accentText' | 'negative' | 'positive';
   onPress?: () => void;
   disabled?: boolean;
   loading?: boolean;
@@ -38,6 +39,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export function Button({
   label,
   variant = 'primary',
+  labelColor,
   onPress,
   disabled = false,
   loading = false,
@@ -97,6 +99,8 @@ export function Button({
 
   const textColor = disabled
     ? 'text3'
+    : labelColor
+    ? labelColor
     : variant === 'primary'
     ? 'accentText'
     : variant === 'secondary'
