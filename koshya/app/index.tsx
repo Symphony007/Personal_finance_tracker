@@ -80,7 +80,7 @@ export default function SplashScreen() {
 
     const navTimer = setTimeout(() => {
       if (status === 'signedIn') {
-        router.replace('/(app)');
+        router.replace('/home');
       } else if (status === 'needsSetup') {
         router.replace('/(auth)/setup');
       } else {

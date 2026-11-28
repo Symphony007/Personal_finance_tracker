@@ -23,12 +23,12 @@ export default function SetupScreen() {
 
   const handleContinue = async () => {
     await completeSetup({ bankMinor, cashMinor });
-    router.replace('/(app)');
+    router.replace('/home');
   };
 
   const handleSkip = async () => {
     await completeSetup({ bankMinor: 0, cashMinor: 0 });
-    router.replace('/(app)');
+    router.replace('/home');
   };
 
   return (

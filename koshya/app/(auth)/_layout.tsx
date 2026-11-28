@@ -8,7 +8,7 @@ export default function AuthLayout() {
 
   // If signed in, force to app group
   if (status === 'signedIn') {
-    return <Redirect href="/(app)" />;
+    return <Redirect href="/home" />;
   }
 
   return (

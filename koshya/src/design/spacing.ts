@@ -1,3 +1,5 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, huge: 48, giant: 64 } as const;
 export const gutter = 20;
 export const radius = { row: 12, sheet: 20, pill: 999 } as const;
@@ -16,9 +18,24 @@ export const componentSizes = {
   sheetHandleHeight: 4,
   keypadCellHeight: 56,
   dividerHeight: 1,
+
+  tabBarHeight: 56,
+  tabBarBottomGap: 12,      // gap between the bar and the bottom safe-area inset
+  headerHeight: 56,         // fixed compact header row
+  avatarSmall: 32,
+  avatarLarge: 56,
+  toggleTrackWidth: 44,
+  toggleTrackHeight: 26,
+  toggleThumb: 20,
+  sheetMaxHeightRatio: 0.85,
 } as const;
 
 export const gestureThresholds = {
   sheetDismissDistance: 120,
   sheetDismissVelocity: 800,
 } as const;
+
+export function useTabBarInset(): number {
+  const insets = useSafeAreaInsets();
+  return componentSizes.tabBarHeight + componentSizes.tabBarBottomGap + insets.bottom;
+}

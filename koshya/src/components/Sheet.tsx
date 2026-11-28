@@ -4,6 +4,7 @@ import {
   Pressable,
   StyleSheet,
   Dimensions,
+  BackHandler,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -24,22 +25,37 @@ import {
   spring,
   componentSizes,
   gestureThresholds,
+  minTouch,
 } from '../design/theme';
 
 export interface SheetProps {
   visible: boolean;
   onClose: () => void;
+  header?: React.ReactNode;
   children: React.ReactNode;
 }
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 
-export function Sheet({ visible, onClose, children }: SheetProps) {
+export function Sheet({ visible, onClose, header, children }: SheetProps) {
   const [mounted, setMounted] = useState(visible);
   const translateY = useSharedValue(SCREEN_HEIGHT);
   const backdropOpacity = useSharedValue(0);
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    if (!visible) return;
+    const onBackPress = () => {
+      onClose();
+      return true;
+    };
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      onBackPress
+    );
+    return () => subscription.remove();
+  }, [visible, onClose]);
 
   useEffect(() => {
     if (visible) {
@@ -144,20 +160,26 @@ export function Sheet({ visible, onClose, children }: SheetProps) {
         />
       </Animated.View>
 
-      <GestureDetector gesture={panGesture}>
-        <Animated.View
-          style={[
-            styles.panel,
-            { paddingBottom: Math.max(insets.bottom, space.lg) },
-            animatedPanelStyle,
-          ]}
-        >
-          <View style={styles.handleContainer}>
-            <View style={styles.handle} />
+      <Animated.View
+        style={[
+          styles.panel,
+          {
+            maxHeight: SCREEN_HEIGHT * componentSizes.sheetMaxHeightRatio,
+            paddingBottom: Math.max(insets.bottom, space.lg),
+          },
+          animatedPanelStyle,
+        ]}
+      >
+        <GestureDetector gesture={panGesture}>
+          <View style={styles.dragZone}>
+            <View style={styles.handleContainer}>
+              <View style={styles.handle} />
+            </View>
+            {header}
           </View>
-          {children}
-        </Animated.View>
-      </GestureDetector>
+        </GestureDetector>
+        {children}
+      </Animated.View>
     </View>
   );
 }
@@ -180,11 +202,16 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
     paddingTop: space.sm,
+    overflow: 'hidden',
+  },
+  dragZone: {
+    width: '100%',
   },
   handleContainer: {
     width: '100%',
     alignItems: 'center',
     paddingVertical: space.sm,
+    minHeight: minTouch / 2,
   },
   handle: {
     width: componentSizes.sheetHandleWidth,

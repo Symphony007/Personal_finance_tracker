@@ -21,6 +21,8 @@ export default function AppLayout() {
         contentStyle: { backgroundColor: colors.bg },
         animation: 'fade',
       }}
-    />
+    >
+      <Stack.Screen name="(tabs)" />
+    </Stack>
   );
 }
