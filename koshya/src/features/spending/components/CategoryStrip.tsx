@@ -3,7 +3,9 @@ import { View, Pressable, StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
+  withSpring,
   withTiming,
+  withDelay,
   useReducedMotion,
 } from 'react-native-reanimated';
 import * as Haptics from '../../../utils/haptics';
@@ -12,9 +14,9 @@ import {
   space,
   radius,
   componentSizes,
-  duration,
-  easeOut,
+  springSnappy,
 } from '../../../design/theme';
+import { useDebugFlags } from '../../../dev/debugFlags';
 import { Text } from '../../../components/Text';
 import { Money } from '../../../components/Money';
 import { Divider } from '../../../components/Divider';
@@ -32,6 +34,8 @@ export interface CategoryRowProps {
   isSelected: boolean;
   isFilterActive: boolean;
   onPress: (categoryId: string | null) => void;
+  index?: number;
+  allowSpring?: boolean;
 }
 
 export const CategoryRow = React.memo(function CategoryRow({
@@ -39,48 +43,71 @@ export const CategoryRow = React.memo(function CategoryRow({
   isSelected,
   isFilterActive,
   onPress,
+  index = 0,
+  allowSpring = false,
 }: CategoryRowProps) {
-  const opacity = isFilterActive && !isSelected ? 0.35 : 1.0;
+  const filterOpacity = isFilterActive && !isSelected ? 0.35 : 1.0;
+
+  const translateY = useSharedValue(allowSpring && index < 6 ? 8 : 0);
+  const rowOpacity = useSharedValue(allowSpring && index < 6 ? 0 : 1);
+
+  useEffect(() => {
+    if (allowSpring && index < 6) {
+      const delay = index * 35;
+      translateY.value = withDelay(delay, withSpring(0, springSnappy));
+      rowOpacity.value = withDelay(delay, withTiming(1, { duration: 160 }));
+    } else {
+      translateY.value = 0;
+      rowOpacity.value = 1;
+    }
+  }, [allowSpring, index, translateY, rowOpacity]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: rowOpacity.value * filterOpacity,
+    transform: [{ translateY: translateY.value }],
+  }));
 
   return (
-    <Pressable
-      onPress={() => onPress(cat.categoryId)}
-      accessibilityRole="button"
-      accessibilityLabel={`${cat.name}, ${cat.percent} percent, ₹${Math.round(
-        cat.totalMinor / 100
-      )}`}
-      style={({ pressed }) => [
-        styles.categoryRow,
-        { opacity: pressed ? 0.6 : opacity },
-      ]}
-    >
-      <View style={styles.rowLeft}>
-        <View
-          style={[
-            styles.dot,
-            {
-              backgroundColor:
-                colors.category[cat.colorIndex] ?? colors.category[7],
-            },
-          ]}
-        />
-        <Text variant="body" color="text1" numberOfLines={1}>
-          {cat.name}
-        </Text>
-      </View>
+    <Animated.View style={animatedStyle}>
+      <Pressable
+        onPress={() => onPress(cat.categoryId)}
+        accessibilityRole="button"
+        accessibilityLabel={`${cat.name}, ${cat.percent} percent, ₹${Math.round(
+          cat.totalMinor / 100
+        )}`}
+        style={({ pressed }) => [
+          styles.categoryRow,
+          { opacity: pressed ? 0.6 : 1.0 },
+        ]}
+      >
+        <View style={styles.rowLeft}>
+          <View
+            style={[
+              styles.dot,
+              {
+                backgroundColor:
+                  colors.category[cat.colorIndex] ?? colors.category[7],
+              },
+            ]}
+          />
+          <Text variant="body" color="text1" numberOfLines={1}>
+            {cat.name}
+          </Text>
+        </View>
 
-      <View style={styles.rowRight}>
-        <Money
-          minor={cat.totalMinor}
-          size="body"
-          tone="neutral"
-          hideZeroFraction
-        />
-        <Text variant="caption" color="text2" tabular style={styles.percentText}>
-          {cat.percent}%
-        </Text>
-      </View>
-    </Pressable>
+        <View style={styles.rowRight}>
+          <Money
+            minor={cat.totalMinor}
+            size="body"
+            tone="neutral"
+            hideZeroFraction
+          />
+          <Text variant="caption" color="text2" tabular style={styles.percentText}>
+            {cat.percent}%
+          </Text>
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 });
 
@@ -92,18 +119,25 @@ export function CategoryStrip({
   const [showAll, setShowAll] = useState(false);
   const reducedMotion = useReducedMotion();
 
-  const scaleX = useSharedValue(reducedMotion ? 1 : 0);
+  let bouncyEnabled = true;
+  try {
+    const { flags } = useDebugFlags();
+    bouncyEnabled = flags.bouncyMotion;
+  } catch {
+    // Default to true
+  }
+
+  const allowSpring = bouncyEnabled && !reducedMotion;
+
+  const scaleX = useSharedValue(allowSpring ? 0 : 1);
 
   useEffect(() => {
-    if (reducedMotion) {
-      scaleX.value = 1;
+    if (allowSpring) {
+      scaleX.value = withSpring(1, springSnappy);
     } else {
-      scaleX.value = withTiming(1, {
-        duration: duration.slow,
-        easing: easeOut,
-      });
+      scaleX.value = withTiming(1, { duration: 120 });
     }
-  }, [reducedMotion]);
+  }, [allowSpring, scaleX]);
 
   const animatedStripStyle = useAnimatedStyle(() => ({
     transform: [{ scaleX: scaleX.value }],
@@ -158,12 +192,14 @@ export function CategoryStrip({
         </Animated.View>
       </View>
 
-      {/* Category Rows */}
+      {/* Category Rows (first 6 staggered in list header) */}
       <View style={styles.rowsContainer}>
-        {visibleCategories.map((cat) => (
+        {visibleCategories.map((cat, idx) => (
           <CategoryRow
             key={cat.categoryId ?? 'others'}
             cat={cat}
+            index={idx}
+            allowSpring={allowSpring}
             isSelected={selectedCategoryId === cat.categoryId}
             isFilterActive={isFilterActive}
             onPress={handleCategoryPress}

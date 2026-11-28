@@ -11,6 +11,7 @@ import Animated, {
   useDerivedValue,
   useAnimatedStyle,
   withTiming,
+  withSpring,
   withDelay,
   useReducedMotion,
   runOnJS,
@@ -25,6 +26,8 @@ import {
   componentSizes,
   duration,
   easeOut,
+  springBouncy,
+  springSnappy,
 } from '../../../design/theme';
 import { Text } from '../../../components/Text';
 import { Money } from '../../../components/Money';
@@ -85,6 +88,7 @@ export function BarChart({
   );
   const scrubIndexShared = useSharedValue<number>(-1);
   const tooltipOpacity = useSharedValue<number>(0);
+  const tooltipScale = useSharedValue<number>(0.85);
   const lastHapticIndex = useSharedValue<number>(-1);
 
   const dayLabelsShared = useSharedValue<string[]>([]);
@@ -140,12 +144,13 @@ export function BarChart({
 
     hasAnimatedRef.current[animKey] = true;
     progress.value = 0;
-    if (reducedMotion) {
-      progress.value = withTiming(1, { duration: duration.fast });
+    const allowSpring = flags.bouncyMotion && !reducedMotion;
+    if (allowSpring) {
+      progress.value = withSpring(1, springBouncy);
     } else {
-      progress.value = withTiming(1, { duration: duration.slow, easing: easeOut });
+      progress.value = withTiming(1, { duration: 120 });
     }
-  }, [isFocused, monthKey, mode, reducedMotion, flags.barAnimation]);
+  }, [isFocused, monthKey, mode, reducedMotion, flags.barAnimation, flags.bouncyMotion]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     setCanvasWidth(e.nativeEvent.layout.width);
@@ -393,6 +398,7 @@ export function BarChart({
       transform: [
         { translateX: tx },
         { translateY: ty },
+        { scale: tooltipScale.value },
       ],
     };
   });
@@ -539,12 +545,14 @@ export function BarChart({
       if (scrubTooltipEnabled.value) {
         runOnJS(breadcrumb)('before tooltip show');
         tooltipOpacity.value = withTiming(1, { duration: duration.fast });
+        tooltipScale.value = withSpring(1, springSnappy);
         runOnJS(breadcrumb)('after tooltip show');
       }
     } else {
       scrubIndexShared.value = -1;
       runOnJS(breadcrumb)('before tooltip hide');
       tooltipOpacity.value = withTiming(0, { duration: duration.fast });
+      tooltipScale.value = 0.85;
       runOnJS(breadcrumb)('after tooltip hide');
       runOnJS(updateTooltipContent)(-1);
     }
@@ -555,6 +563,7 @@ export function BarChart({
     .activateAfterLongPress(150)
     .onStart((e) => {
       'worklet';
+      tooltipScale.value = 0.85;
       runOnJS(handleScrubStart)();
       updateScrubTouch(e.x);
     })
@@ -566,6 +575,7 @@ export function BarChart({
       'worklet';
       runOnJS(breadcrumb)('before tooltip hide');
       tooltipOpacity.value = withDelay(600, withTiming(0, { duration: duration.fast }));
+      tooltipScale.value = withDelay(600, withTiming(0.85, { duration: duration.fast }));
       runOnJS(breadcrumb)('after tooltip hide');
       runOnJS(handleScrubEnd)(scrubIndexShared.value);
     })
@@ -574,6 +584,7 @@ export function BarChart({
       if (!success) {
         runOnJS(breadcrumb)('before tooltip hide');
         tooltipOpacity.value = withTiming(0, { duration: duration.fast });
+        tooltipScale.value = 0.85;
         runOnJS(breadcrumb)('after tooltip hide');
         runOnJS(handleScrubEnd)(-1);
       }

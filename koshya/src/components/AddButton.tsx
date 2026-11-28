@@ -1,19 +1,21 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
+  withSpring,
   withTiming,
+  withDelay,
   useReducedMotion,
 } from 'react-native-reanimated';
 import * as Haptics from '../utils/haptics';
 import {
   colors,
-  duration,
-  easeOut,
-  pressScale,
   componentSizes,
+  springBouncy,
+  usePressScale,
 } from '../design/theme';
+import { useDebugFlags } from '../dev/debugFlags';
 import { Icon } from './icons/Icon';
 
 export interface AddButtonProps {
@@ -24,52 +26,63 @@ export interface AddButtonProps {
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function AddButton({ onPress, style }: AddButtonProps) {
-  const scale = useSharedValue(1);
+  const { animatedStyle: pressAnimatedStyle, handlePressIn, handlePressOut, isBouncy } = usePressScale(0.94);
+  const entranceScale = useSharedValue(0);
+  const rotation = useSharedValue(0);
   const reducedMotion = useReducedMotion();
 
-  const handlePressIn = () => {
-    if (!reducedMotion) {
-      scale.value = withTiming(pressScale, {
-        duration: duration.fast,
-        easing: easeOut,
-      });
-    }
-  };
+  let bouncyEnabled = true;
+  try {
+    const { flags } = useDebugFlags();
+    bouncyEnabled = flags.bouncyMotion;
+  } catch {
+    // Default to true
+  }
 
-  const handlePressOut = () => {
-    if (!reducedMotion) {
-      scale.value = withTiming(1, {
-        duration: duration.fast,
-        easing: easeOut,
-      });
+  const allowSpring = bouncyEnabled && !reducedMotion;
+
+  // Pop-in on mount: scale 0 to 1 with 150ms delay
+  useEffect(() => {
+    if (allowSpring) {
+      entranceScale.value = withDelay(150, withSpring(1, springBouncy));
+    } else {
+      entranceScale.value = withDelay(150, withTiming(1, { duration: 120 }));
     }
-  };
+  }, [allowSpring, entranceScale]);
 
   const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (allowSpring) {
+      rotation.value = withSpring(rotation.value + 90, springBouncy);
+    }
     onPress?.();
   };
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
+  const entranceAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      { scale: entranceScale.value },
+      { rotate: `${rotation.value}deg` },
+    ],
   }));
 
   return (
-    <AnimatedPressable
-      onPress={handlePress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      accessibilityRole="button"
-      accessibilityLabel="Add entry"
-      style={[styles.button, animatedStyle, style]}
-    >
-      <Icon
-        name="plus"
-        size={componentSizes.iconSize.add}
-        color="accentText"
-        weight="regular"
-      />
-    </AnimatedPressable>
+    <Animated.View style={entranceAnimatedStyle}>
+      <AnimatedPressable
+        onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        accessibilityRole="button"
+        accessibilityLabel="Add entry"
+        style={[styles.button, pressAnimatedStyle, style]}
+      >
+        <Icon
+          name="plus"
+          size={componentSizes.iconSize.add}
+          color="accentText"
+          weight="regular"
+        />
+      </AnimatedPressable>
+    </Animated.View>
   );
 }
 

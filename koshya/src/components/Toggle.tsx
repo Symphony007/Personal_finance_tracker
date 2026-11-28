@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Pressable,
   View,
@@ -9,6 +9,7 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
   withSpring,
+  withSequence,
   useReducedMotion,
 } from 'react-native-reanimated';
 import * as Haptics from '../utils/haptics';
@@ -17,10 +18,12 @@ import {
   radius,
   duration,
   easeOut,
-  spring,
+  springSnappy,
+  springBouncy,
   componentSizes,
   minTouch,
 } from '../design/theme';
+import { useDebugFlags } from '../dev/debugFlags';
 
 export interface ToggleProps {
   value: boolean;
@@ -34,28 +37,54 @@ export function Toggle({
   accessibilityLabel,
 }: ToggleProps) {
   const reducedMotion = useReducedMotion();
+  const isFirstRender = useRef(true);
+
+  let bouncyEnabled = true;
+  try {
+    const { flags } = useDebugFlags();
+    bouncyEnabled = flags.bouncyMotion;
+  } catch {
+    // Default to true
+  }
+
+  const allowSpring = bouncyEnabled && !reducedMotion;
 
   // Travel distance: track width (44) - 2 * padding (3) - thumb diameter (20) = 18px
   const travelDistance = componentSizes.toggleTrackWidth - componentSizes.toggleTrackHeight;
 
   const translateX = useSharedValue(value ? travelDistance : 0);
+  const scaleX = useSharedValue(1);
   const activeTrackOpacity = useSharedValue(value ? 1 : 0);
 
   useEffect(() => {
     const targetX = value ? travelDistance : 0;
     const targetOpacity = value ? 1 : 0;
 
-    if (reducedMotion) {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
       translateX.value = targetX;
+      scaleX.value = 1;
       activeTrackOpacity.value = targetOpacity;
+      return;
+    }
+
+    if (!allowSpring) {
+      translateX.value = withTiming(targetX, { duration: 120 });
+      scaleX.value = 1;
+      activeTrackOpacity.value = withTiming(targetOpacity, { duration: 120 });
     } else {
-      translateX.value = withSpring(targetX, spring);
+      translateX.value = withSpring(targetX, springSnappy);
+      // Thumb stretches while in motion: 1 -> 1.2 -> 1
+      scaleX.value = withSequence(
+        withTiming(1.2, { duration: 60 }),
+        withSpring(1.0, springBouncy)
+      );
       activeTrackOpacity.value = withTiming(targetOpacity, {
         duration: duration.fast,
         easing: easeOut,
       });
     }
-  }, [value, reducedMotion]);
+  }, [value, allowSpring, travelDistance, translateX, scaleX, activeTrackOpacity]);
 
   const handlePress = () => {
     Haptics.selectionAsync();
@@ -63,7 +92,10 @@ export function Toggle({
   };
 
   const animatedThumbStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.value }],
+    transform: [
+      { translateX: translateX.value },
+      { scaleX: scaleX.value },
+    ],
   }));
 
   const animatedActiveTrackStyle = useAnimatedStyle(() => ({
@@ -82,7 +114,7 @@ export function Toggle({
         {/* Active track layer that cross-fades opacity (no color animation) */}
         <Animated.View style={[styles.trackActive, animatedActiveTrackStyle]} />
 
-        {/* Sliding thumb */}
+        {/* Sliding & stretching thumb */}
         <Animated.View style={[styles.thumb, animatedThumbStyle]} />
       </View>
     </Pressable>

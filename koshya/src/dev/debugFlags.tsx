@@ -37,6 +37,7 @@ export interface DebugFlags {
   scrubTooltip: boolean;
   scrubHaptics: boolean;
   scrubEnabled: boolean;
+  bouncyMotion: boolean;
 }
 
 export const DEFAULT_DEBUG_FLAGS: DebugFlags = {
@@ -53,6 +54,7 @@ export const DEFAULT_DEBUG_FLAGS: DebugFlags = {
   scrubTooltip: true,
   scrubHaptics: true,
   scrubEnabled: true,
+  bouncyMotion: true,
 };
 
 export { IS_DEBUG } from './debugConfig';
@@ -181,6 +183,7 @@ export function DebugFlagsProvider({ children }: { children: ReactNode }) {
                 scrubTooltip: typeof parsed.scrubTooltip === 'boolean' ? parsed.scrubTooltip : DEFAULT_DEBUG_FLAGS.scrubTooltip,
                 scrubHaptics: typeof parsed.scrubHaptics === 'boolean' ? parsed.scrubHaptics : DEFAULT_DEBUG_FLAGS.scrubHaptics,
                 scrubEnabled: typeof parsed.scrubEnabled === 'boolean' ? parsed.scrubEnabled : DEFAULT_DEBUG_FLAGS.scrubEnabled,
+                bouncyMotion: typeof parsed.bouncyMotion === 'boolean' ? parsed.bouncyMotion : DEFAULT_DEBUG_FLAGS.bouncyMotion,
               };
               if (isMounted) {
                 setFlags(merged);

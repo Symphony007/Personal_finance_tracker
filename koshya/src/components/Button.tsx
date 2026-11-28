@@ -15,8 +15,8 @@ import {
   radius,
   duration,
   easeOut,
-  pressScale,
   componentSizes,
+  usePressScale,
 } from '../design/theme';
 import { Text } from './Text';
 
@@ -45,7 +45,7 @@ export function Button({
   style,
   accessibilityLabel,
 }: ButtonProps) {
-  const scale = useSharedValue(1);
+  const { animatedStyle, handlePressIn, handlePressOut } = usePressScale(0.94);
   const loadingOpacity = useSharedValue(1);
   const reducedMotion = useReducedMotion();
 
@@ -66,24 +66,14 @@ export function Button({
     }
   }, [loading, reducedMotion]);
 
-  const handlePressIn = () => {
+  const onButtonPressIn = () => {
     if (!isInteractive) return;
-    if (!reducedMotion) {
-      scale.value = withTiming(pressScale, {
-        duration: duration.fast,
-        easing: easeOut,
-      });
-    }
+    handlePressIn();
   };
 
-  const handlePressOut = () => {
+  const onButtonPressOut = () => {
     if (!isInteractive) return;
-    if (!reducedMotion) {
-      scale.value = withTiming(1, {
-        duration: duration.fast,
-        easing: easeOut,
-      });
-    }
+    handlePressOut();
   };
 
   const handlePress = () => {
@@ -91,10 +81,6 @@ export function Button({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onPress?.();
   };
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
 
   const animatedLabelStyle = useAnimatedStyle(() => ({
     opacity: loadingOpacity.value,
@@ -122,8 +108,8 @@ export function Button({
   return (
     <AnimatedPressable
       onPress={handlePress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
+      onPressIn={onButtonPressIn}
+      onPressOut={onButtonPressOut}
       disabled={!isInteractive}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? displayedText}

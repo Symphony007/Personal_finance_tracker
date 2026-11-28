@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, memo } from 'react';
 import {
   View,
   Pressable,
@@ -11,6 +11,7 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
   withSpring,
+  withDelay,
   runOnJS,
   useReducedMotion,
 } from 'react-native-reanimated';
@@ -22,11 +23,11 @@ import {
   radius,
   duration,
   easeOut,
-  spring,
+  springSoft,
   componentSizes,
   gestureThresholds,
-  minTouch,
 } from '../design/theme';
+import { useDebugFlags } from '../dev/debugFlags';
 
 export interface SheetProps {
   visible: boolean;
@@ -37,12 +38,57 @@ export interface SheetProps {
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 
+interface StaggerChildProps {
+  children: React.ReactNode;
+  index: number;
+  visible: boolean;
+  allowSpring: boolean;
+}
+
+const StaggerChild = memo(function StaggerChild({
+  children,
+  index,
+  visible,
+  allowSpring,
+}: StaggerChildProps) {
+  const childTranslateY = useSharedValue(allowSpring && index < 5 ? 12 : 0);
+  const childOpacity = useSharedValue(allowSpring && index < 5 ? 0 : 1);
+
+  useEffect(() => {
+    if (visible && allowSpring && index < 5) {
+      const delay = index * 40;
+      childTranslateY.value = withDelay(delay, withSpring(0, springSoft));
+      childOpacity.value = withDelay(delay, withTiming(1, { duration: 160 }));
+    } else {
+      childTranslateY.value = 0;
+      childOpacity.value = 1;
+    }
+  }, [visible, allowSpring, index, childTranslateY, childOpacity]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: childTranslateY.value }],
+    opacity: childOpacity.value,
+  }));
+
+  return <Animated.View style={animatedStyle}>{children}</Animated.View>;
+});
+
 export function Sheet({ visible, onClose, header, children }: SheetProps) {
   const [mounted, setMounted] = useState(visible);
   const translateY = useSharedValue(SCREEN_HEIGHT);
   const backdropOpacity = useSharedValue(0);
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
+
+  let bouncyEnabled = true;
+  try {
+    const { flags } = useDebugFlags();
+    bouncyEnabled = flags.bouncyMotion;
+  } catch {
+    // Default to true
+  }
+
+  const allowSpring = bouncyEnabled && !reducedMotion;
 
   useEffect(() => {
     if (!visible) return;
@@ -68,7 +114,11 @@ export function Sheet({ visible, onClose, header, children }: SheetProps) {
           duration: duration.base,
           easing: easeOut,
         });
-        translateY.value = withSpring(0, spring);
+        if (allowSpring) {
+          translateY.value = withSpring(0, springSoft);
+        } else {
+          translateY.value = withTiming(0, { duration: 120 });
+        }
       }
     } else if (mounted) {
       const onFinished = () => {
@@ -97,7 +147,7 @@ export function Sheet({ visible, onClose, header, children }: SheetProps) {
         );
       }
     }
-  }, [visible, reducedMotion]);
+  }, [visible, reducedMotion, allowSpring, mounted, translateY, backdropOpacity]);
 
   const handleClose = () => {
     onClose();
@@ -133,7 +183,11 @@ export function Sheet({ visible, onClose, header, children }: SheetProps) {
           easing: easeOut,
         });
       } else {
-        translateY.value = withSpring(0, spring);
+        if (allowSpring) {
+          translateY.value = withSpring(0, springSoft);
+        } else {
+          translateY.value = withTiming(0, { duration: 120 });
+        }
       }
     });
 
@@ -148,6 +202,8 @@ export function Sheet({ visible, onClose, header, children }: SheetProps) {
   if (!mounted) {
     return null;
   }
+
+  const childArray = React.Children.toArray(children);
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -178,7 +234,19 @@ export function Sheet({ visible, onClose, header, children }: SheetProps) {
             {header}
           </View>
         </GestureDetector>
-        {children}
+
+        <View style={styles.content}>
+          {childArray.map((child, idx) => (
+            <StaggerChild
+              key={idx}
+              index={idx}
+              visible={visible}
+              allowSpring={allowSpring}
+            >
+              {child}
+            </StaggerChild>
+          ))}
+        </View>
       </Animated.View>
     </View>
   );
@@ -186,11 +254,7 @@ export function Sheet({ visible, onClose, header, children }: SheetProps) {
 
 const styles = StyleSheet.create({
   backdrop: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
+    ...StyleSheet.absoluteFill,
     backgroundColor: colors.backdrop,
   },
   panel: {
@@ -198,10 +262,12 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: colors.surface2,
+    backgroundColor: colors.surface1,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
-    paddingTop: space.sm,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    borderBottomWidth: 0,
     overflow: 'hidden',
   },
   dragZone: {
@@ -209,14 +275,18 @@ const styles = StyleSheet.create({
   },
   handleContainer: {
     width: '100%',
+    height: 24,
     alignItems: 'center',
-    paddingVertical: space.sm,
-    minHeight: minTouch / 2,
+    justifyContent: 'center',
   },
   handle: {
     width: componentSizes.sheetHandleWidth,
     height: componentSizes.sheetHandleHeight,
     borderRadius: radius.pill,
     backgroundColor: colors.lineStrong,
+  },
+  content: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.xs,
   },
 });

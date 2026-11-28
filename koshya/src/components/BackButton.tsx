@@ -1,14 +1,9 @@
 import React from 'react';
 import { Pressable, StyleSheet, StyleProp, ViewStyle } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  useReducedMotion,
-} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import * as Haptics from '@/utils/haptics';
-import { colors, componentSizes } from '@/design/theme';
+import { colors, componentSizes, usePressScale } from '@/design/theme';
 import { Icon } from './icons/Icon';
 
 export interface BackButtonProps {
@@ -20,20 +15,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function BackButton({ onPress, style }: BackButtonProps) {
   const router = useRouter();
-  const scale = useSharedValue(1);
-  const reducedMotion = useReducedMotion();
-
-  const handlePressIn = () => {
-    if (!reducedMotion) {
-      scale.value = withSpring(0.94, { damping: 16, stiffness: 320 });
-    }
-  };
-
-  const handlePressOut = () => {
-    if (!reducedMotion) {
-      scale.value = withSpring(1, { damping: 11, stiffness: 220 });
-    }
-  };
+  const { animatedStyle, handlePressIn, handlePressOut } = usePressScale(0.94);
 
   const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -43,10 +25,6 @@ export function BackButton({ onPress, style }: BackButtonProps) {
       router.back();
     }
   };
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
 
   return (
     <AnimatedPressable

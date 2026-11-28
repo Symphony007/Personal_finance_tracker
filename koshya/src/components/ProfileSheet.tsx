@@ -256,6 +256,18 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
 
             <View style={styles.settingsRow}>
               <Text variant="body" color="text1">
+                Bouncy motion
+              </Text>
+              <Toggle
+                value={flags.bouncyMotion}
+                onValueChange={(val) => setFlag('bouncyMotion', val)}
+                accessibilityLabel="Toggle Bouncy motion"
+              />
+            </View>
+            <Divider />
+
+            <View style={styles.settingsRow}>
+              <Text variant="body" color="text1">
                 JS FPS overlay
               </Text>
               <Toggle

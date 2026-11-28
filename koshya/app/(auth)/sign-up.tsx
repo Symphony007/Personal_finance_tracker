@@ -7,10 +7,10 @@ import {
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import {
   space,
-  duration,
+  createSpringEntrance,
 } from '../../src/design/theme';
 import { Screen } from '../../src/components/Screen';
 import { Text } from '../../src/components/Text';
@@ -79,18 +79,14 @@ export default function SignUpScreen() {
     >
       <Screen scroll>
         <Animated.View
-          entering={FadeInDown.duration(duration.base)
-            .delay(0)
-            .reduceMotion(ReduceMotion.System)}
+          entering={createSpringEntrance(0)}
           style={styles.topNav}
         >
           <BackButton />
         </Animated.View>
 
         <Animated.View
-          entering={FadeInDown.duration(duration.base)
-            .delay(60)
-            .reduceMotion(ReduceMotion.System)}
+          entering={createSpringEntrance(1)}
           style={styles.header}
         >
           <Text variant="title" color="text1">
@@ -102,9 +98,7 @@ export default function SignUpScreen() {
         </Animated.View>
 
         <Animated.View
-          entering={FadeInDown.duration(duration.base)
-            .delay(120)
-            .reduceMotion(ReduceMotion.System)}
+          entering={createSpringEntrance(2)}
           style={styles.form}
         >
           <TextField

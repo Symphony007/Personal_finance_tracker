@@ -6,21 +6,13 @@ import {
   StyleProp,
   ViewStyle,
 } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  useReducedMotion,
-} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import * as Haptics from '../utils/haptics';
 import {
   colors,
-  radius,
-  duration,
-  easeOut,
-  pressScale,
   componentSizes,
   minTouch,
+  usePressScale,
 } from '../design/theme';
 import { Text } from './Text';
 
@@ -41,42 +33,17 @@ export function Avatar({
   style,
   accessibilityLabel,
 }: AvatarProps) {
-  const scale = useSharedValue(1);
-  const reducedMotion = useReducedMotion();
+  const { animatedStyle, handlePressIn, handlePressOut } = usePressScale(0.92);
 
   const isSmall = size === 'small';
   const diameter = isSmall ? componentSizes.avatarSmall : componentSizes.avatarLarge;
   const initial = (name && name.trim().length > 0 ? name.trim().charAt(0) : 'K').toUpperCase();
-
-  const handlePressIn = () => {
-    if (!onPress) return;
-    if (!reducedMotion) {
-      scale.value = withTiming(pressScale, {
-        duration: duration.fast,
-        easing: easeOut,
-      });
-    }
-  };
-
-  const handlePressOut = () => {
-    if (!onPress) return;
-    if (!reducedMotion) {
-      scale.value = withTiming(1, {
-        duration: duration.fast,
-        easing: easeOut,
-      });
-    }
-  };
 
   const handlePress = () => {
     if (!onPress) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onPress();
   };
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
 
   const hitSlop = isSmall
     ? {

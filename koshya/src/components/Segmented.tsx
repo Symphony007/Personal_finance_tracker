@@ -1,18 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, memo } from 'react';
 import { View, Pressable, StyleSheet, LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
+  withTiming,
+  withSequence,
   useReducedMotion,
 } from 'react-native-reanimated';
 import * as Haptics from '../utils/haptics';
 import {
   colors,
   radius,
-  spring,
+  springSnappy,
   componentSizes,
 } from '../design/theme';
+import { useDebugFlags } from '../dev/debugFlags';
 import { Text } from './Text';
 
 export interface SegmentedProps {
@@ -22,12 +25,72 @@ export interface SegmentedProps {
   style?: StyleProp<ViewStyle>;
 }
 
+interface SegmentLabelProps {
+  option: string;
+  isSelected: boolean;
+  onPress: () => void;
+  allowSpring: boolean;
+}
+
+const SegmentLabel = memo(function SegmentLabel({
+  option,
+  isSelected,
+  onPress,
+  allowSpring,
+}: SegmentLabelProps) {
+  const popScale = useSharedValue(1);
+
+  useEffect(() => {
+    if (isSelected && allowSpring) {
+      popScale.value = withSequence(
+        withTiming(1.08, { duration: 80 }),
+        withTiming(1.0, { duration: 100 })
+      );
+    } else {
+      popScale.value = 1;
+    }
+  }, [isSelected, allowSpring, popScale]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: popScale.value }],
+  }));
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={option}
+      accessibilityState={{ selected: isSelected }}
+      style={styles.optionButton}
+    >
+      <Animated.View style={animatedStyle}>
+        <Text
+          variant="label"
+          color={isSelected ? 'text1' : 'text2'}
+        >
+          {option}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+});
+
 export function Segmented({ options, value, onChange, style }: SegmentedProps) {
   const [containerWidth, setContainerWidth] = useState(0);
   const selectedIndex = Math.max(0, options.indexOf(value));
   const translateX = useSharedValue(0);
   const isInitialized = useSharedValue(false);
   const reducedMotion = useReducedMotion();
+
+  let bouncyEnabled = true;
+  try {
+    const { flags } = useDebugFlags();
+    bouncyEnabled = flags.bouncyMotion;
+  } catch {
+    // Default to true
+  }
+
+  const allowSpring = bouncyEnabled && !reducedMotion;
 
   const padding = componentSizes.segmentedPadding;
   const innerWidth = containerWidth > 0 ? containerWidth - 2 * padding : 0;
@@ -40,14 +103,14 @@ export function Segmented({ options, value, onChange, style }: SegmentedProps) {
         translateX.value = targetX;
         isInitialized.value = true;
       } else {
-        if (reducedMotion) {
-          translateX.value = targetX;
+        if (allowSpring) {
+          translateX.value = withSpring(targetX, springSnappy);
         } else {
-          translateX.value = withSpring(targetX, spring);
+          translateX.value = withTiming(targetX, { duration: 120 });
         }
       }
     }
-  }, [selectedIndex, itemWidth, reducedMotion]);
+  }, [selectedIndex, itemWidth, allowSpring, translateX, isInitialized]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const width = e.nativeEvent.layout.width;
@@ -64,7 +127,7 @@ export function Segmented({ options, value, onChange, style }: SegmentedProps) {
     width: itemWidth,
   }));
 
-  const handleSelect = (option: string, index: number) => {
+  const handleSelect = (option: string) => {
     if (option === value) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onChange(option);
@@ -76,26 +139,15 @@ export function Segmented({ options, value, onChange, style }: SegmentedProps) {
         <Animated.View style={[styles.indicator, animatedIndicatorStyle]} />
       )}
       <View style={styles.optionsRow}>
-        {options.map((option, index) => {
-          const isSelected = option === value;
-          return (
-            <Pressable
-              key={option}
-              onPress={() => handleSelect(option, index)}
-              accessibilityRole="button"
-              accessibilityLabel={option}
-              accessibilityState={{ selected: isSelected }}
-              style={styles.optionButton}
-            >
-              <Text
-                variant="label"
-                color={isSelected ? 'text1' : 'text2'}
-              >
-                {option}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {options.map((option) => (
+          <SegmentLabel
+            key={option}
+            option={option}
+            isSelected={option === value}
+            onPress={() => handleSelect(option)}
+            allowSpring={allowSpring}
+          />
+        ))}
       </View>
     </View>
   );

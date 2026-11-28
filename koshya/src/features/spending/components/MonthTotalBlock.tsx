@@ -3,10 +3,13 @@ import { View, StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
+  withSpring,
   withTiming,
+  withDelay,
   useReducedMotion,
 } from 'react-native-reanimated';
-import { colors, space, duration, easeOut } from '../../../design/theme';
+import { colors, space, springBouncy } from '../../../design/theme';
+import { useDebugFlags } from '../../../dev/debugFlags';
 import { Text } from '../../../components/Text';
 import { Money } from '../../../components/Money';
 import {
@@ -34,42 +37,71 @@ export function MonthTotalBlock({
   const reducedMotion = useReducedMotion();
   const prevMonthKeyRef = useRef(monthKey);
 
-  const opacity = useSharedValue(1);
-  const translateX = useSharedValue(0);
+  let bouncyEnabled = true;
+  try {
+    const { flags } = useDebugFlags();
+    bouncyEnabled = flags.bouncyMotion;
+  } catch {
+    // Default to true
+  }
+
+  const allowSpring = bouncyEnabled && !reducedMotion;
+
+  const totalOpacity = useSharedValue(1);
+  const totalTranslateX = useSharedValue(0);
+
+  const deltaOpacity = useSharedValue(1);
+  const deltaTranslateX = useSharedValue(0);
 
   useEffect(() => {
     if (prevMonthKeyRef.current !== monthKey) {
       prevMonthKeyRef.current = monthKey;
 
       if (reducedMotion || navDirection === 'none') {
-        opacity.value = 1;
-        translateX.value = 0;
+        totalOpacity.value = 1;
+        totalTranslateX.value = 0;
+        deltaOpacity.value = 1;
+        deltaTranslateX.value = 0;
       } else {
-        // Shift by at most 8px in the direction of navigation
         const initialShift = navDirection === 'next' ? 8 : -8;
-        opacity.value = 0;
-        translateX.value = initialShift;
+        totalOpacity.value = 0;
+        totalTranslateX.value = initialShift;
+        deltaOpacity.value = 0;
+        deltaTranslateX.value = initialShift;
 
-        opacity.value = withTiming(1, { duration: duration.base, easing: easeOut });
-        translateX.value = withTiming(0, { duration: duration.base, easing: easeOut });
+        if (allowSpring) {
+          totalOpacity.value = withTiming(1, { duration: 160 });
+          totalTranslateX.value = withSpring(0, springBouncy);
+
+          // Delta line staggers with 40ms delay
+          deltaOpacity.value = withDelay(40, withTiming(1, { duration: 160 }));
+          deltaTranslateX.value = withDelay(40, withSpring(0, springBouncy));
+        } else {
+          totalOpacity.value = withTiming(1, { duration: 120 });
+          totalTranslateX.value = withTiming(0, { duration: 120 });
+          deltaOpacity.value = withTiming(1, { duration: 120 });
+          deltaTranslateX.value = withTiming(0, { duration: 120 });
+        }
       }
     }
-  }, [monthKey, navDirection, reducedMotion]);
+  }, [monthKey, navDirection, reducedMotion, allowSpring, totalOpacity, totalTranslateX, deltaOpacity, deltaTranslateX]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ translateX: translateX.value }],
+  const totalAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: totalOpacity.value,
+    transform: [{ translateX: totalTranslateX.value }],
   }));
 
-  const mName = shortMonth(monthKey);
-  const prevMName = shortMonth(addMonths(monthKey, -1));
+  const deltaAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: deltaOpacity.value,
+    transform: [{ translateX: deltaTranslateX.value }],
+  }));
 
+  const prevMName = shortMonth(addMonths(monthKey, -1));
   const isCurrentMonth = monthKey === monthKeyOf(todayLocal());
   const captionText = isCurrentMonth
     ? 'spent this month'
     : `spent in ${fullMonthName(monthKey)}`;
 
-  // Delta line calculation
   const delta = monthDeltaPercent(spentTotalMinor, previousMonthTotalMinor);
 
   let deltaElement: React.ReactNode = null;
@@ -102,18 +134,25 @@ export function MonthTotalBlock({
   }
 
   return (
-    <Animated.View style={[styles.container, animatedStyle]}>
-      <Money
-        minor={spentTotalMinor}
-        size="hero"
-        tone="neutral"
-        hideZeroFraction={false}
-      />
-      <Text variant="body" color="text2" style={styles.spentCaption}>
-        {captionText}
-      </Text>
-      {deltaElement ? <View style={styles.deltaWrapper}>{deltaElement}</View> : null}
-    </Animated.View>
+    <View style={styles.container}>
+      <Animated.View style={totalAnimatedStyle}>
+        <Money
+          minor={spentTotalMinor}
+          size="hero"
+          tone="neutral"
+          hideZeroFraction={false}
+        />
+        <Text variant="body" color="text2" style={styles.spentCaption}>
+          {captionText}
+        </Text>
+      </Animated.View>
+
+      {deltaElement ? (
+        <Animated.View style={[styles.deltaWrapper, deltaAnimatedStyle]}>
+          {deltaElement}
+        </Animated.View>
+      ) : null}
+    </View>
   );
 }
 

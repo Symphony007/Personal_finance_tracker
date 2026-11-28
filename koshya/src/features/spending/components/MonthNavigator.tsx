@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import * as Haptics from '../../../utils/haptics';
-import { colors, space, minTouch, componentSizes } from '../../../design/theme';
+import { colors, space, minTouch, componentSizes, usePressScale } from '../../../design/theme';
 import { Text } from '../../../components/Text';
 import { Icon } from '../../../components/icons/Icon';
 import { monthLabel } from '../../../utils/dates';
@@ -12,6 +13,42 @@ export interface MonthNavigatorProps {
   onNext: () => void;
   canPrev: boolean;
   canNext: boolean;
+}
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+function ChevronButton({
+  icon,
+  onPress,
+  disabled,
+  accessibilityLabel,
+}: {
+  icon: 'caret-left' | 'caret-right';
+  onPress: () => void;
+  disabled: boolean;
+  accessibilityLabel: string;
+}) {
+  const { animatedStyle, handlePressIn, handlePressOut } = usePressScale(0.92);
+
+  return (
+    <AnimatedPressable
+      onPress={onPress}
+      onPressIn={!disabled ? handlePressIn : undefined}
+      onPressOut={!disabled ? handlePressOut : undefined}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      style={[styles.chevronButton, animatedStyle]}
+    >
+      <Icon
+        name={icon}
+        size={componentSizes.iconSize.control}
+        color={disabled ? 'text3' : 'text1'}
+        weight="regular"
+      />
+    </AnimatedPressable>
+  );
 }
 
 export function MonthNavigator({
@@ -42,43 +79,19 @@ export function MonthNavigator({
       </Text>
 
       <View style={styles.buttonsRow}>
-        <Pressable
+        <ChevronButton
+          icon="caret-left"
           onPress={handlePrev}
           disabled={!canPrev}
-          accessibilityRole="button"
           accessibilityLabel="Previous month"
-          accessibilityState={{ disabled: !canPrev }}
-          style={({ pressed }) => [
-            styles.chevronButton,
-            pressed && canPrev && styles.buttonPressed,
-          ]}
-        >
-          <Icon
-            name="caret-left"
-            size={componentSizes.iconSize.control}
-            color={canPrev ? 'text1' : 'text3'}
-            weight="regular"
-          />
-        </Pressable>
+        />
 
-        <Pressable
+        <ChevronButton
+          icon="caret-right"
           onPress={handleNext}
           disabled={!canNext}
-          accessibilityRole="button"
           accessibilityLabel="Next month"
-          accessibilityState={{ disabled: !canNext }}
-          style={({ pressed }) => [
-            styles.chevronButton,
-            pressed && canNext && styles.buttonPressed,
-          ]}
-        >
-          <Icon
-            name="caret-right"
-            size={componentSizes.iconSize.control}
-            color={canNext ? 'text1' : 'text3'}
-            weight="regular"
-          />
-        </Pressable>
+        />
       </View>
     </View>
   );

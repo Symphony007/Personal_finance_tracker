@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import {
   space,
-  duration,
+  createSpringEntrance,
 } from '../../src/design/theme';
 import { Screen } from '../../src/components/Screen';
 import { Wordmark } from '../../src/components/Wordmark';
@@ -19,36 +19,26 @@ export default function WelcomeScreen() {
     <Screen scroll={false} style={styles.container}>
       {/* 1. Small Wordmark at top */}
       <Animated.View
-        entering={FadeInDown.duration(duration.base)
-          .delay(0)
-          .reduceMotion(ReduceMotion.System)}
+        entering={createSpringEntrance(0)}
         style={styles.topRow}
       >
         <Wordmark variant="title" />
       </Animated.View>
 
       {/* 2. Ledger Preview in upper-middle */}
-      <View style={styles.ledgerWrapper}>
+      <Animated.View entering={createSpringEntrance(1)} style={styles.ledgerWrapper}>
         <LedgerPreview />
-      </View>
+      </Animated.View>
 
       {/* 3. Headline & Body */}
       <View style={styles.copyWrapper}>
-        <Animated.View
-          entering={FadeInDown.duration(duration.base)
-            .delay(120)
-            .reduceMotion(ReduceMotion.System)}
-        >
+        <Animated.View entering={createSpringEntrance(2)}>
           <Text variant="display" color="text1" style={styles.headline}>
             Know where your money goes.
           </Text>
         </Animated.View>
 
-        <Animated.View
-          entering={FadeInDown.duration(duration.base)
-            .delay(180)
-            .reduceMotion(ReduceMotion.System)}
-        >
+        <Animated.View entering={createSpringEntrance(3)}>
           <Text variant="body" color="text2" style={styles.body}>
             Track spending, follow your investments, and understand both. Private, and free.
           </Text>
@@ -57,9 +47,7 @@ export default function WelcomeScreen() {
 
       {/* 4. Actions at bottom */}
       <Animated.View
-        entering={FadeInDown.duration(duration.base)
-          .delay(240)
-          .reduceMotion(ReduceMotion.System)}
+        entering={createSpringEntrance(4)}
         style={styles.actions}
       >
         <Button

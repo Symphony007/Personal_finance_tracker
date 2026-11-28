@@ -1,10 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSequence,
+  withTiming,
+  withSpring,
+  useReducedMotion,
+} from 'react-native-reanimated';
 import {
   colors,
   space,
   type,
+  springSnappy,
 } from '../design/theme';
+import { useDebugFlags } from '../dev/debugFlags';
 import { Text } from './Text';
 import { Button } from './Button';
 import { Sheet } from './Sheet';
@@ -27,6 +37,17 @@ export function AmountSheet({
   onDone,
 }: AmountSheetProps) {
   const [amountStr, setAmountStr] = useState('0');
+  const amountScale = useSharedValue(1);
+  const reducedMotion = useReducedMotion();
+  const isFirstRender = useRef(true);
+
+  let bouncyEnabled = true;
+  try {
+    const { flags } = useDebugFlags();
+    bouncyEnabled = flags.bouncyMotion;
+  } catch {}
+
+  const allowSpring = bouncyEnabled && !reducedMotion;
 
   useEffect(() => {
     if (visible) {
@@ -40,6 +61,21 @@ export function AmountSheet({
     }
   }, [visible, initialMinor]);
 
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    if (allowSpring) {
+      amountScale.value = withSequence(
+        withTiming(1.06, { duration: 60 }),
+        withSpring(1.0, springSnappy)
+      );
+    } else {
+      amountScale.value = 1;
+    }
+  }, [amountStr, allowSpring, amountScale]);
+
   const handleKey = (key: string) => {
     setAmountStr((prev) => appendKey(prev, key));
   };
@@ -52,6 +88,10 @@ export function AmountSheet({
 
   const formattedValue = formatAmountInput(amountStr);
 
+  const animatedAmountStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: amountScale.value }],
+  }));
+
   return (
     <Sheet visible={visible} onClose={onClose}>
       <View style={styles.content}>
@@ -59,8 +99,8 @@ export function AmountSheet({
           {title}
         </Text>
 
-        {/* Hero Amount Display */}
-        <View style={styles.displayRow}>
+        {/* Hero Amount Display with pop */}
+        <Animated.View style={[styles.displayRow, animatedAmountStyle]}>
           <Text
             style={[
               styles.symbol,
@@ -86,20 +126,20 @@ export function AmountSheet({
           >
             {formattedValue}
           </Text>
-        </View>
+        </Animated.View>
 
-        {/* Custom Numeric Keypad */}
-        <Keypad onKey={handleKey} />
+        {/* Keypad */}
+        <View style={styles.keypadWrapper}>
+          <Keypad onKey={handleKey} />
+        </View>
 
         {/* Done Action */}
-        <View style={styles.actionContainer}>
-          <Button
-            label="Done"
-            variant="primary"
-            onPress={handleDone}
-            style={styles.doneButton}
-          />
-        </View>
+        <Button
+          label="Done"
+          variant="primary"
+          onPress={handleDone}
+          style={styles.doneButton}
+        />
       </View>
     </Sheet>
   );
@@ -107,30 +147,25 @@ export function AmountSheet({
 
 const styles = StyleSheet.create({
   content: {
-    paddingHorizontal: space.lg,
-    paddingBottom: space.md,
-    alignItems: 'center',
+    width: '100%',
   },
   title: {
-    marginTop: space.xs,
     marginBottom: space.sm,
   },
   displayRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    justifyContent: 'center',
-    marginVertical: space.md,
+    marginBottom: space.lg,
   },
   symbol: {
-    color: colors.text2,
+    color: colors.text3,
     marginRight: space.xs,
   },
   amount: {
     color: colors.text1,
   },
-  actionContainer: {
-    width: '100%',
-    marginTop: space.md,
+  keypadWrapper: {
+    marginBottom: space.lg,
   },
   doneButton: {
     width: '100%',
