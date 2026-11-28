@@ -15,7 +15,22 @@ export type Transaction = {
   categoryId: string | null; // null means Others
   note: string | null;
   method: Method;
-  updatedAt: string; // ISO UTC, unused for now
+  updatedAt: string; // ISO UTC, sync-ready
+  deletedAt: string | null; // soft delete timestamp or null
+  pendingCategorisation?: boolean; // true while mock AI categorisation runs
+};
+
+export type NewTransaction = {
+  type: TxType;
+  amountMinor: number;
+  currency: Currency;
+  occurredOn: string; // 'YYYY-MM-DD'
+  accountId: string;
+  toAccountId?: string;
+  categoryId: string | null;
+  note: string | null;
+  method: Method;
+  pendingCategorisation?: boolean;
 };
 
 export type MonthKey = string; // 'YYYY-MM'

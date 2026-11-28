@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { Transaction, Category } from '../../domain/types';
 import { TransactionsRepository } from '../../repositories/transactionsRepository';
 import { mockTransactionsRepository } from '../../repositories/mockTransactionsRepository';
@@ -19,8 +19,13 @@ export function useSpendingData(
   monthKey: string,
   repository: TransactionsRepository = mockTransactionsRepository
 ): SpendingDataResult {
+  const version = useSyncExternalStore(
+    (onStoreChange) => repository.subscribe(onStoreChange),
+    () => repository.getVersion()
+  );
+
   return useMemo(() => {
-    const cacheKey = monthKey;
+    const cacheKey = `${monthKey}:${version}`;
     const cached = spendingDataCache.get(cacheKey);
     if (cached) {
       return cached;
@@ -42,5 +47,5 @@ export function useSpendingData(
     };
     spendingDataCache.set(cacheKey, result);
     return result;
-  }, [monthKey, repository]);
+  }, [monthKey, version, repository]);
 }

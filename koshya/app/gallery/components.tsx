@@ -351,10 +351,10 @@ export default function ComponentsGallery() {
         <View style={styles.testTable}>
           {(() => {
             const dummyTxs: Transaction[] = [
-              { id: '1', type: 'expense', amountMinor: 100000, currency: 'INR', occurredOn: '2026-11-05', accountId: 'acc-1', categoryId: 'cat-1', note: 'Food', method: 'upi', updatedAt: '' },
-              { id: '2', type: 'expense', amountMinor: 250000, currency: 'INR', occurredOn: '2026-11-15', accountId: 'acc-1', categoryId: 'cat-2', note: 'Shopping', method: 'upi', updatedAt: '' },
-              { id: '3', type: 'income', amountMinor: 5000000, currency: 'INR', occurredOn: '2026-11-01', accountId: 'acc-1', categoryId: null, note: 'Salary', method: 'upi', updatedAt: '' },
-              { id: '4', type: 'transfer', amountMinor: 500000, currency: 'INR', occurredOn: '2026-11-10', accountId: 'acc-1', toAccountId: 'acc-2', categoryId: null, note: 'ATM', method: 'cash', updatedAt: '' },
+              { id: '1', type: 'expense', amountMinor: 100000, currency: 'INR', occurredOn: '2026-11-05', accountId: 'acc-1', categoryId: 'cat-1', note: 'Food', method: 'upi', updatedAt: '', deletedAt: null },
+              { id: '2', type: 'expense', amountMinor: 250000, currency: 'INR', occurredOn: '2026-11-15', accountId: 'acc-1', categoryId: 'cat-2', note: 'Shopping', method: 'upi', updatedAt: '', deletedAt: null },
+              { id: '3', type: 'income', amountMinor: 5000000, currency: 'INR', occurredOn: '2026-11-01', accountId: 'acc-1', categoryId: null, note: 'Salary', method: 'upi', updatedAt: '', deletedAt: null },
+              { id: '4', type: 'transfer', amountMinor: 500000, currency: 'INR', occurredOn: '2026-11-10', accountId: 'acc-1', toAccountId: 'acc-2', categoryId: null, note: 'ATM', method: 'cash', updatedAt: '', deletedAt: null },
             ];
 
             const p1 = percentages([10, 20, 70]).reduce((a, b) => a + b, 0);

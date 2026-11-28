@@ -163,6 +163,7 @@ export function getMockTransactionsByMonth(monthKey: string): Transaction[] {
       categoryId: 'cat-rent',
       note: 'House Rent',
       method: 'upi',
+      deletedAt: null,
       updatedAt: `${monthKey}-01T09:00:00Z`,
     });
   }
@@ -179,6 +180,7 @@ export function getMockTransactionsByMonth(monthKey: string): Transaction[] {
       categoryId: 'cat-income',
       note: 'Salary Credit - Acct 4092',
       method: 'upi',
+      deletedAt: null,
       updatedAt: `${monthKey}-02T10:00:00Z`,
     });
   }
@@ -201,6 +203,7 @@ export function getMockTransactionsByMonth(monthKey: string): Transaction[] {
       categoryId: 'cat-shopping',
       note: 'Sony WH-1000XM5 Noise Canceling Headphones',
       method: 'upi',
+      deletedAt: null,
       updatedAt: `${monthKey}-14T16:20:00Z`,
     });
   }
@@ -217,6 +220,7 @@ export function getMockTransactionsByMonth(monthKey: string): Transaction[] {
       categoryId: 'cat-shopping',
       note: 'IKEA Bekant Study Desk and Ergonomic Chair',
       method: 'upi',
+      deletedAt: null,
       updatedAt: `${monthKey}-08T15:10:00Z`,
     });
   }
@@ -235,6 +239,7 @@ export function getMockTransactionsByMonth(monthKey: string): Transaction[] {
       categoryId: null,
       note: 'ATM cash withdrawal',
       method: 'cash',
+      deletedAt: null,
       updatedAt: `${monthKey}-05T14:30:00Z`,
     });
   }
@@ -251,6 +256,7 @@ export function getMockTransactionsByMonth(monthKey: string): Transaction[] {
       categoryId: 'cat-food',
       note: 'Team dinner at Burma Burma celebrating successful launch of personal finance tracker app',
       method: 'upi',
+      deletedAt: null,
       updatedAt: `${monthKey}-18T21:45:00Z`,
     });
   }
@@ -267,6 +273,7 @@ export function getMockTransactionsByMonth(monthKey: string): Transaction[] {
       categoryId: null, // Others
       note: null,
       method: 'upi',
+      deletedAt: null,
       updatedAt: `${monthKey}-11T12:00:00Z`,
     });
   }
@@ -299,7 +306,8 @@ export function getMockTransactionsByMonth(monthKey: string): Transaction[] {
           categoryId: 'cat-cafes',
           note: 'Blue Tokai Coffee',
           method: 'upi',
-          updatedAt: `${dateStr}T08:30:00Z`,
+          deletedAt: null,
+      updatedAt: `${dateStr}T08:30:00Z`,
         });
       }
       continue;
@@ -321,7 +329,8 @@ export function getMockTransactionsByMonth(monthKey: string): Transaction[] {
         categoryId: template.categoryId,
         note: template.note,
         method: template.method,
-        updatedAt: `${dateStr}T19:30:00Z`,
+        deletedAt: null,
+      updatedAt: `${dateStr}T19:30:00Z`,
       });
       continue;
     }
@@ -370,7 +379,8 @@ export function getMockTransactionsByMonth(monthKey: string): Transaction[] {
         categoryId: merchant.categoryId,
         note: merchant.note,
         method: merchant.method,
-        updatedAt: `${dateStr}T13:15:00Z`,
+        deletedAt: null,
+      updatedAt: `${dateStr}T13:15:00Z`,
       });
     } else {
       const split1 = Math.floor(dailyTargetMinor * (0.4 + rand() * 0.2));
@@ -388,7 +398,8 @@ export function getMockTransactionsByMonth(monthKey: string): Transaction[] {
         categoryId: m1Template.categoryId,
         note: m1Template.note,
         method: m1Template.method,
-        updatedAt: `${dateStr}T11:30:00Z`,
+        deletedAt: null,
+      updatedAt: `${dateStr}T11:30:00Z`,
       });
 
       txs.push({
@@ -401,7 +412,8 @@ export function getMockTransactionsByMonth(monthKey: string): Transaction[] {
         categoryId: m2Template.categoryId,
         note: m2Template.note,
         method: m2Template.method,
-        updatedAt: `${dateStr}T19:45:00Z`,
+        deletedAt: null,
+      updatedAt: `${dateStr}T19:45:00Z`,
       });
     }
   }
@@ -424,7 +436,8 @@ export function getMockTransactionsByMonth(monthKey: string): Transaction[] {
         categoryId: merchant.categoryId,
         note: `Stress Item ${i}: ${merchant.note}`,
         method: 'upi',
-        updatedAt: `${dateStr}T12:00:00Z`,
+        deletedAt: null,
+      updatedAt: `${dateStr}T12:00:00Z`,
       });
     }
   }
