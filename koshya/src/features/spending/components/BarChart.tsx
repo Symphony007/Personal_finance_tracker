@@ -79,7 +79,9 @@ export function BarChart({
   const reducedMotion = useReducedMotion();
 
   const progress = useSharedValue(0);
-  const selectedIndexShared = useSharedValue<number>(selectedIndex ?? -1);
+  const selectedIndexShared = useSharedValue<number>(
+    selectedIndex !== null && selectedIndex !== undefined && selectedIndex >= 0 ? selectedIndex : -1
+  );
   const scrubIndexShared = useSharedValue<number>(-1);
   const tooltipOpacity = useSharedValue<number>(0);
   const lastHapticIndex = useSharedValue<number>(-1);
@@ -97,10 +99,16 @@ export function BarChart({
     };
   }, [unlock, onScrubEnd]);
 
-  // Sync selectedIndexShared when prop changes externally (e.g. cleared by filter)
+  // Sync selectedIndexShared when prop changes externally or on month/mode change
   useEffect(() => {
-    selectedIndexShared.value = selectedIndex ?? -1;
-  }, [selectedIndex]);
+    const validIdx =
+      selectedIndex !== null && selectedIndex !== undefined && selectedIndex >= 0
+        ? selectedIndex
+        : -1;
+    selectedIndexShared.value = validIdx;
+    scrubIndexShared.value = -1;
+    tooltipOpacity.value = 0;
+  }, [selectedIndex, monthKey, mode]);
 
   // Animate draw-in on mount and whenever month or mode changes while focused
   useEffect(() => {
@@ -295,11 +303,16 @@ export function BarChart({
   });
 
   const selectedBarOpacity = useDerivedValue(() => {
-    const idx = scrubIndexShared.value >= 0 ? scrubIndexShared.value : selectedIndexShared.value;
-    if (idx >= 0 && idx < barGeometries.length && !barGeometries[idx]?.isFuture) {
-      return 1;
+    const scrubIdx = scrubIndexShared.value;
+    const selectedIdx = selectedIndexShared.value;
+    const activeIdx = scrubIdx >= 0 ? scrubIdx : selectedIdx;
+    if (activeIdx < 0 || activeIdx >= barGeometries.length) {
+      return 0;
     }
-    return 0;
+    if (barGeometries[activeIdx]?.isFuture) {
+      return 0;
+    }
+    return 1;
   });
 
   // Animated styles and props for Tooltip
@@ -522,7 +535,7 @@ export function BarChart({
           <View style={{ width: '100%', height: chartHeight }}>
             {canvasWidth > 0 &&
               (flags.skiaChart ? (
-                <Canvas opaque style={{ width: canvasWidth, height: chartHeight }}>
+                <Canvas style={{ width: canvasWidth, height: chartHeight }}>
                   {/* 1px Baseline */}
                   <Rect
                     x={0}
@@ -535,7 +548,10 @@ export function BarChart({
                   <Group origin={{ x: 0, y: chartHeight }} transform={transform}>
                     {barGeometries.map((bar) => {
                       if (bar.isFuture) return null;
-                      const isSelected = selectedIndex === bar.index;
+                      const isSelected =
+                        selectedIndex !== null &&
+                        selectedIndex >= 0 &&
+                        selectedIndex === bar.index;
                       return (
                         <RoundedRect
                           key={bar.index}
@@ -549,15 +565,16 @@ export function BarChart({
                       );
                     })}
                     {/* UI-thread active bar highlight during scrub */}
-                    <RoundedRect
-                      x={selectedBarX}
-                      y={selectedBarY}
-                      width={selectedBarWidth}
-                      height={selectedBarHeight}
-                      r={selectedBarRadius}
-                      opacity={selectedBarOpacity}
-                      color={colors.chartBarSelected}
-                    />
+                    <Group opacity={selectedBarOpacity}>
+                      <RoundedRect
+                        x={selectedBarX}
+                        y={selectedBarY}
+                        width={selectedBarWidth}
+                        height={selectedBarHeight}
+                        r={selectedBarRadius}
+                        color={colors.chartBarSelected}
+                      />
+                    </Group>
                   </Group>
                 </Canvas>
               ) : (
