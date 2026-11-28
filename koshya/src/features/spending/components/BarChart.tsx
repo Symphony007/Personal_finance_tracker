@@ -169,12 +169,14 @@ export function BarChart({
         const isFuture = isCurrentMonth && idx + 1 > todayDay;
         const isStub = (!isCurrentMonth || idx + 1 <= todayDay) && amt === 0;
         const isClipped = capping.isClipped && !isFuture && amt > capping.cap;
+        const isToday = isCurrentMonth && idx + 1 === todayDay;
         return {
           label: String(idx + 1),
           amount: amt,
           isFuture,
           isStub,
           isClipped,
+          isToday,
         };
       });
 
@@ -191,12 +193,14 @@ export function BarChart({
       const barItems = weeklyBuckets.map((b) => {
         const isStub = b.total === 0;
         const isClipped = capping.isClipped && b.total > capping.cap;
+        const isToday = isCurrentMonth && todayDay >= b.startDay && todayDay <= b.endDay;
         return {
           label: b.label,
           amount: b.total,
           isFuture: false,
           isStub,
           isClipped,
+          isToday,
         };
       });
 
@@ -239,6 +243,7 @@ export function BarChart({
         isStub: item.isStub,
         isFuture: item.isFuture,
         isClipped: item.isClipped,
+        isToday: item.isToday,
       };
     });
   }, [items, canvasWidth, numBars, slotWidth, barWidth, maxAmount, plotHeight, barGap, barRadius, chartHeight]);
@@ -596,6 +601,11 @@ export function BarChart({
                         selectedIndex !== null &&
                         selectedIndex >= 0 &&
                         selectedIndex === bar.index;
+                      const barColor = isSelected
+                        ? colors.chartBarSelected
+                        : bar.isToday
+                        ? colors.accent
+                        : colors.chartBar;
                       return (
                         <React.Fragment key={bar.index}>
                           <RoundedRect
@@ -604,7 +614,7 @@ export function BarChart({
                             width={bar.width}
                             height={bar.height}
                             r={bar.radius}
-                            color={isSelected ? colors.chartBarSelected : colors.chartBar}
+                            color={barColor}
                           />
                           {bar.isClipped && (
                             <Rect
