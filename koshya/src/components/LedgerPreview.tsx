@@ -30,14 +30,15 @@ export function LedgerPreview() {
             entering={FadeIn.duration(duration.base)
               .delay(index * 60)
               .reduceMotion(ReduceMotion.System)}
-            style={[styles.row, { opacity }]}
           >
-            <Text variant="caption" color="text2">
-              {row.label}
-            </Text>
-            <Text variant="caption" color="text1" tabular>
-              {formattedAmount}
-            </Text>
+            <View style={[styles.row, { opacity }]}>
+              <Text variant="caption" color="text2">
+                {row.label}
+              </Text>
+              <Text variant="caption" color="text1" tabular>
+                {formattedAmount}
+              </Text>
+            </View>
           </Animated.View>
         );
       })}
