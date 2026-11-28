@@ -40,6 +40,12 @@ export const componentSizes = {
   stripGap: 2,
   chevronSize: 10,
   chevronStroke: 1.5,
+
+  iconSize: {
+    tab: 22,
+    control: 20,
+    add: 24,
+  },
 } as const;
 
 export const gestureThresholds = {
