@@ -18,10 +18,12 @@ import {
 import { Wordmark } from '../src/components/Wordmark';
 import { Text } from '../src/components/Text';
 import { useAuth } from '../src/auth/AuthContext';
+import { useDebugFlags } from '../src/dev/debugFlags';
 
 export default function SplashScreen() {
   const router = useRouter();
   const { status } = useAuth();
+  const { isLoaded: debugFlagsLoaded } = useDebugFlags();
   const reducedMotion = useReducedMotion();
   const startTimeRef = useRef(Date.now());
 
@@ -73,7 +75,7 @@ export default function SplashScreen() {
   }, [reducedMotion]);
 
   useEffect(() => {
-    if (status === 'loading') return;
+    if (status === 'loading' || !debugFlagsLoaded) return;
 
     const elapsed = Date.now() - startTimeRef.current;
     const remaining = Math.max(0, splashHold - elapsed);

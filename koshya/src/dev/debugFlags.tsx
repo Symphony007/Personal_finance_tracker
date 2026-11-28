@@ -1,0 +1,318 @@
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  ReactNode,
+} from 'react';
+import {
+  View,
+  Text as RNText,
+  StyleSheet,
+  AppState,
+  AppStateStatus,
+} from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+import { setHapticsEnabled } from '../utils/haptics';
+import { colors, space, radius } from '../design/theme';
+
+export interface DebugFlags {
+  skiaChart: boolean;
+  pager: boolean;
+  keepPagesMounted: boolean;
+  headerCollapse: boolean;
+  haptics: boolean;
+  barAnimation: boolean;
+  jsFpsOverlay: boolean;
+}
+
+export const DEFAULT_DEBUG_FLAGS: DebugFlags = {
+  skiaChart: true,
+  pager: true,
+  keepPagesMounted: true,
+  headerCollapse: true,
+  haptics: true,
+  barAnimation: true,
+  jsFpsOverlay: false,
+};
+
+const DEBUG_FLAGS_STORAGE_KEY = 'koshya.debugflags.v0';
+const LAST_RUN_STORAGE_KEY = 'koshya.lastRun';
+const UNEXPECTED_END_COUNT_KEY = 'koshya.unexpectedEndCount';
+
+export interface CrashReport {
+  time: string;
+  lastPage: string;
+}
+
+interface DebugFlagsContextType {
+  flags: DebugFlags;
+  setFlag: (key: keyof DebugFlags, value: boolean) => void;
+  isLoaded: boolean;
+  crashReport: CrashReport | null;
+  dismissCrashReport: () => void;
+  recordPageChange: (page: string) => void;
+}
+
+const DebugFlagsContext = createContext<DebugFlagsContextType>({
+  flags: DEFAULT_DEBUG_FLAGS,
+  setFlag: () => {},
+  isLoaded: true,
+  crashReport: null,
+  dismissCrashReport: () => {},
+  recordPageChange: () => {},
+});
+
+/**
+ * JS-thread FPS overlay measured with requestAnimationFrame.
+ * Updates roughly twice per second (~500ms). Dev only.
+ */
+function JsFpsOverlay() {
+  const [fps, setFps] = useState<number>(60);
+  const frameCountRef = useRef(0);
+  const lastTimeRef = useRef(performance.now());
+  const rafIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    const loop = (now: number) => {
+      frameCountRef.current++;
+      const elapsed = now - lastTimeRef.current;
+
+      if (elapsed >= 500) {
+        const measuredFps = Math.round((frameCountRef.current * 1000) / elapsed);
+        if (active) {
+          setFps(measuredFps);
+        }
+        frameCountRef.current = 0;
+        lastTimeRef.current = now;
+      }
+
+      if (active) {
+        rafIdRef.current = requestAnimationFrame(loop);
+      }
+    };
+
+    lastTimeRef.current = performance.now();
+    rafIdRef.current = requestAnimationFrame(loop);
+
+    return () => {
+      active = false;
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+      }
+    };
+  }, []);
+
+  return (
+    <View pointerEvents="none" style={styles.fpsOverlay}>
+      <RNText style={styles.fpsText}>JS: {fps} fps</RNText>
+    </View>
+  );
+}
+
+export function DebugFlagsProvider({ children }: { children: ReactNode }) {
+  const [flags, setFlags] = useState<DebugFlags>(DEFAULT_DEBUG_FLAGS);
+  const [isLoaded, setIsLoaded] = useState<boolean>(!__DEV__);
+  const [crashReport, setCrashReport] = useState<CrashReport | null>(null);
+
+  const activePageRef = useRef<string>('Home');
+  const startedAtRef = useRef<string>(new Date().toISOString());
+
+  // 1. Load flags & check crash marker on mount
+  useEffect(() => {
+    if (!__DEV__) {
+      setIsLoaded(true);
+      return;
+    }
+
+    let isMounted = true;
+
+    async function initializeDevState() {
+      // A. Load debug flags
+      try {
+        const rawFlags = await SecureStore.getItemAsync(DEBUG_FLAGS_STORAGE_KEY);
+        if (rawFlags) {
+          const parsed = JSON.parse(rawFlags);
+          if (parsed && typeof parsed === 'object') {
+            const merged: DebugFlags = {
+              skiaChart: typeof parsed.skiaChart === 'boolean' ? parsed.skiaChart : DEFAULT_DEBUG_FLAGS.skiaChart,
+              pager: typeof parsed.pager === 'boolean' ? parsed.pager : DEFAULT_DEBUG_FLAGS.pager,
+              keepPagesMounted: typeof parsed.keepPagesMounted === 'boolean' ? parsed.keepPagesMounted : DEFAULT_DEBUG_FLAGS.keepPagesMounted,
+              headerCollapse: typeof parsed.headerCollapse === 'boolean' ? parsed.headerCollapse : DEFAULT_DEBUG_FLAGS.headerCollapse,
+              haptics: typeof parsed.haptics === 'boolean' ? parsed.haptics : DEFAULT_DEBUG_FLAGS.haptics,
+              barAnimation: typeof parsed.barAnimation === 'boolean' ? parsed.barAnimation : DEFAULT_DEBUG_FLAGS.barAnimation,
+              jsFpsOverlay: typeof parsed.jsFpsOverlay === 'boolean' ? parsed.jsFpsOverlay : DEFAULT_DEBUG_FLAGS.jsFpsOverlay,
+            };
+            if (isMounted) {
+              setFlags(merged);
+              setHapticsEnabled(merged.haptics);
+            }
+          }
+        }
+      } catch (err) {
+        // Fall back to defaults on any error
+      }
+
+      // B. Check crash marker (koshya.lastRun)
+      try {
+        const rawLastRun = await SecureStore.getItemAsync(LAST_RUN_STORAGE_KEY);
+        if (rawLastRun) {
+          const lastRun = JSON.parse(rawLastRun);
+          if (lastRun && lastRun.state === 'active') {
+            // Previous session ended unexpectedly without a clean exit
+            let count = 0;
+            try {
+              const rawCount = await SecureStore.getItemAsync(UNEXPECTED_END_COUNT_KEY);
+              count = rawCount ? parseInt(rawCount, 10) || 0 : 0;
+            } catch {}
+            count += 1;
+            await SecureStore.setItemAsync(UNEXPECTED_END_COUNT_KEY, String(count)).catch(() => {});
+
+            let formattedTime = 'earlier';
+            try {
+              if (lastRun.startedAt) {
+                const date = new Date(lastRun.startedAt);
+                formattedTime = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              }
+            } catch {}
+
+            if (isMounted) {
+              setCrashReport({
+                time: formattedTime,
+                lastPage: lastRun.lastPage || 'Unknown',
+              });
+            }
+          }
+        }
+
+        // Initialize new active session
+        const nowIso = new Date().toISOString();
+        startedAtRef.current = nowIso;
+        await SecureStore.setItemAsync(
+          LAST_RUN_STORAGE_KEY,
+          JSON.stringify({
+            state: 'active',
+            startedAt: nowIso,
+            lastPage: activePageRef.current,
+          })
+        ).catch(() => {});
+      } catch (err) {
+        // Never crash on storage errors
+      }
+
+      if (isMounted) {
+        setIsLoaded(true);
+      }
+    }
+
+    initializeDevState();
+
+    // C. Monitor AppState changes to mark clean shutdown
+    const handleAppStateChange = async (nextState: AppStateStatus) => {
+      try {
+        if (nextState === 'background' || nextState === 'inactive') {
+          await SecureStore.setItemAsync(
+            LAST_RUN_STORAGE_KEY,
+            JSON.stringify({
+              state: 'clean',
+              startedAt: startedAtRef.current,
+              lastPage: activePageRef.current,
+            })
+          ).catch(() => {});
+        } else if (nextState === 'active') {
+          await SecureStore.setItemAsync(
+            LAST_RUN_STORAGE_KEY,
+            JSON.stringify({
+              state: 'active',
+              startedAt: startedAtRef.current,
+              lastPage: activePageRef.current,
+            })
+          ).catch(() => {});
+        }
+      } catch {}
+    };
+
+    const sub = AppState.addEventListener('change', handleAppStateChange);
+
+    return () => {
+      isMounted = false;
+      sub.remove();
+    };
+  }, []);
+
+  const setFlag = useCallback((key: keyof DebugFlags, value: boolean) => {
+    if (!__DEV__) return;
+    setFlags((prev) => {
+      const next = { ...prev, [key]: value };
+      if (key === 'haptics') {
+        setHapticsEnabled(value);
+      }
+      SecureStore.setItemAsync(DEBUG_FLAGS_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const dismissCrashReport = useCallback(() => {
+    setCrashReport(null);
+  }, []);
+
+  const recordPageChange = useCallback((page: string) => {
+    activePageRef.current = page;
+    if (!__DEV__) return;
+    try {
+      SecureStore.setItemAsync(
+        LAST_RUN_STORAGE_KEY,
+        JSON.stringify({
+          state: 'active',
+          startedAt: startedAtRef.current,
+          lastPage: page,
+        })
+      ).catch(() => {});
+    } catch {}
+  }, []);
+
+  return (
+    <DebugFlagsContext.Provider
+      value={{
+        flags,
+        setFlag,
+        isLoaded,
+        crashReport,
+        dismissCrashReport,
+        recordPageChange,
+      }}
+    >
+      {children}
+      {__DEV__ && flags.jsFpsOverlay && <JsFpsOverlay />}
+    </DebugFlagsContext.Provider>
+  );
+}
+
+export function useDebugFlags(): DebugFlagsContextType {
+  return useContext(DebugFlagsContext);
+}
+
+const styles = StyleSheet.create({
+  fpsOverlay: {
+    position: 'absolute',
+    top: 48,
+    right: 12,
+    backgroundColor: colors.surface3,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    borderRadius: radius.row,
+    paddingHorizontal: space.sm,
+    paddingVertical: 2,
+    zIndex: 9999,
+  },
+  fpsText: {
+    color: colors.text1,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+    fontWeight: '500',
+  },
+});

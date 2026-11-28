@@ -13,7 +13,8 @@ import {
   useReducedMotion,
   runOnJS,
 } from 'react-native-reanimated';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from '../../../utils/haptics';
+import { useDebugFlags } from '../../../dev/debugFlags';
 import {
   colors,
   space,
@@ -55,6 +56,7 @@ export function BarChart({
 }: BarChartProps) {
   useRenderLoopDetector('BarChart');
   const { setChartLocked } = usePagerLock();
+  const { flags } = useDebugFlags();
 
   const [canvasWidth, setCanvasWidth] = useState(0);
   const reducedMotion = useReducedMotion();
@@ -69,13 +71,17 @@ export function BarChart({
 
   // Animate draw-in on mount and whenever month or mode changes
   useEffect(() => {
+    if (!flags.barAnimation) {
+      progress.value = 1;
+      return;
+    }
     progress.value = 0;
     if (reducedMotion) {
       progress.value = withTiming(1, { duration: duration.fast });
     } else {
       progress.value = withTiming(1, { duration: duration.slow, easing: easeOut });
     }
-  }, [monthKey, mode, reducedMotion]);
+  }, [monthKey, mode, reducedMotion, flags.barAnimation]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     setCanvasWidth(e.nativeEvent.layout.width);
@@ -292,36 +298,39 @@ export function BarChart({
       >
         <GestureDetector gesture={gesture}>
           <View style={{ width: '100%', height: chartHeight }}>
-            {canvasWidth > 0 && (
-              <Canvas style={{ width: canvasWidth, height: chartHeight }}>
-                {/* 1px Baseline */}
-                <Rect
-                  x={0}
-                  y={chartHeight - 1}
-                  width={canvasWidth}
-                  height={1}
-                  color={colors.chartBaseline}
-                />
-                {/* GPU-accelerated group scaling from baseline */}
-                <Group origin={{ x: 0, y: chartHeight }} transform={transform}>
-                  {barGeometries.map((bar) => {
-                    if (bar.isFuture) return null;
-                    const isSelected = selectedIndex === bar.index;
-                    return (
-                      <RoundedRect
-                        key={bar.index}
-                        x={bar.x}
-                        y={bar.y}
-                        width={bar.width}
-                        height={bar.height}
-                        r={bar.radius}
-                        color={isSelected ? colors.chartBarSelected : colors.chartBar}
-                      />
-                    );
-                  })}
-                </Group>
-              </Canvas>
-            )}
+            {canvasWidth > 0 &&
+              (flags.skiaChart ? (
+                <Canvas opaque style={{ width: canvasWidth, height: chartHeight }}>
+                  {/* 1px Baseline */}
+                  <Rect
+                    x={0}
+                    y={chartHeight - 1}
+                    width={canvasWidth}
+                    height={1}
+                    color={colors.chartBaseline}
+                  />
+                  {/* GPU-accelerated group scaling from baseline */}
+                  <Group origin={{ x: 0, y: chartHeight }} transform={transform}>
+                    {barGeometries.map((bar) => {
+                      if (bar.isFuture) return null;
+                      const isSelected = selectedIndex === bar.index;
+                      return (
+                        <RoundedRect
+                          key={bar.index}
+                          x={bar.x}
+                          y={bar.y}
+                          width={bar.width}
+                          height={bar.height}
+                          r={bar.radius}
+                          color={isSelected ? colors.chartBarSelected : colors.chartBar}
+                        />
+                      );
+                    })}
+                  </Group>
+                </Canvas>
+              ) : (
+                <View style={{ width: canvasWidth, height: chartHeight }} />
+              ))}
           </View>
         </GestureDetector>
 

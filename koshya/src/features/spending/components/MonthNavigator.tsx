@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from '../../../utils/haptics';
 import { colors, space, minTouch } from '../../../design/theme';
 import { Text } from '../../../components/Text';
 import { Chevron } from './Chevron';

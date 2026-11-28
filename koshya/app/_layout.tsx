@@ -12,6 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Stack } from 'expo-router';
 import { AuthProvider } from '../src/auth/AuthContext';
+import { DebugFlagsProvider } from '../src/dev/debugFlags';
 import { colors } from '../src/design/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -38,14 +39,16 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaProvider>
         <AuthProvider>
-          <StatusBar style="light" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.bg },
-              animation: 'fade',
-            }}
-          />
+          <DebugFlagsProvider>
+            <StatusBar style="light" />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.bg },
+                animation: 'fade',
+              }}
+            />
+          </DebugFlagsProvider>
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

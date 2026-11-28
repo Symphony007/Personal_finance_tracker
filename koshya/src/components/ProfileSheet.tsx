@@ -6,6 +6,7 @@ import {
   space,
   gutter,
   componentSizes,
+  radius,
 } from '../design/theme';
 import { Text } from './Text';
 import { Avatar } from './Avatar';
@@ -13,6 +14,7 @@ import { Divider } from './Divider';
 import { Toggle } from './Toggle';
 import { Sheet } from './Sheet';
 import { useAuth } from '../auth/AuthContext';
+import { useDebugFlags } from '../dev/debugFlags';
 
 // Wired to real settings in later stages
 
@@ -24,6 +26,7 @@ export interface ProfileSheetProps {
 export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
   const router = useRouter();
   const { profile, signOut } = useAuth();
+  const { flags, setFlag, crashReport, dismissCrashReport } = useDebugFlags();
 
   // Local state for settings toggles (retains state while sheet is mounted)
   const [appLock, setAppLock] = useState(false);
@@ -60,6 +63,28 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
+        {/* Crash marker banner (dev only) */}
+        {__DEV__ && crashReport && (
+          <View style={styles.crashMarkerBox}>
+            <View style={styles.crashMarkerTextWrapper}>
+              <Text variant="caption" color="negative">
+                Previous session ended unexpectedly at {crashReport.time}. Last page: {crashReport.lastPage}.
+              </Text>
+            </View>
+            <Pressable
+              onPress={dismissCrashReport}
+              hitSlop={8}
+              style={styles.dismissButton}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss crash alert"
+            >
+              <Text variant="caption" color="text2">
+                Dismiss
+              </Text>
+            </Pressable>
+          </View>
+        )}
+
         {/* Settings rows */}
         <View style={styles.settingsRow}>
           <Text variant="body" color="text1">
@@ -135,6 +160,102 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
           </>
         )}
 
+        {/* In __DEV__ only: Developer section */}
+        {__DEV__ && (
+          <View style={styles.devSection}>
+            <Text variant="label" color="text2" style={styles.devSectionTitle}>
+              Developer
+            </Text>
+            <Text variant="caption" color="text3" style={styles.devSectionCaption}>
+              For finding crashes. Turn things off one at a time.
+            </Text>
+
+            <View style={styles.settingsRow}>
+              <Text variant="body" color="text1">
+                Skia chart
+              </Text>
+              <Toggle
+                value={flags.skiaChart}
+                onValueChange={(val) => setFlag('skiaChart', val)}
+                accessibilityLabel="Toggle Skia chart"
+              />
+            </View>
+            <Divider />
+
+            <View style={styles.settingsRow}>
+              <Text variant="body" color="text1">
+                Page swiping
+              </Text>
+              <Toggle
+                value={flags.pager}
+                onValueChange={(val) => setFlag('pager', val)}
+                accessibilityLabel="Toggle Page swiping"
+              />
+            </View>
+            <Divider />
+
+            <View style={styles.settingsRow}>
+              <Text variant="body" color="text1">
+                Keep pages mounted
+              </Text>
+              <Toggle
+                value={flags.keepPagesMounted}
+                onValueChange={(val) => setFlag('keepPagesMounted', val)}
+                accessibilityLabel="Toggle Keep pages mounted"
+              />
+            </View>
+            <Divider />
+
+            <View style={styles.settingsRow}>
+              <Text variant="body" color="text1">
+                Header collapse animation
+              </Text>
+              <Toggle
+                value={flags.headerCollapse}
+                onValueChange={(val) => setFlag('headerCollapse', val)}
+                accessibilityLabel="Toggle Header collapse animation"
+              />
+            </View>
+            <Divider />
+
+            <View style={styles.settingsRow}>
+              <Text variant="body" color="text1">
+                Haptics
+              </Text>
+              <Toggle
+                value={flags.haptics}
+                onValueChange={(val) => setFlag('haptics', val)}
+                accessibilityLabel="Toggle Haptics"
+              />
+            </View>
+            <Divider />
+
+            <View style={styles.settingsRow}>
+              <Text variant="body" color="text1">
+                Bar draw-in animation
+              </Text>
+              <Toggle
+                value={flags.barAnimation}
+                onValueChange={(val) => setFlag('barAnimation', val)}
+                accessibilityLabel="Toggle Bar draw-in animation"
+              />
+            </View>
+            <Divider />
+
+            <View style={styles.settingsRow}>
+              <Text variant="body" color="text1">
+                JS FPS overlay
+              </Text>
+              <Toggle
+                value={flags.jsFpsOverlay}
+                onValueChange={(val) => setFlag('jsFpsOverlay', val)}
+                accessibilityLabel="Toggle JS FPS overlay"
+              />
+            </View>
+            <Divider />
+          </View>
+        )}
+
         {/* Sign out */}
         <Pressable
           onPress={handleSignOut}
@@ -191,6 +312,35 @@ const styles = StyleSheet.create({
   },
   aiHelperText: {
     marginTop: -space.xs,
+    marginBottom: space.md,
+  },
+  crashMarkerBox: {
+    backgroundColor: colors.surface2,
+    borderWidth: 1,
+    borderColor: colors.negative,
+    borderRadius: radius.row,
+    padding: space.md,
+    marginBottom: space.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  crashMarkerTextWrapper: {
+    flex: 1,
+    marginRight: space.sm,
+  },
+  dismissButton: {
+    paddingHorizontal: space.xs,
+    paddingVertical: space.xs,
+  },
+  devSection: {
+    marginTop: space.lg,
+    marginBottom: space.sm,
+  },
+  devSectionTitle: {
+    marginBottom: space.xs,
+  },
+  devSectionCaption: {
     marginBottom: space.md,
   },
   footerContainer: {

@@ -26,6 +26,7 @@ import { Text } from './Text';
 import { Avatar } from './Avatar';
 import { useAuth } from '../auth/AuthContext';
 import { useProfileSheet } from './ProfileSheetContext';
+import { useDebugFlags } from '../dev/debugFlags';
 
 export interface ScreenScaffoldProps {
   title: string;
@@ -51,21 +52,24 @@ export interface ScreenScaffoldProps {
  * - Use onScrollJS for non-Reanimated components (e.g. FlashList, FlatList).
  */
 export function useCollapsingHeader() {
+  const { flags } = useDebugFlags();
   const scrollY = useSharedValue(0);
 
   // Never pass a useAnimatedScrollHandler result to a non-Reanimated component.
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
       'worklet';
+      if (!flags.headerCollapse) return;
       scrollY.value = event.contentOffset.y;
     },
   });
 
   const onScrollJS = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (!flags.headerCollapse) return;
       scrollY.value = event.nativeEvent.contentOffset.y;
     },
-    [scrollY],
+    [scrollY, flags.headerCollapse],
   );
 
   const compactTitleStyle = useAnimatedStyle(() => ({

@@ -6,7 +6,7 @@ import Animated, {
   withTiming,
   useReducedMotion,
 } from 'react-native-reanimated';
-import * as Haptics from 'expo-haptics';
+import * as Haptics from '../../../utils/haptics';
 import {
   colors,
   space,
