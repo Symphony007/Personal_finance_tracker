@@ -14,10 +14,9 @@ import PagerView from 'react-native-pager-view';
 import * as Haptics from '../utils/haptics';
 import { TabBar } from './TabBar';
 import { AddButton } from './AddButton';
-import { ProfileSheet } from './ProfileSheet';
 import { ProfileSheetContext } from './ProfileSheetContext';
 import { PagerProgressContext } from '../context/PagerProgressContext';
-import { ToastProvider } from '../context/ToastContext';
+import { ToastProvider, ToastHost } from '../context/ToastContext';
 import { OverlayProvider, OverlayHost, useOverlay } from '../context/OverlayContext';
 import { useDebugFlags } from '../dev/debugFlags';
 import {
@@ -45,6 +44,7 @@ function PagerShellInner() {
   const { swipeEnabled, setSheetLocked, registerPager } = usePagerLock();
   const { openAddSheet, isAnySheetOpen } = useOverlay();
   const addButtonOffset = useAddButtonOffset();
+  const isSheetActive = isAnySheetOpen || profileOpen;
 
   useEffect(() => {
     registerPager(pagerRef.current);
@@ -120,8 +120,8 @@ function PagerShellInner() {
 
   // When profile sheet or any overlay sheet is open, lock pager swipe
   useEffect(() => {
-    setSheetLocked(profileOpen || isAnySheetOpen);
-  }, [profileOpen, isAnySheetOpen, setSheetLocked]);
+    setSheetLocked(isSheetActive);
+  }, [isSheetActive, setSheetLocked]);
 
   const openProfile = useCallback(() => {
     setProfileOpen(true);
@@ -230,17 +230,19 @@ function PagerShellInner() {
             </View>
           )}
 
-          {/* Floating bottom TabBar */}
-          <TabBar
-            currentIndex={currentPage}
-            progress={progress}
-            onTabPress={handleTabPress}
-          />
+          {/* Floating bottom TabBar (non-interactive while any sheet is open) */}
+          <View pointerEvents={isSheetActive ? 'none' : 'auto'}>
+            <TabBar
+              currentIndex={currentPage}
+              progress={progress}
+              onTabPress={handleTabPress}
+            />
+          </View>
 
           {/* Floating AddButton (sole brass element on spending screen) */}
           <Animated.View
             pointerEvents={
-              currentPage === 1 && !profileOpen && !isAnySheetOpen
+              currentPage === 1 && !isSheetActive
                 ? 'box-none'
                 : 'none'
             }
@@ -253,10 +255,10 @@ function PagerShellInner() {
             <AddButton onPress={openAddSheet} />
           </Animated.View>
 
-          {/* ProfileSheet rendered after pager so it overlays the tab bar */}
-          <ProfileSheet visible={profileOpen} onClose={closeProfile} />
+          {/* Toast notifications float above TabBar/AddButton when sheets are closed */}
+          <ToastHost />
 
-          {/* OverlayHost rendered LAST (overlays TabBar and AddButton) */}
+          {/* OverlayHost rendered LAST (contains all sheets, modals & backdrops) */}
           <OverlayHost />
         </View>
       </ProfileSheetContext.Provider>
@@ -290,6 +292,5 @@ const styles = StyleSheet.create({
   addButtonOverlay: {
     position: 'absolute',
     right: gutter,
-    zIndex: 15,
   },
 });

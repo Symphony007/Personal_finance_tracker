@@ -219,7 +219,7 @@ export function Sheet({
   const childArray = React.Children.toArray(children);
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <View style={[StyleSheet.absoluteFill, styles.sheetContainer]} pointerEvents="box-none">
       <Animated.View style={[styles.backdrop, animatedBackdropStyle]}>
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -234,7 +234,7 @@ export function Sheet({
           styles.panel,
           {
             maxHeight: SCREEN_HEIGHT * (maxHeightRatio ?? componentSizes.sheetMaxHeightRatio),
-            paddingBottom: Math.max(insets.bottom, space.lg),
+            paddingBottom: Math.max(insets.bottom, space.md),
           },
           animatedPanelStyle,
         ]}
@@ -268,6 +268,11 @@ export function Sheet({
 }
 
 const styles = StyleSheet.create({
+  sheetContainer: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 100,
+    elevation: 100,
+  },
   backdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.backdrop,

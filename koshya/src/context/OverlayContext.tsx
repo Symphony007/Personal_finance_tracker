@@ -12,6 +12,8 @@ import { Transaction, Category, Account } from '../domain/types';
 import { monthKeyOf, todayLocal } from '../utils/dates';
 import { AddEditSheet } from '../features/spending/components/AddEditSheet';
 import { EntrySheet } from '../features/spending/components/EntrySheet';
+import { ProfileSheet } from '../components/ProfileSheet';
+import { useProfileSheet } from '../components/ProfileSheetContext';
 import { mockTransactionsRepository } from '../repositories/mockTransactionsRepository';
 import { usePagerLock } from './PagerLockContext';
 
@@ -230,6 +232,7 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
  */
 export function OverlayHost() {
   const ctx = useContext(OverlayInternalContext);
+  const profileCtx = useProfileSheet();
   if (!ctx) return null;
 
   const {
@@ -248,7 +251,7 @@ export function OverlayHost() {
   const currentMonthKey = monthKeyOf(todayLocal());
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <View style={[StyleSheet.absoluteFill, styles.host]} pointerEvents="box-none">
       {/* Custom overlays registered via show(key, element) */}
       {Object.entries(customOverlays).map(([key, element]) => (
         <React.Fragment key={key}>{element}</React.Fragment>
@@ -273,6 +276,22 @@ export function OverlayHost() {
         onEdit={openEditSheet}
         onDelete={handleDeleteInternal}
       />
+
+      {/* Profile Sheet */}
+      {profileCtx && (
+        <ProfileSheet
+          visible={profileCtx.isProfileOpen}
+          onClose={profileCtx.closeProfile}
+        />
+      )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  host: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 100,
+    elevation: 100,
+  },
+});

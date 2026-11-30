@@ -306,7 +306,7 @@ export function AddEditSheet({
     <Sheet
       visible={visible}
       onClose={onClose}
-      maxHeightRatio={0.92}
+      maxHeightRatio={0.96}
       disableStagger={true}
       contentStyle={styles.sheetContent}
     >
@@ -392,6 +392,7 @@ export function AddEditSheet({
             returnKeyType="done"
             onSubmitEditing={handleNoteSubmit}
             onFocus={handleNoteFocus}
+            style={styles.textField}
           />
           {previewText && (
             <View style={styles.previewRow}>
@@ -427,7 +428,7 @@ export function AddEditSheet({
             <Keypad
               onKey={handleKeypadKey}
               onClear={handleKeypadClear}
-              cellHeight={48}
+              cellHeight={44}
             />
           )}
           {bottomMode === 'date' && (
@@ -449,7 +450,7 @@ const styles = StyleSheet.create({
   sheetContent: {
     paddingHorizontal: gutter,
     paddingTop: space.xs,
-    paddingBottom: space.md,
+    paddingBottom: space.xs,
   },
   mainWrapper: {
     width: '100%',
@@ -473,7 +474,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: space.xs,
-    minHeight: 52,
+    minHeight: 48,
   },
   chipsRow: {
     flexDirection: 'row',
@@ -498,6 +499,9 @@ const styles = StyleSheet.create({
   noteContainer: {
     marginVertical: space.xs,
   },
+  textField: {
+    marginBottom: space.xs,
+  },
   previewRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -511,7 +515,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   saveButtonWrapper: {
-    marginVertical: space.sm,
+    marginVertical: space.xs,
   },
   bottomSlot: {
     width: '100%',

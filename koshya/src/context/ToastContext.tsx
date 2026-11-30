@@ -1,10 +1,11 @@
-import React, { createContext, useContext, useState, useRef, useCallback } from 'react';
+import React, { createContext, useContext, useState, useRef, useCallback, useMemo } from 'react';
 import {
   useSharedValue,
   withSpring,
   withTiming,
   useReducedMotion,
   runOnJS,
+  SharedValue,
 } from 'react-native-reanimated';
 import { springSnappy, springSoft } from '../design/theme';
 import { Toast } from '../components/Toast';
@@ -21,13 +22,42 @@ interface ToastContextValue {
   hideToast: () => void;
 }
 
+interface ToastInternalContextValue {
+  currentToast: ToastConfig | null;
+  visible: boolean;
+  translateY: SharedValue<number>;
+  opacity: SharedValue<number>;
+  handleAction: () => void;
+}
+
 export const ToastContext = createContext<ToastContextValue>({
   showToast: () => {},
   hideToast: () => {},
 });
 
+const ToastInternalContext = createContext<ToastInternalContextValue | null>(null);
+
 export function useToast() {
   return useContext(ToastContext);
+}
+
+/**
+ * ToastHost mounts the Toast component at the exact intended location
+ * in the visual hierarchy (e.g. above TabBar and AddButton, but below modal sheets).
+ */
+export function ToastHost() {
+  const ctx = useContext(ToastInternalContext);
+  if (!ctx || !ctx.currentToast) return null;
+  return (
+    <Toast
+      message={ctx.currentToast.message}
+      actionLabel={ctx.currentToast.actionLabel}
+      onAction={ctx.currentToast.onAction ? ctx.handleAction : undefined}
+      translateY={ctx.translateY}
+      opacity={ctx.opacity}
+      visible={ctx.visible}
+    />
+  );
 }
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
@@ -97,19 +127,27 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     hideToast();
   }, [currentToast, hideToast]);
 
+  const publicValue = useMemo<ToastContextValue>(
+    () => ({ showToast, hideToast }),
+    [showToast, hideToast]
+  );
+
+  const internalValue = useMemo<ToastInternalContextValue>(
+    () => ({
+      currentToast,
+      visible,
+      translateY,
+      opacity,
+      handleAction,
+    }),
+    [currentToast, visible, translateY, opacity, handleAction]
+  );
+
   return (
-    <ToastContext.Provider value={{ showToast, hideToast }}>
-      {children}
-      {currentToast && (
-        <Toast
-          message={currentToast.message}
-          actionLabel={currentToast.actionLabel}
-          onAction={currentToast.onAction ? handleAction : undefined}
-          translateY={translateY}
-          opacity={opacity}
-          visible={visible}
-        />
-      )}
+    <ToastContext.Provider value={publicValue}>
+      <ToastInternalContext.Provider value={internalValue}>
+        {children}
+      </ToastInternalContext.Provider>
     </ToastContext.Provider>
   );
 }

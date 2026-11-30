@@ -82,7 +82,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: gutter,
     right: gutter + componentSizes.addButtonSize + space.md,
-    zIndex: 20,
   },
   bar: {
     flexDirection: 'row',
