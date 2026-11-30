@@ -8,28 +8,23 @@ import {
   colors,
   space,
   gutter,
-  componentSizes,
   useAddButtonOffset,
 } from '../../design/theme';
 import { useFocusEntrance } from '../../design/motion';
 import { breadcrumb } from '../../dev/breadcrumbs';
 import { useRenderLoopDetector } from '../../utils/devUtils';
-import { usePagerLock } from '../../context/PagerLockContext';
+import { useOverlay } from '../../context/OverlayContext';
 import { useToast } from '../../context/ToastContext';
 import { ScreenScaffold } from '../../components/ScreenScaffold';
 import { Text } from '../../components/Text';
 import { Button } from '../../components/Button';
-import { AddButton } from '../../components/AddButton';
 import { Segmented } from '../../components/Segmented';
-import { Sheet } from '../../components/Sheet';
 import { MonthNavigator } from './components/MonthNavigator';
 import { MonthTotalBlock } from './components/MonthTotalBlock';
 import { BarChart } from './components/BarChart';
 import { CategoryStrip } from './components/CategoryStrip';
 import { EntryRow } from './components/EntryRow';
 import { DayHeader } from './components/DayHeader';
-import { EntrySheet } from './components/EntrySheet';
-import { AddEditSheet } from './components/AddEditSheet';
 import { EmptyState } from './components/EmptyState';
 import { useSpendingData } from './useSpendingData';
 import { mockTransactionsRepository } from '../../repositories/mockTransactionsRepository';
@@ -85,22 +80,13 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
 
-  const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
-  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
-  const [addSheetVisible, setAddSheetVisible] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
 
-  const { setSheetLocked } = usePagerLock();
+  const { openEntrySheet, registerSpendingContext } = useOverlay();
   const { showToast } = useToast();
-
-  const handleEditTx = useCallback((tx: Transaction) => {
-    setSelectedTx(null);
-    setEditingTx(tx);
-  }, []);
 
   const handleDeleteTx = useCallback(
     (tx: Transaction) => {
-      setSelectedTx(null);
       const removed = mockTransactionsRepository.remove(tx.id);
       if (!removed) return;
 
@@ -122,8 +108,6 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
 
   const handleSaved = useCallback(
     (savedTx: Transaction, isNew: boolean, message: string) => {
-      setAddSheetVisible(false);
-      setEditingTx(null);
       setSelectedIndex(null);
 
       const txMonth = monthKeyOf(savedTx.occurredOn);
@@ -154,15 +138,6 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
     [monthKey, showToast]
   );
 
-  // Lock tab pager while any sheet on this screen is open
-  useEffect(() => {
-    const isSheetOpen = addSheetVisible || editingTx !== null || selectedTx !== null;
-    setSheetLocked(isSheetOpen);
-    return () => {
-      setSheetLocked(false);
-    };
-  }, [addSheetVisible, editingTx, selectedTx, setSheetLocked]);
-
   const {
     transactions,
     categories,
@@ -171,6 +146,16 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
   } = useSpendingData(monthKey);
 
   const accounts = useMemo(() => mockTransactionsRepository.accounts(), []);
+
+  useEffect(() => {
+    return registerSpendingContext({
+      monthKey,
+      categories,
+      accounts,
+      onSaved: handleSaved,
+      onDelete: handleDeleteTx,
+    });
+  }, [registerSpendingContext, monthKey, categories, accounts, handleSaved, handleDeleteTx]);
   const addButtonOffset = useAddButtonOffset();
   const listRef = useRef<any>(null);
   const [scrollLocked, setScrollLocked] = useState(false);
@@ -489,7 +474,7 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
               transaction={item.transaction}
               categories={categories}
               accounts={accounts}
-              onPress={setSelectedTx}
+              onPress={openEntrySheet}
               isHighlighted={item.transaction.id === highlightId}
             />
           );
@@ -513,7 +498,7 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
           );
       }
     },
-    [categories, accounts, highlightId, handleClearFilters, handleSeeAll]
+    [categories, accounts, highlightId, openEntrySheet, handleClearFilters, handleSeeAll]
   );
 
   const getItemType = useCallback((item: ListItem) => item.kind, []);
@@ -563,46 +548,6 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
           />
         )}
       />
-
-      {/* Floating AddButton (sole brass element on this screen) */}
-      <View
-        pointerEvents="box-none"
-        style={[
-          styles.addButtonOverlay,
-          { bottom: addButtonOffset - componentSizes.addButtonSize },
-        ]}
-      >
-        <AddButton
-          onPress={() => {
-            Haptics.selectionAsync();
-            setAddSheetVisible(true);
-          }}
-        />
-      </View>
-
-      {/* Add / Edit Sheet */}
-      <AddEditSheet
-        visible={addSheetVisible || editingTx !== null}
-        initialTransaction={editingTx}
-        currentMonthKey={monthKey}
-        onClose={() => {
-          setAddSheetVisible(false);
-          setEditingTx(null);
-        }}
-        onSaved={handleSaved}
-      />
-
-      {/* Read-only Entry Detail Sheet with Edit and Delete actions */}
-      {selectedTx && (
-        <EntrySheet
-          transaction={selectedTx}
-          categories={categories}
-          accounts={accounts}
-          onClose={() => setSelectedTx(null)}
-          onEdit={handleEditTx}
-          onDelete={handleDeleteTx}
-        />
-      )}
     </View>
   );
 }
@@ -643,26 +588,6 @@ const styles = StyleSheet.create({
     marginBottom: space.md,
   },
   seeAllButton: {
-    width: '100%',
-  },
-  addButtonOverlay: {
-    position: 'absolute',
-    right: gutter,
-    zIndex: 15,
-  },
-  stubSheetContent: {
-    paddingHorizontal: gutter,
-    paddingBottom: space.xl,
-    alignItems: 'center',
-  },
-  stubTitle: {
-    marginBottom: space.sm,
-  },
-  stubText: {
-    textAlign: 'center',
-    marginBottom: space.xl,
-  },
-  stubCloseButton: {
     width: '100%',
   },
 });

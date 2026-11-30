@@ -6,16 +6,19 @@ import {
 } from 'react-native';
 import Animated, {
   useSharedValue,
+  useAnimatedStyle,
   useEvent,
   withTiming,
 } from 'react-native-reanimated';
 import PagerView from 'react-native-pager-view';
 import * as Haptics from '../utils/haptics';
 import { TabBar } from './TabBar';
+import { AddButton } from './AddButton';
 import { ProfileSheet } from './ProfileSheet';
 import { ProfileSheetContext } from './ProfileSheetContext';
 import { PagerProgressContext } from '../context/PagerProgressContext';
 import { ToastProvider } from '../context/ToastContext';
+import { OverlayProvider, OverlayHost, useOverlay } from '../context/OverlayContext';
 import { useDebugFlags } from '../dev/debugFlags';
 import {
   PagerLockProvider,
@@ -25,7 +28,12 @@ import HomeScreen from '../features/home/HomeScreen';
 import SpendingScreen from '../features/spending/SpendingScreen';
 import PortfolioScreen from '../features/portfolio/PortfolioScreen';
 import InsightsScreen from '../features/insights/InsightsScreen';
-import { colors } from '../design/theme';
+import {
+  colors,
+  gutter,
+  componentSizes,
+  useAddButtonOffset,
+} from '../design/theme';
 
 const AnimatedPagerView = Animated.createAnimatedComponent(PagerView);
 
@@ -35,6 +43,8 @@ function PagerShellInner() {
   const [currentPage, setCurrentPage] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
   const { swipeEnabled, setSheetLocked, registerPager } = usePagerLock();
+  const { openAddSheet, isAnySheetOpen } = useOverlay();
+  const addButtonOffset = useAddButtonOffset();
 
   useEffect(() => {
     registerPager(pagerRef.current);
@@ -108,10 +118,10 @@ function PagerShellInner() {
     return () => backHandler.remove();
   }, [currentPage]);
 
-  // When profile sheet is open, lock pager swipe
+  // When profile sheet or any overlay sheet is open, lock pager swipe
   useEffect(() => {
-    setSheetLocked(profileOpen);
-  }, [profileOpen, setSheetLocked]);
+    setSheetLocked(profileOpen || isAnySheetOpen);
+  }, [profileOpen, isAnySheetOpen, setSheetLocked]);
 
   const openProfile = useCallback(() => {
     setProfileOpen(true);
@@ -152,6 +162,17 @@ function PagerShellInner() {
       progress.value = withTiming(index, { duration: 150 });
     }
   }, [flags.pager, progress]);
+
+  // Floating AddButton appears on Spending tab (index 1) and scales/fades smoothly during swipe
+  const addButtonStyle = useAnimatedStyle(() => {
+    'worklet';
+    const dist = Math.abs(progress.value - 1);
+    const weight = Math.max(0, 1 - dist * 2);
+    return {
+      opacity: weight,
+      transform: [{ scale: 0.8 + 0.2 * weight }],
+    };
+  });
 
   const shouldMount = useCallback((pageIndex: number) => {
     if (!flags.keepPagesMounted) {
@@ -216,8 +237,27 @@ function PagerShellInner() {
             onTabPress={handleTabPress}
           />
 
+          {/* Floating AddButton (sole brass element on spending screen) */}
+          <Animated.View
+            pointerEvents={
+              currentPage === 1 && !profileOpen && !isAnySheetOpen
+                ? 'box-none'
+                : 'none'
+            }
+            style={[
+              styles.addButtonOverlay,
+              { bottom: addButtonOffset - componentSizes.addButtonSize },
+              addButtonStyle,
+            ]}
+          >
+            <AddButton onPress={openAddSheet} />
+          </Animated.View>
+
           {/* ProfileSheet rendered after pager so it overlays the tab bar */}
           <ProfileSheet visible={profileOpen} onClose={closeProfile} />
+
+          {/* OverlayHost rendered LAST (overlays TabBar and AddButton) */}
+          <OverlayHost />
         </View>
       </ProfileSheetContext.Provider>
     </PagerProgressContext.Provider>
@@ -227,9 +267,11 @@ function PagerShellInner() {
 export function PagerShell() {
   return (
     <PagerLockProvider>
-      <ToastProvider>
-        <PagerShellInner />
-      </ToastProvider>
+      <OverlayProvider>
+        <ToastProvider>
+          <PagerShellInner />
+        </ToastProvider>
+      </OverlayProvider>
     </PagerLockProvider>
   );
 }
@@ -244,5 +286,10 @@ const styles = StyleSheet.create({
   },
   page: {
     flex: 1,
+  },
+  addButtonOverlay: {
+    position: 'absolute',
+    right: gutter,
+    zIndex: 15,
   },
 });

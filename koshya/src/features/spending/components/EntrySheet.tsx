@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { colors, space, gutter, componentSizes } from '../../../design/theme';
 import { Sheet } from '../../../components/Sheet';
@@ -10,6 +10,7 @@ import { Transaction, Category, Account } from '../../../domain/types';
 import { formatFullDate } from '../../../utils/dates';
 
 export interface EntrySheetProps {
+  visible?: boolean;
   transaction: Transaction | null;
   categories: Category[];
   accounts: Account[];
@@ -19,6 +20,7 @@ export interface EntrySheetProps {
 }
 
 export function EntrySheet({
+  visible = true,
   transaction,
   categories,
   accounts,
@@ -26,12 +28,18 @@ export function EntrySheet({
   onEdit,
   onDelete,
 }: EntrySheetProps) {
-  if (!transaction) {
+  const lastTxRef = useRef<Transaction | null>(null);
+  if (transaction) {
+    lastTxRef.current = transaction;
+  }
+  const currentTx = transaction ?? lastTxRef.current;
+
+  if (!currentTx) {
     return null;
   }
 
-  const isIncome = transaction.type === 'income';
-  const isTransfer = transaction.type === 'transfer';
+  const isIncome = currentTx.type === 'income';
+  const isTransfer = currentTx.type === 'transfer';
 
   let tone: MoneyTone = 'neutral';
   if (isIncome) {
@@ -40,30 +48,30 @@ export function EntrySheet({
     tone = 'transfer';
   }
 
-  const category = categories.find((c) => c.id === transaction.categoryId);
+  const category = categories.find((c) => c.id === currentTx.categoryId);
   const categoryName = category?.name ?? (isTransfer ? 'Transfer' : 'Others');
 
-  const account = accounts.find((a) => a.id === transaction.accountId)?.name ?? 'Bank';
-  const toAccount = transaction.toAccountId
-    ? accounts.find((a) => a.id === transaction.toAccountId)?.name ?? 'Cash'
+  const account = accounts.find((a) => a.id === currentTx.accountId)?.name ?? 'Bank';
+  const toAccount = currentTx.toAccountId
+    ? accounts.find((a) => a.id === currentTx.toAccountId)?.name ?? 'Cash'
     : null;
 
-  const noteTitle = transaction.note && transaction.note.trim().length > 0
-    ? transaction.note
+  const noteTitle = currentTx.note && currentTx.note.trim().length > 0
+    ? currentTx.note
     : isTransfer
     ? 'Transfer'
     : 'No note';
 
-  const fullDate = formatFullDate(transaction.occurredOn);
+  const fullDate = formatFullDate(currentTx.occurredOn);
 
   return (
-    <Sheet visible={true} onClose={onClose}>
+    <Sheet visible={visible && transaction !== null} onClose={onClose}>
       <View style={styles.content}>
         {/* Hero Amount */}
         <View style={styles.amountWrapper}>
           <Money
-            minor={transaction.amountMinor}
-            currency={transaction.currency}
+            minor={currentTx.amountMinor}
+            currency={currentTx.currency}
             tone={tone}
             size="hero"
             signed={isIncome}
@@ -74,7 +82,7 @@ export function EntrySheet({
         {/* Note / Title */}
         <Text
           variant="heading"
-          color={transaction.note ? 'text1' : 'text2'}
+          color={currentTx.note ? 'text1' : 'text2'}
           style={styles.noteHeading}
         >
           {noteTitle}
@@ -108,7 +116,7 @@ export function EntrySheet({
             Method
           </Text>
           <Text variant="body" color="text2">
-            {transaction.method.toUpperCase()}
+            {currentTx.method.toUpperCase()}
           </Text>
         </View>
         <Divider />
@@ -129,7 +137,7 @@ export function EntrySheet({
             variant="secondary"
             onPress={() => {
               onClose();
-              onEdit?.(transaction);
+              onEdit?.(currentTx);
             }}
             style={styles.editButton}
           />
@@ -139,7 +147,7 @@ export function EntrySheet({
             labelColor="negative"
             onPress={() => {
               onClose();
-              onDelete?.(transaction);
+              onDelete?.(currentTx);
             }}
             style={styles.deleteButton}
           />
