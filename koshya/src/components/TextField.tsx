@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, memo } from 'react';
+import React, { useState, useRef, useEffect, useCallback, memo } from 'react';
 import {
   View,
   TextInput,
@@ -31,6 +31,7 @@ export interface TextFieldProps {
   label: string;
   value: string;
   onChangeText: (text: string) => void;
+  placeholder?: string;
   secure?: boolean;
   keyboardType?: KeyboardTypeOptions;
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
@@ -51,6 +52,7 @@ export const TextField = memo(function TextField({
   label,
   value,
   onChangeText,
+  placeholder,
   secure = false,
   keyboardType,
   autoCapitalize = 'none',
@@ -68,6 +70,23 @@ export const TextField = memo(function TextField({
 }: TextFieldProps) {
   const [isFocused, setIsFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const localRef = useRef<React.ElementRef<typeof TextInput> | null>(null);
+
+  const handleSetRef = useCallback(
+    (node: React.ElementRef<typeof TextInput> | null) => {
+      localRef.current = node;
+      if (typeof inputRef === 'function') {
+        inputRef(node);
+      } else if (inputRef && typeof inputRef === 'object') {
+        (inputRef as any).current = node;
+      }
+    },
+    [inputRef]
+  );
+
+  const focusInput = useCallback(() => {
+    localRef.current?.focus();
+  }, []);
 
   const focusAnim = useSharedValue(0);
   const reducedMotion = useReducedMotion();
@@ -101,16 +120,23 @@ export const TextField = memo(function TextField({
   const activeLineColor = error ? colors.negative : colors.text2;
 
   return (
-    <View style={[styles.container, style]}>
+    <Pressable
+      onPress={focusInput}
+      style={[styles.container, style]}
+      accessible={false}
+    >
       <Text variant="label" color="text2" style={styles.label}>
         {label}
       </Text>
 
       <View style={styles.inputRow}>
         <TextInput
-          ref={inputRef}
+          ref={handleSetRef}
           value={value}
           onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={colors.text3}
+          showSoftInputOnFocus={true}
           secureTextEntry={secure && !showPassword}
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize}
@@ -127,7 +153,6 @@ export const TextField = memo(function TextField({
             onBlur?.();
           }}
           maxLength={maxLength}
-          placeholderTextColor={colors.text3}
           selectionColor={colors.accent}
           style={styles.input}
         />
@@ -173,13 +198,14 @@ export const TextField = memo(function TextField({
           {helper}
         </Text>
       ) : null}
-    </View>
+    </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
   container: {
     width: '100%',
+    minHeight: minTouch,
     marginBottom: space.lg,
   },
   label: {

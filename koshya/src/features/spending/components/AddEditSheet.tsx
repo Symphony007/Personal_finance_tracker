@@ -167,12 +167,21 @@ export function AddEditSheet({
     switchBottomMode('keypad');
   }, [switchBottomMode]);
 
+  // When keyboard hides (via back button or done), automatically return to keypad mode
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidHide', () => {
+      setBottomMode((prev) => (prev === 'note' ? 'keypad' : prev));
+    });
+    return () => sub.remove();
+  }, []);
+
   const amountMinor = useMemo(() => parseAmountToMinor(amountStr), [amountStr]);
   const isSaveDisabled = amountMinor <= 0;
 
   // Save handler
   const handleSave = async () => {
     if (isSaveDisabled) return;
+    Keyboard.dismiss();
 
     const trimmedNote = note.trim().length > 0 ? note.trim() : null;
     const accountId = method === 'upi' ? 'acc-bank' : 'acc-cash';
@@ -376,6 +385,7 @@ export function AddEditSheet({
         <View style={styles.noteContainer}>
           <TextField
             label="What was it for?"
+            placeholder="Add a note"
             value={note}
             onChangeText={setNote}
             maxLength={80}
@@ -405,8 +415,14 @@ export function AddEditSheet({
           />
         </View>
 
-        {/* 6. Bottom Area Slot: Keypad / Calendar / Note (hidden) */}
-        <Animated.View style={[styles.bottomSlot, slotAnimatedStyle]}>
+        {/* 6. Bottom Area Slot: Keypad / Calendar / Note (collapsed when typing) */}
+        <Animated.View
+          style={[
+            styles.bottomSlot,
+            bottomMode === 'note' && styles.bottomSlotCollapsed,
+            slotAnimatedStyle,
+          ]}
+        >
           {bottomMode === 'keypad' && (
             <Keypad
               onKey={handleKeypadKey}
@@ -500,5 +516,10 @@ const styles = StyleSheet.create({
   bottomSlot: {
     width: '100%',
     minHeight: 200,
+  },
+  bottomSlotCollapsed: {
+    minHeight: 0,
+    height: 0,
+    overflow: 'hidden',
   },
 });
