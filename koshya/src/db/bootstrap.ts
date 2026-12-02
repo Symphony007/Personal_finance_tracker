@@ -10,10 +10,26 @@ import {
   MIGRATIONS,
   Migration,
 } from './migrations/0001_v2';
-import { DB_FILENAME, PREMIGRATE_FILENAME } from './driver';
+import {
+  assertAbsoluteFileUri,
+  DB_FILENAME,
+  PREMIGRATE_FILENAME,
+} from './driver';
 import { uuid } from '../utils/uuid';
 import { seedInitialDataIfEmpty } from './seed';
 import { ChangeNotifier, defaultChangeNotifier } from './changeNotifier';
+import { breadcrumb } from '../dev/breadcrumbs';
+
+export type BootstrapStep =
+  | 'read-schema-version'
+  | 'downgrade-check'
+  | 'premigrate-copy'
+  | 'migrate'
+  | 'premigrate-restore'
+  | 'premigrate-cleanup'
+  | 'quick-check'
+  | 'seed-meta'
+  | 'seed-initial-data';
 
 export interface FileBackupAdapter {
   dbFileExists(): boolean;
@@ -24,24 +40,37 @@ export interface FileBackupAdapter {
 }
 
 export function createExpoFileBackupAdapter(
-  dbDirectory: string,
+  dbDirectory: Directory | string,
   dbFilename = DB_FILENAME
 ): FileBackupAdapter {
-  const dir = new Directory(dbDirectory);
+  const dir =
+    dbDirectory instanceof Directory
+      ? dbDirectory
+      : new Directory(assertAbsoluteFileUri(dbDirectory, 'backup directory'));
+  assertAbsoluteFileUri(dir.uri, 'backup directory');
+
   const dbFile = new File(dir, dbFilename);
   const premigrateFile = new File(dir, PREMIGRATE_FILENAME);
+  assertAbsoluteFileUri(dbFile.uri, 'dbFile');
+  assertAbsoluteFileUri(premigrateFile.uri, 'premigrateFile');
 
   return {
     dbFileExists: () => dbFile.exists,
     premigrateExists: () => premigrateFile.exists,
     copyDbToPremigrate: () => {
       if (dbFile.exists) {
-        dbFile.copySync(premigrateFile);
+        if (!dir.exists) {
+          dir.create({ intermediates: true, idempotent: true });
+        }
+        dbFile.copySync(premigrateFile, { overwrite: true });
       }
     },
     restoreDbFromPremigrate: () => {
       if (premigrateFile.exists) {
-        premigrateFile.copySync(dbFile);
+        if (!dir.exists) {
+          dir.create({ intermediates: true, idempotent: true });
+        }
+        premigrateFile.copySync(dbFile, { overwrite: true });
       }
     },
     deletePremigrate: () => {
@@ -69,6 +98,8 @@ export interface BootstrapOptions {
   seedInitialData?: boolean;
   /** Override quick_check runner (used in tests to simulate SQLITE_CORRUPT) */
   runQuickCheck?: (db: SqlDatabase) => { ok: boolean; detail: string };
+  /** Step progress hook for diagnostics & recovery UI */
+  onStep?: (step: BootstrapStep) => void;
 }
 
 export function readCurrentSchemaVersion(db: SqlDatabase): number {
@@ -88,7 +119,6 @@ export function readCurrentSchemaVersion(db: SqlDatabase): number {
     const parsed = parseInt(row.value, 10);
     return Number.isFinite(parsed) ? parsed : 0;
   } catch (err) {
-    // If sqlite_master or meta read fails with corruption, surface it cleanly
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.toLowerCase().includes('corrupt') || msg.toLowerCase().includes('malformed')) {
       throw new DatabaseCorruptionError(msg);
@@ -115,17 +145,10 @@ function defaultRunQuickCheck(db: SqlDatabase): { ok: boolean; detail: string } 
   }
 }
 
-/**
- * Splits a SQL migration script containing triggers (`CREATE TRIGGER ... BEGIN ... END;`)
- * into executable statements, or runs it directly with `execSync`.
- */
 function executeMigrationSql(db: SqlDatabase, sql: string): void {
   db.execSync(sql);
 }
 
-/**
- * Ensures `device_id`, `install_id`, `base_currency` exist in `meta` on first run.
- */
 function ensureFirstRunMeta(db: SqlDatabase): void {
   const defaults: Array<[string, string]> = [
     ['device_id', uuid()],
@@ -166,10 +189,17 @@ export function bootstrapDatabase(
   const backupAdapter = options.backupAdapter;
   const quickCheckFn = options.runQuickCheck ?? defaultRunQuickCheck;
 
+  const enterStep = (step: BootstrapStep) => {
+    breadcrumb(`db-init:${step}`);
+    options.onStep?.(step);
+  };
+
   // 1. Inspect current DB version without modifying anything
+  enterStep('read-schema-version');
   const currentVersion = readCurrentSchemaVersion(db);
 
   // 2. Downgrade protection: DB schema_version NEWER than app -> refuse immediately, write nothing
+  enterStep('downgrade-check');
   if (currentVersion > targetSchemaVersion) {
     throw new DatabaseTooNewError(currentVersion, targetSchemaVersion);
   }
@@ -186,8 +216,8 @@ export function bootstrapDatabase(
   if (pending.length > 0) {
     const isExistingDb = currentVersion > 0 && (backupAdapter?.dbFileExists() ?? false);
     if (isExistingDb && backupAdapter) {
+      enterStep('premigrate-copy');
       try {
-        // Flush WAL frames into main DB file before pre-migration snapshot copy
         db.execSync('PRAGMA wal_checkpoint(TRUNCATE);');
       } catch {
         // Non-fatal if WAL not active
@@ -196,6 +226,7 @@ export function bootstrapDatabase(
     }
 
     try {
+      enterStep('migrate');
       db.withTransactionSync(() => {
         for (const migration of pending) {
           executeMigrationSql(db, migration.sql);
@@ -211,6 +242,7 @@ export function bootstrapDatabase(
     } catch (err) {
       let restored = false;
       if (isExistingDb && backupAdapter?.premigrateExists()) {
+        enterStep('premigrate-restore');
         try {
           db.closeSync();
         } catch {
@@ -234,12 +266,14 @@ export function bootstrapDatabase(
   } else {
     // No migration ran on this launch: delete premigrate copy if it survived from prior migration
     if (backupAdapter?.premigrateExists()) {
+      enterStep('premigrate-cleanup');
       backupAdapter.deletePremigrate();
       deletedPremigrate = true;
     }
   }
 
   // 4. Run PRAGMA quick_check once per app version
+  enterStep('quick-check');
   let quickCheckRan = false;
   const lastCheckedAppVersion = db.getFirstSync<{ value: string }>(
     "SELECT value FROM meta WHERE key = 'quick_check_app_version'"
@@ -261,10 +295,12 @@ export function bootstrapDatabase(
   }
 
   // 5. Ensure first-run meta (device_id, install_id, base_currency)
+  enterStep('seed-meta');
   ensureFirstRunMeta(db);
 
   // 6. First-run seed (default categories + default Cash account)
   if (options.seedInitialData !== false) {
+    enterStep('seed-initial-data');
     seedInitialDataIfEmpty(db, notifier);
   }
 

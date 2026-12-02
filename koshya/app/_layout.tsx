@@ -61,7 +61,10 @@ export default function RootLayout() {
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
         <SafeAreaProvider>
           <StatusBar style="light" />
-          <DatabaseRecoveryScreen bootState={dbState} />
+          <DatabaseRecoveryScreen
+            bootState={dbState}
+            onRetry={() => setDbState(initializeDatabase())}
+          />
         </SafeAreaProvider>
       </GestureHandlerRootView>
     );

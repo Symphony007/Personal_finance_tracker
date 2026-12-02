@@ -1,12 +1,51 @@
-import {
-  openDatabaseSync,
-  defaultDatabaseDirectory,
-  type SQLiteDatabase,
-} from 'expo-sqlite';
+import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
+import { Directory, File, Paths } from 'expo-file-system';
 import { SqlBindValue, SqlDatabase, SqlRunResult } from './types';
 
 export const DB_FILENAME = 'koshya.db';
 export const PREMIGRATE_FILENAME = 'koshya.db.premigrate';
+export const SQLITE_DIR_NAME = 'SQLite';
+
+/**
+ * Validates that a URI string is an absolute file:// URI.
+ */
+export function assertAbsoluteFileUri(uri: string, label = 'path'): string {
+  if (typeof uri !== 'string' || !/^file:\/\/\/?/.test(uri)) {
+    throw new Error(
+      `Expected absolute file:// URI for ${label}, received "${String(uri)}"`
+    );
+  }
+  return uri;
+}
+
+/**
+ * Converts a `file://` URI (or File) into a local filesystem path for SQLite C SQL
+ * statements such as `VACUUM INTO '...'`. Rejects non-file:// URIs.
+ */
+export function fileUriToLocalPath(fileOrUri: File | string): string {
+  const uri = typeof fileOrUri === 'string' ? fileOrUri : fileOrUri.uri;
+  assertAbsoluteFileUri(uri, 'VACUUM INTO target');
+  let raw = uri;
+  if (raw.startsWith('file:///') && /^file:\/\/\/[A-Za-z]:/.test(raw)) {
+    // Windows: file:///C:/dir/file -> C:/dir/file
+    raw = raw.slice(8);
+  } else if (raw.startsWith('file://')) {
+    // POSIX / Android / iOS: file:///data/... -> /data/...
+    raw = raw.slice(7);
+  }
+  return decodeURIComponent(raw);
+}
+
+/**
+ * Returns the persistent SQLite directory as an expo-file-system Directory
+ * backed by an absolute `file://` URI built from `Paths.document`.
+ * Never uses the bare `defaultDatabaseDirectory` string.
+ */
+export function getDatabaseDirectory(): Directory {
+  const dir = new Directory(Paths.document, SQLITE_DIR_NAME);
+  assertAbsoluteFileUri(dir.uri, 'database directory');
+  return dir;
+}
 
 /**
  * Applies required PRAGMA settings on every SQLite connection.
@@ -65,20 +104,23 @@ export function wrapExpoDatabase(expoDb: SQLiteDatabase): SqlDatabase {
 }
 
 /**
- * Opens the single Koshya database (`koshya.db`) with connection PRAGMAs enforced.
+ * Opens the single Koshya database (`koshya.db`) inside `getDatabaseDirectory()`
+ * (absolute `file://` URI) with connection PRAGMAs enforced.
  */
 export function openKoshyaExpoDatabase(
   databaseName = DB_FILENAME,
-  directory?: string
-): { sqlDb: SqlDatabase; rawDb: SQLiteDatabase } {
-  const rawDb = openDatabaseSync(databaseName, undefined, directory);
+  directory: Directory | string = getDatabaseDirectory()
+): { sqlDb: SqlDatabase; rawDb: SQLiteDatabase; dbDirectory: Directory } {
+  const dir = directory instanceof Directory ? directory : new Directory(directory);
+  assertAbsoluteFileUri(dir.uri, 'openKoshyaExpoDatabase directory');
+  if (databaseName !== ':memory:' && !dir.exists) {
+    dir.create({ intermediates: true, idempotent: true });
+  }
+  const rawDb = openDatabaseSync(databaseName, undefined, dir.uri);
   applyExpoConnectionPragmas(rawDb);
   return {
     sqlDb: wrapExpoDatabase(rawDb),
     rawDb,
+    dbDirectory: dir,
   };
-}
-
-export function getDefaultDbDirectory(): string {
-  return String(defaultDatabaseDirectory ?? '');
 }

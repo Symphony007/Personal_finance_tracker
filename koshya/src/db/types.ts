@@ -77,10 +77,16 @@ export class MigrationFailedError extends Error {
     restoredBackup: boolean,
     causeError?: unknown
   ) {
+    const causeMsg =
+      causeError instanceof Error
+        ? causeError.message
+        : causeError
+        ? String(causeError)
+        : '';
     super(
       `Migration from v${fromVersion} to v${toVersion} failed${
         restoredBackup ? ' (previous database restored safely)' : ''
-      }.`
+      }${causeMsg ? `: ${causeMsg}` : '.'}`
     );
     this.name = 'MigrationFailedError';
     this.fromVersion = fromVersion;

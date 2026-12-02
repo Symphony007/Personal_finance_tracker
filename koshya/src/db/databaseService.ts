@@ -8,12 +8,15 @@ import {
   SqlDatabase,
 } from './types';
 import {
+  assertAbsoluteFileUri,
   DB_FILENAME,
-  getDefaultDbDirectory,
+  fileUriToLocalPath,
+  getDatabaseDirectory,
   openKoshyaExpoDatabase,
 } from './driver';
 import {
   bootstrapDatabase,
+  BootstrapStep,
   createExpoFileBackupAdapter,
 } from './bootstrap';
 import { defaultChangeNotifier } from './changeNotifier';
@@ -25,6 +28,7 @@ import {
   ImportSummary,
   vacuumIntoSnapshot,
 } from './exportImport';
+import { breadcrumb } from '../dev/breadcrumbs';
 
 export type DbBootStatus =
   | 'uninitialized'
@@ -34,9 +38,15 @@ export type DbBootStatus =
   | 'migration_failed'
   | 'error';
 
+export type DbStartupStep =
+  | 'open-database'
+  | 'create-backup-adapter'
+  | BootstrapStep;
+
 export interface DbBootState {
   status: DbBootStatus;
   error: Error | null;
+  failedStep?: DbStartupStep;
   dbVersion?: number;
   appSchemaVersion?: number;
 }
@@ -84,29 +94,58 @@ function getAppVersionString(): string {
 }
 
 /**
+ * Resets module state (primarily for Retry and unit testing).
+ * Does NOT delete or touch koshya.db on disk.
+ */
+export function resetDatabaseServiceForTest(): void {
+  try {
+    activeDb?.closeSync();
+  } catch {}
+  activeDb = null;
+  activeRepo = null;
+  bootState = { status: 'uninitialized', error: null };
+}
+
+/**
  * Initializes the single `koshya.db` connection, runs safety checks & migrations,
  * and prepares the singleton SqliteTransactionsRepository.
+ * Never deletes or overwrites `koshya.db` on any error.
  */
 export function initializeDatabase(): DbBootState {
   if (bootState.status === 'ready' && activeDb && activeRepo) {
     return bootState;
   }
 
+  // Close any stale handle before retrying startup
+  if (activeDb) {
+    try {
+      activeDb.closeSync();
+    } catch {}
+    activeDb = null;
+    activeRepo = null;
+  }
+
+  let currentStep: DbStartupStep = 'open-database';
   let dbHandle: SqlDatabase | null = null;
+
   try {
-    const { sqlDb } = openKoshyaExpoDatabase(DB_FILENAME);
+    breadcrumb(`db-init:${currentStep}`);
+    const dbDir = getDatabaseDirectory();
+    const { sqlDb } = openKoshyaExpoDatabase(DB_FILENAME, dbDir);
     dbHandle = sqlDb;
 
-    const dbDir = getDefaultDbDirectory();
-    const backupAdapter = dbDir
-      ? createExpoFileBackupAdapter(dbDir, DB_FILENAME)
-      : undefined;
+    currentStep = 'create-backup-adapter';
+    breadcrumb(`db-init:${currentStep}`);
+    const backupAdapter = createExpoFileBackupAdapter(dbDir, DB_FILENAME);
 
     bootstrapDatabase(sqlDb, {
       appVersion: getAppVersionString(),
       backupAdapter,
       notifier: defaultChangeNotifier,
       seedInitialData: true,
+      onStep: (step) => {
+        currentStep = step;
+      },
     });
 
     activeDb = sqlDb;
@@ -115,6 +154,9 @@ export function initializeDatabase(): DbBootState {
     notifyBootListeners();
     return bootState;
   } catch (err) {
+    breadcrumb(`db-init:failed:${currentStep}`);
+    const normalizedErr = err instanceof Error ? err : new Error(String(err));
+
     if (err instanceof DatabaseTooNewError) {
       // Never write anything; close immediately and keep activeDb null
       try {
@@ -125,6 +167,7 @@ export function initializeDatabase(): DbBootState {
       bootState = {
         status: 'too_new',
         error: err,
+        failedStep: currentStep,
         dbVersion: err.dbVersion,
         appSchemaVersion: err.appVersion,
       };
@@ -132,17 +175,29 @@ export function initializeDatabase(): DbBootState {
       // Keep handle around only for read-only recovery export if needed
       activeDb = dbHandle;
       activeRepo = null;
-      bootState = { status: 'corrupted', error: err };
+      bootState = {
+        status: 'corrupted',
+        error: err,
+        failedStep: currentStep,
+      };
     } else if (err instanceof MigrationFailedError) {
       activeDb = dbHandle;
       activeRepo = null;
-      bootState = { status: 'migration_failed', error: err };
+      bootState = {
+        status: 'migration_failed',
+        error: err,
+        failedStep: currentStep,
+      };
     } else {
+      try {
+        dbHandle?.closeSync();
+      } catch {}
       activeDb = null;
       activeRepo = null;
       bootState = {
         status: 'error',
-        error: err instanceof Error ? err : new Error(String(err)),
+        error: normalizedErr,
+        failedStep: currentStep,
       };
     }
     notifyBootListeners();
@@ -152,7 +207,7 @@ export function initializeDatabase(): DbBootState {
 
 /**
  * Exports unencrypted JSON v2 backup (or readable recovery dump if DB is damaged)
- * via a cache temp file and the native share sheet.
+ * via a cache temp file (`file://` URI from Paths.cache) and the native share sheet.
  */
 export async function shareJsonExport(): Promise<{
   fileUri: string;
@@ -164,6 +219,7 @@ export async function shareJsonExport(): Promise<{
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const file = new File(Paths.cache, `koshya-backup-${stamp}.json`);
+  assertAbsoluteFileUri(file.uri, 'export json file');
   await file.write(JSON.stringify(payload, null, 2));
 
   if (await Sharing.isAvailableAsync()) {
@@ -181,20 +237,18 @@ export async function shareJsonExport(): Promise<{
 
 /**
  * Exports a consistent SQLite snapshot using `VACUUM INTO` a cache temp file
- * (never copies live WAL files directly) and shares it.
+ * (`file://` URI built from `Paths.cache`, never copying live WAL files directly).
  */
 export async function shareSqliteSnapshot(): Promise<string> {
   const db = getDatabaseOrThrow();
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const tempFile = new File(Paths.cache, `koshya-snapshot-${stamp}.db`);
+  assertAbsoluteFileUri(tempFile.uri, 'export snapshot file');
   if (tempFile.exists) {
     tempFile.delete();
   }
-  const fsPath =
-    tempFile.uri.startsWith('file:///') && /^file:\/\/\/[A-Za-z]:/.test(tempFile.uri)
-      ? tempFile.uri.slice(8)
-      : tempFile.uri.replace(/^file:\/\//, '');
-  vacuumIntoSnapshot(db, fsPath);
+  const localPath = fileUriToLocalPath(tempFile);
+  vacuumIntoSnapshot(db, localPath);
 
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(tempFile.uri, {

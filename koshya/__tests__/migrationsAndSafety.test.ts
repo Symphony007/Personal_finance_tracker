@@ -3,6 +3,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { pathToFileURL } from 'url';
 import { createNodeSqliteDatabase } from '../src/db/nodeSqliteDriver';
 import {
   bootstrapDatabase,
@@ -33,7 +34,7 @@ describe('Migrations, safety checks, premigrate backup, and owner binding', () =
     const dbPath = path.join(tmpDir, 'koshya.db');
     const db = createNodeSqliteDatabase(dbPath);
     const notifier = new ChangeNotifier();
-    const adapter = createExpoFileBackupAdapter(tmpDir, 'koshya.db');
+    const adapter = createExpoFileBackupAdapter(pathToFileURL(tmpDir).href, 'koshya.db');
 
     const res1 = bootstrapDatabase(db, {
       appVersion: '1.0.0',
@@ -99,7 +100,7 @@ describe('Migrations, safety checks, premigrate backup, and owner binding', () =
   test('creates koshya.db.premigrate before migrating, restores on failure, and deletes on next clean launch', () => {
     const dbPath = path.join(tmpDir, 'koshya.db');
     let db = createNodeSqliteDatabase(dbPath);
-    const adapter = createExpoFileBackupAdapter(tmpDir, 'koshya.db');
+    const adapter = createExpoFileBackupAdapter(pathToFileURL(tmpDir).href, 'koshya.db');
 
     bootstrapDatabase(db, { appVersion: '1.0.0', backupAdapter: adapter });
     expect(adapter.premigrateExists()).toBe(false);
