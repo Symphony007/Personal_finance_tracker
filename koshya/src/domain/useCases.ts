@@ -92,6 +92,55 @@ function assertCurrency(currency: string): void {
   }
 }
 
+function assertAccountExists(
+  db: SqlDatabase,
+  accountId: string,
+  label = 'Account'
+): void {
+  const row = db.getFirstSync<Pick<AccountRow, 'id'>>(
+    'SELECT id FROM accounts WHERE id = ? AND deleted_at IS NULL',
+    [accountId]
+  );
+  if (!row) {
+    throw new ValidationError([`${label} does not exist.`]);
+  }
+}
+
+function assertRefundValid(
+  db: SqlDatabase,
+  refundOfId: string,
+  amountMinor: number,
+  excludeTxId = ''
+): TransactionRow {
+  const orig = db.getFirstSync<TransactionRow>(
+    'SELECT * FROM transactions WHERE id = ? AND deleted_at IS NULL',
+    [refundOfId]
+  );
+  if (!orig) {
+    throw new ValidationError([`Referenced transaction "${refundOfId}" does not exist.`]);
+  }
+  if (orig.kind !== 'expense') {
+    throw new ValidationError(['Refund must reference an expense transaction.']);
+  }
+
+  const refundedRow = db.getFirstSync<{ total: number }>(
+    `SELECT COALESCE(SUM(amount_minor), 0) AS total
+     FROM transactions
+     WHERE deleted_at IS NULL
+       AND kind = 'refund'
+       AND refund_of_id = ?
+       AND id <> ?`,
+    [refundOfId, excludeTxId]
+  );
+  const alreadyRefunded = refundedRow?.total ?? 0;
+  if (alreadyRefunded + amountMinor > orig.amount_minor) {
+    throw new ValidationError([
+      'Refund total cannot exceed the original expense amount.',
+    ]);
+  }
+  return orig;
+}
+
 function insertTransactionInTx(
   ctx: Parameters<Parameters<typeof runInTransaction>[1]>[0],
   params: {
@@ -116,11 +165,13 @@ function insertTransactionInTx(
   assertPositiveInt(params.amountMinor, 'amountMinor');
   assertValidDate(params.occurredOn);
   assertCurrency(params.currency);
+  assertAccountExists(ctx.db, params.accountId, params.kind === 'transfer' ? 'From account' : 'Account');
 
   if (params.kind === 'transfer') {
     if (!params.toAccountId) {
       throw new ValidationError(['Transfer requires toAccountId.']);
     }
+    assertAccountExists(ctx.db, params.toAccountId, 'To account');
     if (params.toAccountId === params.accountId) {
       throw new ValidationError(['Cannot transfer to the same account.']);
     }
@@ -147,16 +198,7 @@ function insertTransactionInTx(
   }
 
   if (params.kind === 'refund' && params.refundOfId !== null) {
-    const orig = ctx.db.getFirstSync<TransactionRow>(
-      'SELECT * FROM transactions WHERE id = ? AND deleted_at IS NULL',
-      [params.refundOfId]
-    );
-    if (!orig) {
-      throw new ValidationError([`Referenced transaction "${params.refundOfId}" does not exist.`]);
-    }
-    if (orig.kind !== 'expense') {
-      throw new ValidationError(['Refund must reference an expense transaction.']);
-    }
+    assertRefundValid(ctx.db, params.refundOfId, params.amountMinor);
   }
 
   const row: TransactionRow = {
@@ -406,23 +448,23 @@ export function editTransaction(
       assertPositiveInt(nextAmountMinor, 'amountMinor');
       assertValidDate(nextOccurredOn);
       assertCurrency(nextCurrency);
+      assertAccountExists(
+        ctx.db,
+        nextAccountId,
+        nextKind === 'transfer' ? 'From account' : 'Account'
+      );
 
       if (nextKind === 'transfer') {
         if (!nextToAccountId || nextToAccountId === nextAccountId) {
-          throw new ValidationError(['Transfer must specify a different toAccountId.']);
+          throw new ValidationError(['Transfer must specify a different To account.']);
         }
+        assertAccountExists(ctx.db, nextToAccountId, 'To account');
       } else if (nextToAccountId !== null || nextToAmountMinor !== null) {
         throw new ValidationError([`${nextKind} cannot carry transfer fields.`]);
       }
 
       if (nextKind === 'refund' && nextRefundOfId !== null) {
-        const orig = ctx.db.getFirstSync<TransactionRow>(
-          'SELECT * FROM transactions WHERE id = ? AND deleted_at IS NULL',
-          [nextRefundOfId]
-        );
-        if (!orig || orig.kind !== 'expense') {
-          throw new ValidationError(['Refund must reference an expense transaction.']);
-        }
+        assertRefundValid(ctx.db, nextRefundOfId, nextAmountMinor, current.id);
       } else if (nextKind !== 'refund' && nextRefundOfId !== null) {
         throw new ValidationError([`${nextKind} cannot carry refundOfId.`]);
       }
@@ -573,6 +615,14 @@ export function restoreTransaction(
   );
 }
 
+export function markTransactionPosted(
+  db: SqlDatabase,
+  id: string,
+  notifier: ChangeNotifier = defaultChangeNotifier
+): TransactionRow | null {
+  return editTransaction(db, id, { status: 'posted' }, notifier);
+}
+
 export function createAccount(
   db: SqlDatabase,
   input: {
@@ -631,6 +681,141 @@ export function createAccount(
         payload: row,
       });
       return row;
+    },
+    notifier
+  );
+}
+
+export function renameAccount(
+  db: SqlDatabase,
+  id: string,
+  name: string,
+  notifier: ChangeNotifier = defaultChangeNotifier
+): AccountRow | null {
+  return runInTransaction(
+    db,
+    (ctx) => {
+      const current = ctx.db.getFirstSync<AccountRow>(
+        'SELECT * FROM accounts WHERE id = ? AND deleted_at IS NULL',
+        [id]
+      );
+      if (!current) return null;
+
+      const trimmed = name.trim();
+      if (trimmed.length < 1 || trimmed.length > 60) {
+        throw new ValidationError(['Account name must be between 1 and 60 characters.']);
+      }
+
+      const nextRow: AccountRow = {
+        ...current,
+        name: trimmed,
+        rev: current.rev + 1,
+        updated_at: ctx.now,
+      };
+      ctx.runSql(
+        'UPDATE accounts SET name = ?, rev = ?, updated_at = ? WHERE id = ?',
+        [nextRow.name, nextRow.rev, nextRow.updated_at, nextRow.id],
+        ['accounts']
+      );
+      ctx.enqueueOutbox({
+        entity: 'accounts',
+        entity_id: nextRow.id,
+        op: 'upsert',
+        base_rev: current.rev,
+        payload: nextRow,
+      });
+      return nextRow;
+    },
+    notifier
+  );
+}
+
+/**
+ * Soft-archives an account (`archived = 1`).
+ * Existing transactions referencing the account remain intact.
+ */
+export function archiveAccount(
+  db: SqlDatabase,
+  id: string,
+  notifier: ChangeNotifier = defaultChangeNotifier
+): AccountRow | null {
+  return runInTransaction(
+    db,
+    (ctx) => {
+      const current = ctx.db.getFirstSync<AccountRow>(
+        'SELECT * FROM accounts WHERE id = ? AND deleted_at IS NULL',
+        [id]
+      );
+      if (!current) return null;
+      if (current.archived === 1) return current;
+
+      const activeOthers =
+        ctx.db.getFirstSync<{ c: number }>(
+          'SELECT COUNT(*) AS c FROM accounts WHERE deleted_at IS NULL AND archived = 0 AND id <> ?',
+          [id]
+        )?.c ?? 0;
+      if (activeOthers < 1) {
+        throw new ValidationError(['Keep at least one active account.']);
+      }
+
+      const nextRow: AccountRow = {
+        ...current,
+        archived: 1,
+        rev: current.rev + 1,
+        updated_at: ctx.now,
+      };
+      ctx.runSql(
+        'UPDATE accounts SET archived = 1, rev = ?, updated_at = ? WHERE id = ?',
+        [nextRow.rev, nextRow.updated_at, nextRow.id],
+        ['accounts']
+      );
+      ctx.enqueueOutbox({
+        entity: 'accounts',
+        entity_id: nextRow.id,
+        op: 'upsert',
+        base_rev: current.rev,
+        payload: nextRow,
+      });
+      return nextRow;
+    },
+    notifier
+  );
+}
+
+export function unarchiveAccount(
+  db: SqlDatabase,
+  id: string,
+  notifier: ChangeNotifier = defaultChangeNotifier
+): AccountRow | null {
+  return runInTransaction(
+    db,
+    (ctx) => {
+      const current = ctx.db.getFirstSync<AccountRow>(
+        'SELECT * FROM accounts WHERE id = ? AND deleted_at IS NULL',
+        [id]
+      );
+      if (!current) return null;
+      if (current.archived === 0) return current;
+
+      const nextRow: AccountRow = {
+        ...current,
+        archived: 0,
+        rev: current.rev + 1,
+        updated_at: ctx.now,
+      };
+      ctx.runSql(
+        'UPDATE accounts SET archived = 0, rev = ?, updated_at = ? WHERE id = ?',
+        [nextRow.rev, nextRow.updated_at, nextRow.id],
+        ['accounts']
+      );
+      ctx.enqueueOutbox({
+        entity: 'accounts',
+        entity_id: nextRow.id,
+        op: 'upsert',
+        base_rev: current.rev,
+        payload: nextRow,
+      });
+      return nextRow;
     },
     notifier
   );

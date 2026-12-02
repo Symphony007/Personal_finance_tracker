@@ -6,6 +6,7 @@ import {
   computeMonthlySummary,
   computeUpcomingTransactions,
 } from '../domain/accounting';
+import { Transaction } from '../domain/types';
 import {
   AccountRow,
   CategoryRow,
@@ -18,9 +19,10 @@ import {
   useTableVersion,
 } from '../db/changeNotifier';
 import { getDatabaseOrThrow } from '../db/databaseService';
+import { mapTransactionRow } from '../repositories/sqliteTransactionsRepository';
 
 /**
- * Queries all active accounts and their computed posted balances.
+ * Queries all active (non-deleted) accounts and their computed posted balances.
  * Subscribes via useSyncExternalStore to ['accounts', 'transactions'].
  */
 export function useAccountBalances(
@@ -32,7 +34,7 @@ export function useAccountBalances(
 
   return useMemo(() => {
     const accounts = conn.getAllSync<AccountRow>(
-      'SELECT * FROM accounts WHERE deleted_at IS NULL ORDER BY sort_order ASC, created_at ASC'
+      'SELECT * FROM accounts WHERE deleted_at IS NULL ORDER BY archived ASC, sort_order ASC, created_at ASC'
     );
     const txs = conn.getAllSync<TransactionRow>(
       'SELECT * FROM transactions WHERE deleted_at IS NULL'
@@ -65,7 +67,25 @@ export function useMonthlySummary(
 }
 
 /**
- * Queries pending (upcoming) transactions.
+ * Queries earliest month key with live transactions, or null.
+ */
+export function useEarliestTransactionMonth(
+  db?: SqlDatabase,
+  notifier: ChangeNotifier = defaultChangeNotifier
+): string | null {
+  const versionKey = useTableVersion(notifier, ['transactions']);
+  const conn = db ?? getDatabaseOrThrow();
+
+  return useMemo(() => {
+    const row = conn.getFirstSync<{ m: string | null }>(
+      'SELECT MIN(occurred_on) AS m FROM transactions WHERE deleted_at IS NULL'
+    );
+    return row?.m ? row.m.slice(0, 7) : null;
+  }, [conn, versionKey]);
+}
+
+/**
+ * Queries pending (upcoming) transactions (raw rows).
  */
 export function useUpcomingTransactions(
   db?: SqlDatabase,
@@ -79,5 +99,32 @@ export function useUpcomingTransactions(
       "SELECT * FROM transactions WHERE deleted_at IS NULL AND status = 'pending'"
     );
     return computeUpcomingTransactions(txs);
+  }, [conn, versionKey]);
+}
+
+/**
+ * Queries pending (upcoming) transactions mapped into domain `Transaction` models.
+ */
+export function useUpcomingTransactionsMapped(
+  db?: SqlDatabase,
+  notifier: ChangeNotifier = defaultChangeNotifier
+): Transaction[] {
+  const versionKey = useTableVersion(notifier, ['accounts', 'transactions']);
+  const conn = db ?? getDatabaseOrThrow();
+
+  return useMemo(() => {
+    const accRows = conn.getAllSync<Pick<AccountRow, 'id' | 'kind'>>(
+      'SELECT id, kind FROM accounts'
+    );
+    const accMap = new Map<string, AccountRow['kind']>();
+    for (const a of accRows) {
+      accMap.set(a.id, a.kind);
+    }
+    const txs = conn.getAllSync<TransactionRow>(
+      "SELECT * FROM transactions WHERE deleted_at IS NULL AND status = 'pending'"
+    );
+    return computeUpcomingTransactions(txs).map((row) =>
+      mapTransactionRow(row, accMap)
+    );
   }, [conn, versionKey]);
 }

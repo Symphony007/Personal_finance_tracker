@@ -1,30 +1,34 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import * as Haptics from '../../src/utils/haptics';
 import { colors, space, gutter } from '../../src/design/theme';
 import { Screen } from '../../src/components/Screen';
 import { Text } from '../../src/components/Text';
-import { Button } from '../../src/components/Button';
 import { BackButton } from '../../src/components/BackButton';
 import { Segmented } from '../../src/components/Segmented';
 import { DayHeader } from '../../src/features/spending/components/DayHeader';
 import { EntryRow } from '../../src/features/spending/components/EntryRow';
 import { EntrySheet } from '../../src/features/spending/components/EntrySheet';
+import { AddEditSheet } from '../../src/features/spending/components/AddEditSheet';
 import { EmptyState } from '../../src/features/spending/components/EmptyState';
 import { useSpendingData } from '../../src/features/spending/useSpendingData';
+import { ToastProvider, ToastHost, useToast } from '../../src/context/ToastContext';
+import { getTransactionsRepository } from '../../src/db/databaseService';
 import { groupByDay } from '../../src/domain/spending';
+import { formatMoney } from '../../src/utils/money';
 import { monthLabel } from '../../src/utils/dates';
 import { Transaction } from '../../src/domain/types';
 
 type EntriesListItem =
+  | { kind: 'upcomingHeader'; count: number }
+  | { kind: 'upcomingEntry'; transaction: Transaction }
   | { kind: 'dayHeader'; date: string; spentMinor: number }
   | { kind: 'entry'; transaction: Transaction }
   | { kind: 'empty'; variant: 'emptyMonth' | 'filteredEmpty' };
 
-export default function EntriesScreen() {
-  const router = useRouter();
+function EntriesScreenInner() {
   const params = useLocalSearchParams<{
     month: string;
     category?: string;
@@ -39,17 +43,21 @@ export default function EntriesScreen() {
 
   const [activeTab, setActiveTab] = useState<'All' | 'Spent' | 'Received'>('All');
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
-  const { transactions, categories, accounts } = useSpendingData(monthKey);
+  const { showToast } = useToast();
+  const {
+    transactions,
+    categories,
+    allAccounts,
+    refundedByExpenseId,
+  } = useSpendingData(monthKey);
 
-  // Filter transactions according to route params (category, date range)
   const scopedTransactions = useMemo(() => {
     return transactions.filter((tx) => {
-      // Category filter
       if (categoryFilter !== null && tx.categoryId !== categoryFilter) {
         return false;
       }
-      // Date range filter
       if (fromDay !== null || toDay !== null) {
         const parts = tx.occurredOn.split('-');
         if (parts.length === 3) {
@@ -62,18 +70,18 @@ export default function EntriesScreen() {
     });
   }, [transactions, categoryFilter, fromDay, toDay]);
 
-  // Tab filter: All | Spent | Received
   const filteredTransactions = useMemo(() => {
     if (activeTab === 'Spent') {
-      return scopedTransactions.filter((tx) => tx.type === 'expense');
+      return scopedTransactions.filter(
+        (tx) => tx.type === 'expense' || tx.type === 'refund'
+      );
     }
     if (activeTab === 'Received') {
       return scopedTransactions.filter((tx) => tx.type === 'income');
     }
-    return scopedTransactions; // All (includes transfers, expenses, income)
+    return scopedTransactions;
   }, [scopedTransactions, activeTab]);
 
-  // Flattened FlashList items
   const listData: EntriesListItem[] = useMemo(() => {
     if (filteredTransactions.length === 0) {
       return [
@@ -84,9 +92,22 @@ export default function EntriesScreen() {
       ];
     }
 
-    const dayGroups = groupByDay(filteredTransactions);
+    const upcomingTxs = filteredTransactions.filter(
+      (tx) => tx.status === 'pending'
+    );
+    const postedTxs = filteredTransactions.filter(
+      (tx) => tx.status !== 'pending'
+    );
     const items: EntriesListItem[] = [];
 
+    if (upcomingTxs.length > 0) {
+      items.push({ kind: 'upcomingHeader', count: upcomingTxs.length });
+      for (const tx of upcomingTxs) {
+        items.push({ kind: 'upcomingEntry', transaction: tx });
+      }
+    }
+
+    const dayGroups = groupByDay(postedTxs);
     for (const group of dayGroups) {
       items.push({
         kind: 'dayHeader',
@@ -101,6 +122,42 @@ export default function EntriesScreen() {
     return items;
   }, [filteredTransactions, categoryFilter, fromDay, toDay]);
 
+  const handleMarkPosted = useCallback(
+    (tx: Transaction) => {
+      try {
+        const repo = getTransactionsRepository();
+        const updated = repo.markPosted
+          ? repo.markPosted(tx.id)
+          : repo.update(tx.id, { status: 'posted' });
+        if (updated) {
+          Haptics.notificationSuccess();
+          showToast({ message: 'Marked as posted' });
+        }
+      } catch (err) {
+        showToast({
+          message: err instanceof Error ? err.message : 'Could not post entry.',
+        });
+      }
+    },
+    [showToast]
+  );
+
+  const handleDeleteTx = useCallback(
+    (tx: Transaction) => {
+      const repo = getTransactionsRepository();
+      if (repo.remove(tx.id)) {
+        showToast({
+          message: 'Entry deleted',
+          actionLabel: 'Undo',
+          onAction: () => {
+            repo.restore(tx.id);
+          },
+        });
+      }
+    },
+    [showToast]
+  );
+
   const handleTabChange = (val: string) => {
     Haptics.selectionAsync();
     setActiveTab(val as 'All' | 'Spent' | 'Received');
@@ -108,6 +165,30 @@ export default function EntriesScreen() {
 
   const renderItem = useCallback(
     ({ item }: { item: EntriesListItem }) => {
+      if (item.kind === 'upcomingHeader') {
+        return (
+          <View style={styles.upcomingHeader}>
+            <Text variant="label" color="accent">
+              Upcoming ({item.count})
+            </Text>
+            <Text variant="caption" color="text3">
+              Excluded from totals
+            </Text>
+          </View>
+        );
+      }
+      if (item.kind === 'upcomingEntry') {
+        return (
+          <EntryRow
+            transaction={item.transaction}
+            categories={categories}
+            accounts={allAccounts}
+            refundedMinor={refundedByExpenseId[item.transaction.id] ?? 0}
+            onPress={setSelectedTx}
+            onMarkPosted={handleMarkPosted}
+          />
+        );
+      }
       if (item.kind === 'dayHeader') {
         return <DayHeader date={item.date} spentMinor={item.spentMinor} />;
       }
@@ -116,18 +197,21 @@ export default function EntriesScreen() {
           <EntryRow
             transaction={item.transaction}
             categories={categories}
-            accounts={accounts}
+            accounts={allAccounts}
+            refundedMinor={refundedByExpenseId[item.transaction.id] ?? 0}
             onPress={setSelectedTx}
           />
         );
       }
       return <EmptyState variant={item.variant} />;
     },
-    [categories, accounts]
+    [categories, allAccounts, refundedByExpenseId, handleMarkPosted]
   );
 
   const getItemType = useCallback((item: EntriesListItem) => item.kind, []);
   const keyExtractor = useCallback((item: EntriesListItem, index: number) => {
+    if (item.kind === 'upcomingHeader') return 'upcoming-header';
+    if (item.kind === 'upcomingEntry') return `upcoming-${item.transaction.id}`;
     if (item.kind === 'dayHeader') return `header-${item.date}`;
     if (item.kind === 'entry') return `tx-${item.transaction.id}`;
     return `empty-${index}`;
@@ -135,12 +219,10 @@ export default function EntriesScreen() {
 
   return (
     <Screen scroll={false}>
-      {/* Top Bar with Back action */}
       <View style={styles.topNav}>
         <BackButton />
       </View>
 
-      {/* Header title */}
       <View style={styles.header}>
         <Text variant="pageTitle" color="text1">
           Entries
@@ -150,7 +232,6 @@ export default function EntriesScreen() {
         </Text>
       </View>
 
-      {/* All | Spent | Received Segmented Control */}
       <View style={styles.segmentedWrapper}>
         <Segmented
           options={['All', 'Spent', 'Received']}
@@ -159,7 +240,6 @@ export default function EntriesScreen() {
         />
       </View>
 
-      {/* All Entries FlashList */}
       <View style={styles.listContainer}>
         <FlashList
           data={listData}
@@ -171,16 +251,43 @@ export default function EntriesScreen() {
         />
       </View>
 
-      {/* Read-only Entry Detail Sheet */}
-      {selectedTx && (
-        <EntrySheet
-          transaction={selectedTx}
-          categories={categories}
-          accounts={accounts}
-          onClose={() => setSelectedTx(null)}
-        />
-      )}
+      <EntrySheet
+        visible={selectedTx !== null}
+        transaction={selectedTx}
+        categories={categories}
+        accounts={allAccounts}
+        refundedByExpenseId={refundedByExpenseId}
+        onClose={() => setSelectedTx(null)}
+        onEdit={(tx) => setEditingTx(tx)}
+        onDelete={handleDeleteTx}
+        onMarkPosted={handleMarkPosted}
+        onRefundCreated={(refundTx) => {
+          showToast({
+            message: `Refunded ${formatMoney(refundTx.amountMinor, refundTx.currency, false)}`,
+          });
+        }}
+      />
+
+      <AddEditSheet
+        visible={editingTx !== null}
+        initialTransaction={editingTx}
+        currentMonthKey={monthKey}
+        onClose={() => setEditingTx(null)}
+        onSaved={(_tx, _isNew, message) => {
+          showToast({ message });
+        }}
+      />
+
+      <ToastHost />
     </Screen>
+  );
+}
+
+export default function EntriesScreen() {
+  return (
+    <ToastProvider>
+      <EntriesScreenInner />
+    </ToastProvider>
   );
 }
 
@@ -188,9 +295,6 @@ const styles = StyleSheet.create({
   topNav: {
     alignItems: 'flex-start',
     marginBottom: space.xs,
-  },
-  backButton: {
-    marginLeft: -space.md,
   },
   header: {
     paddingBottom: space.sm,
@@ -200,6 +304,14 @@ const styles = StyleSheet.create({
   },
   segmentedWrapper: {
     marginVertical: space.sm,
+  },
+  upcomingHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: space.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
   },
   listContainer: {
     flex: 1,

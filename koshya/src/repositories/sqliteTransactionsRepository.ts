@@ -22,10 +22,15 @@ import {
   addIncome,
   addRefund,
   addTransfer,
+  archiveAccount as archiveAccountUseCase,
+  createAccount as createAccountUseCase,
   deleteTransaction,
   editTransaction,
   ensureCategory as ensureCategoryUseCase,
+  markTransactionPosted,
+  renameAccount as renameAccountUseCase,
   restoreTransaction,
+  unarchiveAccount as unarchiveAccountUseCase,
 } from '../domain/useCases';
 import {
   MonthAggregateSummary,
@@ -57,7 +62,7 @@ function mapCategoryRow(row: CategoryRow): Category {
   };
 }
 
-function mapTransactionRow(
+export function mapTransactionRow(
   row: TransactionRow,
   accountKindById: Map<string, AccountRow['kind']>
 ): Transaction {
@@ -119,13 +124,34 @@ export class SqliteTransactionsRepository implements TransactionsRepository {
     return rows.map(mapCategoryRow);
   }
 
-  accounts(): Account[] {
+  accounts(options?: { includeArchived?: boolean }): Account[] {
+    const includeArchived = options?.includeArchived ?? false;
     const rows = this.db.getAllSync<AccountRow>(
-      `SELECT * FROM accounts
-       WHERE deleted_at IS NULL AND archived = 0
-       ORDER BY sort_order ASC, created_at ASC`
+      includeArchived
+        ? `SELECT * FROM accounts
+           WHERE deleted_at IS NULL
+           ORDER BY archived ASC, sort_order ASC, created_at ASC`
+        : `SELECT * FROM accounts
+           WHERE deleted_at IS NULL AND archived = 0
+           ORDER BY sort_order ASC, created_at ASC`
     );
     return rows.map(mapAccountRow);
+  }
+
+  refundedTotalsByExpense(): Record<string, number> {
+    const rows = this.db.getAllSync<{ expense_id: string; total_minor: number }>(
+      `SELECT refund_of_id AS expense_id, COALESCE(SUM(amount_minor), 0) AS total_minor
+       FROM transactions
+       WHERE deleted_at IS NULL
+         AND kind = 'refund'
+         AND refund_of_id IS NOT NULL
+       GROUP BY refund_of_id`
+    );
+    const out: Record<string, number> = {};
+    for (const r of rows) {
+      out[r.expense_id] = r.total_minor;
+    }
+    return out;
   }
 
   rawAccounts(): AccountRow[] {
@@ -336,6 +362,12 @@ export class SqliteTransactionsRepository implements TransactionsRepository {
     return mapTransactionRow(restored, this.getAccountKindMap());
   }
 
+  markPosted(id: string): Transaction | null {
+    const updated = markTransactionPosted(this.db, id, this.notifier);
+    if (!updated) return null;
+    return mapTransactionRow(updated, this.getAccountKindMap());
+  }
+
   ensureCategory(name: string): Category {
     const row = ensureCategoryUseCase(this.db, name, 'expense', this.notifier);
     return mapCategoryRow(row);
@@ -355,6 +387,45 @@ export class SqliteTransactionsRepository implements TransactionsRepository {
       this.notifier
     );
     return mapAccountRow(row);
+  }
+
+  createAccount(input: {
+    name: string;
+    kind: AccountKind;
+    openingMinor?: number;
+    currency?: Currency;
+  }): Account {
+    const existingCount =
+      this.db.getFirstSync<{ c: number }>(
+        'SELECT COUNT(*) AS c FROM accounts WHERE deleted_at IS NULL'
+      )?.c ?? 0;
+    const row = createAccountUseCase(
+      this.db,
+      {
+        name: input.name,
+        kind: input.kind,
+        currency: input.currency ?? 'INR',
+        openingMinor: input.openingMinor ?? 0,
+        sortOrder: existingCount + 1,
+      },
+      this.notifier
+    );
+    return mapAccountRow(row);
+  }
+
+  renameAccount(id: string, name: string): Account | null {
+    const row = renameAccountUseCase(this.db, id, name, this.notifier);
+    return row ? mapAccountRow(row) : null;
+  }
+
+  archiveAccount(id: string): Account | null {
+    const row = archiveAccountUseCase(this.db, id, this.notifier);
+    return row ? mapAccountRow(row) : null;
+  }
+
+  unarchiveAccount(id: string): Account | null {
+    const row = unarchiveAccountUseCase(this.db, id, this.notifier);
+    return row ? mapAccountRow(row) : null;
   }
 
   subscribe(listener: () => void): () => void {

@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Pressable,
+  ScrollView,
   StyleSheet,
   Keyboard,
-  Platform,
 } from 'react-native';
 import Animated, {
   useAnimatedKeyboard,
@@ -19,21 +19,19 @@ import {
   space,
   gutter,
   radius,
-  componentSizes,
   springSnappy,
-  springSoft,
 } from '../../../design/theme';
 import { Sheet } from '../../../components/Sheet';
 import { Text } from '../../../components/Text';
 import { Button } from '../../../components/Button';
 import { Segmented } from '../../../components/Segmented';
 import { TextField } from '../../../components/TextField';
+import { Toggle } from '../../../components/Toggle';
 import { Keypad } from '../../../components/Keypad';
 import { CalendarPicker } from '../../../components/CalendarPicker';
-import { Transaction, TxType, Method } from '../../../domain/types';
+import { Account, Transaction, TxType, Method } from '../../../domain/types';
 import {
   todayLocal,
-  monthKeyOf,
   formatDayLabel,
 } from '../../../utils/dates';
 import {
@@ -63,66 +61,113 @@ function formatDateChipLabel(dateStr: string): string {
   if (dateStr === today) return 'Today';
   const [y, m, d] = today.split('-').map(Number);
   const yest = new Date(y, m - 1, d - 1);
-  const yestStr = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, '0')}-${String(yest.getDate()).padStart(2, '0')}`;
+  const yestStr = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(
+    2,
+    '0'
+  )}-${String(yest.getDate()).padStart(2, '0')}`;
   if (dateStr === yestStr) return 'Yesterday';
   return formatDayLabel(dateStr);
+}
+
+function typeLabel(t: TxType): string {
+  switch (t) {
+    case 'expense':
+      return 'Expense';
+    case 'income':
+      return 'Income';
+    case 'transfer':
+      return 'Transfer';
+    case 'refund':
+      return 'Refund';
+  }
+}
+
+function segmentToTxType(val: string): TxType {
+  if (val === 'Income') return 'income';
+  if (val === 'Transfer') return 'transfer';
+  return 'expense';
 }
 
 export function AddEditSheet({
   visible,
   onClose,
   initialTransaction,
-  currentMonthKey,
   onSaved,
 }: AddEditSheetProps) {
   const isEdit = initialTransaction != null;
+  const repo = getTransactionsRepository();
 
-  // Form state
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [type, setType] = useState<TxType>(initialTransaction?.type ?? 'expense');
-  const [amountStr, setAmountStr] = useState<string>(() => {
-    if (initialTransaction) {
-      const major = initialTransaction.amountMinor / 100;
-      return major % 1 === 0 ? String(major) : major.toFixed(2);
-    }
-    return '';
-  });
-  const [occurredOn, setOccurredOn] = useState<string>(
-    initialTransaction?.occurredOn ?? todayLocal()
-  );
-  const [method, setMethod] = useState<Method>(initialTransaction?.method ?? 'upi');
-  const [note, setNote] = useState<string>(initialTransaction?.note ?? '');
+  const [amountStr, setAmountStr] = useState<string>('');
+  const [occurredOn, setOccurredOn] = useState<string>(todayLocal());
+  const [accountId, setAccountId] = useState<string>('');
+  const [toAccountId, setToAccountId] = useState<string>('');
+  const [isPendingStatus, setIsPendingStatus] = useState<boolean>(false);
+  const [note, setNote] = useState<string>('');
   const [bottomMode, setBottomMode] = useState<BottomMode>('keypad');
-
-  // Live preview for rule categoriser (debounced ~250ms)
+  const [formError, setFormError] = useState<string | null>(null);
   const [previewCategory, setPreviewCategory] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible) return;
+    const active = repo.accounts();
+    const all = repo.accounts({ includeArchived: true });
+    // Keep editing account selectable even if archived after creation
+    const pickerList =
+      isEdit && initialTransaction
+        ? all.filter(
+            (a) =>
+              !a.archived ||
+              a.id === initialTransaction.accountId ||
+              a.id === initialTransaction.toAccountId
+          )
+        : active;
+    setAccounts(pickerList);
+
     if (initialTransaction) {
       setType(initialTransaction.type);
       const whole = Math.floor(initialTransaction.amountMinor / 100);
       const frac = initialTransaction.amountMinor % 100;
-      setAmountStr(frac === 0 ? String(whole) : `${whole}.${String(frac).padStart(2, '0')}`);
+      setAmountStr(
+        frac === 0
+          ? String(whole)
+          : `${whole}.${String(frac).padStart(2, '0')}`
+      );
       setOccurredOn(initialTransaction.occurredOn);
-      setMethod(initialTransaction.method);
+      setAccountId(initialTransaction.accountId);
+      setToAccountId(initialTransaction.toAccountId ?? '');
+      setIsPendingStatus(initialTransaction.status === 'pending');
       setNote(initialTransaction.note ?? '');
     } else {
+      const defaultAcc =
+        active.find((a) => a.kind === 'bank') ??
+        active.find((a) => a.kind === 'cash') ??
+        active[0];
+      const secondAcc =
+        active.find((a) => a.id !== defaultAcc?.id) ?? defaultAcc;
       setType('expense');
       setAmountStr('');
       setOccurredOn(todayLocal());
-      setMethod('upi');
+      setAccountId(defaultAcc?.id ?? '');
+      setToAccountId(secondAcc?.id ?? '');
+      setIsPendingStatus(false);
       setNote('');
     }
+    setFormError(null);
     setBottomMode('keypad');
-  }, [visible, initialTransaction]);
+  }, [visible, initialTransaction, isEdit, repo]);
 
   useEffect(() => {
+    if (type === 'transfer' || type === 'refund') {
+      setPreviewCategory(null);
+      return;
+    }
     const timer = setTimeout(() => {
       if (!note || note.trim().length === 0) {
         setPreviewCategory(null);
       } else {
-        const match = categorise(note.trim(), type);
-        setPreviewCategory(match);
+        setPreviewCategory(categorise(note.trim(), type));
       }
     }, 250);
     return () => clearTimeout(timer);
@@ -166,10 +211,12 @@ export function AddEditSheet({
   });
 
   const handleKeypadKey = useCallback((key: string) => {
+    setFormError(null);
     setAmountStr((prev) => appendKey(prev, key));
   }, []);
 
   const handleKeypadClear = useCallback(() => {
+    setFormError(null);
     setAmountStr('');
   }, []);
 
@@ -195,101 +242,151 @@ export function AddEditSheet({
     return () => sub.remove();
   }, []);
 
-  const amountMinor = useMemo(() => parseAmountToMinor(amountStr), [amountStr]);
-  const isSaveDisabled = amountMinor <= 0;
+  const handleSelectType = (label: string) => {
+    const nextType = segmentToTxType(label);
+    setType(nextType);
+    setFormError(null);
+    if (nextType === 'transfer') {
+      const candidateTo =
+        accounts.find((a) => a.id !== accountId)?.id ?? '';
+      if (!toAccountId || toAccountId === accountId) {
+        setToAccountId(candidateTo);
+      }
+    }
+  };
 
-  // Save handler
-  const handleSave = async () => {
-    if (isSaveDisabled) return;
+  const amountMinor = useMemo(() => parseAmountToMinor(amountStr), [amountStr]);
+
+  const transferError = useMemo(() => {
+    if (type !== 'transfer') return null;
+    if (accounts.length < 2) {
+      return 'Add a second account on Home to record a transfer.';
+    }
+    if (!accountId || !toAccountId) {
+      return 'Choose both From and To accounts.';
+    }
+    if (accountId === toAccountId) {
+      return 'From and To accounts must be different.';
+    }
+    return null;
+  }, [type, accounts.length, accountId, toAccountId]);
+
+  const isSaveDisabled = amountMinor <= 0 || Boolean(transferError);
+
+  const handleSave = () => {
+    if (amountMinor <= 0) {
+      setFormError('Enter an amount greater than 0.');
+      return;
+    }
+    if (transferError) {
+      setFormError(transferError);
+      return;
+    }
     Keyboard.dismiss();
+    setFormError(null);
 
     const trimmedNote = note.trim().length > 0 ? note.trim() : null;
-    const repo = getTransactionsRepository();
-    const targetAccount =
-      method === 'upi'
-        ? repo.ensureAccount('bank', 'Bank and UPI')
-        : repo.ensureAccount('cash', 'Cash');
-    const accountId = targetAccount.id;
-    const settings = getSettings();
+    const selectedAcc =
+      accounts.find((a) => a.id === accountId) ??
+      repo.ensureAccount?.('cash', 'Cash');
+    if (!selectedAcc) {
+      setFormError('Select a valid account.');
+      return;
+    }
+    const derivedMethod: Method =
+      selectedAcc.kind === 'cash' ? 'cash' : 'upi';
+    const nextStatus = isPendingStatus ? 'pending' : 'posted';
 
-    // Categorisation pipeline
+    // Transfers carry no category; refunds keep original/inherited category
     let categoryId: string | null = null;
-    let categoryName: string = 'Others';
+    let categoryName = 'Others';
     let categorySource: 'user' | 'rule' | 'ai' | 'default' = 'default';
-    let isPending = false;
+    let pendingCategorisation = false;
 
-    if (trimmedNote) {
-      const ruleMatch = categorise(trimmedNote, type);
-      if (ruleMatch) {
-        const cat = repo.ensureCategory(ruleMatch);
-        categoryId = cat.id;
-        categoryName = cat.name;
-        categorySource = 'rule';
-      } else if (settings.aiCategorisation) {
-        categoryId = null;
-        categorySource = 'default';
-        isPending = true;
-      } else {
-        categoryId = null;
-        categoryName = 'Others';
-        categorySource = 'default';
+    if (type === 'refund' && initialTransaction) {
+      categoryId = initialTransaction.categoryId;
+      categorySource = initialTransaction.categorySource ?? 'user';
+    } else if (type === 'expense' || type === 'income') {
+      const settings = getSettings();
+      if (trimmedNote) {
+        const ruleMatch = categorise(trimmedNote, type);
+        if (ruleMatch) {
+          const cat = repo.ensureCategory(ruleMatch);
+          categoryId = cat.id;
+          categoryName = cat.name;
+          categorySource = 'rule';
+        } else if (settings.aiCategorisation) {
+          categoryId = null;
+          categorySource = 'default';
+          pendingCategorisation = true;
+        }
       }
-    } else {
-      categoryId = null;
-      categoryName = 'Others';
-      categorySource = 'default';
     }
 
     let savedTx: Transaction;
-
-    if (isEdit && initialTransaction) {
-      const updated = repo.update(initialTransaction.id, {
-        type,
-        amountMinor,
-        occurredOn,
-        accountId,
-        categoryId,
-        note: trimmedNote,
-        method,
-        categorySource,
-        pendingCategorisation: isPending,
-      });
-      savedTx = updated ?? initialTransaction;
-    } else {
-      savedTx = repo.create({
-        type,
-        amountMinor,
-        currency: 'INR',
-        occurredOn,
-        accountId,
-        categoryId,
-        note: trimmedNote,
-        method,
-        categorySource,
-        pendingCategorisation: isPending,
-      });
+    try {
+      if (isEdit && initialTransaction) {
+        const updated = repo.update(initialTransaction.id, {
+          type,
+          status: nextStatus,
+          amountMinor,
+          occurredOn,
+          accountId: selectedAcc.id,
+          toAccountId: type === 'transfer' ? toAccountId : undefined,
+          categoryId: type === 'transfer' ? null : categoryId,
+          refundOfId:
+            type === 'refund' ? initialTransaction.refundOfId ?? null : null,
+          note: trimmedNote,
+          method: derivedMethod,
+          categorySource,
+          pendingCategorisation,
+        });
+        savedTx = updated ?? initialTransaction;
+      } else {
+        savedTx = repo.create({
+          type,
+          status: nextStatus,
+          amountMinor,
+          currency: selectedAcc.currency ?? 'INR',
+          occurredOn,
+          accountId: selectedAcc.id,
+          toAccountId: type === 'transfer' ? toAccountId : undefined,
+          categoryId: type === 'transfer' ? null : categoryId,
+          note: trimmedNote,
+          method: derivedMethod,
+          categorySource,
+          pendingCategorisation,
+        });
+      }
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'Could not save entry.'
+      );
+      return;
     }
 
-    // Success haptic
     notificationSuccess();
 
-    // Construct toast message
     let toastMessage = 'Entry updated';
     if (!isEdit) {
       const formattedAmount = formatMoney(amountMinor, 'INR', false);
-      if (isPending) {
+      if (isPendingStatus) {
+        toastMessage = `Added ${formattedAmount} to Upcoming`;
+      } else if (type === 'transfer') {
+        const toName =
+          accounts.find((a) => a.id === toAccountId)?.name ?? 'Account';
+        toastMessage = `Transferred ${formattedAmount} to ${toName}`;
+      } else if (pendingCategorisation) {
         toastMessage = `Saved ${formattedAmount}`;
       } else {
         toastMessage = `Saved ${formattedAmount} to ${categoryName}`;
       }
     }
 
-    // Close sheet and report
     onClose();
     onSaved(savedTx, !isEdit, toastMessage);
 
-    // Asynchronous Mock AI categorisation if pending
-    if (isPending && trimmedNote) {
+    if (pendingCategorisation && trimmedNote) {
       (async () => {
         try {
           const aiResult = await mockAiCategorise(trimmedNote);
@@ -301,31 +398,28 @@ export function AddEditSheet({
               pendingCategorisation: false,
             });
           } else {
-            repo.update(savedTx.id, {
-              pendingCategorisation: false,
-            });
+            repo.update(savedTx.id, { pendingCategorisation: false });
           }
         } catch (err) {
           console.warn('[AddEditSheet] AI categorisation error:', err);
-          repo.update(savedTx.id, {
-            pendingCategorisation: false,
-          });
+          repo.update(savedTx.id, { pendingCategorisation: false });
         }
       })();
     }
   };
 
-  // Preview caption text and color dot
   const settings = getSettings();
   let previewText: string | null = null;
   let previewDotColor: string | null = null;
-
-  if (note && note.trim().length > 0) {
+  if (type !== 'transfer' && type !== 'refund' && note.trim().length > 0) {
     if (previewCategory) {
       previewText = `Category: ${previewCategory}`;
-      const allCats = getTransactionsRepository().categories();
-      const matched = allCats.find((c) => c.name.toLowerCase() === previewCategory.toLowerCase());
-      previewDotColor = matched ? colors.category[matched.colorIndex] : colors.category[0];
+      const matched = repo
+        .categories()
+        .find((c) => c.name.toLowerCase() === previewCategory.toLowerCase());
+      previewDotColor = matched
+        ? colors.category[matched.colorIndex]
+        : colors.category[0];
     } else if (settings.aiCategorisation) {
       previewText = 'No match yet. Koshya will suggest one.';
       previewDotColor = colors.text3;
@@ -334,6 +428,8 @@ export function AddEditSheet({
       previewDotColor = colors.text3;
     }
   }
+
+  const displayedError = formError ?? transferError;
 
   return (
     <Sheet
@@ -344,7 +440,7 @@ export function AddEditSheet({
       contentStyle={styles.sheetContent}
     >
       <Animated.View style={[styles.mainWrapper, keyboardPaddingStyle]}>
-        {/* 1. Header: Segmented Spent | Received or Edit Entry */}
+        {/* 1. Header: Segmented Expense | Income | Transfer, or Edit badge */}
         <View style={styles.headerRow}>
           {isEdit ? (
             <View style={styles.editHeaderContainer}>
@@ -353,15 +449,15 @@ export function AddEditSheet({
               </Text>
               <View style={styles.editTypeBadge}>
                 <Text variant="caption" color="text2">
-                  {type === 'expense' ? 'Spent' : 'Received'}
+                  {typeLabel(type)}
                 </Text>
               </View>
             </View>
           ) : (
             <Segmented
-              options={['Spent', 'Received']}
-              value={type === 'expense' ? 'Spent' : 'Received'}
-              onChange={(val) => setType(val === 'Spent' ? 'expense' : 'income')}
+              options={['Expense', 'Income', 'Transfer']}
+              value={typeLabel(type)}
+              onChange={handleSelectType}
             />
           )}
         </View>
@@ -371,18 +467,26 @@ export function AddEditSheet({
           onPress={handleAmountPress}
           style={styles.amountContainer}
           accessibilityRole="button"
-          accessibilityLabel={`Amount ${amountStr ? amountStr : 'zero'} rupees. Tap to edit.`}
+          accessibilityLabel={`Amount ${amountStr || 'zero'} rupees. Tap to edit.`}
         >
           <Text
             variant="hero"
-            color={amountStr ? (type === 'expense' ? 'text1' : 'positive') : 'text3'}
+            color={
+              amountStr
+                ? type === 'income' || type === 'refund'
+                  ? 'positive'
+                  : type === 'transfer'
+                  ? 'text2'
+                  : 'text1'
+                : 'text3'
+            }
             tabular
           >
             ₹{formatAmountInput(amountStr)}
           </Text>
         </Pressable>
 
-        {/* 3. Chips Row: Date & Method */}
+        {/* 3. Date chip & Pending toggle row */}
         <View style={styles.chipsRow}>
           <Pressable
             onPress={() => {
@@ -405,20 +509,144 @@ export function AddEditSheet({
             </Text>
           </Pressable>
 
-          <View style={styles.methodSegmentedWrapper}>
-            <Segmented
-              options={['UPI', 'Cash']}
-              value={method === 'upi' ? 'UPI' : 'Cash'}
-              onChange={(m) => setMethod(m.toLowerCase() as Method)}
+          <View style={styles.pendingToggleRow}>
+            <Text variant="caption" color="text2">
+              Pending
+            </Text>
+            <Toggle
+              value={isPendingStatus}
+              onValueChange={setIsPendingStatus}
+              accessibilityLabel="Mark as pending upcoming entry"
             />
           </View>
         </View>
 
-        {/* 4. Note Field & Live Categorisation Preview */}
+        {/* 4. Account Pickers (From & To for Transfer, single Account otherwise) */}
+        {type === 'transfer' ? (
+          <View style={styles.transferPickers}>
+            <View style={styles.pickerLine}>
+              <Text variant="caption" color="text2" style={styles.pickerLabel}>
+                From
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.accountChipsScroll}
+              >
+                {accounts.map((acc) => {
+                  const selected = acc.id === accountId;
+                  return (
+                    <Pressable
+                      key={`from-${acc.id}`}
+                      onPress={() => {
+                        selectionAsync();
+                        setAccountId(acc.id);
+                        setFormError(null);
+                      }}
+                      style={[
+                        styles.accountChip,
+                        selected && styles.accountChipSelected,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                    >
+                      <Text
+                        variant="caption"
+                        color={selected ? 'text1' : 'text2'}
+                      >
+                        {acc.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            <View style={styles.pickerLine}>
+              <Text variant="caption" color="text2" style={styles.pickerLabel}>
+                To
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.accountChipsScroll}
+              >
+                {accounts.map((acc) => {
+                  const selected = acc.id === toAccountId;
+                  return (
+                    <Pressable
+                      key={`to-${acc.id}`}
+                      onPress={() => {
+                        selectionAsync();
+                        setToAccountId(acc.id);
+                        setFormError(null);
+                      }}
+                      style={[
+                        styles.accountChip,
+                        selected && styles.accountChipSelected,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                    >
+                      <Text
+                        variant="caption"
+                        color={selected ? 'text1' : 'text2'}
+                      >
+                        {acc.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.pickerLine}>
+            <Text variant="caption" color="text2" style={styles.pickerLabel}>
+              Account
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.accountChipsScroll}
+            >
+              {accounts.map((acc) => {
+                const selected = acc.id === accountId;
+                return (
+                  <Pressable
+                    key={acc.id}
+                    onPress={() => {
+                      selectionAsync();
+                      setAccountId(acc.id);
+                      setFormError(null);
+                    }}
+                    style={[
+                      styles.accountChip,
+                      selected && styles.accountChipSelected,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                  >
+                    <Text
+                      variant="caption"
+                      color={selected ? 'text1' : 'text2'}
+                    >
+                      {acc.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* 5. Note Field & Live Categorisation Preview (no category for transfers) */}
         <View style={styles.noteContainer}>
           <TextField
-            label="What was it for?"
-            placeholder="Add a note"
+            label={type === 'transfer' ? 'Transfer note' : 'What was it for?'}
+            placeholder={
+              type === 'transfer' ? 'Optional note (no category)' : 'Add a note'
+            }
             value={note}
             onChangeText={setNote}
             maxLength={80}
@@ -427,19 +655,26 @@ export function AddEditSheet({
             onFocus={handleNoteFocus}
             style={styles.textField}
           />
-          {previewText && (
+          {previewText ? (
             <View style={styles.previewRow}>
-              {previewDotColor && (
-                <View style={[styles.previewDot, { backgroundColor: previewDotColor }]} />
-              )}
+              {previewDotColor ? (
+                <View
+                  style={[styles.previewDot, { backgroundColor: previewDotColor }]}
+                />
+              ) : null}
               <Text variant="caption" color="text2">
                 {previewText}
               </Text>
             </View>
-          )}
+          ) : null}
+          {displayedError ? (
+            <Text variant="caption" color="negative" style={styles.errorText}>
+              {displayedError}
+            </Text>
+          ) : null}
         </View>
 
-        {/* 5. Save Button (stays visible in every mode, sole brass element) */}
+        {/* 6. Save Button */}
         <View style={styles.saveButtonWrapper}>
           <Button
             label={isEdit ? 'Save changes' : 'Save'}
@@ -449,7 +684,7 @@ export function AddEditSheet({
           />
         </View>
 
-        {/* 6. Bottom Area Slot: Keypad / Calendar / Note (collapsed when typing) */}
+        {/* 7. Bottom Area Slot: Keypad / Calendar / collapsed when keyboard open */}
         <Animated.View
           style={[
             styles.bottomSlot,
@@ -461,7 +696,7 @@ export function AddEditSheet({
             <Keypad
               onKey={handleKeypadKey}
               onClear={handleKeypadClear}
-              cellHeight={44}
+              cellHeight={type === 'transfer' ? 40 : 42}
             />
           )}
           {bottomMode === 'date' && (
@@ -489,7 +724,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   headerRow: {
-    marginBottom: space.sm,
+    marginBottom: space.xs,
   },
   editHeaderContainer: {
     flexDirection: 'row',
@@ -506,8 +741,8 @@ const styles = StyleSheet.create({
   amountContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: space.xs,
-    minHeight: 48,
+    paddingVertical: 2,
+    minHeight: 44,
   },
   chipsRow: {
     flexDirection: 'row',
@@ -526,20 +761,51 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.text1,
   },
-  methodSegmentedWrapper: {
-    width: 120,
+  pendingToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  transferPickers: {
+    gap: space.xs,
+    marginBottom: space.xs,
+  },
+  pickerLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 2,
+  },
+  pickerLabel: {
+    width: 56,
+  },
+  accountChipsScroll: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingVertical: 2,
+  },
+  accountChip: {
+    paddingHorizontal: space.sm,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface2,
+  },
+  accountChipSelected: {
+    backgroundColor: colors.surface3,
+    borderWidth: 1,
+    borderColor: colors.text1,
   },
   noteContainer: {
-    marginVertical: space.xs,
+    marginVertical: 2,
   },
   textField: {
-    marginBottom: space.xs,
+    marginBottom: 2,
   },
   previewRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
-    marginTop: space.xs,
+    marginTop: 2,
     paddingLeft: space.xs,
   },
   previewDot: {
@@ -547,12 +813,16 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: radius.pill,
   },
+  errorText: {
+    marginTop: 4,
+    paddingLeft: space.xs,
+  },
   saveButtonWrapper: {
     marginVertical: space.xs,
   },
   bottomSlot: {
     width: '100%',
-    minHeight: 200,
+    minHeight: 168,
   },
   bottomSlotCollapsed: {
     minHeight: 0,

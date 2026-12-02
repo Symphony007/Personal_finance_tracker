@@ -9,13 +9,17 @@ import React, {
 } from 'react';
 import { View, StyleSheet, BackHandler } from 'react-native';
 import { Transaction, Category, Account } from '../domain/types';
+import { AccountBalance } from '../domain/accounting';
 import { monthKeyOf, todayLocal } from '../utils/dates';
 import { AddEditSheet } from '../features/spending/components/AddEditSheet';
 import { EntrySheet } from '../features/spending/components/EntrySheet';
+import { AccountSheet } from '../features/home/components/AccountSheet';
 import { ProfileSheet } from '../components/ProfileSheet';
 import { useProfileSheet } from '../components/ProfileSheetContext';
 import { getTransactionsRepository } from '../db/databaseService';
+import { formatMoney } from '../utils/money';
 import { usePagerLock } from './PagerLockContext';
+import { useToast } from './ToastContext';
 
 export interface SpendingSheetContext {
   monthKey: string;
@@ -31,6 +35,7 @@ export interface OverlayContextValue {
   openAddSheet: () => void;
   openEditSheet: (tx: Transaction) => void;
   openEntrySheet: (tx: Transaction) => void;
+  openAccountSheet: (account?: AccountBalance | null) => void;
   closeSheets: () => void;
   isAnySheetOpen: boolean;
   registerSpendingContext: (ctx: SpendingSheetContext) => () => void;
@@ -42,9 +47,14 @@ interface OverlayInternalContextValue extends OverlayContextValue {
   editingTx: Transaction | null;
   isEntryOpen: boolean;
   selectedTx: Transaction | null;
+  isAccountSheetOpen: boolean;
+  editingAccount: AccountBalance | null;
   spendingContext: SpendingSheetContext | null;
   handleSavedInternal: (tx: Transaction, isNew: boolean, message: string) => void;
   handleDeleteInternal: (tx: Transaction) => void;
+  handleMarkPostedInternal: (tx: Transaction) => void;
+  handleRefundCreatedInternal: (refundTx: Transaction, originalTx: Transaction) => void;
+  handleAccountSuccessInternal: (message: string) => void;
 }
 
 const OverlayContext = createContext<OverlayContextValue | null>(null);
@@ -64,10 +74,13 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [isEntryOpen, setIsEntryOpen] = useState(false);
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+  const [isAccountSheetOpen, setIsAccountSheetOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<AccountBalance | null>(null);
 
   const [spendingContext, setSpendingContext] = useState<SpendingSheetContext | null>(null);
   const spendingContextRef = useRef<SpendingSheetContext | null>(null);
   const { setSheetLocked } = usePagerLock();
+  const { showToast } = useToast();
 
   const show = useCallback((key: string, element: React.ReactNode) => {
     setCustomOverlays((prev) => ({ ...prev, [key]: element }));
@@ -85,6 +98,8 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
   const openAddSheet = useCallback(() => {
     setSelectedTx(null);
     setIsEntryOpen(false);
+    setIsAccountSheetOpen(false);
+    setEditingAccount(null);
     setEditingTx(null);
     setIsAddEditOpen(true);
   }, []);
@@ -92,6 +107,8 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
   const openEditSheet = useCallback((tx: Transaction) => {
     setSelectedTx(null);
     setIsEntryOpen(false);
+    setIsAccountSheetOpen(false);
+    setEditingAccount(null);
     setEditingTx(tx);
     setIsAddEditOpen(true);
   }, []);
@@ -99,13 +116,25 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
   const openEntrySheet = useCallback((tx: Transaction) => {
     setIsAddEditOpen(false);
     setEditingTx(null);
+    setIsAccountSheetOpen(false);
+    setEditingAccount(null);
     setSelectedTx(tx);
     setIsEntryOpen(true);
+  }, []);
+
+  const openAccountSheet = useCallback((account: AccountBalance | null = null) => {
+    setIsAddEditOpen(false);
+    setEditingTx(null);
+    setIsEntryOpen(false);
+    setSelectedTx(null);
+    setEditingAccount(account);
+    setIsAccountSheetOpen(true);
   }, []);
 
   const closeSheets = useCallback(() => {
     setIsAddEditOpen(false);
     setIsEntryOpen(false);
+    setIsAccountSheetOpen(false);
   }, []);
 
   const registerSpendingContext = useCallback((ctx: SpendingSheetContext) => {
@@ -122,6 +151,7 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
   const isAnySheetOpen =
     isAddEditOpen ||
     isEntryOpen ||
+    isAccountSheetOpen ||
     Object.keys(customOverlays).length > 0;
 
   // Lock pager swiping whenever any sheet or overlay is open
@@ -133,7 +163,7 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isAnySheetOpen) return;
     const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (isAddEditOpen || isEntryOpen) {
+      if (isAddEditOpen || isEntryOpen || isAccountSheetOpen) {
         closeSheets();
         return true;
       }
@@ -145,16 +175,18 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
       return false;
     });
     return () => backHandler.remove();
-  }, [isAnySheetOpen, isAddEditOpen, isEntryOpen, customOverlays, closeSheets, hide]);
+  }, [isAnySheetOpen, isAddEditOpen, isEntryOpen, isAccountSheetOpen, customOverlays, closeSheets, hide]);
 
   const handleSavedInternal = useCallback(
     (tx: Transaction, isNew: boolean, message: string) => {
       closeSheets();
       if (spendingContextRef.current?.onSaved) {
         spendingContextRef.current.onSaved(tx, isNew, message);
+      } else {
+        showToast({ message });
       }
     },
-    [closeSheets]
+    [closeSheets, showToast]
   );
 
   const handleDeleteInternal = useCallback(
@@ -162,9 +194,72 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
       closeSheets();
       if (spendingContextRef.current?.onDelete) {
         spendingContextRef.current.onDelete(tx);
+      } else {
+        const repo = getTransactionsRepository();
+        const removed = repo.remove(tx.id);
+        if (removed) {
+          showToast({
+            message: 'Entry deleted',
+            actionLabel: 'Undo',
+            onAction: () => {
+              repo.restore(tx.id);
+            },
+          });
+        }
       }
     },
-    [closeSheets]
+    [closeSheets, showToast]
+  );
+
+  const handleMarkPostedInternal = useCallback(
+    (tx: Transaction) => {
+      closeSheets();
+      try {
+        const repo = getTransactionsRepository();
+        const updated = repo.markPosted
+          ? repo.markPosted(tx.id)
+          : repo.update(tx.id, { status: 'posted' });
+        if (updated) {
+          showToast({ message: 'Marked as posted' });
+        }
+      } catch (err) {
+        showToast({
+          message: err instanceof Error ? err.message : 'Could not update status.',
+        });
+      }
+    },
+    [closeSheets, showToast]
+  );
+
+  const handleRefundCreatedInternal = useCallback(
+    (refundTx: Transaction) => {
+      closeSheets();
+      const amountText = formatMoney(refundTx.amountMinor, refundTx.currency, false);
+      if (spendingContextRef.current?.onSaved) {
+        spendingContextRef.current.onSaved(
+          refundTx,
+          true,
+          `Refunded ${amountText}`
+        );
+      } else {
+        showToast({
+          message: `Refunded ${amountText}`,
+          actionLabel: 'Undo',
+          onAction: () => {
+            getTransactionsRepository().remove(refundTx.id);
+          },
+        });
+      }
+    },
+    [closeSheets, showToast]
+  );
+
+  const handleAccountSuccessInternal = useCallback(
+    (message: string) => {
+      closeSheets();
+      showToast({ message });
+    },
+    [closeSheets, showToast]
   );
 
   const publicValue = useMemo<OverlayContextValue>(
@@ -174,6 +269,7 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
       openAddSheet,
       openEditSheet,
       openEntrySheet,
+      openAccountSheet,
       closeSheets,
       isAnySheetOpen,
       registerSpendingContext,
@@ -184,6 +280,7 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
       openAddSheet,
       openEditSheet,
       openEntrySheet,
+      openAccountSheet,
       closeSheets,
       isAnySheetOpen,
       registerSpendingContext,
@@ -198,9 +295,14 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
       editingTx,
       isEntryOpen,
       selectedTx,
+      isAccountSheetOpen,
+      editingAccount,
       spendingContext,
       handleSavedInternal,
       handleDeleteInternal,
+      handleMarkPostedInternal,
+      handleRefundCreatedInternal,
+      handleAccountSuccessInternal,
     }),
     [
       publicValue,
@@ -209,9 +311,14 @@ export function OverlayProvider({ children }: { children: React.ReactNode }) {
       editingTx,
       isEntryOpen,
       selectedTx,
+      isAccountSheetOpen,
+      editingAccount,
       spendingContext,
       handleSavedInternal,
       handleDeleteInternal,
+      handleMarkPostedInternal,
+      handleRefundCreatedInternal,
+      handleAccountSuccessInternal,
     ]
   );
 
@@ -241,13 +348,19 @@ export function OverlayHost() {
     editingTx,
     isEntryOpen,
     selectedTx,
+    isAccountSheetOpen,
+    editingAccount,
     spendingContext,
     closeSheets,
     openEditSheet,
     handleSavedInternal,
     handleDeleteInternal,
+    handleMarkPostedInternal,
+    handleRefundCreatedInternal,
+    handleAccountSuccessInternal,
   } = ctx;
 
+  const repo = getTransactionsRepository();
   const currentMonthKey = monthKeyOf(todayLocal());
 
   return (
@@ -266,15 +379,26 @@ export function OverlayHost() {
         onSaved={handleSavedInternal}
       />
 
-      {/* Read-only Entry Detail Sheet with Edit and Delete actions */}
+      {/* Read-only Entry Detail Sheet with Edit, Delete, Mark Posted, and Refund actions */}
       <EntrySheet
         visible={isEntryOpen}
         transaction={selectedTx}
-        categories={spendingContext?.categories ?? getTransactionsRepository().categories()}
-        accounts={spendingContext?.accounts ?? getTransactionsRepository().accounts()}
+        categories={spendingContext?.categories ?? repo.categories()}
+        accounts={spendingContext?.accounts ?? repo.accounts({ includeArchived: true })}
+        refundedByExpenseId={repo.refundedTotalsByExpense?.() ?? {}}
         onClose={closeSheets}
         onEdit={openEditSheet}
         onDelete={handleDeleteInternal}
+        onMarkPosted={handleMarkPostedInternal}
+        onRefundCreated={handleRefundCreatedInternal}
+      />
+
+      {/* Account Create / Rename / Archive Sheet */}
+      <AccountSheet
+        visible={isAccountSheetOpen}
+        account={editingAccount}
+        onClose={closeSheets}
+        onSuccess={handleAccountSuccessInternal}
       />
 
       {/* Profile Sheet */}

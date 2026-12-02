@@ -1,16 +1,19 @@
 import React from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
-import { colors, space, componentSizes } from '../../../design/theme';
+import { colors, space, radius, componentSizes } from '../../../design/theme';
 import { Text } from '../../../components/Text';
 import { Money, MoneyTone } from '../../../components/Money';
 import { Divider } from '../../../components/Divider';
 import { Transaction, Category, Account } from '../../../domain/types';
+import { formatMoney } from '../../../utils/money';
 
 export interface EntryRowProps {
   transaction: Transaction;
   categories: Category[];
   accounts: Account[];
+  refundedMinor?: number;
   onPress: (transaction: Transaction) => void;
+  onMarkPosted?: (transaction: Transaction) => void;
   isHighlighted?: boolean;
 }
 
@@ -18,67 +21,69 @@ export const EntryRow = React.memo(function EntryRow({
   transaction,
   categories,
   accounts,
+  refundedMinor = 0,
   onPress,
+  onMarkPosted,
   isHighlighted = false,
 }: EntryRowProps) {
   const isTransfer = transaction.type === 'transfer';
   const isIncome = transaction.type === 'income';
+  const isRefund = transaction.type === 'refund';
+  const isPending = transaction.status === 'pending';
 
-  // Title formatting:
-  // Note if present; if empty/null, "No note" in text2; for transfer: "Transfer"
   let title = transaction.note;
   let isNoNote = false;
 
   if (isTransfer) {
-    title = 'Transfer';
+    title =
+      transaction.note && transaction.note.trim().length > 0
+        ? transaction.note
+        : 'Transfer';
+  } else if (isRefund && (!title || title.trim().length === 0)) {
+    title = 'Refund';
   } else if (!title || title.trim().length === 0) {
     title = 'No note';
     isNoNote = true;
   }
 
-  // Subtitle formatting:
-  // While pending: "Categorising..."
-  // For transfer: "Bank to Cash" style
-  // For expense/income: "{Category name or Others} • {UPI or Cash}"
+  const fromAccName =
+    accounts.find((a) => a.id === transaction.accountId)?.name ??
+    transaction.method.toUpperCase();
+
   let subtitle = '';
   if (transaction.pendingCategorisation) {
     subtitle = 'Categorising...';
   } else if (isTransfer) {
-    const fromAcc = accounts.find((a) => a.id === transaction.accountId)?.name ?? 'Bank';
-    const toAcc = accounts.find((a) => a.id === transaction.toAccountId)?.name ?? 'Cash';
-    subtitle = `${fromAcc} to ${toAcc}`;
+    const toAccName = transaction.toAccountId
+      ? accounts.find((a) => a.id === transaction.toAccountId)?.name ?? 'Account'
+      : 'Account';
+    subtitle = `${fromAccName} to ${toAccName}`;
   } else {
     const cat = categories.find((c) => c.id === transaction.categoryId);
     const catName = cat?.name ?? 'Others';
-    const methodStr = transaction.method.toUpperCase();
-    subtitle = `${catName} • ${methodStr}`;
+    subtitle = `${catName} • ${fromAccName}`;
   }
 
-  // Amount tone per rule A3:
-  // neutral (text1) for expense
-  // positive (+, Sage) for income
-  // transfer (text2) for transfer
   let tone: MoneyTone = 'neutral';
-  if (isIncome) {
+  if (isIncome || isRefund) {
     tone = 'positive';
   } else if (isTransfer) {
     tone = 'transfer';
   }
 
-  // Leading dot color:
-  // While pending: neutral dot (text3)
-  // Category color; text3 for transfers; Others uses category[7]
   let dotColor: string = colors.category[7];
-  if (transaction.pendingCategorisation) {
+  if (transaction.pendingCategorisation || isTransfer) {
     dotColor = colors.text3;
-  } else if (isTransfer) {
-    dotColor = colors.text3;
+  } else if (isRefund) {
+    dotColor = colors.positive;
   } else if (transaction.categoryId) {
     const cat = categories.find((c) => c.id === transaction.categoryId);
     if (cat) {
       dotColor = colors.category[cat.colorIndex] ?? colors.category[7];
     }
   }
+
+  const showRefundedLine = transaction.type === 'expense' && refundedMinor > 0;
 
   return (
     <View>
@@ -102,9 +107,19 @@ export const EntryRow = React.memo(function EntryRow({
             >
               {title}
             </Text>
-            <Text variant="caption" color="text2" numberOfLines={1} style={styles.subtitle}>
+            <Text
+              variant="caption"
+              color="text2"
+              numberOfLines={1}
+              style={styles.subtitle}
+            >
               {subtitle}
             </Text>
+            {showRefundedLine ? (
+              <Text variant="caption" color="positive" numberOfLines={1}>
+                Refunded {formatMoney(refundedMinor, transaction.currency, false)}
+              </Text>
+            ) : null}
           </View>
         </View>
 
@@ -114,9 +129,27 @@ export const EntryRow = React.memo(function EntryRow({
             currency={transaction.currency}
             tone={tone}
             size="body"
-            signed={isIncome}
+            signed={isIncome || isRefund}
             hideZeroFraction
           />
+          {isPending && onMarkPosted ? (
+            <Pressable
+              onPress={(e) => {
+                e.stopPropagation();
+                onMarkPosted(transaction);
+              }}
+              style={({ pressed }) => [
+                styles.markPostedPill,
+                pressed && styles.markPostedPressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Mark ${title} as posted`}
+            >
+              <Text variant="caption" color="text1">
+                Mark as posted
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       </Pressable>
       <Divider />
@@ -156,5 +189,15 @@ const styles = StyleSheet.create({
   right: {
     alignItems: 'flex-end',
     justifyContent: 'center',
+    gap: space.xs,
+  },
+  markPostedPill: {
+    paddingHorizontal: space.sm,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface2,
+  },
+  markPostedPressed: {
+    backgroundColor: colors.surface3,
   },
 });

@@ -10,6 +10,8 @@ export interface SpendingDataResult {
   transactions: Transaction[];
   categories: Category[];
   accounts: Account[];
+  allAccounts: Account[];
+  refundedByExpenseId: Record<string, number>;
   previousMonthTotal: number;
   earliestMonthKey: string | null;
 }
@@ -47,6 +49,8 @@ export function useSpendingData(
     const transactions = repo.listByMonth(monthKey);
     const categories = repo.categories();
     const accounts = repo.accounts();
+    const allAccounts = repo.accounts({ includeArchived: true });
+    const refundedByExpenseId = repo.refundedTotalsByExpense?.() ?? {};
     const prevMonthKey = addMonths(monthKey, -1);
     const previousMonthTotal = repo.getMonthAggregates
       ? Math.max(0, repo.getMonthAggregates(prevMonthKey).netSpentMinor)
@@ -58,6 +62,8 @@ export function useSpendingData(
       transactions,
       categories,
       accounts,
+      allAccounts,
+      refundedByExpenseId,
       previousMonthTotal,
       earliestMonthKey,
     };

@@ -7,6 +7,11 @@ export interface AccountBalance {
   currency: string;
   openingMinor: number;
   balanceMinor: number;
+  archived: boolean;
+}
+
+export function isDebtAccountKind(kind: AccountRow['kind']): boolean {
+  return kind === 'credit_card' || kind === 'loan';
 }
 
 export interface CategorySpending {
@@ -124,7 +129,22 @@ export function computeAllAccountBalances(
       currency: a.currency,
       openingMinor: a.opening_minor,
       balanceMinor: computeAccountBalance(a, transactions),
+      archived: a.archived === 1,
     }));
+}
+
+/**
+ * Sums non-deleted refunds per original expense id.
+ */
+export function computeRefundedByExpenseId(
+  transactions: readonly Pick<TransactionRow, 'deleted_at' | 'kind' | 'refund_of_id' | 'amount_minor'>[]
+): Record<string, number> {
+  const totals: Record<string, number> = {};
+  for (const tx of transactions) {
+    if (tx.deleted_at !== null || tx.kind !== 'refund' || !tx.refund_of_id) continue;
+    totals[tx.refund_of_id] = (totals[tx.refund_of_id] ?? 0) + tx.amount_minor;
+  }
+  return totals;
 }
 
 /**

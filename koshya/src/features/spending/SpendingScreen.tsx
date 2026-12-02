@@ -47,6 +47,8 @@ import { Transaction } from '../../domain/types';
 
 type ListItem =
   | { kind: 'filterSummary'; title: string }
+  | { kind: 'upcomingHeader'; count: number }
+  | { kind: 'upcomingEntry'; transaction: Transaction }
   | { kind: 'dayHeader'; date: string; spentMinor: number }
   | { kind: 'entry'; transaction: Transaction }
   | { kind: 'seeAll'; totalCount: number }
@@ -107,6 +109,28 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
     [showToast]
   );
 
+  const handleMarkPosted = useCallback(
+    (tx: Transaction) => {
+      try {
+        const repo = getTransactionsRepository();
+        const updated = repo.markPosted
+          ? repo.markPosted(tx.id)
+          : repo.update(tx.id, { status: 'posted' });
+        if (updated) {
+          setSelectedIndex(null);
+          Haptics.notificationSuccess();
+          showToast({ message: 'Marked as posted' });
+        }
+      } catch (err) {
+        showToast({
+          message:
+            err instanceof Error ? err.message : 'Could not mark entry posted.',
+        });
+      }
+    },
+    [showToast]
+  );
+
   const handleSaved = useCallback(
     (savedTx: Transaction, isNew: boolean, message: string) => {
       setSelectedIndex(null);
@@ -142,7 +166,8 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
   const {
     transactions,
     categories,
-    accounts,
+    allAccounts,
+    refundedByExpenseId,
     previousMonthTotal,
     earliestMonthKey,
   } = useSpendingData(monthKey);
@@ -151,11 +176,11 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
     return registerSpendingContext({
       monthKey,
       categories,
-      accounts,
+      accounts: allAccounts,
       onSaved: handleSaved,
       onDelete: handleDeleteTx,
     });
-  }, [registerSpendingContext, monthKey, categories, accounts, handleSaved, handleDeleteTx]);
+  }, [registerSpendingContext, monthKey, categories, allAccounts, handleSaved, handleDeleteTx]);
   const addButtonOffset = useAddButtonOffset();
   const listRef = useRef<any>(null);
   const [scrollLocked, setScrollLocked] = useState(false);
@@ -282,9 +307,11 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
     return `Showing ${parts.join(' • ')}`;
   }, [isFilterActive, categoryFilter, selectedIndex, categories, mode, monthKey, weeklyB]);
 
-  // Build flattened list data: at most 8 most recent entries
+  // Build flattened list data: separate Upcoming group first, then up to 8 posted entries
   const { listData, totalEntriesCount } = useMemo(() => {
     const items: ListItem[] = [];
+    const upcomingTxs = entriesScopedTxs.filter((tx) => tx.status === 'pending');
+    const postedTxs = entriesScopedTxs.filter((tx) => tx.status !== 'pending');
     const totalCount = entriesScopedTxs.length;
 
     if (isFilterActive) {
@@ -299,8 +326,15 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
       return { listData: items, totalEntriesCount: totalCount };
     }
 
-    // Group entries by day
-    const dayGroups = groupByDay(entriesScopedTxs);
+    if (upcomingTxs.length > 0) {
+      items.push({ kind: 'upcomingHeader', count: upcomingTxs.length });
+      for (const tx of upcomingTxs) {
+        items.push({ kind: 'upcomingEntry', transaction: tx });
+      }
+    }
+
+    // Group posted entries by day
+    const dayGroups = groupByDay(postedTxs);
     let count = 0;
     const MAX_ENTRIES = 8;
 
@@ -322,8 +356,8 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
       }
     }
 
-    if (totalCount > MAX_ENTRIES) {
-      items.push({ kind: 'seeAll', totalCount });
+    if (postedTxs.length > MAX_ENTRIES) {
+      items.push({ kind: 'seeAll', totalCount: postedTxs.length });
     }
 
     return { listData: items, totalEntriesCount: totalCount };
@@ -466,6 +500,29 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
               />
             </View>
           );
+        case 'upcomingHeader':
+          return (
+            <View style={styles.filterSummaryRow}>
+              <Text variant="label" color="accent">
+                Upcoming ({item.count})
+              </Text>
+              <Text variant="caption" color="text3">
+                Excluded from totals
+              </Text>
+            </View>
+          );
+        case 'upcomingEntry':
+          return (
+            <EntryRow
+              transaction={item.transaction}
+              categories={categories}
+              accounts={allAccounts}
+              refundedMinor={refundedByExpenseId[item.transaction.id] ?? 0}
+              onPress={openEntrySheet}
+              onMarkPosted={handleMarkPosted}
+              isHighlighted={item.transaction.id === highlightId}
+            />
+          );
         case 'dayHeader':
           return <DayHeader date={item.date} spentMinor={item.spentMinor} />;
         case 'entry':
@@ -473,7 +530,8 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
             <EntryRow
               transaction={item.transaction}
               categories={categories}
-              accounts={accounts}
+              accounts={allAccounts}
+              refundedMinor={refundedByExpenseId[item.transaction.id] ?? 0}
               onPress={openEntrySheet}
               isHighlighted={item.transaction.id === highlightId}
             />
@@ -498,7 +556,7 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
           );
       }
     },
-    [categories, accounts, highlightId, openEntrySheet, handleClearFilters, handleSeeAll]
+    [categories, allAccounts, refundedByExpenseId, highlightId, openEntrySheet, handleMarkPosted, handleClearFilters, handleSeeAll]
   );
 
   const getItemType = useCallback((item: ListItem) => item.kind, []);
@@ -506,6 +564,10 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
     switch (item.kind) {
       case 'filterSummary':
         return 'filter-summary';
+      case 'upcomingHeader':
+        return 'upcoming-header';
+      case 'upcomingEntry':
+        return `upcoming-${item.transaction.id}`;
       case 'dayHeader':
         return `header-${item.date}`;
       case 'entry':

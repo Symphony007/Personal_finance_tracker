@@ -66,7 +66,10 @@ describe('Performance benchmark on 50,000 SQLite transactions', () => {
     const countRow = db.getFirstSync<{ c: number }>('SELECT COUNT(*) AS c FROM transactions');
     expect(countRow?.c).toBe(50_000);
 
-    // Warm one statement parse/page cache and measure query times
+    // Warm statement parse/page cache and measure query times
+    repo.getMonthAggregates('2026-12');
+    repo.listFirstPageByMonth('2026-12', 50);
+
     const t0 = performance.now();
     const agg = repo.getMonthAggregates('2026-12');
     const aggMs = performance.now() - t0;
