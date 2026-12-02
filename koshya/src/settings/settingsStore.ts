@@ -19,6 +19,16 @@ let hydratedFromDb = false;
 
 const listeners = new Set<() => void>();
 
+export function resetSettingsCache(): void {
+  cachedSettings = { ...DEFAULT_SETTINGS };
+  hydratedFromDb = false;
+  for (const listener of listeners) {
+    try {
+      listener();
+    } catch {}
+  }
+}
+
 function readSettingsFromDbIfReady(): AppSettings {
   try {
     if (getBootState().status !== 'ready') {

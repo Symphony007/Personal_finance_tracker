@@ -56,9 +56,10 @@ export default function SignInScreen() {
       setIsLoading(true);
       await signIn(email, password);
     } catch (err) {
-      if (err instanceof OwnerMismatchError) {
-        setEmailError('This device holds data for another account. Sign in with that account.');
+      if (!(err instanceof OwnerMismatchError)) {
+        setEmailError(err instanceof Error ? err.message : 'Unable to sign in.');
       }
+      // OwnerMismatchError triggers OwnerMismatchScreen in AuthLayout
     } finally {
       setIsLoading(false);
     }

@@ -19,6 +19,7 @@ import { useSettings } from '../settings/settingsStore';
 import { getBootState, getDatabaseOrThrow } from '../db/databaseService';
 import { seedDemoTransactions, clearDemoTransactions } from '../db/seed';
 import { defaultChangeNotifier } from '../db/changeNotifier';
+import { runOnDevice50kBenchmark } from '../dev/benchmark50k';
 
 // Wired to real settings in later stages
 
@@ -34,6 +35,7 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
 
   // Persistent in-memory settings store
   const [settings, updateSettings] = useSettings();
+  const [benchSummary, setBenchSummary] = useState<string | null>(null);
 
   const handleOpenGallery = () => {
     onClose();
@@ -53,6 +55,15 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
   const handleClearDemo = () => {
     if (getBootState().status !== 'ready') return;
     clearDemoTransactions(getDatabaseOrThrow(), defaultChangeNotifier);
+    setBenchSummary(null);
+  };
+
+  const handleBenchmark50k = () => {
+    if (getBootState().status !== 'ready') return;
+    const res = runOnDevice50kBenchmark(getDatabaseOrThrow(), defaultChangeNotifier);
+    if (res) {
+      setBenchSummary(`${res.aggMs.toFixed(1)}ms / ${res.listMs.toFixed(1)}ms`);
+    }
   };
 
   const handleSignOut = async () => {
@@ -399,6 +410,21 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
               </Text>
               <Text variant="caption" color="text2">
                 Soft delete
+              </Text>
+            </Pressable>
+            <Divider />
+
+            <Pressable
+              onPress={handleBenchmark50k}
+              accessibilityRole="button"
+              accessibilityLabel="Benchmark 50,000 demo rows"
+              style={styles.settingsRow}
+            >
+              <Text variant="body" color="text1">
+                Benchmark 50k demo rows
+              </Text>
+              <Text variant="caption" color="text2">
+                {benchSummary ?? 'Agg / List ms'}
               </Text>
             </Pressable>
             <Divider />

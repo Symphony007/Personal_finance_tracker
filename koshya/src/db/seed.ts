@@ -1,39 +1,50 @@
-import { AccountRow, CategoryRow, SqlDatabase } from './types';
-import { runInTransaction } from './unitOfWork';
+import { AccountKind, AccountRow, CategoryRow, SqlDatabase } from './types';
+import { runInTransaction, UnitOfWorkContext } from './unitOfWork';
 import { ChangeNotifier, defaultChangeNotifier } from './changeNotifier';
 import { getMockCategories, getMockTransactionsByMonth } from '../mocks/spending';
 import { addMonths, monthKeyOf, todayLocal } from '../utils/dates';
+import { uuid } from '../utils/uuid';
 
 export interface DefaultCategorySeed {
-  id: string;
   name: string;
   kind: 'expense' | 'income';
   sortOrder: number;
 }
 
-export const DEFAULT_CASH_ACCOUNT_ID = 'acc-cash';
-export const DEFAULT_BANK_ACCOUNT_ID = 'acc-bank';
-
 /**
  * Seed categories aligned with localCategoriser & existing colors.category palette.
+ * IDs are generated as per-install UUID v7 values so multi-user Postgres sync never collides.
  * `sort_order % 8` matches the existing UI colorIndex for every category.
  */
 export const DEFAULT_CATEGORIES: readonly DefaultCategorySeed[] = [
-  { id: 'cat-food', name: 'Food and Dining', kind: 'expense', sortOrder: 0 },
-  { id: 'cat-groceries', name: 'Groceries', kind: 'expense', sortOrder: 1 },
-  { id: 'cat-transport', name: 'Transport', kind: 'expense', sortOrder: 2 },
-  { id: 'cat-cafes', name: 'Cafes', kind: 'expense', sortOrder: 3 },
-  { id: 'cat-shopping', name: 'Shopping', kind: 'expense', sortOrder: 4 },
-  { id: 'cat-utilities', name: 'Utilities', kind: 'expense', sortOrder: 5 },
-  { id: 'cat-entertainment', name: 'Entertainment', kind: 'expense', sortOrder: 6 },
-  { id: 'cat-health', name: 'Health', kind: 'expense', sortOrder: 7 },
-  { id: 'cat-rent', name: 'Rent', kind: 'expense', sortOrder: 8 },
-  { id: 'cat-income', name: 'Income', kind: 'income', sortOrder: 10 },
+  { name: 'Food and Dining', kind: 'expense', sortOrder: 0 },
+  { name: 'Groceries', kind: 'expense', sortOrder: 1 },
+  { name: 'Transport', kind: 'expense', sortOrder: 2 },
+  { name: 'Cafes', kind: 'expense', sortOrder: 3 },
+  { name: 'Shopping', kind: 'expense', sortOrder: 4 },
+  { name: 'Utilities', kind: 'expense', sortOrder: 5 },
+  { name: 'Entertainment', kind: 'expense', sortOrder: 6 },
+  { name: 'Health', kind: 'expense', sortOrder: 7 },
+  { name: 'Rent', kind: 'expense', sortOrder: 8 },
+  { name: 'Income', kind: 'income', sortOrder: 10 },
 ];
 
+export function findAccountByKind(
+  db: SqlDatabase,
+  kind: AccountKind
+): AccountRow | null {
+  return db.getFirstSync<AccountRow>(
+    `SELECT * FROM accounts
+     WHERE kind = ? AND deleted_at IS NULL
+     ORDER BY sort_order ASC, created_at ASC
+     LIMIT 1`,
+    [kind]
+  );
+}
+
 /**
- * Seeds default system categories and a default "Cash" account on FIRST RUN ONLY.
- * Checks existing rows so re-running is a safe no-op.
+ * Seeds default system categories and a default "Cash" account on FIRST RUN ONLY,
+ * using client-generated UUID v7 primary keys.
  */
 export function seedInitialDataIfEmpty(
   db: SqlDatabase,
@@ -56,7 +67,7 @@ export function seedInitialDataIfEmpty(
     (ctx) => {
       if (accCount === 0) {
         const cashAccount: AccountRow = {
-          id: DEFAULT_CASH_ACCOUNT_ID,
+          id: uuid(),
           name: 'Cash',
           kind: 'cash',
           currency: 'INR',
@@ -98,7 +109,7 @@ export function seedInitialDataIfEmpty(
       if (catCount === 0) {
         for (const cat of DEFAULT_CATEGORIES) {
           const row: CategoryRow = {
-            id: cat.id,
+            id: uuid(),
             name: cat.name,
             kind: cat.kind,
             parent_id: null,
@@ -148,27 +159,27 @@ export function seedInitialDataIfEmpty(
 }
 
 /**
- * Ensures the default Bank & UPI account exists (used by Setup screen and UPI entries).
+ * Finds or creates an account of `kind` (`'cash'` or `'bank'`) with a UUID v7 id.
  */
-export function ensureDefaultBankAccountInTx(
-  ctx: Parameters<Parameters<typeof runInTransaction>[1]>[0],
-  openingMinor = 0
+export function ensureAccountByKindInTx(
+  ctx: UnitOfWorkContext,
+  kind: AccountKind,
+  defaultName: string,
+  openingMinor = 0,
+  sortOrder = 0
 ): AccountRow {
-  const existing = ctx.db.getFirstSync<AccountRow>(
-    'SELECT * FROM accounts WHERE id = ?',
-    [DEFAULT_BANK_ACCOUNT_ID]
-  );
+  const existing = findAccountByKind(ctx.db, kind);
   if (existing) {
     return existing;
   }
   const row: AccountRow = {
-    id: DEFAULT_BANK_ACCOUNT_ID,
-    name: 'Bank and UPI',
-    kind: 'bank',
+    id: uuid(),
+    name: defaultName,
+    kind,
     currency: 'INR',
     opening_minor: openingMinor,
     archived: 0,
-    sort_order: 0,
+    sort_order: sortOrder,
     rev: 1,
     created_at: ctx.now,
     updated_at: ctx.now,
@@ -213,16 +224,12 @@ export function applySetupBalances(
   runInTransaction(
     db,
     (ctx) => {
-      const cash = ctx.db.getFirstSync<AccountRow>(
-        'SELECT * FROM accounts WHERE id = ?',
-        [DEFAULT_CASH_ACCOUNT_ID]
-      );
+      const cash = findAccountByKind(ctx.db, 'cash');
       if (cash) {
-        const nextRev = cash.rev + 1;
         const updated: AccountRow = {
           ...cash,
           opening_minor: opening.cashMinor,
-          rev: nextRev,
+          rev: cash.rev + 1,
           updated_at: ctx.now,
           deleted_at: null,
         };
@@ -238,18 +245,16 @@ export function applySetupBalances(
           base_rev: cash.rev,
           payload: updated,
         });
+      } else {
+        ensureAccountByKindInTx(ctx, 'cash', 'Cash', opening.cashMinor, 1);
       }
 
-      const bank = ctx.db.getFirstSync<AccountRow>(
-        'SELECT * FROM accounts WHERE id = ?',
-        [DEFAULT_BANK_ACCOUNT_ID]
-      );
+      const bank = findAccountByKind(ctx.db, 'bank');
       if (bank) {
-        const nextRev = bank.rev + 1;
         const updated: AccountRow = {
           ...bank,
           opening_minor: opening.bankMinor,
-          rev: nextRev,
+          rev: bank.rev + 1,
           updated_at: ctx.now,
           deleted_at: null,
         };
@@ -266,7 +271,7 @@ export function applySetupBalances(
           payload: updated,
         });
       } else {
-        ensureDefaultBankAccountInTx(ctx, opening.bankMinor);
+        ensureAccountByKindInTx(ctx, 'bank', 'Bank and UPI', opening.bankMinor, 0);
       }
     },
     notifier
@@ -274,7 +279,8 @@ export function applySetupBalances(
 }
 
 /**
- * Debug tool: seeds deterministic 7-month mock transactions with is_demo=1.
+ * Debug tool: seeds deterministic 7-month mock transactions with is_demo=1,
+ * resolving current UUID v7 Cash/Bank account IDs and category IDs cleanly.
  */
 export function seedDemoTransactions(
   db: SqlDatabase,
@@ -286,48 +292,85 @@ export function seedDemoTransactions(
   runInTransaction(
     db,
     (ctx) => {
-      ensureDefaultBankAccountInTx(ctx, 0);
+      const cashAcc = ensureAccountByKindInTx(ctx, 'cash', 'Cash', 0, 1);
+      const bankAcc = ensureAccountByKindInTx(ctx, 'bank', 'Bank and UPI', 0, 0);
 
-      for (const cat of getMockCategories()) {
-        const existingCat = ctx.db.getFirstSync<{ id: string }>(
-          'SELECT id FROM categories WHERE id = ?',
-          [cat.id]
-        );
-        if (!existingCat) {
+      // Map mock category IDs -> active category UUIDs by name
+      const existingCats = ctx.db.getAllSync<CategoryRow>(
+        'SELECT * FROM categories WHERE deleted_at IS NULL'
+      );
+      const catIdByName = new Map<string, string>();
+      for (const c of existingCats) {
+        catIdByName.set(c.name.toLowerCase(), c.id);
+      }
+
+      const mockCatIdToRealId = new Map<string, string>();
+      for (const mCat of getMockCategories()) {
+        const existingId = catIdByName.get(mCat.name.toLowerCase());
+        if (existingId) {
+          mockCatIdToRealId.set(mCat.id, existingId);
+        } else {
+          const newCat: CategoryRow = {
+            id: uuid(),
+            name: mCat.name,
+            kind: mCat.id === 'cat-income' ? 'income' : 'expense',
+            parent_id: null,
+            is_system: 1,
+            sort_order: mCat.id === 'cat-income' ? 10 : mCat.colorIndex,
+            rev: 1,
+            created_at: ctx.now,
+            updated_at: ctx.now,
+            deleted_at: null,
+          };
           ctx.runSql(
             `INSERT INTO categories (id, name, kind, parent_id, is_system, sort_order, rev, created_at, updated_at, deleted_at)
              VALUES (?, ?, ?, NULL, 1, ?, 1, ?, ?, NULL)`,
             [
-              cat.id,
-              cat.name,
-              cat.id === 'cat-income' ? 'income' : 'expense',
-              cat.id === 'cat-income' ? 10 : cat.colorIndex,
+              newCat.id,
+              newCat.name,
+              newCat.kind,
+              newCat.sort_order,
               ctx.now,
               ctx.now,
             ],
             ['categories']
           );
+          catIdByName.set(newCat.name.toLowerCase(), newCat.id);
+          mockCatIdToRealId.set(mCat.id, newCat.id);
         }
+      }
+
+      const existingDemoCount =
+        ctx.db.getFirstSync<{ c: number }>(
+          'SELECT COUNT(*) AS c FROM transactions WHERE is_demo = 1 AND deleted_at IS NULL'
+        )?.c ?? 0;
+      if (existingDemoCount > 0) {
+        return;
       }
 
       for (let i = 0; i >= -6; i--) {
         const mKey = addMonths(currentMonthKey, i);
         const mockTxs = getMockTransactionsByMonth(mKey);
         for (const mtx of mockTxs) {
-          const existing = ctx.db.getFirstSync<{ id: string }>(
-            'SELECT id FROM transactions WHERE id = ?',
-            [mtx.id]
-          );
-          if (existing) continue;
-
-          const toAccountId = mtx.type === 'transfer' ? (mtx.toAccountId ?? DEFAULT_CASH_ACCOUNT_ID) : null;
-          const catId = mtx.type === 'transfer' ? null : mtx.categoryId;
+          const accountId = mtx.accountId === 'acc-cash' ? cashAcc.id : bankAcc.id;
+          const toAccountId =
+            mtx.type === 'transfer'
+              ? mtx.toAccountId === 'acc-bank'
+                ? bankAcc.id
+                : cashAcc.id
+              : null;
+          const catId =
+            mtx.type === 'transfer'
+              ? null
+              : mtx.categoryId
+              ? mockCatIdToRealId.get(mtx.categoryId) ?? null
+              : null;
 
           const row = {
-            id: mtx.id,
+            id: uuid(),
             kind: mtx.type,
             status: 'posted' as const,
-            account_id: mtx.accountId,
+            account_id: accountId,
             to_account_id: toAccountId,
             amount_minor: mtx.amountMinor,
             currency: mtx.currency,

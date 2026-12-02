@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { safeGetItem, safeSetItem, safeDeleteItem } from '../utils/secureStore';
-import { getBootState, getDatabaseOrThrow } from '../db/databaseService';
+import { getBootState, getDatabaseOrThrow, wipeDatabaseAndBindOwner } from '../db/databaseService';
 import { bindOrVerifyOwner } from '../db/meta';
+import { OwnerMismatchError } from '../db/types';
 import { applySetupBalances } from '../db/seed';
 import { defaultChangeNotifier } from '../db/changeNotifier';
 
@@ -11,6 +12,15 @@ import { defaultChangeNotifier } from '../db/changeNotifier';
 export type AuthStatus = 'loading' | 'signedOut' | 'needsSetup' | 'signedIn';
 export type Profile = { name: string; email: string };
 export type Opening = { bankMinor: number; cashMinor: number };
+
+export interface PendingOwnerMismatch {
+  existingOwnerId: string;
+  incomingUser: {
+    mode: 'signIn' | 'signUp';
+    name: string;
+    email: string;
+  };
+}
 
 interface StoredSession {
   status: 'signedIn' | 'needsSetup';
@@ -24,10 +34,13 @@ interface AuthContextType {
   status: AuthStatus;
   profile: Profile | null;
   opening: Opening | null;
+  ownerMismatch: PendingOwnerMismatch | null;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (name: string, email: string, password: string) => Promise<void>;
   completeSetup: (opening: Opening) => Promise<void>;
   signOut: () => Promise<void>;
+  resolveOwnerMismatchWipeAndContinue: () => Promise<void>;
+  cancelOwnerMismatch: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -67,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [profile, setProfile] = useState<Profile | null>(null);
   const [opening, setOpening] = useState<Opening | null>(null);
+  const [ownerMismatch, setOwnerMismatch] = useState<PendingOwnerMismatch | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -134,21 +148,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await new Promise((res) => setTimeout(res, 700));
 
     const trimmedEmail = email.trim();
+    const derivedName =
+      profile && profile.email.toLowerCase() === trimmedEmail.toLowerCase()
+        ? profile.name
+        : deriveNameFromEmail(trimmedEmail);
+
     if (getBootState().status === 'ready') {
-      bindOrVerifyOwner(
-        getDatabaseOrThrow(),
-        trimmedEmail.toLowerCase(),
-        defaultChangeNotifier
-      );
+      try {
+        bindOrVerifyOwner(
+          getDatabaseOrThrow(),
+          trimmedEmail.toLowerCase(),
+          defaultChangeNotifier
+        );
+      } catch (err) {
+        if (err instanceof OwnerMismatchError) {
+          setOwnerMismatch({
+            existingOwnerId: err.existingOwnerId,
+            incomingUser: {
+              mode: 'signIn',
+              name: derivedName,
+              email: trimmedEmail,
+            },
+          });
+        }
+        throw err;
+      }
     }
 
     const newProfile: Profile = {
-      name: profile && profile.email.toLowerCase() === trimmedEmail.toLowerCase()
-        ? profile.name
-        : deriveNameFromEmail(trimmedEmail),
+      name: derivedName,
       email: trimmedEmail,
     };
 
+    setOwnerMismatch(null);
     setProfile(newProfile);
     setStatus('signedIn');
     await persistSession('signedIn', newProfile, opening);
@@ -159,23 +191,71 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await new Promise((res) => setTimeout(res, 700));
 
     const trimmedEmail = email.trim();
+    const trimmedName = name.trim();
+
     if (getBootState().status === 'ready') {
-      bindOrVerifyOwner(
-        getDatabaseOrThrow(),
-        trimmedEmail.toLowerCase(),
-        defaultChangeNotifier
-      );
+      try {
+        bindOrVerifyOwner(
+          getDatabaseOrThrow(),
+          trimmedEmail.toLowerCase(),
+          defaultChangeNotifier
+        );
+      } catch (err) {
+        if (err instanceof OwnerMismatchError) {
+          setOwnerMismatch({
+            existingOwnerId: err.existingOwnerId,
+            incomingUser: {
+              mode: 'signUp',
+              name: trimmedName,
+              email: trimmedEmail,
+            },
+          });
+        }
+        throw err;
+      }
     }
 
     const newProfile: Profile = {
-      name: name.trim(),
+      name: trimmedName,
       email: trimmedEmail,
     };
 
+    setOwnerMismatch(null);
     setProfile(newProfile);
     setOpening(null);
     setStatus('needsSetup');
     await persistSession('needsSetup', newProfile, null);
+  };
+
+  const resolveOwnerMismatchWipeAndContinue = async () => {
+    if (!ownerMismatch) return;
+    const { incomingUser } = ownerMismatch;
+
+    const nextDbState = wipeDatabaseAndBindOwner(incomingUser.email.toLowerCase());
+    if (nextDbState.status !== 'ready') {
+      throw nextDbState.error ?? new Error('Could not re-initialize wiped database.');
+    }
+
+    const newProfile: Profile = {
+      name: incomingUser.name,
+      email: incomingUser.email,
+    };
+
+    setOwnerMismatch(null);
+    setProfile(newProfile);
+    setOpening(null);
+
+    if (incomingUser.mode === 'signUp') {
+      setStatus('needsSetup');
+      await persistSession('needsSetup', newProfile, null);
+    } else {
+      setStatus('signedIn');
+      await persistSession('signedIn', newProfile, null);
+    }
+  };
+
+  const cancelOwnerMismatch = () => {
+    setOwnerMismatch(null);
   };
 
   const completeSetup = async (balances: Opening) => {
@@ -205,10 +285,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         status,
         profile,
         opening,
+        ownerMismatch,
         signIn,
         signUp,
         completeSetup,
         signOut,
+        resolveOwnerMismatchWipeAndContinue,
+        cancelOwnerMismatch,
       }}
     >
       {children}

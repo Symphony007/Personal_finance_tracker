@@ -90,6 +90,24 @@ export function createNodeSqliteDatabase(databasePath = ':memory:'): SqlDatabase
       }
     },
 
+    async withExclusiveTransactionAsync<T>(
+      fn: (txDb: SqlDatabase) => Promise<T>
+    ): Promise<T> {
+      native.exec('BEGIN IMMEDIATE');
+      try {
+        const result = await fn(driver);
+        native.exec('COMMIT');
+        return result;
+      } catch (err) {
+        try {
+          native.exec('ROLLBACK');
+        } catch {
+          // SQLite may have auto-rolled back.
+        }
+        throw err;
+      }
+    },
+
     closeSync(): void {
       native.close();
     },

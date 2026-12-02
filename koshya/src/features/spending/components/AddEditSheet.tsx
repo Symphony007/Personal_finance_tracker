@@ -44,7 +44,6 @@ import {
 import { formatMoney } from '../../../utils/money';
 import { notificationSuccess, selectionAsync } from '../../../utils/haptics';
 import { getTransactionsRepository } from '../../../db/databaseService';
-import { DEFAULT_BANK_ACCOUNT_ID, DEFAULT_CASH_ACCOUNT_ID } from '../../../db/seed';
 import { categorise } from '../../../ai/localCategoriser';
 import { mockAiCategorise } from '../../../ai/mockAiCategoriser';
 import { getSettings } from '../../../settings/settingsStore';
@@ -205,9 +204,13 @@ export function AddEditSheet({
     Keyboard.dismiss();
 
     const trimmedNote = note.trim().length > 0 ? note.trim() : null;
-    const accountId = method === 'upi' ? DEFAULT_BANK_ACCOUNT_ID : DEFAULT_CASH_ACCOUNT_ID;
-    const settings = getSettings();
     const repo = getTransactionsRepository();
+    const targetAccount =
+      method === 'upi'
+        ? repo.ensureAccount('bank', 'Bank and UPI')
+        : repo.ensureAccount('cash', 'Cash');
+    const accountId = targetAccount.id;
+    const settings = getSettings();
 
     // Categorisation pipeline
     let categoryId: string | null = null;

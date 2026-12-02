@@ -11,7 +11,6 @@ import {
 } from '../db/types';
 import { ChangeNotifier, defaultChangeNotifier } from '../db/changeNotifier';
 import { runInTransaction } from '../db/unitOfWork';
-import { ensureDefaultBankAccountInTx, DEFAULT_BANK_ACCOUNT_ID } from '../db/seed';
 import { isValidIsoDate } from './accounting';
 import { isPositiveDecimalString } from '../utils/decimal';
 import { uuid } from '../utils/uuid';
@@ -117,13 +116,6 @@ function insertTransactionInTx(
   assertPositiveInt(params.amountMinor, 'amountMinor');
   assertValidDate(params.occurredOn);
   assertCurrency(params.currency);
-
-  if (params.accountId === DEFAULT_BANK_ACCOUNT_ID) {
-    ensureDefaultBankAccountInTx(ctx, 0);
-  }
-  if (params.toAccountId === DEFAULT_BANK_ACCOUNT_ID) {
-    ensureDefaultBankAccountInTx(ctx, 0);
-  }
 
   if (params.kind === 'transfer') {
     if (!params.toAccountId) {
@@ -415,13 +407,6 @@ export function editTransaction(
       assertValidDate(nextOccurredOn);
       assertCurrency(nextCurrency);
 
-      if (nextAccountId === DEFAULT_BANK_ACCOUNT_ID) {
-        ensureDefaultBankAccountInTx(ctx, 0);
-      }
-      if (nextToAccountId === DEFAULT_BANK_ACCOUNT_ID) {
-        ensureDefaultBankAccountInTx(ctx, 0);
-      }
-
       if (nextKind === 'transfer') {
         if (!nextToAccountId || nextToAccountId === nextAccountId) {
           throw new ValidationError(['Transfer must specify a different toAccountId.']);
@@ -685,7 +670,7 @@ export function ensureCategory(
     db,
     (ctx) => {
       const row: CategoryRow = {
-        id: `cat-${uuid()}`,
+        id: uuid(),
         name: titleCased || 'Others',
         kind,
         parent_id: null,

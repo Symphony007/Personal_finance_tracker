@@ -67,9 +67,10 @@ export default function SignUpScreen() {
       await signUp(name, email, password);
       router.replace('/(auth)/setup');
     } catch (err) {
-      if (err instanceof OwnerMismatchError) {
-        setEmailError('This device holds data for another account. Sign in with that account.');
+      if (!(err instanceof OwnerMismatchError)) {
+        setEmailError(err instanceof Error ? err.message : 'Unable to create account.');
       }
+      // OwnerMismatchError triggers OwnerMismatchScreen in AuthLayout
     } finally {
       setIsLoading(false);
     }

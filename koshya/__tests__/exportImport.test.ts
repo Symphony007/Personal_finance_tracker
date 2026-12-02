@@ -5,6 +5,7 @@ import os from 'os';
 import path from 'path';
 import { createNodeSqliteDatabase } from '../src/db/nodeSqliteDriver';
 import { bootstrapDatabase } from '../src/db/bootstrap';
+import { findAccountByKind } from '../src/db/seed';
 import { bindOrVerifyOwner, getOwnerUserId } from '../src/db/meta';
 import {
   exportJsonV2,
@@ -28,6 +29,13 @@ describe('Export v2, strict import validation, rev-merge, and VACUUM INTO snapsh
     bootstrapDatabase(db1, { appVersion: '1.0.0' });
     bindOrVerifyOwner(db1, 'alice@example.com');
 
+    const cash = findAccountByKind(db1, 'cash')!;
+    const catIdByName = (name: string): string =>
+      db1.getFirstSync<{ id: string }>('SELECT id FROM categories WHERE name = ?', [name])!.id;
+    const catFoodId = catIdByName('Food and Dining');
+    const catIncomeId = catIdByName('Income');
+    const catCafesId = catIdByName('Cafes');
+
     const bank = createAccount(db1, {
       id: 'acc-bank',
       name: 'Bank',
@@ -38,19 +46,19 @@ describe('Export v2, strict import validation, rev-merge, and VACUUM INTO snapsh
       accountId: bank.id,
       amountMinor: 35000,
       occurredOn: '2026-12-01',
-      categoryId: 'cat-food',
+      categoryId: catFoodId,
       note: 'Lunch',
     });
     addIncome(db1, {
       accountId: bank.id,
       amountMinor: 500000,
       occurredOn: '2026-12-02',
-      categoryId: 'cat-income',
+      categoryId: catIncomeId,
       note: 'Salary',
     });
     addTransfer(db1, {
       accountId: bank.id,
-      toAccountId: 'acc-cash',
+      toAccountId: cash.id,
       amountMinor: 20000,
       occurredOn: '2026-12-03',
     });
@@ -61,10 +69,10 @@ describe('Export v2, strict import validation, rev-merge, and VACUUM INTO snapsh
       occurredOn: '2026-12-04',
     });
     const toDelete = addExpense(db1, {
-      accountId: 'acc-cash',
+      accountId: cash.id,
       amountMinor: 5000,
       occurredOn: '2026-12-05',
-      categoryId: 'cat-cafes',
+      categoryId: catCafesId,
     });
     deleteTransaction(db1, toDelete.id);
 
@@ -107,6 +115,7 @@ describe('Export v2, strict import validation, rev-merge, and VACUUM INTO snapsh
     const db = createNodeSqliteDatabase(':memory:');
     bootstrapDatabase(db, { appVersion: '1.0.0' });
 
+    const cash = findAccountByKind(db, 'cash')!;
     const baseline = exportJsonV2(db);
     const badPayload = {
       ...baseline,
@@ -115,7 +124,7 @@ describe('Export v2, strict import validation, rev-merge, and VACUUM INTO snapsh
           id: 'tx-valid',
           kind: 'expense',
           status: 'posted',
-          account_id: 'acc-cash',
+          account_id: cash.id,
           to_account_id: null,
           amount_minor: 1000,
           currency: 'INR',
@@ -166,12 +175,16 @@ describe('Export v2, strict import validation, rev-merge, and VACUUM INTO snapsh
     const db = createNodeSqliteDatabase(':memory:');
     bootstrapDatabase(db, { appVersion: '1.0.0' });
 
+    const cash = findAccountByKind(db, 'cash')!;
+    const foodCat = db.getFirstSync<{ id: string }>(
+      "SELECT id FROM categories WHERE name = 'Food and Dining'"
+    )!;
     const tx = addExpense(db, {
       id: 'tx-merge-1',
-      accountId: 'acc-cash',
+      accountId: cash.id,
       amountMinor: 10000,
       occurredOn: '2026-12-01',
-      categoryId: 'cat-food',
+      categoryId: foodCat.id,
       note: 'Original',
     });
     // Edit twice -> rev becomes 3
@@ -215,11 +228,15 @@ describe('Export v2, strict import validation, rev-merge, and VACUUM INTO snapsh
       const snapPath = path.join(tmpDir, 'snap.db');
       const db = createNodeSqliteDatabase(dbPath);
       bootstrapDatabase(db, { appVersion: '1.0.0' });
+      const cash = findAccountByKind(db, 'cash')!;
+      const foodCat = db.getFirstSync<{ id: string }>(
+        "SELECT id FROM categories WHERE name = 'Food and Dining'"
+      )!;
       addExpense(db, {
-        accountId: 'acc-cash',
+        accountId: cash.id,
         amountMinor: 42000,
         occurredOn: '2026-12-02',
-        categoryId: 'cat-food',
+        categoryId: foodCat.id,
         note: 'Coffee',
       });
 

@@ -20,6 +20,7 @@ export interface SqlDatabase {
   getFirstSync<T = Record<string, unknown>>(sql: string, params?: SqlBindValue[]): T | null;
   getAllSync<T = Record<string, unknown>>(sql: string, params?: SqlBindValue[]): T[];
   withTransactionSync<T>(fn: () => T): T;
+  withExclusiveTransactionAsync?<T>(fn: (txDb: SqlDatabase) => Promise<T>): Promise<T>;
   closeSync(): void;
 }
 

@@ -2,7 +2,8 @@
 import { createNodeSqliteDatabase } from '../src/db/nodeSqliteDriver';
 import { bootstrapDatabase } from '../src/db/bootstrap';
 import { ChangeNotifier } from '../src/db/changeNotifier';
-import { AccountRow, TransactionRow, ValidationError } from '../src/db/types';
+import { findAccountByKind } from '../src/db/seed';
+import { AccountRow, CategoryRow, TransactionRow, ValidationError } from '../src/db/types';
 import {
   addExpense,
   addIncome,
@@ -56,7 +57,22 @@ describe('Accounting engine, invariants, credit-card/loan rules, and decimal mat
       { id: 'acc-bank', name: 'Bank', kind: 'bank', openingMinor: 100000 }, // ₹1,000
       notifier
     );
-    const cash = db.getFirstSync<AccountRow>("SELECT * FROM accounts WHERE id = 'acc-cash'")!;
+    const cash = findAccountByKind(db, 'cash')!;
+    expect(cash).toBeTruthy();
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    expect(cash.id).toMatch(uuidRegex);
+
+    const catIdByName = (name: string): string => {
+      const row = db.getFirstSync<CategoryRow>('SELECT * FROM categories WHERE name = ?', [name]);
+      if (!row) throw new Error(`Missing category ${name}`);
+      expect(row.id).toMatch(uuidRegex);
+      return row.id;
+    };
+    const catIncomeId = catIdByName('Income');
+    const catFoodId = catIdByName('Food and Dining');
+    const catShoppingId = catIdByName('Shopping');
+    const catCafesId = catIdByName('Cafes');
+
     const card = createAccount(
       db,
       { id: 'acc-card', name: 'Credit Card', kind: 'credit_card', openingMinor: 0 },
@@ -66,12 +82,12 @@ describe('Accounting engine, invariants, credit-card/loan rules, and decimal mat
     // Month 1 (2026-11): income ₹5,000 into bank; expense ₹1,200 on food (card); transfer ₹300 bank->cash; transfer ₹700 bank->card payment
     addIncome(
       db,
-      { accountId: bank.id, amountMinor: 500000, occurredOn: '2026-11-02', categoryId: 'cat-income' },
+      { accountId: bank.id, amountMinor: 500000, occurredOn: '2026-11-02', categoryId: catIncomeId },
       notifier
     );
     const foodExpense = addExpense(
       db,
-      { accountId: card.id, amountMinor: 120000, occurredOn: '2026-11-05', categoryId: 'cat-food' },
+      { accountId: card.id, amountMinor: 120000, occurredOn: '2026-11-05', categoryId: catFoodId },
       notifier
     );
     addTransfer(
@@ -100,7 +116,7 @@ describe('Accounting engine, invariants, credit-card/loan rules, and decimal mat
         accountId: bank.id,
         amountMinor: 90000,
         occurredOn: '2026-12-15',
-        categoryId: 'cat-shopping',
+        categoryId: catShoppingId,
         status: 'pending',
         note: 'Upcoming insurance',
       },
@@ -110,7 +126,7 @@ describe('Accounting engine, invariants, credit-card/loan rules, and decimal mat
     // Soft-deleted expense ₹500 in Dec -> must be excluded everywhere
     const deletedTx = addExpense(
       db,
-      { accountId: bank.id, amountMinor: 50000, occurredOn: '2026-12-03', categoryId: 'cat-cafes' },
+      { accountId: bank.id, amountMinor: 50000, occurredOn: '2026-12-03', categoryId: catCafesId },
       notifier
     );
     deleteTransaction(db, deletedTx.id, notifier);
@@ -126,7 +142,7 @@ describe('Accounting engine, invariants, credit-card/loan rules, and decimal mat
     const balances = computeAllAccountBalances(accounts, allTxs);
     const byId = Object.fromEntries(balances.map((b) => [b.accountId, b.balanceMinor]));
     expect(byId['acc-bank']).toBe(500000);
-    expect(byId['acc-cash']).toBe(30000);
+    expect(byId[cash.id]).toBe(30000);
     expect(byId['acc-card']).toBe(-10000);
 
     // Invariant: sum(balances) === sum(openings) + postedIncome + postedRefunds - postedExpenses
@@ -146,7 +162,7 @@ describe('Accounting engine, invariants, credit-card/loan rules, and decimal mat
     // Month 2026-12: refund reduces Food spending in Dec even though original expense was in Nov!
     const decByCat = computeMonthSpendingByCategory(allTxs, categories, '2026-12');
     expect(decByCat).toEqual([
-      { categoryId: 'cat-food', categoryName: 'Food and Dining', totalMinor: -40000 },
+      { categoryId: catFoodId, categoryName: 'Food and Dining', totalMinor: -40000 },
     ]);
     expect(computeMonthSpending(allTxs, '2026-12')).toBe(-40000);
 

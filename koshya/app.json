@@ -14,6 +14,7 @@
       "backgroundColor": "#0C0C0D"
     },
     "android": {
+      "allowBackup": false,
       "userInterfaceStyle": "dark",
       "backgroundColor": "#0C0C0D",
       "softwareKeyboardLayoutMode": "pan",
@@ -39,9 +40,10 @@
           "imageWidth": 76
         }
       ],
-      "expo-secure-store",
+      ["expo-secure-store", { "configureAndroidBackup": false }],
       "expo-sqlite",
-      "expo-sharing"
+      "expo-sharing",
+      "./plugins/withAndroidBackupExclusion"
     ],
     "experiments": {
       "typedRoutes": true,

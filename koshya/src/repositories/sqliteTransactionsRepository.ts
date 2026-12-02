@@ -7,12 +7,15 @@ import {
 import { ChangeNotifier, defaultChangeNotifier } from '../db/changeNotifier';
 import {
   Account,
+  AccountKind,
   Category,
   Currency,
   Method,
   NewTransaction,
   Transaction,
 } from '../domain/types';
+import { ensureAccountByKindInTx } from '../db/seed';
+import { runInTransaction } from '../db/unitOfWork';
 import { monthDateBounds } from '../domain/accounting';
 import {
   addExpense,
@@ -164,7 +167,7 @@ export class SqliteTransactionsRepository implements TransactionsRepository {
        WHERE deleted_at IS NULL
          AND occurred_on >= ?
          AND occurred_on < ?
-       ORDER BY occurred_on DESC, id DESC
+       ORDER BY occurred_on DESC, id ASC
        LIMIT ?`,
       [startInclusive, endExclusive, limit]
     );
@@ -336,6 +339,22 @@ export class SqliteTransactionsRepository implements TransactionsRepository {
   ensureCategory(name: string): Category {
     const row = ensureCategoryUseCase(this.db, name, 'expense', this.notifier);
     return mapCategoryRow(row);
+  }
+
+  ensureAccount(kind: AccountKind, defaultName: string): Account {
+    const row = runInTransaction(
+      this.db,
+      (ctx) =>
+        ensureAccountByKindInTx(
+          ctx,
+          kind,
+          defaultName,
+          0,
+          kind === 'cash' ? 1 : 0
+        ),
+      this.notifier
+    );
+    return mapAccountRow(row);
   }
 
   subscribe(listener: () => void): () => void {

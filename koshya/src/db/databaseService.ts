@@ -13,7 +13,10 @@ import {
   fileUriToLocalPath,
   getDatabaseDirectory,
   openKoshyaExpoDatabase,
+  PREMIGRATE_FILENAME,
 } from './driver';
+import { bindOrVerifyOwner } from './meta';
+import { resetSettingsCache } from '../settings/settingsStore';
 import {
   bootstrapDatabase,
   BootstrapStep,
@@ -104,6 +107,42 @@ export function resetDatabaseServiceForTest(): void {
   activeDb = null;
   activeRepo = null;
   bootState = { status: 'uninitialized', error: null };
+}
+
+/**
+ * Deletes `koshya.db` (plus `-wal`, `-shm`, `.premigrate`), re-initializes a
+ * clean schema v2 database, and binds `owner_user_id` to `newOwnerUserId`.
+ * Only called after explicit user confirmation on OwnerMismatchError recovery.
+ */
+export function wipeDatabaseAndBindOwner(newOwnerUserId: string): DbBootState {
+  if (activeDb) {
+    try {
+      activeDb.closeSync();
+    } catch {}
+  }
+  activeDb = null;
+  activeRepo = null;
+  bootState = { status: 'uninitialized', error: null };
+
+  const dbDir = getDatabaseDirectory();
+  for (const name of [
+    DB_FILENAME,
+    `${DB_FILENAME}-wal`,
+    `${DB_FILENAME}-shm`,
+    PREMIGRATE_FILENAME,
+  ]) {
+    const f = new File(dbDir, name);
+    if (f.exists) {
+      f.delete();
+    }
+  }
+
+  resetSettingsCache();
+  const nextState = initializeDatabase();
+  if (nextState.status === 'ready') {
+    bindOrVerifyOwner(getDatabaseOrThrow(), newOwnerUserId, defaultChangeNotifier);
+  }
+  return nextState;
 }
 
 /**

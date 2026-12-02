@@ -90,9 +90,32 @@ export function wrapExpoDatabase(expoDb: SQLiteDatabase): SqlDatabase {
     },
 
     withTransactionSync<T>(fn: () => T): T {
+      // BEGIN IMMEDIATE acquires the SQLite write lock up-front on the single connection
+      expoDb.execSync('BEGIN IMMEDIATE;');
+      try {
+        const result = fn();
+        expoDb.execSync('COMMIT;');
+        return result;
+      } catch (err) {
+        try {
+          expoDb.execSync('ROLLBACK;');
+        } catch {
+          // SQLite may have auto-rolled back; preserve the original error.
+        }
+        throw err;
+      }
+    },
+
+    async withExclusiveTransactionAsync<T>(
+      fn: (txDb: SqlDatabase) => Promise<T>
+    ): Promise<T> {
       let result!: T;
-      expoDb.withTransactionSync(() => {
-        result = fn();
+      await expoDb.withExclusiveTransactionAsync(async (txn) => {
+        // withExclusiveTransactionAsync opens a dedicated Transaction connection;
+        // enforce foreign_keys=ON on that connection before running statements.
+        txn.execSync('PRAGMA foreign_keys=ON;');
+        const wrappedTxn = wrapExpoDatabase(txn);
+        result = await fn(wrappedTxn);
       });
       return result;
     },
