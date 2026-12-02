@@ -1,17 +1,26 @@
 import { Account, Category, Transaction, NewTransaction } from '../domain/types';
 
+export interface MonthAggregateSummary {
+  monthKey: string;
+  expenseTotalMinor: number;
+  refundTotalMinor: number;
+  netSpentMinor: number;
+  incomeTotalMinor: number;
+  netCashFlowMinor: number;
+}
+
 export interface TransactionsRepository {
-  // existing
   categories(): Category[];
   accounts(): Account[];
   listByMonth(monthKey: string): Transaction[];
+  listFirstPageByMonth?(monthKey: string, limit?: number): Transaction[];
+  getMonthAggregates?(monthKey: string): MonthAggregateSummary;
   earliestMonthKey(): string | null;
-  // new
   create(input: NewTransaction): Transaction;
   update(id: string, patch: Partial<NewTransaction>): Transaction | null;
-  remove(id: string): Transaction | null; // soft delete (sets deletedAt), returns the removed entry
-  restore(id: string): Transaction | null; // undo a delete
+  remove(id: string): Transaction | null; // soft delete (sets deletedAt)
+  restore(id: string): Transaction | null; // undo a soft delete
   ensureCategory(name: string): Category; // find case-insensitively or create
   subscribe(listener: () => void): () => void;
-  getVersion(): number; // increments on any change
+  getVersion(): number; // increments on any committed transaction
 }

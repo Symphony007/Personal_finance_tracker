@@ -14,7 +14,7 @@ import { AddEditSheet } from '../features/spending/components/AddEditSheet';
 import { EntrySheet } from '../features/spending/components/EntrySheet';
 import { ProfileSheet } from '../components/ProfileSheet';
 import { useProfileSheet } from '../components/ProfileSheetContext';
-import { mockTransactionsRepository } from '../repositories/mockTransactionsRepository';
+import { getTransactionsRepository } from '../db/databaseService';
 import { usePagerLock } from './PagerLockContext';
 
 export interface SpendingSheetContext {
@@ -270,8 +270,8 @@ export function OverlayHost() {
       <EntrySheet
         visible={isEntryOpen}
         transaction={selectedTx}
-        categories={spendingContext?.categories ?? mockTransactionsRepository.categories()}
-        accounts={spendingContext?.accounts ?? mockTransactionsRepository.accounts()}
+        categories={spendingContext?.categories ?? getTransactionsRepository().categories()}
+        accounts={spendingContext?.accounts ?? getTransactionsRepository().accounts()}
         onClose={closeSheets}
         onEdit={openEditSheet}
         onDelete={handleDeleteInternal}

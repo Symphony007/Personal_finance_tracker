@@ -1,25 +1,33 @@
 import { Category, Transaction } from './types';
 import { daysInMonth } from '../utils/dates';
 
-/**
- * Returns total spent in minor units (paise) for expenses only.
- * Excludes income and transfers.
- */
-export function spentTotal(txs: Transaction[]): number {
-  return txs.reduce((sum, tx) => {
-    if (tx.type === 'expense') {
-      return sum + tx.amountMinor;
-    }
-    return sum;
-  }, 0);
+function isLivePosted(tx: Transaction): boolean {
+  return tx.deletedAt === null && tx.status !== 'pending';
 }
 
 /**
- * Returns total received in minor units (paise) for income only.
+ * Returns total spent in minor units (paise) for posted expenses minus posted refunds.
+ * Excludes income, transfers, pending, and soft-deleted rows.
+ */
+export function spentTotal(txs: Transaction[]): number {
+  let total = 0;
+  for (const tx of txs) {
+    if (!isLivePosted(tx)) continue;
+    if (tx.type === 'expense') {
+      total += tx.amountMinor;
+    } else if (tx.type === 'refund') {
+      total -= tx.amountMinor;
+    }
+  }
+  return Math.max(0, total);
+}
+
+/**
+ * Returns total received in minor units (paise) for posted income only.
  */
 export function receivedTotal(txs: Transaction[]): number {
   return txs.reduce((sum, tx) => {
-    if (tx.type === 'income') {
+    if (isLivePosted(tx) && tx.type === 'income') {
       return sum + tx.amountMinor;
     }
     return sum;
@@ -27,7 +35,7 @@ export function receivedTotal(txs: Transaction[]): number {
 }
 
 /**
- * Returns an array of daily expense totals for every day of the given month.
+ * Returns an array of daily net expense totals for every day of the given month.
  * Length strictly equals daysInMonth(monthKey).
  */
 export function dailyTotals(txs: Transaction[], monthKey: string): number[] {
@@ -35,18 +43,19 @@ export function dailyTotals(txs: Transaction[], monthKey: string): number[] {
   const totals = new Array<number>(totalDays).fill(0);
 
   for (const tx of txs) {
-    if (tx.type === 'expense') {
+    if (!isLivePosted(tx)) continue;
+    if (tx.type === 'expense' || tx.type === 'refund') {
       const parts = tx.occurredOn.split('-');
       if (parts.length === 3) {
         const day = parseInt(parts[2], 10);
         if (day >= 1 && day <= totalDays) {
-          totals[day - 1] += tx.amountMinor;
+          totals[day - 1] += tx.type === 'expense' ? tx.amountMinor : -tx.amountMinor;
         }
       }
     }
   }
 
-  return totals;
+  return totals.map((v) => Math.max(0, v));
 }
 
 export interface WeeklyBucket {
@@ -78,18 +87,24 @@ export function weeklyBuckets(txs: Transaction[], monthKey: string): WeeklyBucke
   }
 
   for (const tx of txs) {
-    if (tx.type === 'expense') {
+    if (!isLivePosted(tx)) continue;
+    if (tx.type === 'expense' || tx.type === 'refund') {
       const parts = tx.occurredOn.split('-');
       if (parts.length === 3) {
         const day = parseInt(parts[2], 10);
+        const delta = tx.type === 'expense' ? tx.amountMinor : -tx.amountMinor;
         for (const bucket of buckets) {
           if (day >= bucket.startDay && day <= bucket.endDay) {
-            bucket.total += tx.amountMinor;
+            bucket.total += delta;
             break;
           }
         }
       }
     }
+  }
+
+  for (const b of buckets) {
+    if (b.total < 0) b.total = 0;
   }
 
   return buckets;
@@ -121,6 +136,7 @@ export interface CategoryBreakdownItem {
 
 /**
  * Computes expense category breakdown, sorted descending by total.
+ * Refunds reduce the referenced expense's category when present in `txs` (or fallback to `tx.categoryId`).
  * Null category is named "Others" using colorIndex 7.
  */
 export function categoryBreakdown(
@@ -132,12 +148,29 @@ export function categoryBreakdown(
     catMap.set(c.id, c);
   }
 
+  const txById = new Map<string, Transaction>();
+  for (const tx of txs) {
+    if (tx.deletedAt === null) {
+      txById.set(tx.id, tx);
+    }
+  }
+
   const totalsMap = new Map<string | null, number>();
 
   for (const tx of txs) {
+    if (!isLivePosted(tx)) continue;
     if (tx.type === 'expense') {
       const key = tx.categoryId;
       totalsMap.set(key, (totalsMap.get(key) ?? 0) + tx.amountMinor);
+    } else if (tx.type === 'refund') {
+      let key = tx.categoryId;
+      if (tx.refundOfId) {
+        const orig = txById.get(tx.refundOfId);
+        if (orig && orig.type === 'expense') {
+          key = orig.categoryId;
+        }
+      }
+      totalsMap.set(key, (totalsMap.get(key) ?? 0) - tx.amountMinor);
     }
   }
 
@@ -173,6 +206,10 @@ export function categoryBreakdown(
     }
   }
 
+  if (items.length === 0) {
+    return [];
+  }
+
   items.sort((a, b) => b.totalMinor - a.totalMinor);
 
   const rawTotals = items.map((it) => it.totalMinor);
@@ -198,6 +235,7 @@ export function groupByDay(txs: Transaction[]): DayGroup[] {
   const map = new Map<string, Transaction[]>();
 
   for (const tx of txs) {
+    if (tx.deletedAt !== null) continue;
     const list = map.get(tx.occurredOn);
     if (list) {
       list.push(tx);
@@ -219,17 +257,20 @@ export function groupByDay(txs: Transaction[]): DayGroup[] {
       return b.id.localeCompare(a.id);
     });
 
-    const spent = items.reduce((sum, item) => {
+    let spent = 0;
+    for (const item of items) {
+      if (item.status === 'pending') continue;
       if (item.type === 'expense') {
-        return sum + item.amountMinor;
+        spent += item.amountMinor;
+      } else if (item.type === 'refund') {
+        spent -= item.amountMinor;
       }
-      return sum;
-    }, 0);
+    }
 
     groups.push({
       date,
       items,
-      spentMinor: spent,
+      spentMinor: Math.max(0, spent),
     });
   }
 
@@ -239,8 +280,6 @@ export function groupByDay(txs: Transaction[]): DayGroup[] {
 /**
  * Returns percentage delta between current and previous month spending.
  * Null if previous month has 0 spending.
- * Positive number means higher spend (e.g. +15 means 15% more).
- * Negative number means lower spend (e.g. -20 means 20% less).
  */
 export function monthDeltaPercent(current: number, previous: number): number | null {
   if (previous <= 0) {

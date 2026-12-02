@@ -43,7 +43,8 @@ import {
 } from '../../../utils/amount';
 import { formatMoney } from '../../../utils/money';
 import { notificationSuccess, selectionAsync } from '../../../utils/haptics';
-import { mockTransactionsRepository } from '../../../repositories/mockTransactionsRepository';
+import { getTransactionsRepository } from '../../../db/databaseService';
+import { DEFAULT_BANK_ACCOUNT_ID, DEFAULT_CASH_ACCOUNT_ID } from '../../../db/seed';
 import { categorise } from '../../../ai/localCategoriser';
 import { mockAiCategorise } from '../../../ai/mockAiCategoriser';
 import { getSettings } from '../../../settings/settingsStore';
@@ -95,6 +96,26 @@ export function AddEditSheet({
 
   // Live preview for rule categoriser (debounced ~250ms)
   const [previewCategory, setPreviewCategory] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    if (initialTransaction) {
+      setType(initialTransaction.type);
+      const whole = Math.floor(initialTransaction.amountMinor / 100);
+      const frac = initialTransaction.amountMinor % 100;
+      setAmountStr(frac === 0 ? String(whole) : `${whole}.${String(frac).padStart(2, '0')}`);
+      setOccurredOn(initialTransaction.occurredOn);
+      setMethod(initialTransaction.method);
+      setNote(initialTransaction.note ?? '');
+    } else {
+      setType('expense');
+      setAmountStr('');
+      setOccurredOn(todayLocal());
+      setMethod('upi');
+      setNote('');
+    }
+    setBottomMode('keypad');
+  }, [visible, initialTransaction]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -184,36 +205,42 @@ export function AddEditSheet({
     Keyboard.dismiss();
 
     const trimmedNote = note.trim().length > 0 ? note.trim() : null;
-    const accountId = method === 'upi' ? 'acc-bank' : 'acc-cash';
+    const accountId = method === 'upi' ? DEFAULT_BANK_ACCOUNT_ID : DEFAULT_CASH_ACCOUNT_ID;
     const settings = getSettings();
+    const repo = getTransactionsRepository();
 
     // Categorisation pipeline
     let categoryId: string | null = null;
     let categoryName: string = 'Others';
+    let categorySource: 'user' | 'rule' | 'ai' | 'default' = 'default';
     let isPending = false;
 
     if (trimmedNote) {
       const ruleMatch = categorise(trimmedNote, type);
       if (ruleMatch) {
-        const cat = mockTransactionsRepository.ensureCategory(ruleMatch);
+        const cat = repo.ensureCategory(ruleMatch);
         categoryId = cat.id;
         categoryName = cat.name;
+        categorySource = 'rule';
       } else if (settings.aiCategorisation) {
         categoryId = null;
+        categorySource = 'default';
         isPending = true;
       } else {
         categoryId = null;
         categoryName = 'Others';
+        categorySource = 'default';
       }
     } else {
       categoryId = null;
       categoryName = 'Others';
+      categorySource = 'default';
     }
 
     let savedTx: Transaction;
 
     if (isEdit && initialTransaction) {
-      const updated = mockTransactionsRepository.update(initialTransaction.id, {
+      const updated = repo.update(initialTransaction.id, {
         type,
         amountMinor,
         occurredOn,
@@ -221,11 +248,12 @@ export function AddEditSheet({
         categoryId,
         note: trimmedNote,
         method,
+        categorySource,
         pendingCategorisation: isPending,
       });
       savedTx = updated ?? initialTransaction;
     } else {
-      savedTx = mockTransactionsRepository.create({
+      savedTx = repo.create({
         type,
         amountMinor,
         currency: 'INR',
@@ -234,6 +262,7 @@ export function AddEditSheet({
         categoryId,
         note: trimmedNote,
         method,
+        categorySource,
         pendingCategorisation: isPending,
       });
     }
@@ -262,19 +291,20 @@ export function AddEditSheet({
         try {
           const aiResult = await mockAiCategorise(trimmedNote);
           if (aiResult) {
-            const aiCat = mockTransactionsRepository.ensureCategory(aiResult);
-            mockTransactionsRepository.update(savedTx.id, {
+            const aiCat = repo.ensureCategory(aiResult);
+            repo.update(savedTx.id, {
               categoryId: aiCat.id,
+              categorySource: 'ai',
               pendingCategorisation: false,
             });
           } else {
-            mockTransactionsRepository.update(savedTx.id, {
+            repo.update(savedTx.id, {
               pendingCategorisation: false,
             });
           }
         } catch (err) {
           console.warn('[AddEditSheet] AI categorisation error:', err);
-          mockTransactionsRepository.update(savedTx.id, {
+          repo.update(savedTx.id, {
             pendingCategorisation: false,
           });
         }
@@ -290,7 +320,7 @@ export function AddEditSheet({
   if (note && note.trim().length > 0) {
     if (previewCategory) {
       previewText = `Category: ${previewCategory}`;
-      const allCats = mockTransactionsRepository.categories();
+      const allCats = getTransactionsRepository().categories();
       const matched = allCats.find((c) => c.name.toLowerCase() === previewCategory.toLowerCase());
       previewDotColor = matched ? colors.category[matched.colorIndex] : colors.category[0];
     } else if (settings.aiCategorisation) {

@@ -14,7 +14,6 @@ import { EntryRow } from '../../src/features/spending/components/EntryRow';
 import { EntrySheet } from '../../src/features/spending/components/EntrySheet';
 import { EmptyState } from '../../src/features/spending/components/EmptyState';
 import { useSpendingData } from '../../src/features/spending/useSpendingData';
-import { mockTransactionsRepository } from '../../src/repositories/mockTransactionsRepository';
 import { groupByDay } from '../../src/domain/spending';
 import { monthLabel } from '../../src/utils/dates';
 import { Transaction } from '../../src/domain/types';
@@ -41,8 +40,7 @@ export default function EntriesScreen() {
   const [activeTab, setActiveTab] = useState<'All' | 'Spent' | 'Received'>('All');
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
 
-  const { transactions, categories } = useSpendingData(monthKey);
-  const accounts = useMemo(() => mockTransactionsRepository.accounts(), []);
+  const { transactions, categories, accounts } = useSpendingData(monthKey);
 
   // Filter transactions according to route params (category, date range)
   const scopedTransactions = useMemo(() => {

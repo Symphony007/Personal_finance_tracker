@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { Transaction, Category } from '../../domain/types';
+import { Account, Category, Transaction } from '../../domain/types';
 import { TransactionsRepository } from '../../repositories/transactionsRepository';
-import { mockTransactionsRepository } from '../../repositories/mockTransactionsRepository';
+import { getTransactionsRepository } from '../../db/databaseService';
 import { spentTotal } from '../../domain/spending';
 import { addMonths } from '../../utils/dates';
 
@@ -9,43 +9,59 @@ export interface SpendingDataResult {
   status: 'ready';
   transactions: Transaction[];
   categories: Category[];
+  accounts: Account[];
   previousMonthTotal: number;
   earliestMonthKey: string | null;
 }
 
-const spendingDataCache = new Map<string, SpendingDataResult>();
+const spendingDataCacheByRepo = new WeakMap<
+  TransactionsRepository,
+  Map<string, SpendingDataResult>
+>();
 
 export function useSpendingData(
   monthKey: string,
-  repository: TransactionsRepository = mockTransactionsRepository
+  repository?: TransactionsRepository
 ): SpendingDataResult {
+  const repo = repository ?? getTransactionsRepository();
+
   const version = useSyncExternalStore(
-    (onStoreChange) => repository.subscribe(onStoreChange),
-    () => repository.getVersion()
+    (onStoreChange) => repo.subscribe(onStoreChange),
+    () => repo.getVersion(),
+    () => repo.getVersion()
   );
 
   return useMemo(() => {
+    let repoCache = spendingDataCacheByRepo.get(repo);
+    if (!repoCache) {
+      repoCache = new Map<string, SpendingDataResult>();
+      spendingDataCacheByRepo.set(repo, repoCache);
+    }
+
     const cacheKey = `${monthKey}:${version}`;
-    const cached = spendingDataCache.get(cacheKey);
+    const cached = repoCache.get(cacheKey);
     if (cached) {
       return cached;
     }
 
-    const transactions = repository.listByMonth(monthKey);
-    const categories = repository.categories();
+    const transactions = repo.listByMonth(monthKey);
+    const categories = repo.categories();
+    const accounts = repo.accounts();
     const prevMonthKey = addMonths(monthKey, -1);
-    const prevTransactions = repository.listByMonth(prevMonthKey);
-    const previousMonthTotal = spentTotal(prevTransactions);
-    const earliestMonthKey = repository.earliestMonthKey();
+    const previousMonthTotal = repo.getMonthAggregates
+      ? Math.max(0, repo.getMonthAggregates(prevMonthKey).netSpentMinor)
+      : spentTotal(repo.listByMonth(prevMonthKey));
+    const earliestMonthKey = repo.earliestMonthKey();
 
     const result: SpendingDataResult = {
       status: 'ready' as const,
       transactions,
       categories,
+      accounts,
       previousMonthTotal,
       earliestMonthKey,
     };
-    spendingDataCache.set(cacheKey, result);
+    repoCache.set(cacheKey, result);
     return result;
-  }, [monthKey, version, repository]);
+  }, [monthKey, version, repo]);
 }

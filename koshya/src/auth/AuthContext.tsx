@@ -1,5 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { safeGetItem, safeSetItem, safeDeleteItem } from '../utils/secureStore';
+import { getBootState, getDatabaseOrThrow } from '../db/databaseService';
+import { bindOrVerifyOwner } from '../db/meta';
+import { applySetupBalances } from '../db/seed';
+import { defaultChangeNotifier } from '../db/changeNotifier';
 
 // Replaced by real Supabase auth in Stage 14
 // Session is a fake local stand-in; no real credentials are stored
@@ -129,11 +133,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Fake network delay (700ms)
     await new Promise((res) => setTimeout(res, 700));
 
+    const trimmedEmail = email.trim();
+    if (getBootState().status === 'ready') {
+      bindOrVerifyOwner(
+        getDatabaseOrThrow(),
+        trimmedEmail.toLowerCase(),
+        defaultChangeNotifier
+      );
+    }
+
     const newProfile: Profile = {
-      name: profile && profile.email.toLowerCase() === email.toLowerCase()
+      name: profile && profile.email.toLowerCase() === trimmedEmail.toLowerCase()
         ? profile.name
-        : deriveNameFromEmail(email),
-      email: email.trim(),
+        : deriveNameFromEmail(trimmedEmail),
+      email: trimmedEmail,
     };
 
     setProfile(newProfile);
@@ -145,9 +158,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Fake network delay (700ms)
     await new Promise((res) => setTimeout(res, 700));
 
+    const trimmedEmail = email.trim();
+    if (getBootState().status === 'ready') {
+      bindOrVerifyOwner(
+        getDatabaseOrThrow(),
+        trimmedEmail.toLowerCase(),
+        defaultChangeNotifier
+      );
+    }
+
     const newProfile: Profile = {
       name: name.trim(),
-      email: email.trim(),
+      email: trimmedEmail,
     };
 
     setProfile(newProfile);
@@ -158,6 +180,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const completeSetup = async (balances: Opening) => {
     if (!profile) return;
+    if (getBootState().status === 'ready') {
+      applySetupBalances(getDatabaseOrThrow(), balances, defaultChangeNotifier);
+    }
     setOpening(balances);
     setStatus('signedIn');
     await persistSession('signedIn', profile, balances);

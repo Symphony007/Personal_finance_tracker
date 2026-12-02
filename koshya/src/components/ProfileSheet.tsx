@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, Pressable, ScrollView } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import {
   colors,
   space,
@@ -16,6 +16,9 @@ import { Sheet } from './Sheet';
 import { useAuth } from '../auth/AuthContext';
 import { useDebugFlags, IS_DEBUG } from '../dev/debugFlags';
 import { useSettings } from '../settings/settingsStore';
+import { getBootState, getDatabaseOrThrow } from '../db/databaseService';
+import { seedDemoTransactions, clearDemoTransactions } from '../db/seed';
+import { defaultChangeNotifier } from '../db/changeNotifier';
 
 // Wired to real settings in later stages
 
@@ -35,6 +38,21 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
   const handleOpenGallery = () => {
     onClose();
     router.push('/gallery');
+  };
+
+  const handleOpenExport = () => {
+    onClose();
+    router.push('/(app)/export' as Href);
+  };
+
+  const handleLoadDemo = () => {
+    if (getBootState().status !== 'ready') return;
+    seedDemoTransactions(getDatabaseOrThrow(), defaultChangeNotifier);
+  };
+
+  const handleClearDemo = () => {
+    if (getBootState().status !== 'ready') return;
+    clearDemoTransactions(getDatabaseOrThrow(), defaultChangeNotifier);
   };
 
   const handleSignOut = async () => {
@@ -108,14 +126,19 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
         </View>
         <Divider />
 
-        <View style={styles.settingsRow}>
+        <Pressable
+          onPress={handleOpenExport}
+          accessibilityRole="button"
+          accessibilityLabel="Export or restore data"
+          style={styles.settingsRow}
+        >
           <Text variant="body" color="text1">
             Export data
           </Text>
           <Text variant="body" color="text2">
-            Coming soon
+            JSON / Snapshot
           </Text>
-        </View>
+        </Pressable>
         <Divider />
 
         <View style={styles.settingsRow}>
@@ -348,6 +371,36 @@ export function ProfileSheet({ visible, onClose }: ProfileSheetProps) {
                 accessibilityLabel="Toggle Scrub haptics"
               />
             </View>
+            <Divider />
+
+            <Pressable
+              onPress={handleLoadDemo}
+              accessibilityRole="button"
+              accessibilityLabel="Load demo transactions"
+              style={styles.settingsRow}
+            >
+              <Text variant="body" color="text1">
+                Load demo data
+              </Text>
+              <Text variant="caption" color="text2">
+                is_demo=1
+              </Text>
+            </Pressable>
+            <Divider />
+
+            <Pressable
+              onPress={handleClearDemo}
+              accessibilityRole="button"
+              accessibilityLabel="Clear demo transactions"
+              style={styles.settingsRow}
+            >
+              <Text variant="body" color="text1">
+                Clear demo data
+              </Text>
+              <Text variant="caption" color="text2">
+                Soft delete
+              </Text>
+            </Pressable>
             <Divider />
           </View>
         )}

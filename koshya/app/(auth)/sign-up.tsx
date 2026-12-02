@@ -18,6 +18,7 @@ import { Button } from '../../src/components/Button';
 import { BackButton } from '../../src/components/BackButton';
 import { TextField } from '../../src/components/TextField';
 import { useAuth } from '../../src/auth/AuthContext';
+import { OwnerMismatchError } from '../../src/db/types';
 import { isValidEmail, isValidPassword, isValidName } from '../../src/utils/validation';
 
 export default function SignUpScreen() {
@@ -65,8 +66,10 @@ export default function SignUpScreen() {
       setIsLoading(true);
       await signUp(name, email, password);
       router.replace('/(auth)/setup');
-    } catch {
-      // Ignored for fake auth
+    } catch (err) {
+      if (err instanceof OwnerMismatchError) {
+        setEmailError('This device holds data for another account. Sign in with that account.');
+      }
     } finally {
       setIsLoading(false);
     }

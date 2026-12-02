@@ -1,9 +1,26 @@
-// Replace with a proper source later.
+import { v7 as uuidv7 } from 'uuid';
 
+/**
+ * Fallback PRNG byte generator used only if globalThis.crypto.getRandomValues
+ * is unavailable on an older JS runtime.
+ */
+function fallbackRandomBytes(): Uint8Array {
+  const bytes = new Uint8Array(16);
+  for (let i = 0; i < 16; i++) {
+    bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return bytes;
+}
+
+/**
+ * Generates a time-ordered UUID v7 string for local primary keys and outbox ops.
+ */
 export function uuid(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
+  if (
+    typeof globalThis.crypto !== 'undefined' &&
+    typeof globalThis.crypto.getRandomValues === 'function'
+  ) {
+    return uuidv7();
+  }
+  return uuidv7({ random: fallbackRandomBytes() });
 }

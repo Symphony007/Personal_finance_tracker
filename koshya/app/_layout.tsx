@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useFonts } from 'expo-font';
 import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif';
 import {
@@ -13,6 +13,13 @@ import { StatusBar } from 'expo-status-bar';
 import { Stack } from 'expo-router';
 import { AuthProvider } from '../src/auth/AuthContext';
 import { DebugFlagsProvider } from '../src/dev/debugFlags';
+import { DatabaseRecoveryScreen } from '../src/components/DatabaseRecoveryScreen';
+import {
+  DbBootState,
+  getBootState,
+  initializeDatabase,
+  subscribeBootState,
+} from '../src/db/databaseService';
 import { colors } from '../src/design/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -24,6 +31,20 @@ export default function RootLayout() {
     Geist_400Regular,
     Geist_500Medium,
   });
+  const [dbState, setDbState] = useState<DbBootState>(() => {
+    const current = getBootState();
+    return current.status === 'uninitialized' ? initializeDatabase() : current;
+  });
+
+  useEffect(() => {
+    const unsub = subscribeBootState(() => {
+      setDbState(getBootState());
+    });
+    if (getBootState().status === 'uninitialized') {
+      setDbState(initializeDatabase());
+    }
+    return unsub;
+  }, []);
 
   useEffect(() => {
     if (fontsLoaded || fontError) {
@@ -33,6 +54,17 @@ export default function RootLayout() {
 
   if (!fontsLoaded && !fontError) {
     return null;
+  }
+
+  if (dbState.status !== 'ready') {
+    return (
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
+        <SafeAreaProvider>
+          <StatusBar style="light" />
+          <DatabaseRecoveryScreen bootState={dbState} />
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    );
   }
 
   return (

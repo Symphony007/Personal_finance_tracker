@@ -27,7 +27,7 @@ import { EntryRow } from './components/EntryRow';
 import { DayHeader } from './components/DayHeader';
 import { EmptyState } from './components/EmptyState';
 import { useSpendingData } from './useSpendingData';
-import { mockTransactionsRepository } from '../../repositories/mockTransactionsRepository';
+import { getTransactionsRepository } from '../../db/databaseService';
 import {
   spentTotal,
   dailyTotals,
@@ -87,7 +87,8 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
 
   const handleDeleteTx = useCallback(
     (tx: Transaction) => {
-      const removed = mockTransactionsRepository.remove(tx.id);
+      const repo = getTransactionsRepository();
+      const removed = repo.remove(tx.id);
       if (!removed) return;
 
       // Clear selection when underlying data changes
@@ -97,7 +98,7 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
         message: 'Entry deleted',
         actionLabel: 'Undo',
         onAction: () => {
-          mockTransactionsRepository.restore(tx.id);
+          repo.restore(tx.id);
           setSelectedIndex(null);
           Haptics.selectionAsync();
         },
@@ -124,7 +125,7 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
           message,
           actionLabel: 'Undo',
           onAction: () => {
-            mockTransactionsRepository.remove(savedTx.id);
+            getTransactionsRepository().remove(savedTx.id);
             setSelectedIndex(null);
             Haptics.selectionAsync();
           },
@@ -141,11 +142,10 @@ export default function SpendingScreen({ isFocused = true }: { isFocused?: boole
   const {
     transactions,
     categories,
+    accounts,
     previousMonthTotal,
     earliestMonthKey,
   } = useSpendingData(monthKey);
-
-  const accounts = useMemo(() => mockTransactionsRepository.accounts(), []);
 
   useEffect(() => {
     return registerSpendingContext({
