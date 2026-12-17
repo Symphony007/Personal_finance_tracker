@@ -1,0 +1,273 @@
+# Koshya — Design System v1.1 (Flutter edition)
+
+**Direction: "quiet paper and silver."** Calm, precise, editorial, Apple-like restraint. Light theme only for now; tokens are named by role so a dark theme can be added later by swapping values.
+
+This document holds the **values** (colours, sizes, specs). The **rules** that every value and every new component must obey (motion limits, spacing logic, typography rules, modern-component rules, accessibility, performance) live in `KOSHYA_DESIGN_GUIDELINES.md`. If a value here breaks a hard rule there, the hard rule wins and this document must be corrected.
+
+Source of truth: this document for values. The Figma screenshots in `docs/design/` are a visual reference; if they disagree with this document, this document wins.
+
+**Principles**
+1. Numbers come first. Money is the hero of every screen.
+2. One accent idea: ink (near-black) on stone and silver. Colour is reserved for meaning (received, destructive).
+3. Depth is quiet: hairlines and one soft shadow, never glow or gradients.
+4. Every animation explains a change of state.
+5. Readability beats decoration: no text below 12, no touch target below 48.
+6. Performance on low-end Android beats effects: no live blur on Android.
+
+---
+
+## 1. Colour tokens
+
+| Token | Value | Use |
+|---|---|---|
+| `canvas` | `#F3F3F1` | Screen background |
+| `surface` | `#FFFFFF` | Cards, list groups, sheets, tab bar |
+| `surfaceFloating` | `#FFFFFF` at 92% | Floating tab bar only (the one translucent surface) |
+| `surfaceMuted` | `#E9E9E7` | Inputs, unselected chips, tracks, skeletons |
+| `silver` | `#C9CCD1` | Chart bars, dividers, disabled fills (decorative only) |
+| `borderStrong` | `#888C93` | Outline of controls that need a visible boundary |
+| `hairline` | `rgba(11,11,12,0.08)` | 1 px borders and separators |
+| `ink` | `#0B0B0C` | Primary text, primary buttons, selected states, selected bar |
+| `onInk` | `#FFFFFF` | Text and icons on ink |
+| `textSecondary` | `#62666D` | Secondary text, inactive icons |
+| `received` | `#14724A` | Money received and refunds only |
+| `destructive` | `#C23B2E` | Delete actions only |
+| `scrim` | `rgba(11,11,12,0.40)` | Backdrop behind sheets |
+
+Contrast (calculated by hand, re-check with a tool in Phase 1): ink on canvas about 18:1; `textSecondary` on canvas about 5.2:1 and on surface about 5.8:1; `received` on surface about 5.9:1 and on canvas about 5.4:1; `destructive` on surface about 5.3:1; `borderStrong` on canvas about 3:1. `silver` is never used for text or the only boundary of a control.
+
+**Money colour rules**
+- Spent: ink, with a minus sign on individual transactions (`−₹450`).
+- Received: `received` green, plus sign (`+₹65,000`).
+- Refund: `received` green, plus sign, always with the label "Refund".
+- Transfer: `textSecondary`, swap icon, no sign (`₹2,000`).
+- Aggregate totals (hero, tiles) carry no sign; colour and label say what they are.
+- Colour never carries meaning alone: a label, sign or icon is always present.
+
+**Dark theme (reserved, not designed yet):** keep the same token names; define a second value set later. Do not hard-code colours anywhere.
+
+## 2. Typography
+
+- **UI font:** Geist (fallback Inter, then system sans). **Serif:** Instrument Serif. Both are open-source (SIL OFL); bundle the font files in `assets/fonts` and declare them in `pubspec.yaml`. No remote font loading (never the `google_fonts` runtime download).
+- Serif is used only for: splash wordmark, onboarding headlines, the large month title.
+- All amounts use tabular numerals (`FontFeature.tabularFigures()`).
+
+| Style | Size / line height | Weight | Use |
+|---|---|---|---|
+| `hero` | 48 / 56 | 600, tracking −1.5% | Main amount on Home |
+| `serifDisplay` | 40 / 44 | 400 serif | Onboarding headlines, splash |
+| `serifMonth` | 30 / 34 | 400 serif | Month title |
+| `title` | 28 / 34 | 600 | Screen titles |
+| `sectionTitle` | 20 / 26 | 600 | "Recent", "By category" |
+| `rowTitle` | 16 / 22 | 500 | List row title |
+| `rowAmount` | 16 / 22 | 600 | List row amount |
+| `body` | 15 / 22 | 400 | Body text, inputs |
+| `secondary` | 13 / 18 | 400 | Secondary lines, helper text |
+| `caption` | 12 / 16 | 500 | Axis labels, badges (the minimum size) |
+
+Respect the system font-size setting; layouts must survive 200% text scaling without clipping or overlap The one exception: `hero` is capped at 130% text scale so it fits on one line; every other style scales fully.
+
+## 3. Spacing, radius, elevation
+
+- **Spacing scale (4 pt grid):** 4, 8, 12, 16, 20, 24, 32, 48. Screen side padding 20.
+- **Radius:** input 16, card 24, sheet top corners 32, chips and buttons 999 (pill), icon circle 999.
+- **Borders:** 1 px `hairline`. Cards are white with a hairline and no shadow.
+- **Shadow (tab bar and sheets only):** offset 0, 8; blur 24; `rgba(11,11,12,0.10)`. In Flutter draw it with an explicit `BoxShadow`, not the default Material elevation tint.
+- **Surface treatment ("glass"):** the tab bar is `surfaceFloating` (92% opaque) with a hairline; sheets are fully opaque `surface`. Real background blur (`BackdropFilter`) is off by default on Android to protect performance and legibility.
+
+**Component sizes.** Spacing uses the scale above. Fixed component dimensions are not spacing, but they are also tokens (`KSize`): every value is a multiple of 4 and defined once.
+
+| Size token | Value |
+|---|---|
+| `touchMin` | 48 |
+| `button` | 52 |
+| `input` | 56 |
+| `keypadKey` | 52 |
+| `listRowMin` | 64 |
+| `iconCircle` | 40 |
+| `tabBar` | 64 |
+| `tabBarOffset` | 16 |
+| `handleWidth` × `handleHeight` | 40 × 4 |
+| `barTrack` | 8 |
+| `scrollBottomPad` | 120 |
+| `fadeHeight` | 32 |
+
+## 4. Layout
+
+- Design size 393 × 852 dp; layouts must flex to other Android sizes.
+- Edge-to-edge: content draws behind the system bars and respects insets through `SafeArea` / `MediaQuery.viewPadding`; never fake status bars or device frames.
+- Floating tab bar: 64 high, 12 from sides, 16 above the bottom inset. Every scrolling screen has at least 120 bottom padding plus a 32 high fade from `canvas` to transparent above the bar so rows never collide with its labels.
+- Minimum touch target 48 × 48 (a control may look smaller, but its tappable area may not).
+
+## 5. Iconography
+
+- Lucide icons (ISC licence) through a maintained Flutter package or bundled SVG files (package and licence confirmed with the owner in Phase 1), stroke 1.75, size 20 (24 in the tab bar), colour `ink` or `textSecondary`.
+- Category icons come from a fixed icon set chosen by the suggester's `iconKey`, with a neutral "tag" icon as the fallback. This is an icon, not a seeded category.
+
+## 6. Motion
+
+Values only. The rules (300 ms ceiling, entry slower than exit, what may animate, reduce-motion, performance) are in `KOSHYA_DESIGN_GUIDELINES.md`, section 3.
+
+| Token | Enter | Exit | Use |
+|---|---|---|---|
+| `fast` | 150 ms | 100 ms | Press feedback, chip select, toast |
+| `base` | 220 ms | 160 ms | Screen content, toggles, tab changes |
+| `sheet` | 280 ms | 200 ms | Sheet slide up and down |
+
+| Curve | Value | Use |
+|---|---|---|
+| `enter` | cubic-bezier(0.05, 0.7, 0.1, 1) | Things appearing (decelerate) |
+| `exit` | cubic-bezier(0.3, 0, 0.8, 0.15) | Things leaving (accelerate) |
+| `standard` | cubic-bezier(0.2, 0, 0, 1) | Things moving or changing in place |
+
+- Chart bars appear on first load only: the whole intro, including stagger, finishes within 300 ms.
+- Press state: scale 0.98 on buttons, `fast` in.
+- Reduce motion: replace movement with a fade of at most 100 ms.
+- No looping or decorative animation.
+
+## 7. Components
+
+| Component | Spec |
+|---|---|
+| **Button** | Height 52, pill. Variants: primary (ink fill, `onInk` text), secondary (`surfaceMuted`), ghost (text only), destructive (`destructive` fill). Disabled: `silver` fill and `textSecondary` text. Optional leading icon. |
+| **Chip** | Height 36–40, pill, 13 text. Default `surfaceMuted`; selected ink fill with `onInk` text; suggested = selected style with a sparkle icon and the text "Suggested: Name". |
+| **Segmented control** | Height 48, `surfaceMuted` track, selected segment `surface` with a hairline and ink text. |
+| **Text input** | Height 56, radius 16, `surfaceMuted` fill, 15 text, label above in `secondary`. Focus: 2 px ink outline. Error: `destructive` helper text with an icon. |
+| **Amount keypad** | 3 × 4 grid, key height 52, 22 text, press feedback; backspace key; decimal key limits to 2 decimals. |
+| **List row** | Min height 64. Left: 40 px `surfaceMuted` circle with a category icon. Middle: title (`rowTitle`) and second line (`secondary`: "Category · Cash/UPI"). Right: amount (`rowAmount`). Hairline separator. |
+| **Card / list group** | `surface`, radius 24, hairline border, rows inside. |
+| **Bottom sheet** | Fully opaque `surface`, top radius 32, 4 × 40 drag handle, scrim behind, swipe down or tap the scrim to dismiss. Content is never see-through. |
+| **Floating tab bar** | 4 tabs plus a centre add button. Active tab: ink icon and label with a `surfaceMuted` pill; inactive: `textSecondary`. Add button: 52 px ink circle with a white plus; it is icon-only (a documented exception to guideline I3) and has the accessibility label "Add transaction". Labels 12. |
+| **Toast** | Ink pill with `onInk` text, above the tab bar, announced to TalkBack. 4 s; 6 s when it carries an Undo action. |
+| **Empty state** | 56 px icon circle, `rowTitle` headline, `secondary` explanation, optional action. Each screen has its own honest copy (section 9). |
+| **Skeleton row** | Static `surfaceMuted` shapes, no pulse or shimmer. Local data loads fast, so show a skeleton only if loading exceeds about 150 ms. |
+| **Month switcher** | Previous and next buttons (48 targets) around the serif month title. Next disabled for the current month; previous disabled on the first month with the caption "Your first record: 3 Oct". |
+| **Daily bar chart** | One bar per day, `silver`; selected day `ink`; future days shown as faint dashes. Tap selects a day and updates the total above the chart (the amount appears once). Axis labels 12. Accessible label per bar ("14 November, ₹540"). |
+| **Category bar** | Name and amount on one line, percentage in `secondary`, 8 px track in `surfaceMuted`, fill `silver` (top category `ink`). |
+| **Review item (future)** | Dashed hairline outline, "Unconfirmed" badge, prompt "What did you spend ₹450 on?", input, suggested chip, Confirm / Edit / Postpone / Dismiss. |
+
+## 8. Screen inventory and navigation
+
+Tabs: **Home**, **Activity**, **Add (+)**, **Insights**, **More**.
+
+| Screen | Key rules |
+|---|---|
+| Splash | Serif wordmark fades in, hairline, tagline "Your money, quietly in order." |
+| Onboarding (3 slides) | Serif headlines; abstract graphics from layered rounded rectangles in silver and ink |
+| Create profile | Name, optional lock toggle, note "No account needed. Your data stays on this phone." |
+| Home | Greeting; month switcher; "Spent in {month}" hero amount directly on the canvas (no card); Received and Net columns; three pill actions (Add expense, Add income, Transfer) of equal width; "n to review" banner (future, hidden until detection exists); "Recent" card with 5 rows |
+| Add transaction (sheet) | Order top to bottom: handle, title and close, Spent / Received / Transfer, amount, date and Cash / UPI chips, description, category row, keypad, Save. Amount always visible. See states below. |
+| Transaction detail | Amount, status, date, account, category chip (tap to change), note, Edit, Delete (removes at once and shows a 6 s Undo toast; no confirmation, because it is a soft delete) |
+| Activity | Search, All / Spent / Received / Transfers, sticky date headers, rows, loading and empty states |
+| Insights | Month switcher, Spent / Received toggle, daily chart, three tiles, "By category", neutral "Small spends" card, neutral insight card, empty state |
+| More | Profile, Categories, Accounts, Backup, Smart detection ("Coming soon"), Privacy, App lock, Appearance (Light; Dark "Soon"), About |
+| Categories / Category detail | List with count and total; Rename, Archive, Delete (safe flow) |
+| Accounts / Transfer | Cash and UPI accounts, balances, transfer sheet with the note that transfers are not spending or income |
+| Backup, Privacy, App lock | Plain-language, honest limits stated |
+
+**Add sheet category row states**
+- **A. Zero categories:** helper text "Categories appear as you add expenses"; after typing, a "Suggested: …" chip appears.
+- **B. Has categories:** recent and frequent chips first, then "All categories" (searchable picker) and "+ New".
+- **C. Unclear description:** a grey "Needs category" chip with the hint "You can categorise this later".
+- The suggested chip is preselected only when the match is clear. No extra confirmation step; Save also saves the category.
+
+## 9. Content and tone
+
+- Calm, plain, neutral. Never judgmental: avoid words like "wasteful", "overspending", "bad".
+- Patterns are observations, not verdicts: "Small purchases add up. Here is what they are."
+- Empty states, exact copy: Home "No transactions yet. Your first record will appear here."; Categories "No categories yet. They appear automatically as you record expenses."; Insights "No transactions in this month yet."; Review "All caught up."
+- Currency: ₹ with Indian grouping everywhere. Paise are shown only when non-zero (₹450, ₹450.50) and are never rounded away, in lists, totals and detail alike.
+- Dates like "14 Nov", "Today", "Yesterday".
+
+## 10. Accessibility checklist
+
+- Text at least 12; targets at least 48; contrast checked against the token table.
+- Every icon-only button has an accessibility label.
+- Screens work with TalkBack and with font scaling up to 200%.
+- Reduce-motion respected.
+- Sign and label always accompany colour.
+
+## 11. Implementation notes
+
+Create `lib/ui/tokens/` as the only place that holds raw values. Each file below is one file in that folder.
+
+```dart
+// colors.dart
+abstract final class KColors {
+  static const canvas = Color(0xFFF3F3F1);
+  static const surface = Color(0xFFFFFFFF);
+  static const surfaceFloating = Color(0xEBFFFFFF); // surface at 92%
+  static const surfaceMuted = Color(0xFFE9E9E7);
+  static const silver = Color(0xFFC9CCD1);
+  static const borderStrong = Color(0xFF888C93);
+  static const hairline = Color(0x140B0B0C); // 8% ink
+  static const ink = Color(0xFF0B0B0C);
+  static const onInk = Color(0xFFFFFFFF);
+  static const textSecondary = Color(0xFF62666D);
+  static const received = Color(0xFF14724A);
+  static const destructive = Color(0xFFC23B2E);
+  static const scrim = Color(0x660B0B0C); // 40% ink
+}
+
+// spacing.dart
+abstract final class KSpace {
+  static const xs = 4.0, sm = 8.0, md = 12.0, lg = 16.0;
+  static const xl = 20.0, xxl = 24.0, xxxl = 32.0, huge = 48.0;
+}
+
+// radius.dart
+abstract final class KRadius {
+  static const input = 16.0, card = 24.0, sheet = 32.0, pill = 999.0;
+}
+
+// size.dart (component dimensions; all multiples of 4)
+abstract final class KSize {
+  static const touchMin = 48.0, button = 52.0, input = 56.0, keypadKey = 52.0;
+  static const listRowMin = 64.0, iconCircle = 40.0, tabBar = 64.0, tabBarOffset = 16.0;
+  static const handleWidth = 40.0, handleHeight = 4.0, barTrack = 8.0;
+  static const scrollBottomPad = 120.0, fadeHeight = 32.0;
+}
+
+// motion.dart
+abstract final class KMotion {
+  static const fastIn = Duration(milliseconds: 150);
+  static const fastOut = Duration(milliseconds: 100);
+  static const baseIn = Duration(milliseconds: 220);
+  static const baseOut = Duration(milliseconds: 160);
+  static const sheetIn = Duration(milliseconds: 280);
+  static const sheetOut = Duration(milliseconds: 200);
+  static const enter = Cubic(0.05, 0.7, 0.1, 1);
+  static const exit = Cubic(0.3, 0, 0.8, 0.15);
+  static const standard = Cubic(0.2, 0, 0, 1);
+}
+
+// text.dart (font families 'Geist' and 'InstrumentSerif' declared in pubspec.yaml)
+abstract final class KText {
+  static const _tabular = [FontFeature.tabularFigures()];
+  static const hero = TextStyle(fontFamily: 'Geist', fontSize: 48, height: 56 / 48,
+      fontWeight: FontWeight.w600, letterSpacing: -0.72, fontFeatures: _tabular);
+  static const serifDisplay = TextStyle(fontFamily: 'InstrumentSerif', fontSize: 40, height: 44 / 40);
+  static const serifMonth = TextStyle(fontFamily: 'InstrumentSerif', fontSize: 30, height: 34 / 30);
+  static const title = TextStyle(fontFamily: 'Geist', fontSize: 28, height: 34 / 28, fontWeight: FontWeight.w600);
+  static const sectionTitle = TextStyle(fontFamily: 'Geist', fontSize: 20, height: 26 / 20, fontWeight: FontWeight.w600);
+  static const rowTitle = TextStyle(fontFamily: 'Geist', fontSize: 16, height: 22 / 16, fontWeight: FontWeight.w500);
+  static const rowAmount = TextStyle(fontFamily: 'Geist', fontSize: 16, height: 22 / 16,
+      fontWeight: FontWeight.w600, fontFeatures: _tabular);
+  static const body = TextStyle(fontFamily: 'Geist', fontSize: 15, height: 22 / 15);
+  static const secondary = TextStyle(fontFamily: 'Geist', fontSize: 13, height: 18 / 13);
+  static const caption = TextStyle(fontFamily: 'Geist', fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w500);
+}
+```
+
+Rules for using them:
+- Components read tokens only. A review check (and, where possible, a custom lint) rejects raw `Color(0x...)`, literal font sizes, literal durations and magic spacing numbers outside `lib/ui/tokens/`.
+- Only `lib/main_preview.dart` may import `device_preview` (it is a development-only package and must never be part of the release app).
+- Colour values are applied with `Color.withValues(alpha: ...)`, never the deprecated `withOpacity`.
+
+## 12. Differences from the first Figma mockup (to implement correctly)
+
+1. The Add sheet is opaque, with a scrim, and the amount is always visible; the keypad sits below the form.
+2. The tab bar is about 92% opaque with fade-out above it; no text collides with it.
+3. Totals have no sign; transactions do.
+4. Uncategorised rows show a single "Needs category" badge, not duplicate text.
+5. No scrollbars, no horizontal overflow, no device frame or fake status bar.
