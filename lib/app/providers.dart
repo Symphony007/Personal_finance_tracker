@@ -1,0 +1,59 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:koshya/data/repositories/repositories.dart';
+import 'package:koshya/domain/clock.dart';
+import 'package:koshya/domain/id_generator.dart';
+import 'package:koshya/domain/models/models.dart';
+
+/// Wall-clock provider (overridable in tests and demo presets).
+final clockProvider = Provider<Clock>((ref) => const SystemClock());
+
+/// UUID v4 generator provider (overridable in tests and demo presets).
+final idGeneratorProvider = Provider<IdGenerator>(
+  (ref) => RandomUuidGenerator(),
+);
+
+/// Account repository provider.
+///
+/// Overridden in the preview entry point with in-memory data. Kept as an
+/// explicit placeholder in `lib/main.dart` until Drift wiring in Step 7b.
+final accountRepositoryProvider = Provider<AccountRepository>(
+  (ref) => throw UnimplementedError(
+    'AccountRepository is not wired yet; Drift implementation arrives in Step 7b.',
+  ),
+);
+
+/// Category repository provider (placeholder until Step 7b).
+final categoryRepositoryProvider = Provider<CategoryRepository>(
+  (ref) => throw UnimplementedError(
+    'CategoryRepository is not wired yet; Drift implementation arrives in Step 7b.',
+  ),
+);
+
+/// Transaction repository provider (placeholder until Step 7b).
+final transactionRepositoryProvider = Provider<TransactionRepository>(
+  (ref) => throw UnimplementedError(
+    'TransactionRepository is not wired yet; Drift implementation arrives in Step 7b.',
+  ),
+);
+
+/// Keyword-hint repository provider (placeholder until Step 7b).
+final keywordHintRepositoryProvider = Provider<KeywordHintRepository>(
+  (ref) => throw UnimplementedError(
+    'KeywordHintRepository is not wired yet; Drift implementation arrives in Step 7b.',
+  ),
+);
+
+/// Reactive stream of active accounts.
+final accountsStreamProvider = StreamProvider<List<Account>>((ref) {
+  return ref.watch(accountRepositoryProvider).watchAccounts();
+});
+
+/// Reactive stream of non-archived categories.
+final categoriesStreamProvider = StreamProvider<List<Category>>((ref) {
+  return ref.watch(categoryRepositoryProvider).watchCategories();
+});
+
+/// Reactive stream of active (non-deleted) transactions.
+final transactionsStreamProvider = StreamProvider<List<Transaction>>((ref) {
+  return ref.watch(transactionRepositoryProvider).watchTransactions();
+});

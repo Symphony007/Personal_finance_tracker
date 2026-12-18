@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/app/app.dart';
 import 'package:koshya/app/dev_tools.dart';
+import 'package:koshya/app/providers.dart';
 import 'package:koshya/app/theme.dart';
+import 'package:koshya/data/memory/demo_data.dart';
+import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/design_system_gallery_screen.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -10,25 +15,108 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Preview data preset toggle for `main_preview.dart`.
-///
-/// Placeholder until Step 7 adds repositories and demo data; switching between
-/// [freshInstall] and [livedIn] currently updates only the preview switch UI.
 enum DemoState { freshInstall, livedIn }
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   LucideIcons.forceCompileTimeTreeShaking();
-  runApp(const ProviderScope(child: _KoshyaPreviewApp()));
+  runApp(const KoshyaPreviewApp());
 }
 
-class _KoshyaPreviewApp extends StatefulWidget {
-  const _KoshyaPreviewApp();
+/// Preview entry widget using in-memory repositories and [DemoState] toggle.
+class KoshyaPreviewApp extends StatefulWidget {
+  const KoshyaPreviewApp({super.key});
 
   @override
-  State<_KoshyaPreviewApp> createState() => _KoshyaPreviewAppState();
+  State<KoshyaPreviewApp> createState() => _KoshyaPreviewAppState();
 }
 
-class _KoshyaPreviewAppState extends State<_KoshyaPreviewApp> {
+class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
+  DemoState _demoState = DemoState.freshInstall;
+  KoshyaRepositories? _freshRepos;
+  KoshyaRepositories? _livedInRepos;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_initPresets());
+  }
+
+  Future<void> _initPresets() async {
+    final fresh = await buildFreshInstallRepositories();
+    final livedIn = await buildLivedInRepositories();
+    if (!mounted) {
+      await fresh.dispose();
+      await livedIn.dispose();
+      return;
+    }
+    setState(() {
+      _freshRepos = fresh;
+      _livedInRepos = livedIn;
+    });
+  }
+
+  @override
+  void dispose() {
+    final fresh = _freshRepos;
+    final livedIn = _livedInRepos;
+    _freshRepos = null;
+    _livedInRepos = null;
+    if (fresh != null) unawaited(fresh.dispose());
+    if (livedIn != null) unawaited(livedIn.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activeRepos = switch (_demoState) {
+      DemoState.freshInstall => _freshRepos,
+      DemoState.livedIn => _livedInRepos,
+    };
+
+    if (activeRepos == null) {
+      return MaterialApp(
+        title: 'Koshya Preview',
+        debugShowCheckedModeBanner: false,
+        theme: KoshyaTheme.light,
+        home: const Scaffold(
+          backgroundColor: KColors.canvas,
+          body: Center(
+            child: KSkeletonBox(
+              width: KSize.scrollBottomPad,
+              height: KSize.button,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ProviderScope(
+      key: ValueKey(_demoState),
+      overrides: [
+        accountRepositoryProvider.overrideWithValue(activeRepos.accounts),
+        categoryRepositoryProvider.overrideWithValue(activeRepos.categories),
+        transactionRepositoryProvider.overrideWithValue(
+          activeRepos.transactions,
+        ),
+        keywordHintRepositoryProvider.overrideWithValue(
+          activeRepos.keywordHints,
+        ),
+      ],
+      child: _KoshyaPreviewShell(
+        demoState: _demoState,
+        onDemoStateChanged: (next) => setState(() => _demoState = next),
+      ),
+    );
+  }
+}
+
+class _KoshyaPreviewShell extends ConsumerWidget {
+  const _KoshyaPreviewShell({
+    required this.demoState,
+    required this.onDemoStateChanged,
+  });
+
   static const double _frameWidth = 393;
   static const double _frameHeight = 852;
   static const double _desktopFrameBreakpoint = 520;
@@ -37,7 +125,8 @@ class _KoshyaPreviewAppState extends State<_KoshyaPreviewApp> {
     bottom: 34,
   );
 
-  DemoState _demoState = DemoState.freshInstall;
+  final DemoState demoState;
+  final ValueChanged<DemoState> onDemoStateChanged;
 
   List<KoshyaDevTool> _previewDevTools() {
     if (!kDebugMode) return const [];
@@ -50,22 +139,40 @@ class _KoshyaPreviewAppState extends State<_KoshyaPreviewApp> {
     ];
   }
 
-  Widget _buildPresetToggle() {
+  Widget _buildPresetControls(BuildContext context, WidgetRef ref) {
+    final txCount = ref.watch(transactionsStreamProvider).value?.length ?? 0;
+    final catCount = ref.watch(categoriesStreamProvider).value?.length ?? 0;
+    final accCount = ref.watch(accountsStreamProvider).value?.length ?? 0;
+
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: _frameWidth),
-      child: KSegmentedControl<DemoState>(
-        options: const [
-          KSegmentOption(value: DemoState.freshInstall, label: 'Fresh install'),
-          KSegmentOption(value: DemoState.livedIn, label: 'Lived-in'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          KSegmentedControl<DemoState>(
+            options: const [
+              KSegmentOption(
+                value: DemoState.freshInstall,
+                label: 'Fresh install',
+              ),
+              KSegmentOption(value: DemoState.livedIn, label: 'Lived-in'),
+            ],
+            selectedValue: demoState,
+            onChanged: onDemoStateChanged,
+          ),
+          const SizedBox(height: KSpace.xs),
+          Text(
+            'Preview store: $txCount transactions · $catCount categories · $accCount accounts',
+            style: KText.caption.copyWith(color: KColors.textSecondary),
+            textAlign: TextAlign.center,
+          ),
         ],
-        selectedValue: _demoState,
-        onChanged: (next) => setState(() => _demoState = next),
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final usePhoneFrame = kIsWeb || screenWidth >= _desktopFrameBreakpoint;
 
@@ -81,7 +188,7 @@ class _KoshyaPreviewAppState extends State<_KoshyaPreviewApp> {
                   padding: const EdgeInsets.all(KSpace.lg),
                   child: Column(
                     children: [
-                      _buildPresetToggle(),
+                      _buildPresetControls(context, ref),
                       const SizedBox(height: KSpace.lg),
                       Expanded(
                         child: Center(
@@ -134,7 +241,7 @@ class _KoshyaPreviewAppState extends State<_KoshyaPreviewApp> {
                         KSpace.lg,
                         KSpace.sm,
                       ),
-                      child: _buildPresetToggle(),
+                      child: _buildPresetControls(context, ref),
                     ),
                   ),
                   Expanded(
