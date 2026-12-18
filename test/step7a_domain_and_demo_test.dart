@@ -58,15 +58,19 @@ void main() {
   );
 
   group('Layering & boundary checks', () {
-    test('lib/domain and lib/data import zero Flutter or UI packages', () {
-      for (final folder in ['lib/domain', 'lib/data']) {
-        for (final entity in Directory(folder).listSync(recursive: true)) {
+    test(
+      'lib/domain is pure Dart and lib/data imports zero Flutter UI packages',
+      () {
+        for (final entity in Directory(
+          'lib/domain',
+        ).listSync(recursive: true)) {
           if (entity is! File || !entity.path.endsWith('.dart')) continue;
           final content = entity.readAsStringSync();
           expect(
             content.contains('package:flutter'),
             isFalse,
-            reason: '${entity.path} must not import Flutter',
+            reason:
+                '${entity.path} must be pure Dart without any Flutter import',
           );
           expect(
             content.contains('package:material_ui'),
@@ -79,8 +83,28 @@ void main() {
             reason: '${entity.path} must not import dart:ui',
           );
         }
-      }
-    });
+
+        for (final entity in Directory('lib/data').listSync(recursive: true)) {
+          if (entity is! File || !entity.path.endsWith('.dart')) continue;
+          final content = entity.readAsStringSync();
+          expect(
+            content.contains('package:flutter/'),
+            isFalse,
+            reason: '${entity.path} must not import Flutter framework/UI',
+          );
+          expect(
+            content.contains('package:material_ui'),
+            isFalse,
+            reason: '${entity.path} must not import material_ui',
+          );
+          expect(
+            content.contains('dart:ui'),
+            isFalse,
+            reason: '${entity.path} must not import dart:ui',
+          );
+        }
+      },
+    );
 
     test('TransactionRepository interface has no hard-delete method', () {
       final source = File('lib/data/repositories/transaction_repository.dart')

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/clock.dart';
@@ -372,11 +374,18 @@ void runRepositoryContractTests({
         expect(refund2, isA<SaveTransactionSuccess>());
 
         // Stream emission check on transfer save.
+        final firstReady = Completer<void>();
+        final nextReady = Completer<void>();
         final streamEvents = <int>[];
-        final sub = repos.transactions.watchTransactions().listen(
-          (items) => streamEvents.add(items.length),
-        );
-        await Future<void>.delayed(Duration.zero);
+        final sub = repos.transactions.watchTransactions().listen((items) {
+          streamEvents.add(items.length);
+          if (!firstReady.isCompleted) {
+            firstReady.complete();
+          } else if (!nextReady.isCompleted && items.length == 4) {
+            nextReady.complete();
+          }
+        });
+        await firstReady.future;
 
         final transfer = await repos.transactions.saveTransaction(
           TransactionDraft(
@@ -394,9 +403,9 @@ void runRepositoryContractTests({
           isNull,
         );
 
-        await Future<void>.delayed(Duration.zero);
-        expect(streamEvents, containsAllInOrder([3, 4]));
+        await nextReady.future;
         await sub.cancel();
+        expect(streamEvents, containsAllInOrder([3, 4]));
       },
     );
 
