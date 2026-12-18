@@ -1,0 +1,30 @@
+import 'package:koshya/data/repositories/transaction_filters.dart';
+import 'package:koshya/domain/models/models.dart';
+
+/// Contract for atomic transaction persistence, querying, soft delete, and voiding.
+///
+/// Intentionally exposes no hard-delete method (HLD D15).
+abstract class TransactionRepository {
+  /// Atomically validates [draft], reuses or creates [newCategory] by
+  /// normalized `nameKey`, saves the transaction, and updates keyword hints.
+  Future<SaveTransactionResult> saveTransaction(
+    TransactionDraft draft, {
+    NewCategoryInput? newCategory,
+  });
+
+  Stream<List<Transaction>> watchTransactions([
+    TransactionQueryFilter filter = const TransactionQueryFilter(),
+  ]);
+
+  Stream<List<Transaction>> watchRecent({int limit = 10});
+
+  Future<Transaction?> getById(String id, {bool includeDeleted = false});
+
+  Future<TransactionActionResult> softDelete(String id);
+
+  Future<TransactionActionResult> undoDelete(String id);
+
+  Future<TransactionActionResult> markVoided(String id);
+
+  Future<TransactionActionResult> unmarkVoided(String id);
+}
