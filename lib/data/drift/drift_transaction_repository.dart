@@ -1,0 +1,468 @@
+import 'package:drift/drift.dart';
+import 'package:koshya/data/drift/drift_keyword_hint_repository.dart';
+import 'package:koshya/data/drift/drift_mappers.dart';
+import 'package:koshya/data/drift/koshya_database.dart';
+import 'package:koshya/data/repositories/transaction_filters.dart';
+import 'package:koshya/data/repositories/transaction_repository.dart';
+import 'package:koshya/domain/category_name.dart';
+import 'package:koshya/domain/models/models.dart';
+import 'package:koshya/domain/money.dart';
+import 'package:koshya/domain/rules/transaction_validator.dart';
+
+/// Drift-backed transactional implementation of [TransactionRepository].
+///
+/// Intentionally exposes no hard-delete method (HLD D15).
+class DriftTransactionRepository implements TransactionRepository {
+  DriftTransactionRepository(this._db);
+
+  final KoshyaDatabase _db;
+
+  @override
+  Future<SaveTransactionResult> saveTransaction(
+    TransactionDraft draft, {
+    NewCategoryInput? newCategory,
+  }) async {
+    return _db.transaction(() async {
+      final accountRow = await (_db.select(
+        _db.accounts,
+      )..where((t) => t.id.equals(draft.accountId))).getSingleOrNull();
+
+      final toAccountRow = draft.toAccountId == null
+          ? null
+          : await (_db.select(
+              _db.accounts,
+            )..where((t) => t.id.equals(draft.toAccountId!))).getSingleOrNull();
+
+      final existingCatRow = draft.categoryId == null
+          ? null
+          : await (_db.select(
+              _db.categories,
+            )..where((t) => t.id.equals(draft.categoryId!))).getSingleOrNull();
+
+      final refundTargetRow = draft.refundOfId == null
+          ? null
+          : await (_db.select(
+              _db.transactions,
+            )..where((t) => t.id.equals(draft.refundOfId!))).getSingleOrNull();
+
+      final existingRefundTotal = draft.refundOfId == null
+          ? Money.zero
+          : await _sumConfirmedRefundsFor(
+              draft.refundOfId!,
+              excludeTransactionId: draft.id,
+            );
+
+      final errors = TransactionValidator.validateForSave(
+        draft: draft,
+        newCategoryName: newCategory?.name,
+        account: accountRow == null ? null : accountFromRow(accountRow),
+        toAccount: toAccountRow == null ? null : accountFromRow(toAccountRow),
+        category: existingCatRow == null
+            ? null
+            : categoryFromRow(existingCatRow),
+        refundTarget: refundTargetRow == null
+            ? null
+            : transactionFromRow(refundTargetRow),
+        existingConfirmedRefundsTotal: existingRefundTotal,
+      );
+
+      if (errors.isNotEmpty) {
+        return SaveTransactionFailure(
+          errors,
+          message: describeTransactionValidationError(errors.first),
+        );
+      }
+
+      final now = _db.clock.nowUtc();
+      final nowIso = now.toIso8601String();
+
+      Category? resolvedCategory = existingCatRow == null
+          ? null
+          : categoryFromRow(existingCatRow);
+
+      if (newCategory != null) {
+        final requiredKind = requiredCategoryKindFor(draft.type)!;
+        final trimmedName = newCategory.name.trim();
+        final nameKey = normalizeCategoryNameKey(trimmedName);
+
+        final existingByKey =
+            await (_db.select(_db.categories)..where(
+                  (t) =>
+                      t.kind.equals(requiredKind.name) &
+                      t.nameKey.equals(nameKey),
+                ))
+                .getSingleOrNull();
+
+        if (existingByKey != null) {
+          if (existingByKey.archivedAt != null) {
+            await (_db.update(_db.categories)
+                  ..where((t) => t.id.equals(existingByKey.id)))
+                .write(const CategoriesCompanion(archivedAt: Value(null)));
+            resolvedCategory = categoryFromRow(existingByKey)
+                .copyWith(archivedAt: () => null);
+          } else {
+            resolvedCategory = categoryFromRow(existingByKey);
+          }
+        } else {
+          final created = Category(
+            id: _db.idGenerator.nextId(),
+            kind: requiredKind,
+            name: trimmedName,
+            nameKey: nameKey,
+            iconKey: newCategory.iconKey,
+            createdAt: now,
+          );
+          await _db
+              .into(_db.categories)
+              .insert(
+                CategoriesCompanion.insert(
+                  id: created.id,
+                  kind: created.kind.name,
+                  name: created.name,
+                  nameKey: created.nameKey,
+                  iconKey: Value(created.iconKey),
+                  createdAt: nowIso,
+                ),
+              );
+          resolvedCategory = created;
+        }
+      }
+
+      final existingTxRow = draft.id == null
+          ? null
+          : await (_db.select(
+              _db.transactions,
+            )..where((t) => t.id.equals(draft.id!))).getSingleOrNull();
+
+      final txId = existingTxRow?.id ?? draft.id ?? _db.idGenerator.nextId();
+      final createdAt = existingTxRow == null
+          ? now
+          : DateTime.parse(existingTxRow.createdAt).toUtc();
+      final deletedAt = existingTxRow?.deletedAt == null
+          ? null
+          : DateTime.parse(existingTxRow!.deletedAt!).toUtc();
+      final trimmedNote = draft.note.trim();
+
+      final savedTx = Transaction(
+        id: txId,
+        type: draft.type,
+        status: draft.status,
+        amount: draft.amount,
+        occurredOn: draft.occurredOn,
+        occurredTime: draft.occurredTime,
+        accountId: draft.accountId,
+        toAccountId: draft.toAccountId,
+        categoryId: resolvedCategory?.id,
+        refundOfId: draft.refundOfId,
+        note: trimmedNote,
+        source: draft.source,
+        createdAt: createdAt,
+        updatedAt: now,
+        deletedAt: deletedAt,
+      );
+
+      final companion = TransactionsCompanion.insert(
+        id: savedTx.id,
+        type: savedTx.type.name,
+        status: savedTx.status.name,
+        amountPaise: savedTx.amount.paise,
+        occurredOn: savedTx.occurredOn.toIsoString(),
+        occurredTime: Value(savedTx.occurredTime?.toIsoString()),
+        accountId: savedTx.accountId,
+        toAccountId: Value(savedTx.toAccountId),
+        categoryId: Value(savedTx.categoryId),
+        refundOfId: Value(savedTx.refundOfId),
+        note: Value(savedTx.note),
+        source: savedTx.source.name,
+        createdAt: savedTx.createdAt.toIso8601String(),
+        updatedAt: savedTx.updatedAt.toIso8601String(),
+        deletedAt: Value(savedTx.deletedAt?.toIso8601String()),
+      );
+
+      await _db.into(_db.transactions).insertOnConflictUpdate(companion);
+
+      if (resolvedCategory != null) {
+        final tokens = extractHintTokens(savedTx.note);
+        if (tokens.isNotEmpty) {
+          await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
+            _db,
+            categoryId: resolvedCategory.id,
+            tokens: tokens,
+            rejectedCategoryId: draft.rejectedCategoryId,
+          );
+        }
+      }
+
+      _db.beforeCommitHookForTesting?.call();
+
+      return SaveTransactionSuccess(
+        transaction: savedTx,
+        resolvedCategory: resolvedCategory,
+      );
+    });
+  }
+
+  @override
+  Stream<List<Transaction>> watchTransactions([
+    TransactionQueryFilter filter = const TransactionQueryFilter(),
+  ]) {
+    final query = _buildFilteredQuery(filter);
+    return query.watch().map(
+      (rows) => List.unmodifiable(rows.map(transactionFromRow)),
+    );
+  }
+
+  @override
+  Stream<List<Transaction>> watchRecent({int limit = 10}) {
+    final query = _buildFilteredQuery(const TransactionQueryFilter())
+      ..limit(limit);
+    return query.watch().map(
+      (rows) => List.unmodifiable(rows.map(transactionFromRow)),
+    );
+  }
+
+  SimpleSelectStatement<$TransactionsTable, TransactionRow> _buildFilteredQuery(
+    TransactionQueryFilter filter,
+  ) {
+    final query = _db.select(_db.transactions);
+    query.where((t) {
+      Expression<bool> pred = const Constant(true);
+
+      if (!filter.includeDeleted) {
+        pred = pred & t.deletedAt.isNull();
+      }
+      if (filter.month != null) {
+        final month = filter.month!;
+        final start = LocalDate(month.year, month.month, 1).toIsoString();
+        final end = LocalDate(
+          month.year,
+          month.month,
+          LocalDate.daysInMonth(month.year, month.month),
+        ).toIsoString();
+        pred = pred & t.occurredOn.isBetweenValues(start, end);
+      }
+      if (filter.type != null) {
+        pred = pred & t.type.equals(filter.type!.name);
+      }
+      switch (filter.categoryFilter) {
+        case AllCategoriesFilter():
+          break;
+        case NeedsCategoryFilter():
+          pred = pred & t.categoryId.isNull();
+        case SpecificCategoryFilter(:final categoryId):
+          pred = pred & t.categoryId.equals(categoryId);
+      }
+
+      final search = filter.searchQuery?.trim().toLowerCase() ?? '';
+      if (search.isNotEmpty) {
+        final escaped = search
+            .replaceAll(r'\', r'\\')
+            .replaceAll('%', r'\%')
+            .replaceAll('_', r'\_');
+        final pattern = '%$escaped%';
+        final noteMatch = t.note.lower().like(pattern, escapeChar: r'\');
+        final categoryNameMatch = existsQuery(
+          _db.selectOnly(_db.categories)
+            ..addColumns([_db.categories.id])
+            ..where(
+              _db.categories.id.equalsExp(t.categoryId) &
+                  _db.categories.name.lower().like(pattern, escapeChar: r'\'),
+            ),
+        );
+        pred = pred & (noteMatch | categoryNameMatch);
+      }
+
+      return pred;
+    });
+
+    query.orderBy([
+      (t) => OrderingTerm.desc(t.occurredOn),
+      (t) => OrderingTerm.desc(t.occurredTime),
+      (t) => OrderingTerm.desc(t.createdAt),
+      (t) => OrderingTerm.desc(t.id),
+    ]);
+    return query;
+  }
+
+  @override
+  Future<Transaction?> getById(String id, {bool includeDeleted = false}) async {
+    final query = _db.select(_db.transactions)
+      ..where((t) {
+        final byId = t.id.equals(id);
+        return includeDeleted ? byId : (byId & t.deletedAt.isNull());
+      });
+    final row = await query.getSingleOrNull();
+    return row == null ? null : transactionFromRow(row);
+  }
+
+  @override
+  Future<TransactionActionResult> softDelete(String id) async {
+    return _db.transaction(() async {
+      final row = await (_db.select(
+        _db.transactions,
+      )..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (row == null) return _notFound();
+      final tx = transactionFromRow(row);
+      if (tx.isDeleted) return TransactionActionSuccess(tx);
+
+      final now = _db.clock.nowUtc();
+      await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
+        TransactionsCompanion(
+          updatedAt: Value(now.toIso8601String()),
+          deletedAt: Value(now.toIso8601String()),
+        ),
+      );
+      return TransactionActionSuccess(
+        tx.copyWith(updatedAt: now, deletedAt: () => now),
+      );
+    });
+  }
+
+  @override
+  Future<TransactionActionResult> undoDelete(String id) async {
+    return _db.transaction(() async {
+      final row = await (_db.select(
+        _db.transactions,
+      )..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (row == null) return _notFound();
+      final tx = transactionFromRow(row);
+      if (!tx.isDeleted) return TransactionActionSuccess(tx);
+
+      if (tx.type == TransactionType.refund && tx.isConfirmed) {
+        final limitError = await _checkRefundStillAllowed(tx);
+        if (limitError != null) {
+          return TransactionActionFailure([
+            limitError,
+          ], message: describeTransactionValidationError(limitError));
+        }
+      }
+
+      final now = _db.clock.nowUtc();
+      await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
+        TransactionsCompanion(
+          updatedAt: Value(now.toIso8601String()),
+          deletedAt: const Value(null),
+        ),
+      );
+      return TransactionActionSuccess(
+        tx.copyWith(updatedAt: now, deletedAt: () => null),
+      );
+    });
+  }
+
+  @override
+  Future<TransactionActionResult> markVoided(String id) async {
+    return _db.transaction(() async {
+      final row =
+          await (_db.select(_db.transactions)
+                ..where((t) => t.id.equals(id) & t.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (row == null) return _notFound();
+      final tx = transactionFromRow(row);
+      if (tx.isVoided) return TransactionActionSuccess(tx);
+
+      final now = _db.clock.nowUtc();
+      await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
+        TransactionsCompanion(
+          status: Value(TransactionStatus.voided.name),
+          updatedAt: Value(now.toIso8601String()),
+        ),
+      );
+      return TransactionActionSuccess(
+        tx.copyWith(status: TransactionStatus.voided, updatedAt: now),
+      );
+    });
+  }
+
+  @override
+  Future<TransactionActionResult> unmarkVoided(String id) async {
+    return _db.transaction(() async {
+      final row =
+          await (_db.select(_db.transactions)
+                ..where((t) => t.id.equals(id) & t.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (row == null) return _notFound();
+      final tx = transactionFromRow(row);
+      if (tx.isConfirmed) return TransactionActionSuccess(tx);
+
+      if (tx.type == TransactionType.refund) {
+        final limitError = await _checkRefundStillAllowed(tx);
+        if (limitError != null) {
+          return TransactionActionFailure([
+            limitError,
+          ], message: describeTransactionValidationError(limitError));
+        }
+      }
+
+      final now = _db.clock.nowUtc();
+      await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
+        TransactionsCompanion(
+          status: Value(TransactionStatus.confirmed.name),
+          updatedAt: Value(now.toIso8601String()),
+        ),
+      );
+      return TransactionActionSuccess(
+        tx.copyWith(status: TransactionStatus.confirmed, updatedAt: now),
+      );
+    });
+  }
+
+  Future<TransactionValidationError?> _checkRefundStillAllowed(
+    Transaction refund,
+  ) async {
+    final targetId = refund.refundOfId;
+    if (targetId == null) {
+      return TransactionValidationError.refundRequiresExpenseReference;
+    }
+    final targetRow = await (_db.select(
+      _db.transactions,
+    )..where((t) => t.id.equals(targetId))).getSingleOrNull();
+    if (targetRow == null) {
+      return TransactionValidationError.refundTargetNotFound;
+    }
+    final target = transactionFromRow(targetRow);
+    if (target.type != TransactionType.expense ||
+        target.isDeleted ||
+        target.isVoided) {
+      return TransactionValidationError.refundTargetMustBeConfirmedExpense;
+    }
+    final existingTotal = await _sumConfirmedRefundsFor(
+      targetId,
+      excludeTransactionId: refund.id,
+    );
+    if (existingTotal + refund.amount > target.amount) {
+      return TransactionValidationError.refundSumExceedsOriginalExpense;
+    }
+    return null;
+  }
+
+  Future<Money> _sumConfirmedRefundsFor(
+    String expenseId, {
+    String? excludeTransactionId,
+  }) async {
+    final row = await _db
+        .customSelect(
+          '''
+          SELECT COALESCE(SUM(amount_paise), 0) AS total_paise
+          FROM transactions
+          WHERE type = 'refund'
+            AND status = 'confirmed'
+            AND deleted_at IS NULL
+            AND refund_of_id = ?
+            AND id != ?
+          ''',
+          variables: [
+            Variable.withString(expenseId),
+            Variable.withString(excludeTransactionId ?? ''),
+          ],
+          readsFrom: {_db.transactions},
+        )
+        .getSingle();
+    return Money.fromPaise(row.read<int>('total_paise'));
+  }
+
+  static TransactionActionFailure _notFound() => const TransactionActionFailure(
+    [TransactionValidationError.transactionNotFound],
+    message: 'Transaction not found.',
+  );
+}
