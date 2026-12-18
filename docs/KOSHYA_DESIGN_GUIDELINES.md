@@ -120,6 +120,7 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 - **T10 (MUST).** Use sentence case for labels, buttons and titles. Do not use ALL CAPS for anything longer than a short badge, and never for amounts or names.
 - **T11 (MUST).** No text inside images or icons. Text stays real text so it scales and is read by TalkBack.
 - **T12 (SHOULD).** Truncation is a last resort. Prefer wrapping to two lines for descriptions; truncate with an ellipsis only in list rows and always provide the full text on the detail screen.
+- **T13 (MUST).** Single-word labels (buttons, chips, segments, tabs) never wrap or break mid-word. Selecting an option never changes the label's font weight or size. If labels do not fit, change the layout (size by content, then stack), never the wrapping.
 
 ---
 

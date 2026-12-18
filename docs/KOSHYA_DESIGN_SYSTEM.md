@@ -261,7 +261,7 @@ abstract final class KText {
 
 Rules for using them:
 - Components read tokens only. A review check (and, where possible, a custom lint) rejects raw `Color(0x...)`, literal font sizes, literal durations and magic spacing numbers outside `lib/ui/tokens/`.
-- Only `lib/main_preview.dart` may import `device_preview` (it is a development-only package and must never be part of the release app).
+- The Chrome preview frame lives only in `lib/main_preview.dart` (a built-in widget, no package) and must never be part of the release app.
 - Colour values are applied with `Color.withValues(alpha: ...)`, never the deprecated `withOpacity`.
 
 ## 12. Differences from the first Figma mockup (to implement correctly)

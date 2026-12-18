@@ -35,7 +35,7 @@ Steps
 1. **Clean the starter.** Remove the counter demo. Create the folders from HLD section 13. Set up `flutter_lints` and set `deprecated_member_use` to `error` in `analysis_options.yaml`. `flutter analyze` and `flutter test` must pass.
 2. **Tokens, fonts, theme.** `lib/ui/tokens/`; bundle Geist and Instrument Serif (verify they contain the ₹ sign and a true minus); motion tokens with separate enter and exit durations (nothing over 300 ms); a development-only "design system" screen showing colours, type scale and components in every state at 100% and 200% text size. Review `KOSHYA_DESIGN_GUIDELINES.md` with the owner at the end of this phase.
 3. **UI kit.** Button, Chip, Segmented control, Input, ListRow, Card, EmptyState, Skeleton, Toast, AmountText. Match the design-system document.
-4. **Navigation shell and two entry points.** Four tabs with the floating tab bar and a centre add button opening an empty sheet. `lib/main.dart` for the real app; `lib/main_preview.dart` for Chrome with an iPhone device frame and a "Fresh install / Lived-in" switch.
+4. **Navigation shell and two entry points.** Four tabs with the floating tab bar and a centre add button opening an empty sheet. `lib/main.dart` for the real app; `lib/main_preview.dart` for Chrome with a built-in phone frame and a "Fresh install / Lived-in" switch.
 5. **Spikes (each ends with "works" or a fallback):**
    a. Drift with SQLCipher on your phone and in tests (encrypted from first creation).
    b. Bottom sheet and floating tab bar smoothness on the weakest phone you have.
