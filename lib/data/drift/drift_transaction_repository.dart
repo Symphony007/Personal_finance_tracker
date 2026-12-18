@@ -21,7 +21,9 @@ class DriftTransactionRepository implements TransactionRepository {
   Future<SaveTransactionResult> saveTransaction(
     TransactionDraft draft, {
     NewCategoryInput? newCategory,
+    String? rejectedCategoryId,
   }) async {
+    final effectiveRejectedId = rejectedCategoryId ?? draft.rejectedCategoryId;
     return _db.transaction(() async {
       final accountRow = await (_db.select(
         _db.accounts,
@@ -181,14 +183,14 @@ class DriftTransactionRepository implements TransactionRepository {
 
       await _db.into(_db.transactions).insertOnConflictUpdate(companion);
 
-      if (resolvedCategory != null) {
+      if (resolvedCategory != null || effectiveRejectedId != null) {
         final tokens = extractHintTokens(savedTx.note);
         if (tokens.isNotEmpty) {
           await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
             _db,
-            categoryId: resolvedCategory.id,
+            categoryId: resolvedCategory?.id,
             tokens: tokens,
-            rejectedCategoryId: draft.rejectedCategoryId,
+            rejectedCategoryId: effectiveRejectedId,
           );
         }
       }

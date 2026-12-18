@@ -22,7 +22,7 @@ class InMemoryKeywordHintRepository implements KeywordHintRepository {
 
   @override
   Future<void> updateHints({
-    required String categoryId,
+    String? categoryId,
     required Iterable<String> tokens,
     String? rejectedCategoryId,
   }) async {
@@ -39,7 +39,7 @@ class InMemoryKeywordHintRepository implements KeywordHintRepository {
   /// Applies hint increments/decrements directly inside an active transaction.
   static void applyHintUpdates(
     Map<(String, String), KeywordHint> hintMap, {
-    required String categoryId,
+    String? categoryId,
     required Iterable<String> tokens,
     String? rejectedCategoryId,
   }) {
@@ -47,13 +47,15 @@ class InMemoryKeywordHintRepository implements KeywordHintRepository {
       final token = rawToken.trim().toLowerCase();
       if (token.length < 3) continue;
 
-      final chosenKey = (token, categoryId);
-      final current = hintMap[chosenKey];
-      hintMap[chosenKey] = KeywordHint(
-        token: token,
-        categoryId: categoryId,
-        hits: (current?.hits ?? 0) + 1,
-      );
+      if (categoryId != null) {
+        final chosenKey = (token, categoryId);
+        final current = hintMap[chosenKey];
+        hintMap[chosenKey] = KeywordHint(
+          token: token,
+          categoryId: categoryId,
+          hits: (current?.hits ?? 0) + 1,
+        );
+      }
 
       if (rejectedCategoryId != null && rejectedCategoryId != categoryId) {
         final rejectedKey = (token, rejectedCategoryId);

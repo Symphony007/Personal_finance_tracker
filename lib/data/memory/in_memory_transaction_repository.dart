@@ -18,7 +18,9 @@ class InMemoryTransactionRepository implements TransactionRepository {
   Future<SaveTransactionResult> saveTransaction(
     TransactionDraft draft, {
     NewCategoryInput? newCategory,
+    String? rejectedCategoryId,
   }) async {
+    final effectiveRejectedId = rejectedCategoryId ?? draft.rejectedCategoryId;
     return _store.runInTransaction(() {
       final account = _store.accounts[draft.accountId];
       final toAccount = draft.toAccountId != null
@@ -112,14 +114,14 @@ class InMemoryTransactionRepository implements TransactionRepository {
 
       _store.transactions[savedTx.id] = savedTx;
 
-      if (resolvedCategory != null) {
+      if (resolvedCategory != null || effectiveRejectedId != null) {
         final tokens = extractHintTokens(savedTx.note);
         if (tokens.isNotEmpty) {
           InMemoryKeywordHintRepository.applyHintUpdates(
             _store.keywordHints,
-            categoryId: resolvedCategory.id,
+            categoryId: resolvedCategory?.id,
             tokens: tokens,
-            rejectedCategoryId: draft.rejectedCategoryId,
+            rejectedCategoryId: effectiveRejectedId,
           );
         }
       }

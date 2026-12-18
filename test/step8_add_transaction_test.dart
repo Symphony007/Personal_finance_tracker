@@ -42,6 +42,7 @@ class _FailingTransactionRepository implements TransactionRepository {
   Future<SaveTransactionResult> saveTransaction(
     TransactionDraft draft, {
     NewCategoryInput? newCategory,
+    String? rejectedCategoryId,
   }) async {
     if (shouldThrow) {
       throw StateError('Simulated disk write failure');
@@ -49,7 +50,11 @@ class _FailingTransactionRepository implements TransactionRepository {
     if (failureToReturn != null) {
       return failureToReturn!;
     }
-    return _inner.saveTransaction(draft, newCategory: newCategory);
+    return _inner.saveTransaction(
+      draft,
+      newCategory: newCategory,
+      rejectedCategoryId: rejectedCategoryId,
+    );
   }
 
   @override

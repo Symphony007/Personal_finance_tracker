@@ -31,7 +31,7 @@ class DriftKeywordHintRepository implements KeywordHintRepository {
 
   @override
   Future<void> updateHints({
-    required String categoryId,
+    String? categoryId,
     required Iterable<String> tokens,
     String? rejectedCategoryId,
   }) async {
@@ -48,7 +48,7 @@ class DriftKeywordHintRepository implements KeywordHintRepository {
   /// Applies hint increments/decrements inside an already-open DB transaction.
   static Future<void> applyHintUpdatesInTransaction(
     KoshyaDatabase db, {
-    required String categoryId,
+    String? categoryId,
     required Iterable<String> tokens,
     String? rejectedCategoryId,
   }) async {
@@ -56,19 +56,21 @@ class DriftKeywordHintRepository implements KeywordHintRepository {
       final token = rawToken.trim().toLowerCase();
       if (token.length < 3) continue;
 
-      await db.customInsert(
-        '''
-        INSERT INTO keyword_hint (token, category_id, hits)
-        VALUES (?, ?, 1)
-        ON CONFLICT (token, category_id)
-        DO UPDATE SET hits = hits + 1
-        ''',
-        variables: [
-          Variable.withString(token),
-          Variable.withString(categoryId),
-        ],
-        updates: {db.keywordHints},
-      );
+      if (categoryId != null) {
+        await db.customInsert(
+          '''
+          INSERT INTO keyword_hint (token, category_id, hits)
+          VALUES (?, ?, 1)
+          ON CONFLICT (token, category_id)
+          DO UPDATE SET hits = hits + 1
+          ''',
+          variables: [
+            Variable.withString(token),
+            Variable.withString(categoryId),
+          ],
+          updates: {db.keywordHints},
+        );
+      }
 
       if (rejectedCategoryId != null && rejectedCategoryId != categoryId) {
         final existing =

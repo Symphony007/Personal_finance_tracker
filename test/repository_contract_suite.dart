@@ -493,5 +493,86 @@ void runRepositoryContractTests({
       expect(search, hasLength(1));
       expect(search.single.amount, Money.fromRupees(350));
     });
+
+    test('saveTransaction rejectedCategoryId decrements rejected hints atomically and removes row at zero', () async {
+      final accounts = await repos.accounts.ensureDefaults();
+      final upi = accounts.firstWhere((a) => a.kind == AccountKind.upi);
+
+      // Save "chai" twice under Snacks so hits = 2 for "chai".
+      for (var i = 0; i < 2; i++) {
+        await repos.transactions.saveTransaction(
+          TransactionDraft(
+            type: TransactionType.expense,
+            amount: Money.fromRupees(20),
+            occurredOn: LocalDate(2026, 12, 10),
+            accountId: upi.id,
+            note: 'Evening chai',
+          ),
+          newCategory: const NewCategoryInput(name: 'Snacks'),
+        );
+      }
+
+      final catsAfterSeed = await repos.categories.watchCategories().first;
+      final snacksId = catsAfterSeed.single.id;
+      var hints = await repos.keywordHints.getHintsForTokens(['chai']);
+      expect(hints.single.categoryId, snacksId);
+      expect(hints.single.hits, 2);
+
+      // User overrides suggested Snacks -> Food & Dining via saveTransaction(..., rejectedCategoryId: snacksId).
+      final overrideResult = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(180),
+          occurredOn: LocalDate(2026, 12, 11),
+          accountId: upi.id,
+          note: 'Evening chai',
+        ),
+        newCategory: const NewCategoryInput(name: 'Food & Dining'),
+        rejectedCategoryId: snacksId,
+      );
+      expect(overrideResult, isA<SaveTransactionSuccess>());
+      final foodId =
+          (overrideResult as SaveTransactionSuccess).resolvedCategory!.id;
+
+      hints = await repos.keywordHints.getHintsForTokens(['chai']);
+      final snacksHintAfterFirstReject = hints.singleWhere(
+        (h) => h.categoryId == snacksId,
+      );
+      final foodHint = hints.singleWhere((h) => h.categoryId == foodId);
+      expect(snacksHintAfterFirstReject.hits, 1);
+      expect(foodHint.hits, 1);
+
+      // User rejects Snacks again while saving as "Needs category" (categoryId: null).
+      final needsCatResult = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(15),
+          occurredOn: LocalDate(2026, 12, 12),
+          accountId: upi.id,
+          note: 'Evening chai',
+        ),
+        rejectedCategoryId: snacksId,
+      );
+      expect(needsCatResult, isA<SaveTransactionSuccess>());
+
+      // Hits reached 0 so Snacks row is removed cleanly (never negative).
+      hints = await repos.keywordHints.getHintsForTokens(['chai']);
+      expect(hints.where((h) => h.categoryId == snacksId), isEmpty);
+
+      // Rejecting again when hits are already zero remains a safe no-op.
+      final extraReject = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(15),
+          occurredOn: LocalDate(2026, 12, 13),
+          accountId: upi.id,
+          note: 'Evening chai',
+        ),
+        rejectedCategoryId: snacksId,
+      );
+      expect(extraReject, isA<SaveTransactionSuccess>());
+      hints = await repos.keywordHints.getHintsForTokens(['chai']);
+      expect(hints.where((h) => h.categoryId == snacksId), isEmpty);
+    });
   });
 }

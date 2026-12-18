@@ -7,9 +7,14 @@ import 'package:koshya/domain/models/models.dart';
 abstract class TransactionRepository {
   /// Atomically validates [draft], reuses or creates [newCategory] by
   /// normalized `nameKey`, saves the transaction, and updates keyword hints.
+  ///
+  /// When [rejectedCategoryId] (or [TransactionDraft.rejectedCategoryId]) is
+  /// supplied, token hints for that rejected category are decremented by 1
+  /// (removed at zero) inside the same atomic transaction.
   Future<SaveTransactionResult> saveTransaction(
     TransactionDraft draft, {
     NewCategoryInput? newCategory,
+    String? rejectedCategoryId,
   });
 
   Stream<List<Transaction>> watchTransactions([
