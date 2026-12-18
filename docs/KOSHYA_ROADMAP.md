@@ -37,7 +37,7 @@ Steps
 3. **UI kit.** Button, Chip, Segmented control, Input, ListRow, Card, EmptyState, Skeleton, Toast, AmountText. Match the design-system document.
 4. **Navigation shell and two entry points.** Four tabs with the floating tab bar and a centre add button opening an empty sheet. `lib/main.dart` for the real app; `lib/main_preview.dart` for Chrome with a built-in phone frame and a "Fresh install / Lived-in" switch.
 5. **Spikes (each ends with "works" or a fallback):**
-   a. Drift with SQLCipher on your phone and in tests (encrypted from first creation).
+   a. Drift with SQLite3 Multiple Ciphers (encrypted) on your phone and in tests (encrypted from first creation).
    b. Bottom sheet and floating tab bar smoothness on the weakest phone you have.
 6. **Money.** `money.dart` (parse, format, add) with thorough tests, including Indian grouping and 2-decimal limits.
 7. **Database.** Schema v1, migrations, repository interfaces, Drift repositories, in-memory repositories, constraint tests.
