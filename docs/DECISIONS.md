@@ -70,3 +70,14 @@ This file records owner-confirmed decisions, rule clarifications, and permanent 
   - Measured in `flutter build apk --profile` across two cold launches with existing `koshya_debug.sqlite` (no optimization needed since both are well under the 150 ms threshold):
     - Launch 1: whole DB open **79 ms** (path `0 ms`, Android Keystore read `60 ms`, background isolate + setup `15 ms` [cipher check `3 ms`, key + verify `1 ms`], schema `0 ms`, FK check `2 ms`, cipher query `18 ms`); app start to first rendered Home frame **176 ms** (`SystemChrome` `89 ms`).
     - Launch 2: whole DB open **59 ms** (path `1 ms`, Keystore read `47 ms`, background isolate + setup `8 ms` [cipher check `2 ms`, key + verify `1 ms`], schema `0 ms`, FK check `1 ms`, cipher query `9 ms`); app start to first rendered Home frame **172 ms** (`SystemChrome` `102 ms`).
+
+## 2026-12-18 — Phase 2 Step 1: Add Transaction (Spent & Received)
+
+- **Temporary `ActivityScreen` list (`lib/features/transactions/activity_screen.dart`):**
+  - Displays the most recent 50 active transactions from `watchRecent(limit: 50)` using `KListRow` (`title` = note or `"Spent"` / `"Received"`, `subtitle` = account, category or `"Needs category"`, and relative date, trailing signed `Money` amount and tone).
+  - **Temporary status:** This is a stopgap list solely so newly saved transactions and Undo soft-deletes can be verified immediately; the full searchable, filterable Activity screen replaces it later in Phase 2.
+- **Keypad typography token (`KText.keypadKey` in `lib/ui/tokens/text.dart`):**
+  - Added `KText.keypadKey` (`22 / 28`, medium 500, tabular figures) for `KAmountKeypad` without using raw font sizes outside `lib/ui/tokens/`.
+- **Add flow scoping (`lib/features/transactions/add_transaction_logic.dart`):**
+  - Restricted to `Spent` (`TransactionType.expense`) and `Received` (`TransactionType.income`) with `categoryId = null` ("Needs category"); `Transfer` and category suggester chips wait for their dedicated roadmap steps.
+  - Date bounds allow `2000-01-01` through `clock.today()`; future dates are disallowed in both the date picker and `AddTransactionLogic`.

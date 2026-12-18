@@ -73,3 +73,9 @@ final categoriesStreamProvider = StreamProvider<List<Category>>((ref) {
 final transactionsStreamProvider = StreamProvider<List<Transaction>>((ref) {
   return ref.watch(transactionRepositoryProvider).watchTransactions();
 });
+
+/// Reactive stream of the most recent active transactions up to `limit`.
+final recentTransactionsProvider =
+    StreamProvider.family<List<Transaction>, int>((ref, limit) {
+      return ref.watch(transactionRepositoryProvider).watchRecent(limit: limit);
+    });

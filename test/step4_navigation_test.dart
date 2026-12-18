@@ -6,19 +6,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koshya/app/app.dart';
 import 'package:koshya/app/navigation_state.dart';
+import 'package:koshya/app/providers.dart';
 import 'package:koshya/app/shell.dart';
+import 'package:koshya/data/memory/in_memory_repositories.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-Widget _app() => const ProviderScope(child: KoshyaApp());
+Future<Widget> _buildTestApp() async {
+  final repos = await createInMemoryRepositories();
+  return ProviderScope(
+    overrides: [
+      accountRepositoryProvider.overrideWithValue(repos.accounts),
+      categoryRepositoryProvider.overrideWithValue(repos.categories),
+      transactionRepositoryProvider.overrideWithValue(repos.transactions),
+      keywordHintRepositoryProvider.overrideWithValue(repos.keywordHints),
+    ],
+    child: const KoshyaApp(),
+  );
+}
 
 void main() {
   group('Floating tab bar & destination shell', () {
     testWidgets('all 4 tab targets and centre Add button are >= 48 dp', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(_app());
+      await tester.pumpWidget(await _buildTestApp());
       await tester.pumpAndSettle();
 
       final bar = find.byType(KFloatingTabBar);
@@ -45,7 +58,7 @@ void main() {
     ) async {
       final semantics = tester.ensureSemantics();
       try {
-        await tester.pumpWidget(_app());
+        await tester.pumpWidget(await _buildTestApp());
         await tester.pumpAndSettle();
 
         final bar = find.byType(KFloatingTabBar);
@@ -124,7 +137,7 @@ void main() {
     testWidgets(
       'opens, moves focus into sheet, dismisses cleanly, restores focus',
       (WidgetTester tester) async {
-        await tester.pumpWidget(_app());
+        await tester.pumpWidget(await _buildTestApp());
         await tester.pumpAndSettle();
 
         await tester.tap(find.bySemanticsLabel('Add transaction'));
@@ -168,7 +181,7 @@ void main() {
     testWidgets('back from non-Home tab returns to Home before exiting', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(_app());
+      await tester.pumpWidget(await _buildTestApp());
       await tester.pumpAndSettle();
 
       final bar = find.byType(KFloatingTabBar);
