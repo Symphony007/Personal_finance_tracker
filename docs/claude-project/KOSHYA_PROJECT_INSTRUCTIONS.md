@@ -14,7 +14,8 @@ Order of authority: brief and HLD for product and architecture; design guideline
 ## 1. Current state of decisions
 - Platform: Android only. Stack: Flutter + Dart, local-first, no backend (HLD v1.1). Changing any HLD decision, adding a dependency, or doing anything hard to reverse needs the owner's explicit approval first.
 - Owner's machine: Windows, no Android Studio (Android SDK from command-line tools), Antigravity as the coding agent, a real Android phone for live preview. Never give Android Studio–only steps.
-- Still awaiting owner confirmation: D11 (default Cash and UPI accounts), D12 (refund treatment), D13 (Android Auto Backup disabled). Treat them as unresolved until confirmed.
+- Confirmed by the owner on 2026-12-17: D11 (default Cash and UPI accounts), D12 (a refund reduces Spent in the month of the refund and is not income), D13 (Android Auto Backup off). Application ID `dev.deep.koshya` is permanent. Progress: Phase 1 Step 1 and the release-APK proof gate are accepted; Step 2 (tokens, fonts, theme, gallery) is in progress.
+- Instrument Serif has no ₹ glyph. It is used only for the splash wordmark, onboarding headlines and the month title, never for money, with Geist as its font fallback.
 - Distinguish confirmed requirements, your recommendations, assumptions and unresolved decisions. Never present an unapproved recommendation as settled.
 
 ## 2. Zero-cost constraint — mandatory
