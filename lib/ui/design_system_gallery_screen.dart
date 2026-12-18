@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Development-only gallery displaying every Koshya design token.
@@ -809,9 +810,7 @@ class _ButtonsAndChipsSection extends StatelessWidget {
               ),
               KButton(
                 label: 'With icon',
-                leadingIcon: const KPlaceholderIcon(
-                  kind: KPlaceholderIconKind.plus,
-                ),
+                leadingIcon: const Icon(LucideIcons300.plus),
                 onPressed: () => onAction('Pressed With icon button'),
               ),
               KButton(
@@ -945,7 +944,7 @@ class _ContainersAndRowsSection extends StatelessWidget {
                 subtitle: 'UPI → Cash',
                 trailingAmount: '₹2,000',
                 amountTone: KAmountTone.transfer,
-                leadingIcon: KPlaceholderIcon(kind: KPlaceholderIconKind.swap),
+                leadingIcon: Icon(LucideIcons300.arrowLeftRight),
                 enabled: false,
                 disabledReason: 'Transfers locked in preview',
               ),

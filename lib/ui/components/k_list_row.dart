@@ -1,6 +1,6 @@
 import 'package:koshya/ui/components/k_interactive_surface.dart';
-import 'package:koshya/ui/components/k_placeholder_icon.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Semantic tone for [KListRow.trailingAmount].
@@ -108,10 +108,7 @@ class KListRow extends StatelessWidget {
                     data: IconThemeData(color: titleColor, size: KSpace.xl),
                     child:
                         leadingIcon ??
-                        KPlaceholderIcon(
-                          kind: KPlaceholderIconKind.tag,
-                          color: titleColor,
-                        ),
+                        Icon(LucideIcons300.tag, color: titleColor),
                   ),
                 ),
                 const SizedBox(width: KSpace.md),

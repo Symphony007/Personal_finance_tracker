@@ -1,6 +1,6 @@
 import 'package:koshya/ui/components/k_button.dart';
-import 'package:koshya/ui/components/k_placeholder_icon.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Calm empty-state block matching design system section 7.
@@ -39,12 +39,7 @@ class KEmptyState extends StatelessWidget {
             alignment: Alignment.center,
             child: IconTheme(
               data: const IconThemeData(color: KColors.ink, size: KSpace.xl),
-              child:
-                  icon ??
-                  const KPlaceholderIcon(
-                    kind: KPlaceholderIconKind.tag,
-                    color: KColors.ink,
-                  ),
+              child: icon ?? const Icon(LucideIcons300.tag, color: KColors.ink),
             ),
           ),
           const SizedBox(height: KSpace.lg),
