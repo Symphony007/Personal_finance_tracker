@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,6 +19,8 @@ class DesignSystemGalleryScreen extends StatefulWidget {
 class _DesignSystemGalleryScreenState extends State<DesignSystemGalleryScreen> {
   double _textScale = 1.0;
   bool _motionExpanded = false;
+  String _segment = 'spent';
+  String _lastAction = 'Tap any control to test press and semantics';
 
   @override
   Widget build(BuildContext context) {
@@ -95,6 +98,31 @@ class _DesignSystemGalleryScreenState extends State<DesignSystemGalleryScreen> {
                       curve: motionCurve,
                       onToggle: () =>
                           setState(() => _motionExpanded = !_motionExpanded),
+                    ),
+                    const SizedBox(height: KSpace.xxxl),
+                    const _SectionHeader(
+                      title: 'UI kit — buttons & chips',
+                      subtitle: 'All states, 48 dp touch targets, >= 8 dp gaps',
+                    ),
+                    const SizedBox(height: KSpace.md),
+                    _ButtonsAndChipsSection(
+                      lastAction: _lastAction,
+                      onAction: (msg) => setState(() => _lastAction = msg),
+                    ),
+                    const SizedBox(height: KSpace.xxxl),
+                    const _SectionHeader(
+                      title: 'UI kit — segmented control, cards & rows',
+                      subtitle:
+                          'Merged row semantics, amount alignment, empty state',
+                    ),
+                    const SizedBox(height: KSpace.md),
+                    _ContainersAndRowsSection(
+                      segment: _segment,
+                      onSegmentChanged: (v) => setState(() {
+                        _segment = v;
+                        _lastAction = 'Segment: $v';
+                      }),
+                      onAction: (msg) => setState(() => _lastAction = msg),
                     ),
                   ],
                 ),
@@ -705,6 +733,214 @@ class _MotionSection extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ButtonsAndChipsSection extends StatelessWidget {
+  const _ButtonsAndChipsSection({
+    required this.lastAction,
+    required this.onAction,
+  });
+
+  final String lastAction;
+  final ValueChanged<String> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return _TokenCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            lastAction,
+            style: KText.secondary.copyWith(color: KColors.textSecondary),
+          ),
+          const SizedBox(height: KSpace.lg),
+          Text('Buttons', style: KText.rowTitle.copyWith(color: KColors.ink)),
+          const SizedBox(height: KSpace.sm),
+          Wrap(
+            spacing: KSpace.sm,
+            runSpacing: KSpace.sm,
+            children: [
+              KButton(
+                label: 'Primary',
+                onPressed: () => onAction('Pressed Primary button'),
+              ),
+              KButton(
+                label: 'With icon',
+                leadingIcon: const KPlaceholderIcon(
+                  kind: KPlaceholderIconKind.plus,
+                ),
+                onPressed: () => onAction('Pressed With icon button'),
+              ),
+              KButton(
+                label: 'Secondary',
+                variant: KButtonVariant.secondary,
+                onPressed: () => onAction('Pressed Secondary button'),
+              ),
+              KButton(
+                label: 'Ghost',
+                variant: KButtonVariant.ghost,
+                onPressed: () => onAction('Pressed Ghost button'),
+              ),
+              KButton(
+                label: 'Destructive',
+                variant: KButtonVariant.destructive,
+                onPressed: () => onAction('Pressed Destructive button'),
+              ),
+              const KButton(
+                label: 'Disabled',
+                onPressed: null,
+                disabledReason: 'Enter an amount first',
+              ),
+            ],
+          ),
+          const SizedBox(height: KSpace.xl),
+          const Divider(),
+          const SizedBox(height: KSpace.lg),
+          Text('Chips', style: KText.rowTitle.copyWith(color: KColors.ink)),
+          const SizedBox(height: KSpace.sm),
+          Wrap(
+            spacing: KSpace.sm,
+            runSpacing: KSpace.sm,
+            children: [
+              KChip(
+                label: 'Food & Dining',
+                onPressed: () => onAction('Tapped standard chip'),
+              ),
+              KChip(
+                label: 'Transport',
+                variant: KChipVariant.selected,
+                onPressed: () => onAction('Tapped selected chip'),
+              ),
+              KChip(
+                label: 'Coffee',
+                variant: KChipVariant.suggested,
+                onPressed: () => onAction('Tapped suggested chip'),
+              ),
+              const KChip(
+                label: 'Archived',
+                onPressed: null,
+                disabledReason: 'Archived category',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ContainersAndRowsSection extends StatelessWidget {
+  const _ContainersAndRowsSection({
+    required this.segment,
+    required this.onSegmentChanged,
+    required this.onAction,
+  });
+
+  final String segment;
+  final ValueChanged<String> onSegmentChanged;
+  final ValueChanged<String> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Segmented control',
+                style: KText.rowTitle.copyWith(color: KColors.ink),
+              ),
+              const SizedBox(height: KSpace.sm),
+              KSegmentedControl<String>(
+                options: const [
+                  KSegmentOption(value: 'spent', label: 'Spent'),
+                  KSegmentOption(value: 'received', label: 'Received'),
+                  KSegmentOption(value: 'transfer', label: 'Transfer'),
+                ],
+                selectedValue: segment,
+                onChanged: onSegmentChanged,
+              ),
+              const SizedBox(height: KSpace.md),
+              const KSegmentedControl<String>(
+                options: [
+                  KSegmentOption(value: 'spent', label: 'Spent'),
+                  KSegmentOption(value: 'received', label: 'Received'),
+                ],
+                selectedValue: 'spent',
+                onChanged: null,
+                disabledReason: 'Locked while editing',
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: KSpace.lg),
+        KCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              KListRow(
+                title: 'Dinner with friends',
+                subtitle: 'Food & Dining · UPI',
+                trailingAmount: '−₹450',
+                showDivider: true,
+                onTap: () => onAction('Opened Dinner row'),
+              ),
+              KListRow(
+                title: 'Cab fare refund',
+                subtitle: 'Transport · UPI',
+                trailingAmount: '+₹180',
+                trailingBadge: 'Refund',
+                amountTone: KAmountTone.received,
+                showDivider: true,
+                onTap: () => onAction('Opened Refund row'),
+              ),
+              const KListRow(
+                title: 'To Cash wallet',
+                subtitle: 'UPI → Cash',
+                trailingAmount: '₹2,000',
+                amountTone: KAmountTone.transfer,
+                leadingIcon: KPlaceholderIcon(kind: KPlaceholderIconKind.swap),
+                enabled: false,
+                disabledReason: 'Transfers locked in preview',
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: KSpace.lg),
+        KCard(
+          onTap: () => onAction('Tapped interactive KCard'),
+          semanticLabel: 'Interactive summary card',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Interactive KCard',
+                style: KText.rowTitle.copyWith(color: KColors.ink),
+              ),
+              const SizedBox(height: KSpace.xs),
+              Text(
+                'Tap to test press scale and focus ring',
+                style: KText.secondary.copyWith(color: KColors.textSecondary),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: KSpace.lg),
+        KCard(
+          child: KEmptyState(
+            title: 'No transactions yet',
+            message: 'Your first record will appear here.',
+            actionLabel: 'Add expense',
+            onAction: () => onAction('Tapped EmptyState action'),
+          ),
+        ),
+      ],
     );
   }
 }

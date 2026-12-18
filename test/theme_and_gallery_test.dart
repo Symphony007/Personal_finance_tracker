@@ -63,6 +63,19 @@ void main() {
     await tester.tap(find.text('Animate sample'));
     await tester.pumpAndSettle();
     expect(find.text('Reset sample'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('UI kit — buttons & chips'),
+      KSize.listRowMin,
+    );
+    expect(find.text('UI kit — buttons & chips'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('No transactions yet'),
+      KSize.listRowMin,
+    );
+    expect(find.text('Dinner with friends'), findsOneWidget);
+    expect(find.text('No transactions yet'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -108,6 +121,13 @@ void main() {
         maxScrolls: 100,
       );
       expect(find.text('Motion tokens'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('No transactions yet'),
+        KSize.listRowMin,
+        maxScrolls: 100,
+      );
+      expect(find.text('No transactions yet'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
