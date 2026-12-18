@@ -1,58 +1,49 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:koshya/app/router.dart';
 import 'package:koshya/app/theme.dart';
-import 'package:koshya/ui/design_system_gallery_screen.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Root widget for Koshya.
-class KoshyaApp extends StatelessWidget {
-  const KoshyaApp({super.key});
+/// Root widget for Koshya configured with edge-to-edge system bars and router.
+class KoshyaApp extends StatefulWidget {
+  const KoshyaApp({super.key, this.builder});
+
+  /// Optional wrapper around the router navigator (for example, to inject
+  /// emulated safe-area insets inside a desktop preview frame).
+  final TransitionBuilder? builder;
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Koshya',
-      debugShowCheckedModeBanner: false,
-      theme: KoshyaTheme.light,
-      home: const _RootShellPlaceholder(),
-    );
-  }
+  State<KoshyaApp> createState() => _KoshyaAppState();
 }
 
-class _RootShellPlaceholder extends StatelessWidget {
-  const _RootShellPlaceholder();
+class _KoshyaAppState extends State<KoshyaApp> {
+  late final GoRouter _router = createKoshyaRouter();
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Koshya',
-                  style: KText.serifDisplay.copyWith(color: KColors.ink),
-                ),
-                if (kDebugMode) ...[
-                  const SizedBox(height: KSpace.xl),
-                  FilledButton(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const DesignSystemGalleryScreen(),
-                        ),
-                      );
-                    },
-                    child: const Text('Design system gallery'),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: KColors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+        systemNavigationBarColor: KColors.transparent,
+        systemNavigationBarDividerColor: KColors.transparent,
+        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarContrastEnforced: false,
+      ),
+      child: MaterialApp.router(
+        title: 'Koshya',
+        debugShowCheckedModeBanner: false,
+        theme: KoshyaTheme.light,
+        routerConfig: _router,
+        builder: widget.builder,
       ),
     );
   }

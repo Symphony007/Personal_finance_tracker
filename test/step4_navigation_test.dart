@@ -1,0 +1,238 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:koshya/app/app.dart';
+import 'package:koshya/app/navigation_state.dart';
+import 'package:koshya/app/shell.dart';
+import 'package:koshya/ui/components/components.dart';
+import 'package:koshya/ui/tokens/tokens.dart';
+import 'package:material_ui/material_ui.dart';
+
+Widget _app() => const ProviderScope(child: KoshyaApp());
+
+void main() {
+  group('Floating tab bar & destination shell', () {
+    testWidgets('all 4 tab targets and centre Add button are >= 48 dp', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      final bar = find.byType(KFloatingTabBar);
+      expect(bar, findsOneWidget);
+      expect(tester.getSize(bar).height, greaterThanOrEqualTo(KSize.tabBar));
+
+      for (final surface in tester.elementList(
+        find.descendant(of: bar, matching: find.byType(KInteractiveSurface)),
+      )) {
+        final size = surface.size!;
+        expect(size.width, greaterThanOrEqualTo(48));
+        expect(size.height, greaterThanOrEqualTo(48));
+      }
+
+      final addButton = find.bySemanticsLabel('Add transaction');
+      expect(addButton, findsOneWidget);
+      final addSize = tester.getSize(addButton);
+      expect(addSize.width, greaterThanOrEqualTo(52));
+      expect(addSize.height, greaterThanOrEqualTo(52));
+    });
+
+    testWidgets('selected tab semantics update across all 4 destinations', (
+      WidgetTester tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(_app());
+        await tester.pumpAndSettle();
+
+        final bar = find.byType(KFloatingTabBar);
+        bool isTabSelected(String label) {
+          final finder = find.descendant(
+            of: bar,
+            matching: find.bySemanticsLabel(label),
+          );
+          final data = tester.getSemantics(finder).getSemanticsData();
+          return data.flagsCollection.isSelected == ui.Tristate.isTrue;
+        }
+
+        expect(isTabSelected('Home'), isTrue);
+        expect(isTabSelected('Activity'), isFalse);
+        expect(isTabSelected('Insights'), isFalse);
+        expect(isTabSelected('More'), isFalse);
+
+        await tester.tap(
+          find.descendant(of: bar, matching: find.text('Insights')),
+        );
+        await tester.pumpAndSettle();
+        expect(isTabSelected('Home'), isFalse);
+        expect(isTabSelected('Insights'), isTrue);
+        expect(find.text('No transactions in this month yet.'), findsOneWidget);
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    testWidgets('scrolling screen bottom padding clears floating tab bar', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Stack(
+              children: [
+                KTabPageScaffold(
+                  title: 'Scroll check',
+                  children: [
+                    for (var i = 0; i < 20; i++)
+                      KListRow(title: 'Item $i', trailingAmount: '₹$i'),
+                    const KListRow(title: 'Last item', trailingAmount: '₹999'),
+                  ],
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: KFloatingTabBar(
+                    selectedTab: KoshyaTab.home,
+                    onSelectTab: (_) {},
+                    onAddPressed: () {},
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final listView = tester.widget<ListView>(find.byType(ListView));
+      final resolved = listView.padding!.resolve(TextDirection.ltr);
+      expect(resolved.bottom, greaterThanOrEqualTo(KSize.scrollBottomPad));
+
+      await tester.scrollUntilVisible(find.text('Last item'), KSize.listRowMin);
+      await tester.pumpAndSettle();
+
+      final lastItemBottom = tester.getBottomLeft(find.text('Last item')).dy;
+      final tabBarTop = tester.getTopLeft(find.byType(KFloatingTabBar)).dy;
+      expect(lastItemBottom, lessThan(tabBarTop));
+    });
+  });
+
+  group('Add transaction sheet', () {
+    testWidgets(
+      'opens, moves focus into sheet, dismisses cleanly, restores focus',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(_app());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.bySemanticsLabel('Add transaction'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Add transaction'), findsOneWidget);
+        final closeButton = find.bySemanticsLabel('Close');
+        expect(closeButton, findsOneWidget);
+
+        // Focus moved into the sheet.
+        final closeFocus = Focus.of(
+          tester.element(
+            find.descendant(
+              of: closeButton,
+              matching: find.byType(KInteractiveSurface),
+            ),
+          ),
+        );
+        expect(closeFocus.hasFocus, isTrue);
+
+        await tester.tap(closeButton);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Add transaction'), findsNothing);
+
+        // Focus returned to the Add transaction button.
+        final addFocus = Focus.of(
+          tester.element(
+            find.descendant(
+              of: find.bySemanticsLabel('Add transaction'),
+              matching: find.byType(KInteractiveSurface),
+            ),
+          ),
+        );
+        expect(addFocus.hasFocus, isTrue);
+      },
+    );
+  });
+
+  group('Back navigation & debug-only guards', () {
+    testWidgets('back from non-Home tab returns to Home before exiting', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      final bar = find.byType(KFloatingTabBar);
+      await tester.tap(
+        find.descendant(of: bar, matching: find.text('Insights')),
+      );
+      await tester.pumpAndSettle();
+
+      final shellCtx = tester.element(find.byType(KoshyaShell));
+      final container = ProviderScope.containerOf(shellCtx);
+      expect(container.read(selectedTabProvider), KoshyaTab.insights);
+
+      final popScopeFinder = find
+          .descendant(
+            of: find.byType(KoshyaShell),
+            matching: find.byWidgetPredicate((w) => w is PopScope),
+          )
+          .first;
+      final popScopeWhenInsights = tester.widget<PopScope>(popScopeFinder);
+      expect(popScopeWhenInsights.canPop, isFalse);
+
+      // Simulate Android back press while on Insights.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(container.read(selectedTabProvider), KoshyaTab.home);
+      expect(
+        find.text('No transactions yet. Your first record will appear here.'),
+        findsOneWidget,
+      );
+
+      final popScopeWhenHome = tester.widget<PopScope>(popScopeFinder);
+      expect(popScopeWhenHome.canPop, isTrue);
+    });
+
+    test('main.dart never imports preview code, device_preview is absent, and gallery is kDebugMode-guarded', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      expect(pubspec.contains('device_preview'), isFalse);
+
+      final libDir = Directory('lib');
+      for (final entity in libDir.listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        final path = entity.path.replaceAll('\\', '/');
+        final content = entity.readAsStringSync();
+        expect(
+          content.contains('package:device_preview/'),
+          isFalse,
+          reason: '$path must not reference removed device_preview',
+        );
+        if (!path.endsWith('lib/main_preview.dart')) {
+          expect(
+            content.contains('main_preview.dart'),
+            isFalse,
+            reason: '$path must never import main_preview.dart',
+          );
+        }
+      }
+
+      final moreSource = File('lib/features/more/more_screen.dart')
+          .readAsStringSync();
+      final routerSource = File('lib/app/router.dart').readAsStringSync();
+      expect(moreSource.contains('if (kDebugMode)'), isTrue);
+      expect(routerSource.contains('if (kDebugMode)'), isTrue);
+      expect(kDebugMode, isTrue);
+    });
+  });
+}
