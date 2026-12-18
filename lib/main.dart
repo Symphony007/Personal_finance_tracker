@@ -1,28 +1,22 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/app/app.dart';
 import 'package:koshya/app/dev_tools.dart';
+import 'package:koshya/app/providers.dart';
+import 'package:koshya/app/theme.dart';
+import 'package:koshya/data/drift/database_safety.dart';
+import 'package:koshya/data/drift/drift_repositories.dart';
 import 'package:koshya/dev/database_check_screen.dart';
+import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/design_system_gallery_screen.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
-
-List<KoshyaDevTool> _buildDebugTools() {
-  return [
-    KoshyaDevTool(
-      label: 'Design system gallery',
-      routeSegment: 'gallery',
-      builder: (_) => const DesignSystemGalleryScreen(),
-    ),
-    KoshyaDevTool(
-      label: 'Database check',
-      routeSegment: 'db-check',
-      builder: (_) => const DatabaseCheckScreen(),
-    ),
-  ];
-}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,9 +32,133 @@ Future<void> main() async {
       systemNavigationBarContrastEnforced: false,
     ),
   );
-  runApp(
-    ProviderScope(
-      child: KoshyaApp(devTools: kDebugMode ? _buildDebugTools() : const []),
-    ),
-  );
+
+  try {
+    final openedDb = await openDefaultKoshyaDatabase(
+      isReleaseMode: kReleaseMode,
+    );
+    runApp(_KoshyaDbHost(initialDb: openedDb));
+  } on DatabaseOpenException catch (error) {
+    runApp(DatabaseErrorApp(message: error.message));
+  } catch (_) {
+    runApp(const DatabaseErrorApp());
+  }
+}
+
+class _KoshyaDbHost extends StatefulWidget {
+  const _KoshyaDbHost({required this.initialDb});
+
+  final OpenedKoshyaDatabase initialDb;
+
+  @override
+  State<_KoshyaDbHost> createState() => _KoshyaDbHostState();
+}
+
+class _KoshyaDbHostState extends State<_KoshyaDbHost> {
+  late OpenedKoshyaDatabase _openedDb = widget.initialDb;
+
+  @override
+  void dispose() {
+    unawaited(_openedDb.repositories.dispose());
+    super.dispose();
+  }
+
+  Future<void> _resetDebugDatabase() async {
+    final current = _openedDb;
+    final dbFile = File(current.databasePath);
+    await current.repositories.dispose();
+    await deleteDebugDatabaseFiles(dbFile);
+    final reopened = await openDefaultKoshyaDatabase(isReleaseMode: false);
+    if (!mounted) {
+      await reopened.repositories.dispose();
+      return;
+    }
+    setState(() {
+      _openedDb = reopened;
+    });
+  }
+
+  List<KoshyaDevTool> _buildDebugTools(OpenedKoshyaDatabase db) {
+    return [
+      KoshyaDevTool(
+        label: 'Design system gallery',
+        routeSegment: 'gallery',
+        builder: (_) => const DesignSystemGalleryScreen(),
+      ),
+      KoshyaDevTool(
+        label: 'Database check',
+        routeSegment: 'db-check',
+        builder: (_) => DatabaseCheckScreen(
+          database: db.database,
+          onResetDebugDatabase: _resetDebugDatabase,
+        ),
+      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final db = _openedDb;
+    return ProviderScope(
+      key: ValueKey(db),
+      overrides: [
+        accountRepositoryProvider.overrideWithValue(db.repositories.accounts),
+        categoryRepositoryProvider.overrideWithValue(
+          db.repositories.categories,
+        ),
+        transactionRepositoryProvider.overrideWithValue(
+          db.repositories.transactions,
+        ),
+        keywordHintRepositoryProvider.overrideWithValue(
+          db.repositories.keywordHints,
+        ),
+        databaseStatusProvider.overrideWithValue(
+          DatabaseStatusInfo(
+            openElapsedMs: db.openElapsedMs,
+            activeCipher: db.activeCipher,
+            databasePath: db.databasePath,
+          ),
+        ),
+      ],
+      child: KoshyaApp(devTools: kDebugMode ? _buildDebugTools(db) : const []),
+    );
+  }
+}
+
+/// Plain full-screen error state shown when the encrypted database cannot be
+/// unlocked. Contains no destructive reset or wipe button.
+class DatabaseErrorApp extends StatelessWidget {
+  const DatabaseErrorApp({super.key, this.message = 'Cannot open your data'});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Koshya',
+      debugShowCheckedModeBanner: false,
+      theme: KoshyaTheme.light,
+      home: Scaffold(
+        backgroundColor: KColors.canvas,
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(KSpace.xl),
+              child: KCard(
+                child: KEmptyState(
+                  icon: const Icon(LucideIcons300.lock),
+                  title: message,
+                  message:
+                      'Your encryption key is missing or could not be read from '
+                      'Android Keystore. Your existing database file was left '
+                      'untouched. Restore from your encrypted backup file if '
+                      'app data was cleared.',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -1,143 +1,348 @@
 import 'dart:async';
+import 'dart:io';
 
-import 'package:koshya/dev/db_spike/spike_database.dart';
-import 'package:koshya/dev/db_spike/spike_database_service.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:koshya/app/providers.dart';
+import 'package:koshya/data/drift/database_safety.dart';
+import 'package:koshya/data/drift/koshya_database.dart';
+import 'package:koshya/data/repositories/repositories.dart';
+import 'package:koshya/domain/models/models.dart';
+import 'package:koshya/domain/money.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
-/// Development-only screen for verifying Phase 1 Step 5a encrypted Drift
-/// persistence on a real Android device.
-///
-/// Reachable only in debug builds (`kDebugMode`) from More.
-class DatabaseCheckScreen extends StatefulWidget {
-  const DatabaseCheckScreen({super.key, this.opener});
-
-  /// Optional custom opener for widget tests.
-  final Future<SpikeOpenResult> Function()? opener;
-
-  @override
-  State<DatabaseCheckScreen> createState() => _DatabaseCheckScreenState();
+/// Debug-only helper that deletes `koshya_debug.sqlite` (refusing any other
+/// file name) and recreates an empty encrypted debug database.
+Future<void> deleteDebugDatabaseFiles(File dbFile) async {
+  if (p.basename(dbFile.path) != kDebugDatabaseFileName) {
+    throw StateError(
+      'Refused: Reset debug database only allows $kDebugDatabaseFileName.',
+    );
+  }
+  for (final suffix in ['', '-wal', '-shm', '-journal']) {
+    final target = File('${dbFile.path}$suffix');
+    if (await target.exists()) {
+      await target.delete();
+    }
+  }
 }
 
-class _DatabaseCheckScreenState extends State<DatabaseCheckScreen> {
-  SpikeDatabase? _db;
-  SpikeOpenResult? _openResult;
-  List<SpikeItem> _rows = const [];
-  bool _loading = true;
+/// Debug-only helper that inserts [count] synthetic expense rows in a single
+/// transaction, strictly refusing unless the file is `koshya_debug.sqlite`.
+Future<int> insertBulkTestRows({
+  required KoshyaDatabase db,
+  required String databasePath,
+  required Account account,
+  int count = 20000,
+}) async {
+  if (p.basename(databasePath) != kDebugDatabaseFileName) {
+    throw StateError(
+      'Refused: Bulk test rows only allowed on $kDebugDatabaseFileName.',
+    );
+  }
+
+  final stopwatch = Stopwatch()..start();
+  final now = db.clock.nowUtc();
+  final nowIso = now.toIso8601String();
+  final today = db.clock.today();
+
+  await db.transaction(() async {
+    const chunkSize = 2000;
+    for (var offset = 0; offset < count; offset += chunkSize) {
+      final end = (offset + chunkSize < count) ? offset + chunkSize : count;
+      await db.batch((b) {
+        final rows = <TransactionsCompanion>[];
+        for (var i = offset; i < end; i++) {
+          final dayOffset = i % 90;
+          final date = today.addDays(-dayOffset).toIsoString();
+          rows.add(
+            TransactionsCompanion.insert(
+              id: db.idGenerator.nextId(),
+              type: TransactionType.expense.name,
+              status: TransactionStatus.confirmed.name,
+              amountPaise: ((i % 500) + 10) * 100,
+              occurredOn: date,
+              occurredTime: Value(
+                '${(8 + (i % 12)).toString().padLeft(2, '0')}:'
+                '${(i % 60).toString().padLeft(2, '0')}',
+              ),
+              accountId: account.id,
+              note: Value('Bulk row #${i + 1}'),
+              source: TransactionSource.manual.name,
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            ),
+          );
+        }
+        b.insertAll(db.transactions, rows);
+      });
+    }
+  });
+
+  stopwatch.stop();
+  return stopwatch.elapsedMilliseconds;
+}
+
+/// Development-only screen for verifying encrypted Drift database behaviour on
+/// a physical Android device (`kDebugMode` only).
+class DatabaseCheckScreen extends ConsumerStatefulWidget {
+  const DatabaseCheckScreen({
+    super.key,
+    required this.database,
+    required this.onResetDebugDatabase,
+  });
+
+  final KoshyaDatabase database;
+  final Future<void> Function() onResetDebugDatabase;
+
+  @override
+  ConsumerState<DatabaseCheckScreen> createState() =>
+      _DatabaseCheckScreenState();
+}
+
+class _DatabaseCheckScreenState extends ConsumerState<DatabaseCheckScreen> {
   bool _busy = false;
-  String? _errorMessage;
+  int _sampleCounter = 0;
+  String? _statusMessage;
+  int? _lastWatchRecentMs;
+  late Stream<int> _txCountStream;
+  late Stream<List<Transaction>> _recentStream;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_openDatabase());
+    _bindStreams();
   }
 
   @override
-  void dispose() {
-    final db = _db;
-    _db = null;
-    if (db != null) {
-      unawaited(db.close());
-    }
-    super.dispose();
-  }
-
-  Future<void> _openDatabase() async {
-    final oldDb = _db;
-    _db = null;
-    if (oldDb != null) {
-      try {
-        await oldDb.close();
-      } catch (_) {}
-    }
-
-    if (mounted) {
-      setState(() {
-        _loading = true;
-        _errorMessage = null;
-      });
-    }
-
-    try {
-      final result =
-          await (widget.opener ?? openDefaultEncryptedSpikeDatabase)();
-      final entries = await result.database.readAllEntries();
-      if (!mounted) {
-        await result.database.close();
-        return;
-      }
-      setState(() {
-        _db = result.database;
-        _openResult = result;
-        _rows = entries;
-        _loading = false;
-        _errorMessage = null;
-      });
-    } on SpikeDatabaseOpenException catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _errorMessage = error.message;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _errorMessage = 'Cannot open your data';
-      });
+  void didUpdateWidget(covariant DatabaseCheckScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.database != widget.database) {
+      _bindStreams();
     }
   }
 
-  Future<void> _addRow() async {
-    final db = _db;
-    if (db == null || _busy) return;
-    setState(() => _busy = true);
+  void _bindStreams() {
+    _txCountStream = widget.database
+        .customSelect(
+          'SELECT COUNT(*) AS c FROM transactions WHERE deleted_at IS NULL',
+          readsFrom: {widget.database.transactions},
+        )
+        .watchSingle()
+        .map((row) => row.read<int>('c'));
+    _recentStream = ref
+        .read(transactionRepositoryProvider)
+        .watchRecent(limit: 20);
+  }
+
+  Future<void> _addSampleExpense() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _statusMessage = null;
+    });
+
     try {
-      final now = DateTime.now().toIso8601String();
-      final nextNumber = _rows.length + 1;
-      await db.addEntry('Spike item #$nextNumber', now);
-      final entries = await db.readAllEntries();
+      final accounts = await ref
+          .read(accountRepositoryProvider)
+          .ensureDefaults();
+      final upi = accounts.firstWhere(
+        (a) => a.kind == AccountKind.upi,
+        orElse: () => accounts.first,
+      );
+      _sampleCounter++;
+      const samples = [
+        (note: 'Masala chai & snack', category: 'Coffee & Chai', paise: 4500),
+        (note: 'Metro card topup', category: 'Transport', paise: 15000),
+        (note: 'Daily vegetables', category: 'Groceries', paise: 24500),
+        (note: 'Lunch thali', category: 'Food & Dining', paise: 18000),
+      ];
+      final sample = samples[(_sampleCounter - 1) % samples.length];
+      final clock = ref.read(clockProvider);
+      final nowLocal = DateTime.now();
+
+      final result = await ref
+          .read(transactionRepositoryProvider)
+          .saveTransaction(
+            TransactionDraft(
+              type: TransactionType.expense,
+              amount: Money.fromPaise(sample.paise),
+              occurredOn: clock.today(),
+              occurredTime: LocalTime(nowLocal.hour, nowLocal.minute),
+              accountId: upi.id,
+              note: '${sample.note} #$_sampleCounter',
+            ),
+            newCategory: NewCategoryInput(name: sample.category),
+          );
+
+      final sw = Stopwatch()..start();
+      await ref
+          .read(transactionRepositoryProvider)
+          .watchRecent(limit: 20)
+          .first;
+      sw.stop();
+
       if (!mounted) return;
       setState(() {
-        _rows = entries;
         _busy = false;
+        _lastWatchRecentMs = sw.elapsedMilliseconds;
+        _statusMessage = switch (result) {
+          SaveTransactionSuccess(:final transaction) =>
+            'Saved ${transaction.amount.format()} via TransactionRepository.',
+          SaveTransactionFailure(:final message) => message,
+        };
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _errorMessage = 'Cannot open your data';
+        _statusMessage = 'Failed to add sample expense: $e';
       });
     }
   }
 
-  Future<void> _readRows() async {
-    final db = _db;
-    if (db == null || _busy) return;
-    setState(() => _busy = true);
-    try {
-      final entries = await db.readAllEntries();
-      if (!mounted) return;
+  Future<void> _confirmAndAddBulkRows() async {
+    if (_busy) return;
+    final info = ref.read(databaseStatusProvider);
+    final dbPath = info?.databasePath ?? '';
+    if (p.basename(dbPath) != kDebugDatabaseFileName) {
       setState(() {
-        _rows = entries;
-        _busy = false;
+        _statusMessage =
+            'Refused: bulk insert only allowed on $kDebugDatabaseFileName.';
       });
-    } catch (_) {
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Add 20,000 test rows?'),
+        content: const Text(
+          'This inserts 20,000 synthetic transactions into koshya_debug.sqlite '
+          'to test query performance.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Insert 20,000'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _busy = true;
+      _statusMessage = 'Inserting 20,000 rows…';
+    });
+
+    try {
+      final accounts = await ref
+          .read(accountRepositoryProvider)
+          .ensureDefaults();
+      final elapsedMs = await insertBulkTestRows(
+        db: widget.database,
+        databasePath: dbPath,
+        account: accounts.first,
+      );
+
+      final sw = Stopwatch()..start();
+      await ref
+          .read(transactionRepositoryProvider)
+          .watchRecent(limit: 20)
+          .first;
+      sw.stop();
+
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _errorMessage = 'Cannot open your data';
+        _lastWatchRecentMs = sw.elapsedMilliseconds;
+        _statusMessage =
+            'Inserted 20,000 rows in $elapsedMs ms · '
+            'watchRecent(20) in ${sw.elapsedMilliseconds} ms';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _statusMessage = 'Bulk insert refused/failed: $e';
+      });
+    }
+  }
+
+  Future<void> _confirmAndResetDebugDb() async {
+    if (_busy) return;
+    final info = ref.read(databaseStatusProvider);
+    final dbPath = info?.databasePath ?? '';
+    if (p.basename(dbPath) != kDebugDatabaseFileName) {
+      setState(() {
+        _statusMessage =
+            'Refused: reset only allowed on $kDebugDatabaseFileName.';
+      });
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reset debug database?'),
+        content: const Text(
+          'This deletes koshya_debug.sqlite and recreates a clean encrypted '
+          'debug database with default accounts.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _busy = true;
+      _statusMessage = 'Resetting debug database…';
+    });
+
+    try {
+      await widget.onResetDebugDatabase();
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _sampleCounter = 0;
+        _lastWatchRecentMs = null;
+        _statusMessage = 'Recreated clean encrypted $kDebugDatabaseFileName.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _statusMessage = 'Reset failed: $e';
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final openResult = _openResult;
-    final hasDb = _db != null && _errorMessage == null;
+    final status = ref.watch(databaseStatusProvider);
+    final accounts = ref.watch(accountsStreamProvider).value ?? const [];
+    final categories = ref.watch(categoriesStreamProvider).value ?? const [];
+    final fileName = status == null
+        ? 'unknown'
+        : p.basename(status.databasePath);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Database check')),
@@ -149,56 +354,53 @@ class _DatabaseCheckScreenState extends State<DatabaseCheckScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Text('Encrypted Drift database', style: KText.sectionTitle),
+                  const SizedBox(height: KSpace.sm),
                   Text(
-                    _loading
-                        ? 'Opening encrypted database…'
-                        : (_errorMessage ?? 'Encrypted database ready'),
-                    style: KText.sectionTitle.copyWith(
-                      color: _errorMessage != null
-                          ? KColors.destructive
-                          : KColors.ink,
+                    'Open time: ${status?.openElapsedMs ?? 0} ms',
+                    style: KText.rowAmount,
+                  ),
+                  if (_lastWatchRecentMs != null) ...[
+                    const SizedBox(height: KSpace.xs),
+                    Text(
+                      'watchRecent(20): $_lastWatchRecentMs ms',
+                      style: KText.secondary.copyWith(color: KColors.ink),
+                    ),
+                  ],
+                  const SizedBox(height: KSpace.xs),
+                  Text(
+                    'Cipher: ${status?.activeCipher ?? kKoshyaCipherName}',
+                    style: KText.secondary.copyWith(
+                      color: KColors.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: KSpace.sm),
-                  if (openResult != null) ...[
-                    Text(
-                      'Open time: ${openResult.openElapsedMs} ms',
-                      style: KText.rowAmount,
+                  const SizedBox(height: KSpace.xs),
+                  Text(
+                    'File: $fileName',
+                    style: KText.secondary.copyWith(
+                      color: KColors.textSecondary,
                     ),
-                    const SizedBox(height: KSpace.xs),
+                  ),
+                  const SizedBox(height: KSpace.xs),
+                  StreamBuilder<int>(
+                    stream: _txCountStream,
+                    builder: (context, snapshot) {
+                      final txCount = snapshot.data ?? 0;
+                      return Text(
+                        'Counts: $txCount transactions · '
+                        '${categories.length} categories · '
+                        '${accounts.length} accounts',
+                        style: KText.secondary.copyWith(
+                          color: KColors.textSecondary,
+                        ),
+                      );
+                    },
+                  ),
+                  if (_statusMessage != null) ...[
+                    const SizedBox(height: KSpace.sm),
                     Text(
-                      'Cipher: ${openResult.activeCipher}',
-                      style: KText.secondary.copyWith(
-                        color: KColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: KSpace.xs),
-                    Text(
-                      'Key: ${openResult.keyFormatDescription}',
-                      style: KText.secondary.copyWith(
-                        color: KColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: KSpace.xs),
-                    Text(
-                      'Rows: ${_rows.length}',
-                      style: KText.secondary.copyWith(
-                        color: KColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: KSpace.xs),
-                    Text(
-                      'File: ${openResult.databasePath}',
-                      style: KText.caption.copyWith(
-                        color: KColors.textSecondary,
-                      ),
-                    ),
-                  ] else if (!_loading && _errorMessage != null) ...[
-                    Text(
-                      'Existing data was left untouched.',
-                      style: KText.secondary.copyWith(
-                        color: KColors.textSecondary,
-                      ),
+                      _statusMessage!,
+                      style: KText.secondary.copyWith(color: KColors.ink),
                     ),
                   ],
                   const SizedBox(height: KSpace.md),
@@ -207,21 +409,20 @@ class _DatabaseCheckScreenState extends State<DatabaseCheckScreen> {
                     runSpacing: KSpace.sm,
                     children: [
                       KButton(
-                        label: 'Add row',
+                        label: 'Add sample expense',
                         variant: KButtonVariant.primary,
                         leadingIcon: const Icon(LucideIcons300.plus),
-                        onPressed: hasDb && !_busy ? _addRow : null,
+                        onPressed: _busy ? null : _addSampleExpense,
                       ),
                       KButton(
-                        label: 'Read rows',
+                        label: 'Add 20,000 test rows',
                         variant: KButtonVariant.secondary,
-                        leadingIcon: const Icon(LucideIcons300.refreshCw),
-                        onPressed: hasDb && !_busy ? _readRows : null,
+                        onPressed: _busy ? null : _confirmAndAddBulkRows,
                       ),
                       KButton(
-                        label: 'Reopen DB',
-                        variant: KButtonVariant.ghost,
-                        onPressed: !_loading && !_busy ? _openDatabase : null,
+                        label: 'Reset debug database',
+                        variant: KButtonVariant.destructive,
+                        onPressed: _busy ? null : _confirmAndResetDebugDb,
                       ),
                     ],
                   ),
@@ -229,28 +430,45 @@ class _DatabaseCheckScreenState extends State<DatabaseCheckScreen> {
               ),
             ),
             const SizedBox(height: KSpace.lg),
-            if (_rows.isEmpty && !_loading && _errorMessage == null)
-              const KCard(
-                child: KEmptyState(
-                  icon: Icon(LucideIcons300.database),
-                  title: 'No rows yet',
-                  message: 'Tap Add row to write an encrypted record.',
-                ),
-              )
-            else if (_rows.isNotEmpty)
-              KCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    for (var i = 0; i < _rows.length; i++)
-                      KListRow(
-                        title: '#${_rows[i].id} · ${_rows[i].textContent}',
-                        subtitle: _rows[i].createdAt,
-                        showDivider: i < _rows.length - 1,
-                      ),
-                  ],
-                ),
-              ),
+            Text('Latest transactions (watchRecent 20)', style: KText.rowTitle),
+            const SizedBox(height: KSpace.sm),
+            StreamBuilder<List<Transaction>>(
+              stream: _recentStream,
+              builder: (context, snapshot) {
+                final items = snapshot.data ?? const [];
+                if (items.isEmpty) {
+                  return const KCard(
+                    child: KEmptyState(
+                      icon: Icon(LucideIcons300.database),
+                      title: 'No transactions yet',
+                      message: 'Tap Add sample expense to persist through TransactionRepository.',
+                    ),
+                  );
+                }
+                return KCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < items.length; i++)
+                        KListRow(
+                          title: items[i].note.isEmpty
+                              ? items[i].type.name
+                              : items[i].note,
+                          subtitle:
+                              '${items[i].occurredOn.toIsoString()} · ${items[i].type.name}',
+                          trailingAmount: items[i].amount.format(),
+                          amountTone:
+                              items[i].type == TransactionType.refund ||
+                                  items[i].type == TransactionType.income
+                              ? KAmountTone.received
+                              : KAmountTone.spent,
+                          showDivider: i < items.length - 1,
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ],
         ),
       ),

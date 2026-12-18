@@ -53,3 +53,16 @@ This file records owner-confirmed decisions, rule clarifications, and permanent 
   - **Category `nameKey` normalisation:** Lowercases, trims, strips apostrophes (`'` / `’`), converts `&` to `and`, strips remaining punctuation to spaces, and collapses whitespace; unique per `CategoryKind` (`expense` vs `income`).
   - **No separate category creation or hard transaction delete:** `CategoryRepository` has no `create` method (categories are created/reused solely inside `TransactionRepository.saveTransaction`), and `TransactionRepository` exposes only `softDelete` / `undoDelete`. `CategoryFilter` (`AllCategoriesFilter`, `NeedsCategoryFilter`, `SpecificCategoryFilter`) separates "no filter" from `categoryId == null` ("Needs category").
   - **Riverpod wiring:** Repository providers in `lib/app/providers.dart` throw `UnimplementedError` until Step 7b attaches Drift; `lib/main_preview.dart` overrides them with deterministic `buildFreshInstallRepositories` / `buildLivedInRepositories` datasets driven by the `Fresh install / Lived-in` switch.
+
+## 2026-12-18 — Phase 1 Step 7b: Encrypted Drift Database
+
+- **Drift schema v1 (`lib/data/drift/tables.dart`, `schemas/drift_schema_v1.json`):**
+  - Named the transactions table `transactions` (avoiding SQL's `TRANSACTION` keyword) with `@DataClassName('*Row')` classes so SQL rows never collide with pure Dart domain models.
+  - Enforced `CHECK` constraints (`amount_paise > 0`, enum domains for `type`, `status`, `source`, `kind`, `direction`, `state`, transfer destination & null-category invariants, refund reference invariants), `UNIQUE (kind, name_key)` on `category`, foreign keys (`PRAGMA foreign_keys = ON` enforced and checked on every open), and query indexes (`occurred_on`, `(deleted_at, occurred_on)`, `category_id`, `(deleted_at, category_id)`, `account_id`, `deleted_at`, `refund_of_id`, `(type, status, occurred_on)`).
+  - Month filters use half-open/between ISO date bounds (`occurred_on BETWEEN 'YYYY-MM-01' AND 'YYYY-MM-DD'`) rather than `substr(...)` so SQLite uses B-tree index scans (`SEARCH transactions USING INDEX ...`).
+- **Key separation, database filenames, & safety copy:**
+  - Production key name in Android Keystore is `koshya_db_master_key_v1` (separate from the deleted Step 5a spike key).
+  - Release builds open `koshya.sqlite`; debug/profile builds open `koshya_debug.sqlite`. Both `"Add 20,000 test rows"` and `"Reset debug database"` in `lib/dev/database_check_screen.dart` explicitly refuse any file other than `koshya_debug.sqlite`.
+  - `onCreate` creates all tables and default `Cash` / `UPI` accounts in one transaction; `onUpgrade` invokes `createPreMigrationSafetyCopy` before schema changes.
+- **Error state on startup (`lib/main.dart`):**
+  - If opening fails (`DatabaseOpenException`), `DatabaseErrorApp` shows `"Cannot open your data"` using design-system components with no destructive wipe or reset button. `lib/main_preview.dart` stays strictly isolated on in-memory repositories.

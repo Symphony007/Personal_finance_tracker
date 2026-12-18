@@ -43,6 +43,22 @@ final keywordHintRepositoryProvider = Provider<KeywordHintRepository>(
   ),
 );
 
+/// Lightweight metadata about the currently opened database (contains no keys).
+class DatabaseStatusInfo {
+  const DatabaseStatusInfo({
+    required this.openElapsedMs,
+    required this.activeCipher,
+    required this.databasePath,
+  });
+
+  final int openElapsedMs;
+  final String activeCipher;
+  final String databasePath;
+}
+
+/// Optional metadata exposed to debug-only diagnostics (`lib/dev/`).
+final databaseStatusProvider = Provider<DatabaseStatusInfo?>((ref) => null);
+
 /// Reactive stream of active accounts.
 final accountsStreamProvider = StreamProvider<List<Account>>((ref) {
   return ref.watch(accountRepositoryProvider).watchAccounts();
