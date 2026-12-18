@@ -4,6 +4,7 @@ import 'package:koshya/app/navigation_state.dart';
 import 'package:koshya/app/shell.dart';
 import 'package:koshya/features/home/home_screen.dart';
 import 'package:koshya/features/insights/insights_screen.dart';
+import 'package:koshya/features/more/database_check_screen.dart';
 import 'package:koshya/features/more/more_screen.dart';
 import 'package:koshya/features/transactions/activity_screen.dart';
 import 'package:koshya/ui/design_system_gallery_screen.dart';
@@ -61,13 +62,19 @@ GoRouter createKoshyaRouter() {
             pageBuilder: (context, state) =>
                 fadeTabPage(state, const MoreScreen()),
             routes: [
-              if (kDebugMode)
+              if (kDebugMode) ...[
                 GoRoute(
                   path: 'gallery',
                   parentNavigatorKey: rootNavigatorKey,
                   builder: (context, state) =>
                       const DesignSystemGalleryScreen(),
                 ),
+                GoRoute(
+                  path: 'db-check',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) => const DatabaseCheckScreen(),
+                ),
+              ],
             ],
           ),
         ],
