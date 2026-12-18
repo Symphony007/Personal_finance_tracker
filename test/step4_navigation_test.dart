@@ -227,11 +227,20 @@ void main() {
         }
       }
 
+      final mainSource = File('lib/main.dart').readAsStringSync();
+      final previewSource = File('lib/main_preview.dart').readAsStringSync();
       final moreSource = File('lib/features/more/more_screen.dart')
           .readAsStringSync();
       final routerSource = File('lib/app/router.dart').readAsStringSync();
-      expect(moreSource.contains('if (kDebugMode)'), isTrue);
+      expect(mainSource.contains('kDebugMode'), isTrue);
+      expect(moreSource.contains('if (kDebugMode'), isTrue);
       expect(routerSource.contains('if (kDebugMode)'), isTrue);
+      expect(previewSource.contains('lib/dev/'), isFalse);
+      expect(previewSource.contains('package:koshya/dev/'), isFalse);
+      expect(previewSource.contains('package:drift/'), isFalse);
+      expect(previewSource.contains('dart:io'), isFalse);
+      expect(routerSource.contains('package:koshya/dev/'), isFalse);
+      expect(moreSource.contains('package:koshya/dev/'), isFalse);
       expect(kDebugMode, isTrue);
     });
   });

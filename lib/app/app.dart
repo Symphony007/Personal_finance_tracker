@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/router.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -7,18 +8,21 @@ import 'package:material_ui/material_ui.dart';
 
 /// Root widget for Koshya configured with edge-to-edge system bars and router.
 class KoshyaApp extends StatefulWidget {
-  const KoshyaApp({super.key, this.builder});
+  const KoshyaApp({super.key, this.builder, this.devTools = const []});
 
   /// Optional wrapper around the router navigator (for example, to inject
   /// emulated safe-area insets inside a desktop preview frame).
   final TransitionBuilder? builder;
+
+  /// Debug-only screens registered by the active entry point.
+  final List<KoshyaDevTool> devTools;
 
   @override
   State<KoshyaApp> createState() => _KoshyaAppState();
 }
 
 class _KoshyaAppState extends State<KoshyaApp> {
-  late final GoRouter _router = createKoshyaRouter();
+  late final GoRouter _router = createKoshyaRouter(devTools: widget.devTools);
 
   @override
   void dispose() {

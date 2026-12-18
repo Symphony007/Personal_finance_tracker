@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:koshya/data/db_spike/spike_database.dart';
-import 'package:koshya/data/db_spike/spike_database_service.dart';
+import 'package:koshya/dev/db_spike/spike_database.dart';
+import 'package:koshya/dev/db_spike/spike_database_service.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';

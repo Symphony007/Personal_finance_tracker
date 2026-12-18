@@ -5,10 +5,9 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koshya/app/theme.dart';
-import 'package:koshya/data/db_spike/spike_database_opener_io.dart';
-import 'package:koshya/data/db_spike/spike_database_service.dart';
-import 'package:koshya/data/db_spike/spike_key_store.dart';
-import 'package:koshya/features/more/database_check_screen.dart';
+import 'package:koshya/dev/database_check_screen.dart';
+import 'package:koshya/dev/db_spike/spike_database_service.dart';
+import 'package:koshya/dev/db_spike/spike_key_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -321,13 +320,18 @@ void main() {
       expect(pubspec.contains('drift_flutter'), isFalse);
       expect(pubspec.contains('source: sqlite3mc'), isTrue);
 
+      final mainSource = File('lib/main.dart').readAsStringSync();
+      final previewSource = File('lib/main_preview.dart').readAsStringSync();
       final routerSource = File('lib/app/router.dart').readAsStringSync();
       final moreSource = File('lib/features/more/more_screen.dart')
           .readAsStringSync();
+      expect(mainSource.contains('kDebugMode'), isTrue);
+      expect(mainSource.contains('Database check'), isTrue);
+      expect(mainSource.contains('db-check'), isTrue);
       expect(routerSource.contains('if (kDebugMode)'), isTrue);
-      expect(routerSource.contains('db-check'), isTrue);
-      expect(moreSource.contains('if (kDebugMode)'), isTrue);
-      expect(moreSource.contains('Database check'), isTrue);
+      expect(moreSource.contains('if (kDebugMode'), isTrue);
+      expect(previewSource.contains('package:koshya/dev/'), isFalse);
+      expect(previewSource.contains('DatabaseCheckScreen'), isFalse);
       expect(kDebugMode, isTrue);
     });
   });

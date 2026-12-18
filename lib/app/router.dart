@@ -1,18 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
+import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/navigation_state.dart';
 import 'package:koshya/app/shell.dart';
 import 'package:koshya/features/home/home_screen.dart';
 import 'package:koshya/features/insights/insights_screen.dart';
-import 'package:koshya/features/more/database_check_screen.dart';
 import 'package:koshya/features/more/more_screen.dart';
 import 'package:koshya/features/transactions/activity_screen.dart';
-import 'package:koshya/ui/design_system_gallery_screen.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Creates Koshya's [GoRouter] with a shallow 4-tab shell and debug-only gallery.
-GoRouter createKoshyaRouter() {
+/// Creates Koshya's [GoRouter] with a shallow 4-tab shell and optional
+/// entry-point-registered debug tools.
+GoRouter createKoshyaRouter({List<KoshyaDevTool> devTools = const []}) {
   final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
   final shellNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'shell');
 
@@ -59,22 +59,18 @@ GoRouter createKoshyaRouter() {
           ),
           GoRoute(
             path: KoshyaTab.more.routePath,
-            pageBuilder: (context, state) =>
-                fadeTabPage(state, const MoreScreen()),
+            pageBuilder: (context, state) => fadeTabPage(
+              state,
+              MoreScreen(devTools: kDebugMode ? devTools : const []),
+            ),
             routes: [
-              if (kDebugMode) ...[
-                GoRoute(
-                  path: 'gallery',
-                  parentNavigatorKey: rootNavigatorKey,
-                  builder: (context, state) =>
-                      const DesignSystemGalleryScreen(),
-                ),
-                GoRoute(
-                  path: 'db-check',
-                  parentNavigatorKey: rootNavigatorKey,
-                  builder: (context, state) => const DatabaseCheckScreen(),
-                ),
-              ],
+              if (kDebugMode)
+                for (final tool in devTools)
+                  GoRoute(
+                    path: tool.routeSegment,
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => tool.builder(context),
+                  ),
             ],
           ),
         ],

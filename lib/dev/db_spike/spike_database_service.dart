@@ -1,7 +1,6 @@
-import 'package:koshya/data/db_spike/spike_database.dart';
+import 'package:koshya/dev/db_spike/spike_database.dart';
 
-export 'spike_database_opener_stub.dart'
-    if (dart.library.io) 'spike_database_opener_io.dart';
+export 'spike_database_opener_io.dart';
 
 /// Explicit SQLite3 Multiple Ciphers scheme used by Koshya.
 ///
