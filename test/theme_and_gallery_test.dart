@@ -1,0 +1,114 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:koshya/app/theme.dart';
+import 'package:koshya/ui/design_system_gallery_screen.dart';
+import 'package:koshya/ui/tokens/tokens.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  test('KoshyaTheme.light overrides Material 3 defaults with tokens', () {
+    final theme = KoshyaTheme.light;
+
+    expect(theme.useMaterial3, isTrue);
+    expect(theme.scaffoldBackgroundColor, KColors.canvas);
+    expect(theme.colorScheme.primary, KColors.ink);
+    expect(theme.colorScheme.onPrimary, KColors.onInk);
+    expect(theme.colorScheme.surface, KColors.surface);
+    expect(theme.colorScheme.error, KColors.destructive);
+    expect(theme.colorScheme.surfaceTint, KColors.transparent);
+    expect(theme.cardTheme.elevation, 0);
+    expect(theme.cardTheme.surfaceTintColor, KColors.transparent);
+    expect(theme.bottomSheetTheme.backgroundColor, KColors.surface);
+    expect(theme.textTheme.displayLarge?.fontSize, KText.hero.fontSize);
+    expect(theme.textTheme.bodyMedium?.fontSize, KText.body.fontSize);
+  });
+
+  testWidgets('DesignSystemGalleryScreen renders all token sections at 100%', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: KoshyaTheme.light,
+        home: const DesignSystemGalleryScreen(),
+      ),
+    );
+
+    expect(find.text('Design system'), findsOneWidget);
+    expect(find.text('Colour tokens'), findsOneWidget);
+    expect(find.text('surfaceFloating'), findsOneWidget);
+    expect(find.text('received'), findsOneWidget);
+    expect(find.text('destructive'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('November'), KSize.listRowMin);
+    expect(find.text('₹1,24,350.50'), findsOneWidget);
+    expect(find.text('Quietly in order'), findsOneWidget);
+    expect(find.text('November'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Spacing & sizes'),
+      KSize.listRowMin,
+    );
+    expect(find.text('Spacing & sizes'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Radius tokens'),
+      KSize.listRowMin,
+    );
+    expect(find.text('Radius tokens'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Animate sample'),
+      KSize.listRowMin,
+    );
+    expect(find.text('Motion tokens'), findsOneWidget);
+    await tester.tap(find.text('Animate sample'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reset sample'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'DesignSystemGalleryScreen survives 200% scale with hero capped at 130%',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: KoshyaTheme.light,
+          home: const DesignSystemGalleryScreen(),
+        ),
+      );
+
+      await tester.tap(find.text('200%'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('₹1,24,350.50'),
+        KSize.listRowMin,
+        maxScrolls: 100,
+      );
+      final heroContext = tester.element(find.text('₹1,24,350.50'));
+      expect(MediaQuery.textScalerOf(heroContext).scale(10), 13);
+
+      await tester.scrollUntilVisible(
+        find.text('Categories appear as you add expenses.'),
+        KSize.listRowMin,
+        maxScrolls: 100,
+      );
+      final bodyContext = tester.element(
+        find.text('Categories appear as you add expenses.'),
+      );
+      expect(MediaQuery.textScalerOf(bodyContext).scale(10), 20);
+
+      await tester.scrollUntilVisible(
+        find.text('Animate sample'),
+        KSize.listRowMin,
+        maxScrolls: 100,
+      );
+      expect(find.text('Motion tokens'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

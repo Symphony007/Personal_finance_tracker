@@ -20,3 +20,4 @@ This file records owner-confirmed decisions, rule clarifications, and permanent 
 - **Surfaces:** Bottom sheets use fully opaque `surface`; the floating tab bar uses `surfaceFloating` (`#FFFFFF` at 92% opacity).
 - **Centre Add button (`I3`):** Icon-only (`Add transaction` accessibility label), recorded as a documented exception to `I3`.
 - **Analyzer rule (`X2`):** `deprecated_member_use: error` enforced in `analysis_options.yaml` from Phase 1, Step 1.
+- **Typography — Instrument Serif glyph scope (Option 1):** Keep `InstrumentSerif` (`assets/fonts/InstrumentSerif-Regular.ttf`) for the splash wordmark, onboarding headlines, and the month title only; it is **never** used for amounts or any text that contains money (`Geist` passes `fontTools` checks for `U+20B9`, `U+2212`, and `tnum`, whereas `InstrumentSerif-Regular` lacks `U+20B9`). Set `fontFamilyFallback: ['Geist']` on `KText.serifDisplay` and `KText.serifMonth`.
