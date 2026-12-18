@@ -23,6 +23,7 @@ class KAmountText extends StatelessWidget {
     this.enabled = true,
     this.textAlign = TextAlign.right,
     this.semanticLabel,
+    this.animateChanges = true,
   });
 
   final String amount;
@@ -31,6 +32,7 @@ class KAmountText extends StatelessWidget {
   final bool enabled;
   final TextAlign textAlign;
   final String? semanticLabel;
+  final bool animateChanges;
 
   Color _color() {
     if (!enabled) return KColors.textSecondary;
@@ -79,6 +81,10 @@ class KAmountText extends StatelessWidget {
             .copyWith(textScaler: TextScaler.linear(cappedScale)),
         child: text,
       );
+    }
+
+    if (!animateChanges) {
+      return text;
     }
 
     return AnimatedSwitcher(

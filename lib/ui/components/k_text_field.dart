@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +26,7 @@ class KTextField extends StatefulWidget {
     this.numeric = false,
     this.textInputAction,
     this.maxLines = 1,
+    this.maxLength,
     this.prefixIcon,
     this.suffixIcon,
   });
@@ -43,6 +45,7 @@ class KTextField extends StatefulWidget {
   final bool numeric;
   final TextInputAction? textInputAction;
   final int maxLines;
+  final int? maxLength;
   final Widget? prefixIcon;
   final Widget? suffixIcon;
 
@@ -195,6 +198,9 @@ class _KTextFieldState extends State<KTextField> {
                     focusNode: _focusNode,
                     enabled: widget.enabled,
                     maxLines: widget.maxLines,
+                    inputFormatters: widget.maxLength == null
+                        ? null
+                        : [LengthLimitingTextInputFormatter(widget.maxLength!)],
                     cursorColor: KColors.ink,
                     keyboardType: widget.numeric
                         ? const TextInputType.numberWithOptions(decimal: true)

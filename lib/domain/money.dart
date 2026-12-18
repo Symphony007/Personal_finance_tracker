@@ -374,14 +374,34 @@ final class AmountDigitKey extends AmountKeypadKey {
   }
 
   final int digit;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AmountDigitKey && other.digit == digit);
+
+  @override
+  int get hashCode => Object.hash(AmountDigitKey, digit);
 }
 
 final class AmountDecimalKey extends AmountKeypadKey {
   const AmountDecimalKey();
+
+  @override
+  bool operator ==(Object other) => other is AmountDecimalKey;
+
+  @override
+  int get hashCode => (AmountDecimalKey).hashCode;
 }
 
 final class AmountBackspaceKey extends AmountKeypadKey {
   const AmountBackspaceKey();
+
+  @override
+  bool operator ==(Object other) => other is AmountBackspaceKey;
+
+  @override
+  int get hashCode => (AmountBackspaceKey).hashCode;
 }
 
 /// Pure editing helper for Koshya's amount keypad.
@@ -438,5 +458,35 @@ abstract final class AmountKeypad {
       return current;
     }
     return '$current$ch';
+  }
+
+  /// Formats a partially typed [typed] keypad buffer using Indian digit
+  /// grouping while preserving any trailing decimal point and fractional digits.
+  ///
+  /// Examples:
+  /// - `""` with `includeRupeeSymbol: false` -> `""`
+  /// - `""` with `includeRupeeSymbol: true` -> `"₹0"`
+  /// - `"1234."` -> `"1,234."` (or `"₹1,234."`)
+  /// - `"1234.5"` -> `"1,234.5"` (or `"₹1,234.5"`)
+  static String formatLive(String typed, {bool includeRupeeSymbol = false}) {
+    final prefix = includeRupeeSymbol ? Money.rupeeSymbol : '';
+    if (typed.isEmpty) {
+      return includeRupeeSymbol ? '${prefix}0' : '';
+    }
+    if (!_validBufferPattern.hasMatch(typed)) {
+      return includeRupeeSymbol ? '$prefix$typed' : typed;
+    }
+
+    final dotIndex = typed.indexOf('.');
+    if (dotIndex == -1) {
+      return '$prefix${Money._formatIndianGrouping(typed)}';
+    }
+
+    final intPart = typed.substring(0, dotIndex);
+    final decPart = typed.substring(dotIndex + 1);
+    final groupedInt = intPart.isEmpty
+        ? '0'
+        : Money._formatIndianGrouping(intPart);
+    return '$prefix$groupedInt.$decPart';
   }
 }

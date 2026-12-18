@@ -271,6 +271,50 @@ abstract final class KoshyaTheme {
           return KColors.borderStrong;
         }),
       ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: KColors.surface,
+        surfaceTintColor: KColors.transparent,
+        headerBackgroundColor: KColors.surface,
+        headerForegroundColor: KColors.ink,
+        headerHeadlineStyle: KText.title.copyWith(color: KColors.ink),
+        headerHelpStyle: KText.secondary.copyWith(color: KColors.textSecondary),
+        weekdayStyle: KText.caption.copyWith(color: KColors.textSecondary),
+        dayStyle: KText.body.copyWith(color: KColors.ink),
+        yearStyle: KText.body.copyWith(color: KColors.ink),
+        dividerColor: KColors.hairline,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(KRadius.card),
+        ),
+        dayForegroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return KColors.onInk;
+          if (states.contains(WidgetState.disabled)) return KColors.silver;
+          return KColors.ink;
+        }),
+        dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return KColors.ink;
+          return KColors.transparent;
+        }),
+        todayForegroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return KColors.onInk;
+          return KColors.ink;
+        }),
+        todayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return KColors.ink;
+          return KColors.transparent;
+        }),
+        todayBorder: const BorderSide(color: KColors.borderStrong),
+        yearForegroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return KColors.onInk;
+          if (states.contains(WidgetState.disabled)) return KColors.silver;
+          return KColors.ink;
+        }),
+        yearBackgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return KColors.ink;
+          return KColors.transparent;
+        }),
+        cancelButtonStyle: TextButton.styleFrom(foregroundColor: KColors.ink),
+        confirmButtonStyle: TextButton.styleFrom(foregroundColor: KColors.ink),
+      ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),

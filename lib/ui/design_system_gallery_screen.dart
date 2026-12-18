@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:koshya/domain/money.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
@@ -1284,6 +1285,26 @@ class _Step3bSection extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: Column(
             children: [KSkeletonRow(showDivider: true), KSkeletonRow()],
+          ),
+        ),
+        const SizedBox(height: KSpace.lg),
+        KCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Amount keypad',
+                style: KText.rowTitle.copyWith(color: KColors.ink),
+              ),
+              const SizedBox(height: KSpace.md),
+              KAmountKeypad(
+                onKeyPressed: (key) => onAction(switch (key) {
+                  AmountDigitKey(:final digit) => 'Keypad pressed $digit',
+                  AmountDecimalKey() => 'Keypad pressed decimal point',
+                  AmountBackspaceKey() => 'Keypad pressed delete',
+                }),
+              ),
+            ],
           ),
         ),
       ],

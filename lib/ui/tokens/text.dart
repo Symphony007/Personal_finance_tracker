@@ -57,6 +57,13 @@ abstract final class KText {
     fontWeight: FontWeight.w600,
     fontFeatures: _tabular,
   );
+  static const keypadKey = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 22,
+    height: 28 / 22,
+    fontWeight: FontWeight.w500,
+    fontFeatures: _tabular,
+  );
   static const body = TextStyle(
     fontFamily: 'Geist',
     fontSize: 15,

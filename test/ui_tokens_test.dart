@@ -82,6 +82,7 @@ void main() {
         KText.body,
         KText.secondary,
         KText.caption,
+        KText.keypadKey,
       ];
       for (final style in styles) {
         expect(style.fontSize, greaterThanOrEqualTo(12));

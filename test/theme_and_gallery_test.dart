@@ -90,6 +90,13 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Show 6s undo toast'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Amount keypad'),
+      KSize.listRowMin,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Amount keypad'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -157,6 +164,14 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Show 6s undo toast'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Amount keypad'),
+        KSize.listRowMin,
+        maxScrolls: 120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Amount keypad'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

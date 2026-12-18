@@ -284,6 +284,52 @@ void main() {
       expect(buffer.length, Money.maxKeypadLength);
       expect(Money.parse(buffer), const MoneyParseSuccess(Money.maxParseable));
     });
+
+    test('formatLive preserves partial decimals with Indian grouping', () {
+      expect(AmountKeypad.formatLive(''), '');
+      expect(AmountKeypad.formatLive('', includeRupeeSymbol: true), '₹0');
+      expect(AmountKeypad.formatLive('0'), '0');
+      expect(AmountKeypad.formatLive('0', includeRupeeSymbol: true), '₹0');
+      expect(AmountKeypad.formatLive('0.'), '0.');
+      expect(AmountKeypad.formatLive('0.', includeRupeeSymbol: true), '₹0.');
+      expect(AmountKeypad.formatLive('.5'), '0.5');
+      expect(AmountKeypad.formatLive('.5', includeRupeeSymbol: true), '₹0.5');
+      expect(AmountKeypad.formatLive('1234.'), '1,234.');
+      expect(
+        AmountKeypad.formatLive('1234.', includeRupeeSymbol: true),
+        '₹1,234.',
+      );
+      expect(AmountKeypad.formatLive('1234.5'), '1,234.5');
+      expect(
+        AmountKeypad.formatLive('1234.5', includeRupeeSymbol: true),
+        '₹1,234.5',
+      );
+      expect(AmountKeypad.formatLive('124350.50'), '1,24,350.50');
+      expect(
+        AmountKeypad.formatLive('124350.50', includeRupeeSymbol: true),
+        '₹1,24,350.50',
+      );
+
+      // Simulate typing 1,24,350.50 live through AmountKeypad.applyKey.
+      var typed = '';
+      for (final key in [
+        AmountKeypadKey.digit(1),
+        AmountKeypadKey.digit(2),
+        AmountKeypadKey.digit(4),
+        AmountKeypadKey.digit(3),
+        AmountKeypadKey.digit(5),
+        AmountKeypadKey.digit(0),
+        const AmountKeypadKey.decimalPoint(),
+        AmountKeypadKey.digit(5),
+        AmountKeypadKey.digit(0),
+      ]) {
+        typed = AmountKeypad.applyKey(typed, key);
+      }
+      expect(
+        AmountKeypad.formatLive(typed, includeRupeeSymbol: true),
+        '₹1,24,350.50',
+      );
+    });
   });
 
   group('Property round-trip', () {
