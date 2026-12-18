@@ -660,7 +660,18 @@ void main() {
       expect(preview.contains('lib/data/drift'), isFalse);
       expect(preview.contains('package:koshya/data/drift'), isFalse);
       expect(preview.contains('package:drift'), isFalse);
-      expect(preview.contains('package:koshya/dev/'), isFalse);
+      final devImports = RegExp(r'''package:koshya/dev/([^\s;'"]+)''')
+          .allMatches(preview)
+          .map((m) => m.group(1)!)
+          .toList();
+      for (final rel in devImports) {
+        expect(
+          rel.startsWith('shared/'),
+          isTrue,
+          reason:
+              'main_preview.dart may only import pure tools in lib/dev/shared/',
+        );
+      }
 
       final mainSrc = File('lib/main.dart').readAsStringSync();
       expect(mainSrc.contains('kDebugMode ? _buildDebugTools'), isTrue);

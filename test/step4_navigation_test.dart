@@ -233,7 +233,10 @@ void main() {
         );
         if (!path.endsWith('lib/main_preview.dart')) {
           expect(
-            content.contains('main_preview.dart'),
+            RegExp(
+              r'''^\s*import\s+['"][^'"]*main_preview\.dart['"]''',
+              multiLine: true,
+            ).hasMatch(content),
             isFalse,
             reason: '$path must never import main_preview.dart',
           );
@@ -249,7 +252,18 @@ void main() {
       expect(moreSource.contains('if (kDebugMode'), isTrue);
       expect(routerSource.contains('if (kDebugMode)'), isTrue);
       expect(previewSource.contains('lib/dev/'), isFalse);
-      expect(previewSource.contains('package:koshya/dev/'), isFalse);
+      final devImports = RegExp(r'''package:koshya/dev/([^\s;'"]+)''')
+          .allMatches(previewSource)
+          .map((m) => m.group(1)!)
+          .toList();
+      for (final rel in devImports) {
+        expect(
+          rel.startsWith('shared/'),
+          isTrue,
+          reason:
+              'Preview may only import pure-Dart/UI tools in lib/dev/shared/',
+        );
+      }
       expect(previewSource.contains('package:drift/'), isFalse);
       expect(previewSource.contains('dart:io'), isFalse);
       expect(routerSource.contains('package:koshya/dev/'), isFalse);

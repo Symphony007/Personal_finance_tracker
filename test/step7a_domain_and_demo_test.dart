@@ -113,14 +113,45 @@ void main() {
       expect(source.toLowerCase().contains('purge'), isFalse);
     });
 
-    test('main_preview.dart never imports drift, dart:io, lib/dev, or native plugins', () {
+    test('main_preview.dart never imports drift, dart:io, native plugins, or non-shared dev files', () {
       final preview = File('lib/main_preview.dart').readAsStringSync();
       expect(preview.contains('package:drift'), isFalse);
       expect(preview.contains('package:sqlite3'), isFalse);
       expect(preview.contains('dart:io'), isFalse);
-      expect(preview.contains('package:koshya/dev/'), isFalse);
       expect(preview.contains('flutter_secure_storage'), isFalse);
       expect(preview.contains('path_provider'), isFalse);
+
+      final devImports = RegExp(r'''package:koshya/dev/([^\s;'"]+)''')
+          .allMatches(preview)
+          .map((m) => m.group(1)!)
+          .toList();
+      for (final rel in devImports) {
+        expect(
+          rel.startsWith('shared/'),
+          isTrue,
+          reason: 'main_preview.dart may only import from lib/dev/shared/',
+        );
+      }
+
+      final sharedDir = Directory('lib/dev/shared');
+      if (sharedDir.existsSync()) {
+        for (final entity in sharedDir.listSync(recursive: true)) {
+          if (entity is! File || !entity.path.endsWith('.dart')) continue;
+          final content = entity.readAsStringSync();
+          expect(content.contains('package:drift'), isFalse);
+          expect(content.contains('package:sqlite3'), isFalse);
+          expect(content.contains('package:koshya/data/drift'), isFalse);
+          expect(
+            RegExp(
+              r'''^\s*import\s+['"]dart:io['"]''',
+              multiLine: true,
+            ).hasMatch(content),
+            isFalse,
+          );
+          expect(content.contains('flutter_secure_storage'), isFalse);
+          expect(content.contains('path_provider'), isFalse);
+        }
+      }
     });
   });
 

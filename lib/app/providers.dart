@@ -1,8 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:koshya/data/assets/vocabulary_loader.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/id_generator.dart';
 import 'package:koshya/domain/models/models.dart';
+import 'package:koshya/domain/suggester/suggester.dart';
 
 /// Wall-clock provider (overridable in tests and demo presets).
 final clockProvider = Provider<Clock>((ref) => const SystemClock());
@@ -79,3 +82,16 @@ final recentTransactionsProvider =
     StreamProvider.family<List<Transaction>, int>((ref, limit) {
       return ref.watch(transactionRepositoryProvider).watchRecent(limit: limit);
     });
+
+/// Built-in starter vocabulary loaded once from `assets/data/vocabulary.json`.
+final vocabularyProvider = FutureProvider<Vocabulary>((ref) {
+  return loadVocabularyFromAsset(rootBundle.loadString);
+});
+
+/// Configured pure-Dart category suggester backed by [vocabularyProvider].
+final categorySuggesterProvider = FutureProvider<CategorySuggester>((
+  ref,
+) async {
+  final vocabulary = await ref.watch(vocabularyProvider.future);
+  return CategorySuggester(vocabulary);
+});

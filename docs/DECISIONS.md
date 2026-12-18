@@ -81,3 +81,15 @@ This file records owner-confirmed decisions, rule clarifications, and permanent 
 - **Add flow scoping (`lib/features/transactions/add_transaction_logic.dart`):**
   - Restricted to `Spent` (`TransactionType.expense`) and `Received` (`TransactionType.income`) with `categoryId = null` ("Needs category"); `Transfer` and category suggester chips wait for their dedicated roadmap steps.
   - Date bounds allow `2000-01-01` through `clock.today()`; future dates are disallowed in both the date picker and `AddTransactionLogic`.
+
+## 2026-12-18 — Phase 2 Step 2: Category Suggester v1
+
+- **Pure-Dart suggester & shared tokeniser (`lib/domain/suggester/`):**
+  - `normalizeDescription` and `extractHintTokens` share one single implementation: lowercasing, removing apostrophes, stripping punctuation/emojis via Unicode regex, dropping stop-words (while explicitly keeping `bill`), stemming regular plurals, and enforcing minimum 3-character meaningful tokens.
+  - `SuggesterConfig` holds all scoring thresholds in one place (`learnedHintMinScore = 1.15` so 3 saves `ln(4) ≈ 1.386` beats vocabulary cleanly, `clearPreselectThreshold = 0.75`, edit distance `<= 1` for `>= 5`-letter words, and runner-up margin checks).
+- **Starter vocabulary & domain icon keys (`assets/data/vocabulary.json`, `lib/domain/suggester/category_icons.dart`):**
+  - Starter vocabulary contains 17 expense and 4 income entries with Indian context (`sabzi`, `kirana`, `chai`, `auto`, `bijli`, `kiraya`, `dawai`, `shagun`, brands) and zero `"Other"` entry. Every keyword maps to a single suggested name, and every `iconKey` is validated against `kCategoryIconKeys` and mapped in `lib/ui/components/category_icon.dart`.
+- **Atomic rejection learning (`saveTransaction(..., rejectedCategoryId: ...)`):**
+  - Extended `TransactionRepository.saveTransaction` with optional `rejectedCategoryId` (fallback to `draft.rejectedCategoryId`). Both `InMemoryTransactionRepository` and `DriftTransactionRepository` decrement rejected token hits by 1 (deleting the row at 0, never negative) even when the user saves without a new category ("Needs category"), inside the same database/in-memory transaction.
+- **Playground isolation (`lib/dev/shared/`):**
+  - Placed `SuggesterPlaygroundScreen` in `lib/dev/shared/` using only Riverpod, repositories, and design-system tokens (no `drift`, `dart:io`, or native plugin imports) so both `lib/main.dart` and `lib/main_preview.dart` register it under `kDebugMode` without violating preview isolation.
