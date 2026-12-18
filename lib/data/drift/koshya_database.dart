@@ -21,6 +21,7 @@ class KoshyaDatabase extends _$KoshyaDatabase {
     IdGenerator? idGenerator,
     this.databaseFile,
     this.preMigrationBackupHook,
+    this.onTimingsRecorded,
   }) : clock = clock ?? const SystemClock(),
        idGenerator = idGenerator ?? RandomUuidGenerator();
 
@@ -31,6 +32,12 @@ class KoshyaDatabase extends _$KoshyaDatabase {
     Clock? clock,
     IdGenerator? idGenerator,
     PreMigrationBackupHook? preMigrationBackupHook,
+    void Function({
+      required int schemaWorkMs,
+      required int foreignKeyCheckMs,
+      required bool wasCreated,
+    })?
+    onTimingsRecorded,
   }) {
     final executor = NativeDatabase.createInBackground(
       file,
@@ -44,6 +51,7 @@ class KoshyaDatabase extends _$KoshyaDatabase {
       idGenerator: idGenerator,
       databaseFile: file,
       preMigrationBackupHook: preMigrationBackupHook,
+      onTimingsRecorded: onTimingsRecorded,
     );
   }
 
@@ -51,6 +59,14 @@ class KoshyaDatabase extends _$KoshyaDatabase {
   final IdGenerator idGenerator;
   final File? databaseFile;
   final PreMigrationBackupHook? preMigrationBackupHook;
+  final void Function({
+    required int schemaWorkMs,
+    required int foreignKeyCheckMs,
+    required bool wasCreated,
+  })?
+  onTimingsRecorded;
+
+  int _lastSchemaWorkMs = 0;
 
   /// Optional test hook invoked immediately before a repository transaction
   /// commits so contract tests can verify full SQL rollback.
@@ -62,6 +78,7 @@ class KoshyaDatabase extends _$KoshyaDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator m) async {
+      final sw = Stopwatch()..start();
       await m.createAll();
       // HLD D11: default Cash and UPI accounts created in the same creation
       // transaction while categories stay empty.
@@ -81,16 +98,22 @@ class KoshyaDatabase extends _$KoshyaDatabase {
           ),
         ]);
       });
+      sw.stop();
+      _lastSchemaWorkMs = sw.elapsedMilliseconds;
     },
     onUpgrade: (Migrator m, int from, int to) async {
+      final sw = Stopwatch()..start();
       final file = databaseFile;
       if (file != null && from < to) {
         final hook = preMigrationBackupHook ?? createPreMigrationSafetyCopy;
         await hook(dbFile: file, fromVersion: from, clock: clock);
       }
+      sw.stop();
+      _lastSchemaWorkMs = sw.elapsedMilliseconds;
       // Future schema migrations (v2+) run inside this transaction.
     },
     beforeOpen: (OpeningDetails details) async {
+      final fkSw = Stopwatch()..start();
       await customStatement('PRAGMA foreign_keys = ON;');
       final fkResult = await customSelect('PRAGMA foreign_keys;').getSingle();
       if (fkResult.data.values.first != 1) {
@@ -98,6 +121,12 @@ class KoshyaDatabase extends _$KoshyaDatabase {
           cause: 'SQLite foreign keys could not be enabled.',
         );
       }
+      fkSw.stop();
+      onTimingsRecorded?.call(
+        schemaWorkMs: _lastSchemaWorkMs,
+        foreignKeyCheckMs: fkSw.elapsedMilliseconds,
+        wasCreated: details.wasCreated,
+      );
     },
   );
 }

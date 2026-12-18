@@ -66,3 +66,7 @@ This file records owner-confirmed decisions, rule clarifications, and permanent 
   - `onCreate` creates all tables and default `Cash` / `UPI` accounts in one transaction; `onUpgrade` invokes `createPreMigrationSafetyCopy` before schema changes.
 - **Error state on startup (`lib/main.dart`):**
   - If opening fails (`DatabaseOpenException`), `DatabaseErrorApp` shows `"Cannot open your data"` using design-system components with no destructive wipe or reset button. `lib/main_preview.dart` stays strictly isolated on in-memory repositories.
+- **Profile-mode startup & DB open check (`RMX5061`, 2026-12-18):**
+  - Measured in `flutter build apk --profile` across two cold launches with existing `koshya_debug.sqlite` (no optimization needed since both are well under the 150 ms threshold):
+    - Launch 1: whole DB open **79 ms** (path `0 ms`, Android Keystore read `60 ms`, background isolate + setup `15 ms` [cipher check `3 ms`, key + verify `1 ms`], schema `0 ms`, FK check `2 ms`, cipher query `18 ms`); app start to first rendered Home frame **176 ms** (`SystemChrome` `89 ms`).
+    - Launch 2: whole DB open **59 ms** (path `1 ms`, Keystore read `47 ms`, background isolate + setup `8 ms` [cipher check `2 ms`, key + verify `1 ms`], schema `0 ms`, FK check `1 ms`, cipher query `9 ms`); app start to first rendered Home frame **172 ms** (`SystemChrome` `102 ms`).

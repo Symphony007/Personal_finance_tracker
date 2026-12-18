@@ -104,7 +104,6 @@ String configureEncryptedSqlite(
       cause: 'Expected cipher $cipher but got $activeCipher.',
     );
   }
-
   if (!isValidDatabaseHex256Key(hexKey)) {
     throw const DatabaseOpenException(cause: 'Invalid 256-bit hex key.');
   }
