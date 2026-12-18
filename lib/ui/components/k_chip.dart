@@ -217,6 +217,11 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
                           Flexible(
                             child: Text(
                               _displayLabel,
+                              maxLines: _displayLabel.contains(RegExp(r'\s'))
+                                  ? null
+                                  : 1,
+                              softWrap: _displayLabel.contains(RegExp(r'\s')),
+                              overflow: TextOverflow.clip,
                               style: KText.secondary.copyWith(color: fg),
                             ),
                           ),

@@ -154,6 +154,11 @@ class KButton extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 label,
+                                maxLines: label.contains(RegExp(r'\s'))
+                                    ? null
+                                    : 1,
+                                softWrap: label.contains(RegExp(r'\s')),
+                                overflow: TextOverflow.clip,
                                 textAlign: TextAlign.center,
                                 style: KText.rowTitle.copyWith(color: fg),
                               ),

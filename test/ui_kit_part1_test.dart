@@ -308,7 +308,7 @@ void main() {
           StatefulBuilder(
             builder: (context, setState) {
               return SizedBox(
-                width: 320,
+                width: 480,
                 child: KSegmentedControl<String>(
                   options: const [
                     KSegmentOption(value: 'spent', label: 'Spent'),
@@ -466,6 +466,174 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Suggested: ChipRM'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('KSegmentedControl, KButton, and KChip single-line & wrap guarantees', () {
+    for (final width in [320.0, 360.0, 393.0]) {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        testWidgets(
+          'Spent / Received / Transfer at ${width.toInt()} dp and ${scale}x never breaks mid-word or overflows',
+          (WidgetTester tester) async {
+            tester.view.physicalSize = Size(width, 900);
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
+
+            var selected = 'spent';
+            await tester.pumpWidget(
+              MediaQuery(
+                data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+                child: MaterialApp(
+                  theme: KoshyaTheme.light,
+                  home: Scaffold(
+                    body: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: KSpace.xl,
+                      ),
+                      child: StatefulBuilder(
+                        builder: (context, setState) {
+                          return KSegmentedControl<String>(
+                            options: const [
+                              KSegmentOption(value: 'spent', label: 'Spent'),
+                              KSegmentOption(
+                                value: 'received',
+                                label: 'Received',
+                              ),
+                              KSegmentOption(
+                                value: 'transfer',
+                                label: 'Transfer',
+                              ),
+                            ],
+                            selectedValue: selected,
+                            onChanged: (v) => setState(() => selected = v),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+
+            // Switch selection to "Received" (the widest label) and settle.
+            await tester.tap(find.text('Received'));
+            await tester.pumpAndSettle();
+
+            // Verify every label stays on a single line and never changes font
+            // weight or size upon selection.
+            TextStyle? receivedSelectedStyle;
+            for (final label in ['Spent', 'Received', 'Transfer']) {
+              final textWidget = tester.widget<Text>(find.text(label));
+              expect(textWidget.maxLines, 1);
+              expect(textWidget.softWrap, isFalse);
+
+              final renderObj = tester.renderObject(find.text(label));
+              final lines = (renderObj as dynamic).text; // sanity via layout
+              expect(lines, isNotNull);
+              // Single-line rendered text fits within single line height.
+              final size = tester.getSize(find.text(label));
+              final singleLinePainter = TextPainter(
+                text: TextSpan(text: label, style: KText.body),
+                maxLines: 1,
+                textDirection: TextDirection.ltr,
+                textScaler: TextScaler.linear(scale),
+              )..layout();
+              expect(
+                size.height,
+                closeTo(singleLinePainter.height, 2.0),
+                reason:
+                    '$label wrapped onto multiple lines at $width/${scale}x',
+              );
+              singleLinePainter.dispose();
+
+              final defaultStyle = DefaultTextStyle.of(
+                tester.element(find.text(label)),
+              ).style;
+              expect(defaultStyle.fontSize, KText.body.fontSize);
+              expect(defaultStyle.fontWeight, KText.body.fontWeight);
+              if (label == 'Received') {
+                receivedSelectedStyle = defaultStyle;
+              }
+            }
+            expect(receivedSelectedStyle?.fontSize, KText.body.fontSize);
+            expect(receivedSelectedStyle?.fontWeight, KText.body.fontWeight);
+
+            // Stacked fallback appears only when horizontal fit is impossible.
+            final innerWidth = width - KSpace.xl * 2 - KSpace.xs * 2;
+            var needed = KSpace.xs * 2;
+            for (final label in ['Spent', 'Received', 'Transfer']) {
+              final p = TextPainter(
+                text: TextSpan(text: label, style: KText.body),
+                maxLines: 1,
+                textDirection: TextDirection.ltr,
+                textScaler: TextScaler.linear(scale),
+              )..layout();
+              final segMin =
+                  (p.width.ceilToDouble() + KSpace.md * 2 + KStroke.focus * 2)
+                      .clamp(KSize.touchMin, double.infinity);
+              needed += segMin;
+              p.dispose();
+            }
+            final expectStacked = needed > innerWidth;
+            expect(
+              find.byKey(const ValueKey('k_segmented_stacked')),
+              expectStacked ? findsOneWidget : findsNothing,
+            );
+            expect(
+              find.byKey(const ValueKey('k_segmented_row')),
+              expectStacked ? findsNothing : findsOneWidget,
+            );
+
+            // Verify pill moves cleanly in the active orientation.
+            final pillFinder = find.byKey(const ValueKey('k_segmented_pill'));
+            final posBefore = tester.getTopLeft(pillFinder);
+            await tester.tap(find.text('Transfer'));
+            await tester.pumpAndSettle();
+            final posAfter = tester.getTopLeft(pillFinder);
+            if (expectStacked) {
+              expect(posAfter.dy, greaterThan(posBefore.dy));
+            } else {
+              expect(posAfter.dx, greaterThan(posBefore.dx));
+            }
+
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    }
+
+    testWidgets('KButton and KChip single-word labels never break mid-word', (
+      WidgetTester tester,
+    ) async {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: _wrap(
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  KButton(
+                    label: 'Destructive',
+                    variant: KButtonVariant.destructive,
+                    onPressed: () {},
+                  ),
+                  const SizedBox(height: KSpace.sm),
+                  KChip(label: 'Transport', onPressed: () {}),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        for (final label in ['Destructive', 'Transport']) {
+          final textWidget = tester.widget<Text>(find.text(label));
+          expect(textWidget.maxLines, 1);
+          expect(textWidget.softWrap, isFalse);
+        }
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 }

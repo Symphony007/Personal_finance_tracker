@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -13,10 +15,12 @@ class KSegmentOption<T> {
 
 /// Short-choice segmented control matching design system section 7.
 ///
-/// The selected pill slides via transform only ([KMotion.baseIn],
-/// [KMotion.standard]) and is interruptible mid-slide; label colours cross-fade
-/// at [KMotion.fastIn]/[KMotion.fastOut]. Under reduce-motion, slides are
-/// replaced by a fast fade (`KMotion.reduceMotion`).
+/// Segments size proportionally to their content (keeping a 48 dp minimum
+/// height and full-width track) and never wrap labels mid-word. When all labels
+/// cannot fit on a single horizontal line at the current viewport width and text
+/// scale, the control automatically falls back to a vertical stacked layout.
+/// The selected pill slides via compositor transform only ([KMotion.baseIn],
+/// [KMotion.standard]) and is interruptible mid-slide.
 class KSegmentedControl<T> extends StatefulWidget {
   const KSegmentedControl({
     super.key,
@@ -86,7 +90,6 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
         _toIndex = nextIndex;
         _slideController.value = 1.0;
       } else {
-        // Interrupt mid-flight from current interpolated position.
         _fromIndex = _currentIndex;
         _toIndex = nextIndex;
         _slideController.duration = KMotion.baseIn;
@@ -108,93 +111,224 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
     onChanged(value);
   }
 
+  _SegmentLayout _computeLayout(BuildContext context, double maxWidth) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textDirection = Directionality.of(context);
+    final count = widget.options.length;
+    final measuredWidths = <double>[];
+    var maxTextHeight = 0.0;
+
+    for (final option in widget.options) {
+      final painter = TextPainter(
+        text: TextSpan(text: option.label, style: KText.body),
+        maxLines: 1,
+        textDirection: textDirection,
+        textScaler: textScaler,
+      )..layout();
+      measuredWidths.add(painter.width.ceilToDouble());
+      if (painter.height > maxTextHeight) {
+        maxTextHeight = painter.height;
+      }
+      painter.dispose();
+    }
+
+    const horizontalChrome = KSpace.md * 2 + KStroke.focus * 2;
+    final minWidths = [
+      for (final w in measuredWidths)
+        math.max(KSize.touchMin, w + horizontalChrome),
+    ];
+    final totalGap = count > 1 ? KSpace.xs * (count - 1) : 0.0;
+    final totalMinWidth =
+        minWidths.fold<double>(0.0, (sum, w) => sum + w) + totalGap;
+    final rowHeight = math.max(KSize.touchMin, maxTextHeight + KSpace.sm * 2);
+    final stacked = totalMinWidth > maxWidth;
+
+    if (stacked) {
+      return _SegmentLayout(
+        stacked: true,
+        rowHeight: rowHeight,
+        segmentWidths: List<double>.filled(count, maxWidth),
+        segmentLefts: List<double>.filled(count, 0.0),
+      );
+    }
+
+    final extra = maxWidth - totalMinWidth;
+    final extraPerSegment = extra / count;
+    final widths = [for (final w in minWidths) w + extraPerSegment];
+    final lefts = <double>[];
+    var cursor = 0.0;
+    for (var i = 0; i < count; i++) {
+      lefts.add(cursor);
+      cursor += widths[i] + KSpace.xs;
+    }
+
+    return _SegmentLayout(
+      stacked: false,
+      rowHeight: rowHeight,
+      segmentWidths: widths,
+      segmentLefts: lefts,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDisabled = widget.onChanged == null;
     final count = widget.options.length;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    final track = Container(
-      constraints: const BoxConstraints(minHeight: KSize.touchMin),
-      padding: const EdgeInsets.all(KSpace.xs),
-      decoration: BoxDecoration(
-        color: isDisabled ? KColors.silver : KColors.surfaceMuted,
-        borderRadius: BorderRadius.circular(KRadius.pill),
-      ),
-      child: count == 0
-          ? const SizedBox.shrink()
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                final totalGap = KSpace.xs * (count - 1);
-                final segmentWidth = ((constraints.maxWidth - totalGap) / count)
-                    .clamp(0.0, double.infinity);
-                final pillColor = isDisabled
-                    ? KColors.surfaceMuted
-                    : KColors.surface;
+    final track = count == 0
+        ? Container(
+            constraints: const BoxConstraints(minHeight: KSize.touchMin),
+            padding: const EdgeInsets.all(KSpace.xs),
+            decoration: BoxDecoration(
+              color: isDisabled ? KColors.silver : KColors.surfaceMuted,
+              borderRadius: BorderRadius.circular(KRadius.pill),
+            ),
+          )
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              final innerWidth = math.max(
+                0.0,
+                constraints.maxWidth - KSpace.xs * 2,
+              );
+              final layout = _computeLayout(context, innerWidth);
+              final pillColor = isDisabled
+                  ? KColors.surfaceMuted
+                  : KColors.surface;
+              final maxPillWidth = layout.segmentWidths.reduce(math.max);
+              final trackRadius = layout.stacked ? KRadius.sheet : KRadius.pill;
 
-                return Stack(
+              final pillWidget = AnimatedContainer(
+                key: const ValueKey('k_segmented_pill'),
+                duration: reduceMotion ? KMotion.reduceMotion : KMotion.fastIn,
+                curve: reduceMotion ? Curves.linear : KMotion.standard,
+                height: layout.rowHeight,
+                decoration: BoxDecoration(
+                  color: pillColor,
+                  borderRadius: BorderRadius.circular(KRadius.pill),
+                  border: Border.all(
+                    color: KColors.hairline,
+                    width: KStroke.hairline,
+                  ),
+                ),
+              );
+
+              return Container(
+                constraints: const BoxConstraints(minHeight: KSize.touchMin),
+                padding: const EdgeInsets.all(KSpace.xs),
+                decoration: BoxDecoration(
+                  color: isDisabled ? KColors.silver : KColors.surfaceMuted,
+                  borderRadius: BorderRadius.circular(trackRadius),
+                ),
+                child: Stack(
                   children: [
-                    Positioned.fill(
+                    Positioned(
+                      top: 0,
+                      left: 0,
                       child: AnimatedBuilder(
                         animation: _slideController,
                         builder: (context, child) {
-                          final dx = _currentIndex * (segmentWidth + KSpace.xs);
-                          return Align(
-                            alignment: Alignment.centerLeft,
-                            child: Transform.translate(
-                              offset: Offset(dx, 0),
+                          final index = _currentIndex.clamp(
+                            0.0,
+                            (count - 1).toDouble(),
+                          );
+                          final lower = index.floor();
+                          final upper = index.ceil();
+                          final frac = index - lower;
+
+                          if (layout.stacked) {
+                            final dy = index * (layout.rowHeight + KSpace.xs);
+                            return Transform.translate(
+                              offset: Offset(0, dy),
+                              child: SizedBox(width: innerWidth, child: child),
+                            );
+                          }
+
+                          final dx =
+                              layout.segmentLefts[lower] +
+                              (layout.segmentLefts[upper] -
+                                      layout.segmentLefts[lower]) *
+                                  frac;
+                          final w =
+                              layout.segmentWidths[lower] +
+                              (layout.segmentWidths[upper] -
+                                      layout.segmentWidths[lower]) *
+                                  frac;
+                          final scaleX = maxPillWidth > 0
+                              ? (w / maxPillWidth)
+                              : 1.0;
+
+                          return Transform.translate(
+                            offset: Offset(dx, 0),
+                            child: Transform.scale(
+                              scaleX: scaleX,
+                              alignment: Alignment.centerLeft,
                               child: SizedBox(
-                                width: segmentWidth,
+                                width: maxPillWidth,
                                 child: child,
                               ),
                             ),
                           );
                         },
-                        child: AnimatedContainer(
-                          key: const ValueKey('k_segmented_pill'),
-                          duration: reduceMotion
-                              ? KMotion.reduceMotion
-                              : KMotion.fastIn,
-                          curve: reduceMotion
-                              ? Curves.linear
-                              : KMotion.standard,
-                          height: double.infinity,
-                          decoration: BoxDecoration(
-                            color: pillColor,
-                            borderRadius: BorderRadius.circular(KRadius.pill),
-                            border: Border.all(
-                              color: KColors.hairline,
-                              width: KStroke.hairline,
-                            ),
-                          ),
-                        ),
+                        child: pillWidget,
                       ),
                     ),
-                    Row(
-                      children: [
-                        for (var i = 0; i < count; i++) ...[
-                          if (i > 0) const SizedBox(width: KSpace.xs),
-                          Expanded(
-                            child: _SegmentItem<T>(
-                              option: widget.options[i],
-                              selected:
-                                  widget.options[i].value ==
-                                  widget.selectedValue,
-                              enabled: !isDisabled,
-                              disabledReason: widget.disabledReason,
-                              onTap: isDisabled
-                                  ? null
-                                  : () => _select(widget.options[i].value),
+                    if (layout.stacked)
+                      Column(
+                        key: const ValueKey('k_segmented_stacked'),
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < count; i++) ...[
+                            if (i > 0) const SizedBox(height: KSpace.xs),
+                            SizedBox(
+                              width: innerWidth,
+                              height: layout.rowHeight,
+                              child: _SegmentItem<T>(
+                                option: widget.options[i],
+                                selected:
+                                    widget.options[i].value ==
+                                    widget.selectedValue,
+                                enabled: !isDisabled,
+                                rowHeight: layout.rowHeight,
+                                disabledReason: widget.disabledReason,
+                                onTap: isDisabled
+                                    ? null
+                                    : () => _select(widget.options[i].value),
+                              ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
-                    ),
+                      )
+                    else
+                      Row(
+                        key: const ValueKey('k_segmented_row'),
+                        children: [
+                          for (var i = 0; i < count; i++) ...[
+                            if (i > 0) const SizedBox(width: KSpace.xs),
+                            SizedBox(
+                              width: layout.segmentWidths[i],
+                              height: layout.rowHeight,
+                              child: _SegmentItem<T>(
+                                option: widget.options[i],
+                                selected:
+                                    widget.options[i].value ==
+                                    widget.selectedValue,
+                                enabled: !isDisabled,
+                                rowHeight: layout.rowHeight,
+                                disabledReason: widget.disabledReason,
+                                onTap: isDisabled
+                                    ? null
+                                    : () => _select(widget.options[i].value),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                   ],
-                );
-              },
-            ),
-    );
+                ),
+              );
+            },
+          );
 
     if (!isDisabled ||
         widget.disabledReason == null ||
@@ -217,11 +351,26 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
   }
 }
 
+class _SegmentLayout {
+  const _SegmentLayout({
+    required this.stacked,
+    required this.rowHeight,
+    required this.segmentWidths,
+    required this.segmentLefts,
+  });
+
+  final bool stacked;
+  final double rowHeight;
+  final List<double> segmentWidths;
+  final List<double> segmentLefts;
+}
+
 class _SegmentItem<T> extends StatelessWidget {
   const _SegmentItem({
     required this.option,
     required this.selected,
     required this.enabled,
+    required this.rowHeight,
     required this.disabledReason,
     required this.onTap,
   });
@@ -229,6 +378,7 @@ class _SegmentItem<T> extends StatelessWidget {
   final KSegmentOption<T> option;
   final bool selected;
   final bool enabled;
+  final double rowHeight;
   final String? disabledReason;
   final VoidCallback? onTap;
 
@@ -244,7 +394,7 @@ class _SegmentItem<T> extends StatelessWidget {
       child: KInteractiveSurface(
         onTap: onTap,
         minWidth: KSize.touchMin,
-        minHeight: KSize.touchMin,
+        minHeight: rowHeight,
         borderRadius: BorderRadius.circular(KRadius.pill),
         builder: (context, state) {
           final Color fg;
@@ -279,7 +429,7 @@ class _SegmentItem<T> extends StatelessWidget {
             curve: state.curve,
             builder: (context, animatedTint, _) {
               return Container(
-                constraints: const BoxConstraints(minHeight: KSize.iconCircle),
+                constraints: BoxConstraints(minHeight: rowHeight),
                 padding: const EdgeInsets.symmetric(
                   horizontal: KSpace.md,
                   vertical: KSpace.sm,
@@ -296,10 +446,14 @@ class _SegmentItem<T> extends StatelessWidget {
                 child: AnimatedDefaultTextStyle(
                   duration: fadeDuration,
                   curve: fadeCurve,
-                  style: (selected ? KText.rowTitle : KText.body).copyWith(
-                    color: fg,
+                  style: KText.body.copyWith(color: fg),
+                  child: Text(
+                    option.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.clip,
+                    textAlign: TextAlign.center,
                   ),
-                  child: Text(option.label, textAlign: TextAlign.center),
                 ),
               );
             },

@@ -1089,8 +1089,53 @@ class _MotionCheckSection extends StatelessWidget {
               onTap: () {},
             ),
           ),
+          const SizedBox(height: KSpace.lg),
+          const Divider(),
+          const SizedBox(height: KSpace.lg),
+          Text(
+            '5. Width & scale layout check (320 / 360 / 393 dp)',
+            style: KText.rowTitle.copyWith(color: KColors.ink),
+          ),
+          const SizedBox(height: KSpace.sm),
+          for (final preset in _SegmentedViewportPreset.values) ...[
+            Text(
+              preset.label,
+              style: KText.caption.copyWith(color: KColors.textSecondary),
+            ),
+            const SizedBox(height: KSpace.xs),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(
+                  width: preset.width,
+                  child: KSegmentedControl<String>(
+                    options: const [
+                      KSegmentOption(value: 'spent', label: 'Spent'),
+                      KSegmentOption(value: 'received', label: 'Received'),
+                      KSegmentOption(value: 'transfer', label: 'Transfer'),
+                    ],
+                    selectedValue: segment,
+                    onChanged: onSegmentChanged,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: KSpace.md),
+          ],
         ],
       ),
     );
   }
+}
+
+enum _SegmentedViewportPreset {
+  narrow320(320, '320 dp inner track'),
+  compact360(360, '360 dp inner track'),
+  phone393(393, '393 dp inner track');
+
+  const _SegmentedViewportPreset(this.width, this.label);
+
+  final double width;
+  final String label;
 }

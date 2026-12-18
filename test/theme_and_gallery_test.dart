@@ -78,10 +78,11 @@ void main() {
     expect(find.text('No transactions yet'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('Hold row to check tint'),
+      find.text('393 dp inner track'),
       KSize.listRowMin,
     );
     expect(find.text('Motion check'), findsOneWidget);
+    expect(find.text('393 dp inner track'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -136,11 +137,11 @@ void main() {
       expect(find.text('No transactions yet'), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.text('Hold row to check tint'),
+        find.text('393 dp inner track'),
         KSize.listRowMin,
-        maxScrolls: 100,
+        maxScrolls: 120,
       );
-      expect(find.text('Motion check'), findsOneWidget);
+      expect(find.text('393 dp inner track'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
