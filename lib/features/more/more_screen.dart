@@ -34,6 +34,13 @@ class MoreScreen extends StatelessWidget {
                   fullWidth: true,
                   onPressed: () => context.push('/more/gallery'),
                 ),
+                const SizedBox(height: KSpace.sm),
+                KButton(
+                  label: 'Database check',
+                  variant: KButtonVariant.secondary,
+                  fullWidth: true,
+                  onPressed: () => context.push('/more/db-check'),
+                ),
               ],
             ],
           ),

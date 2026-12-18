@@ -24,3 +24,16 @@ This file records owner-confirmed decisions, rule clarifications, and permanent 
 - **Icons (`lucide_icons_flutter: 4.0.5`):** Approved and pinned at `4.0.5` (MIT package, upstream Lucide icons ISC; 160/160 pub points; published `2026-11-27`). Use `LucideIcons300` (`stroke-width="1.55"`, closest available weight to `1.75` vs `400`'s `2.0`), with `LucideIcons.forceCompileTimeTreeShaking()` in `main.dart` so release builds subset unused icon fonts.
 - **Step 4 dependencies (pinned):** `go_router: 18.2.1` (BSD-3-Clause, 150/160 pub points, published `2026-12-14`), `flutter_riverpod: 3.5.0` (MIT, 140/160 pub points, published `2026-11-06`).
 - **Chrome preview frame (`D19`, Option A):** Removed `device_preview: 3.0.0` because its `PreviewPlatformDispatcher` fails to compile on Flutter `3.50.2` (missing `PlatformDispatcher.resetInternalState`). Replaced with a small self-contained `393 × 852` rounded-rectangle frame in `lib/main_preview.dart` injecting `MediaQuery` padding (`59` top, `34` bottom) with the `Fresh install / Lived-in` switch outside the frame and no extra dependencies.
+
+## 2026-12-18 — Phase 1 Step 5a: Encrypted Database Spike (`spike/encrypted-db`)
+
+- **`sqlite3mc` chosen over `sqlcipher4` (`D3`):** `sqlcipher_flutter_libs` (`0.7.0+eol`, published `2026-02-15`) is an empty end-of-life stub. Current Drift (`2.36.0`) encryption documentation recommends `package:sqlite3` (`3.9.3`) build hooks with `hooks: user_defines: sqlite3: source: sqlite3mc` (SQLite3 Multiple Ciphers, MIT licence, self-contained without OpenSSL), instead of `sqlcipher4` (which links OpenSSL on Android/Windows).
+- **Build-time binary download accepted (zero runtime network use):** `sqlite3` `3.9.3`'s build hook downloads precompiled native `.so`/`.dll` libraries from GitHub releases (`simolus3/sqlite3.dart/releases`) at **build time** (verified by SHA-256 hashes in `sqlite3/lib/src/hook/asset_hashes.dart` and cached in `.dart_tool/hooks_runner/shared/sqlite3/build/download-<8hex>/`). The built Android APK makes zero runtime network requests.
+- **Step 5a pinned packages (spike branch `spike/encrypted-db`):**
+  - `drift: 2.36.0` (MIT, `160/160` points, published `2026-12-09`)
+  - `sqlite3: 3.9.3` (MIT, `150/160` points, published `2026-12-06`)
+  - `flutter_secure_storage: 11.2.0` (BSD-3-Clause, `160/160` points, published `2026-09-16`)
+  - `path: 1.9.1` (BSD-3-Clause, `160/160` points, published `2024-10-17`)
+  - `path_provider: 2.1.6` (BSD-3-Clause, published `2026-06-15`)
+  - Dev-only: `drift_dev: 2.36.0` (MIT, `130/160` points, published `2026-12-09`), `build_runner: 2.17.2` (BSD-3-Clause, `160/160` points, published `2026-12-16`). Excluded `sqlcipher_flutter_libs` and `drift_flutter`.
+- **Cipher, raw key format, and data safety:** Explicitly sets `PRAGMA cipher = 'chacha20'` (SQLite3 Multiple Ciphers' compiled default, ChaCha20-Poly1305 AEAD), applies the `Random.secure()` 256-bit key in raw SQLCipher hex-blob syntax (`PRAGMA key = "x'<64-hex>'"`, bypassing slow passphrase KDF), runs a hard runtime `PRAGMA cipher` check (not `assert`-only) so plain SQLite is always refused, and refuses to regenerate keys or touch an existing DB file if the stored key is missing or unreadable (`"Cannot open your data"`).

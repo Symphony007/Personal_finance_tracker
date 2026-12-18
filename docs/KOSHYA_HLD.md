@@ -32,7 +32,7 @@ Koshya helps one person record money spent and money received quickly, and under
 |---|---|---|---|---|
 | D1 | **Flutter and Dart**, Android only | Custom design renders identically on every phone; native Android code (SMS later) lives inside the project with no special build type; 64-bit integers for money; one toolchain with a built-in health check (`flutter doctor`); iOS and desktop stay possible later | React Native with Expo (instant preview in Expo Go, but encrypted storage and SMS would need a custom build anyway); native Kotlin (strong Android fit but slower for a learner, no cross-platform path); PWA (weak offline, no path to SMS) | Decided, owner confirmed |
 | D2 | Navigation with **go_router** (tab shell); the Add sheet uses Flutter's built-in modal bottom sheet | Flutter-team package, shallow structure; no sheet library needed | Hand-written Navigator 2 (boilerplate); third-party sheet packages (extra dependency) | Decided |
-| D3 | **Drift** (typed SQL on SQLite) with **SQLCipher** (`sqlcipher_flutter_libs`), so the database is encrypted from its first creation; the key is a random value kept in Android Keystore via `flutter_secure_storage` | Relational data, real transactions, fast aggregates, migrations, encryption at rest. Drift's docs recommend this combination for new apps | sqflite (no typing, no built-in encryption path); Isar, Hive, ObjectBox (not relational); plain SQLite (no encryption at rest) | Decided, **Phase 1 spike must prove it**; fallback is plain SQLite plus encrypted backups |
+| D3 | **Drift** (typed SQL on SQLite) with **SQLite3 Multiple Ciphers** (`sqlite3` build hook with `source: sqlite3mc`; the old `sqlcipher_flutter_libs` package is end-of-life), so the database is encrypted from its first creation; the key is a random value kept in Android Keystore via `flutter_secure_storage` | Relational data, real transactions, fast aggregates, migrations, encryption at rest. Drift's docs recommend this combination for new apps | sqflite (no typing, no built-in encryption path); Isar, Hive, ObjectBox (not relational); plain SQLite (no encryption at rest) | Decided, **Phase 1 spike must prove it**; fallback is plain SQLite plus encrypted backups |
 | D4 | **Money as integer paise**, in a small `Money` value type | Exact arithmetic; Dart integers are 64-bit on phones | `double` (inexact); decimal packages (unneeded for INR) | Decided |
 | D5 | State with **Riverpod**; Drift query streams feed the UI | Testable, works well with streams, no global mutable state | Bloc (more ceremony), setState only (does not scale) | Decided |
 | D6 | UI built from our own tokens and widgets over Flutter primitives; animations use Flutter's built-in animation system; no UI kit package | Avoids the "template" look; fewer dependencies; smooth on low-end phones | Material defaults as-is (generic look); animation packages | Decided |
@@ -106,7 +106,7 @@ flowchart TB
             DriftR["Drift repositories - real app"]
             MemR["In-memory repositories - preview and tests"]
             Mig["Drift migrations"]
-            DB[("SQLite with SQLCipher")]
+            DB[("SQLite with SQLite3 Multiple Ciphers")]
             Sec["flutter_secure_storage - Android Keystore"]
             FS["Files, share and file picker"]
         end
@@ -218,7 +218,7 @@ erDiagram
 
 **Migrations:** Drift's `schemaVersion` and `MigrationStrategy` hold the schema version. Each migration runs in one transaction. Before any migration the app copies the database file to a safety copy. Schema changes after Phase 2 need owner approval.
 
-**Encryption at rest:** the database is created encrypted. SQLCipher cannot encrypt an existing plain database in place, so this is decided at first creation and never changed afterwards. The key is a random 256-bit value stored in Android Keystore through `flutter_secure_storage`. If the key is lost (for example the app's data is wiped), the database cannot be opened, so backups matter. The app PIN is separate from the database key.
+**Encryption at rest:** the database is created encrypted. An existing plain database cannot be encrypted in place with a simple key pragma, so this is decided at first creation and never changed afterwards. The key is a random 256-bit value stored in Android Keystore through `flutter_secure_storage`. If the key is lost (for example the app's data is wiped), the database cannot be opened, so backups matter. The app PIN is separate from the database key.
 
 **Pending detections** live in their own table and never appear in any total.
 
@@ -328,7 +328,7 @@ flowchart TD
 | Concern | Mitigation in v1 |
 |---|---|
 | Other apps reading data | Android per-app sandbox; no exported content providers |
-| Data at rest | SQLCipher-encrypted database; key in Android Keystore |
+| Data at rest | Encrypted database (SQLite3 Multiple Ciphers); key in Android Keystore |
 | Lost or borrowed phone | Optional app lock: biometric with PIN fallback; PIN stored only as a salted hash in secure storage; delay after repeated wrong PINs; auto-lock after the app is backgrounded |
 | Silent cloud copies | Auto Backup disabled (D13); no network requests; no analytics or crash SDKs; fonts bundled; release manifest has no INTERNET permission (Flutter's template requests it only for debug and profile builds, to be verified in Phase 5) |
 | Stolen backup file | Passphrase encryption (section 8.3) |
@@ -414,7 +414,7 @@ koshya/
 |---|---|---|
 | Free tools can change (Antigravity quotas, others) | Slower work | Keep everything in plain files and Git so any editor or agent can continue |
 | Flutter's docs assume Android Studio; the command-line-only path is community-documented | Setup friction | Phase 0 proof gate: build and install a signed release APK of the blank app before writing any project code |
-| SQLCipher with Drift can fail in odd ways (library not found; cannot encrypt an existing plain database) | Wrong first-run behaviour | Phase 1 spike; encrypt from first creation; fallback to plain SQLite plus encrypted backups |
+| Encrypted SQLite with Drift can fail in odd ways (library not found; cannot encrypt an existing plain database) | Wrong first-run behaviour | Phase 1 spike; encrypt from first creation; fallback to plain SQLite plus encrypted backups |
 | Lost signing key | Friends must uninstall and lose data | Back up the keystore in two places; never commit it |
 | Lost database key or wiped app data | Database unreadable | Backups; clear in-app reminders |
 | Low-end phone performance | Poor feel | Test early on the weakest phone; keep surfaces opaque, avoid blur |
@@ -429,7 +429,7 @@ Checked on 8 December 2026 with web search and Flutter's own docs:
 - Flutter's Android setup page (docs for Flutter 3.50) documents Android Studio as the setup path and lists the SDK components needed: an Android SDK platform (API 36), Build-Tools, Command-line Tools, Platform-Tools, plus Emulator, CMake and NDK. Community guides show the same SDK installed from the command-line tools alone with `sdkmanager`, followed by `flutter config --android-sdk` and `flutter doctor --android-licenses`. The command-line-only path is not officially documented.
 - Flutter's release-signing page says to create the keystore with `keytool`, which is part of Java.
 - Flutter's docs describe Antigravity support through Dart and Flutter extensions, and agent-triggered hot reload. One forum report describes the Flutter daemon failing to start in Antigravity on a Mac; keep VS Code with the same extensions as a free fallback.
-- Drift's docs recommend `sqlcipher_flutter_libs` with `NativeDatabase` for new encrypted apps; the Android library is precompiled; it is incompatible with `sqlite3_flutter_libs`, which `drift_flutter` pulls in, so do not use `drift_flutter`.
+- Drift's current docs (checked 2026-12-18) recommend `NativeDatabase` with SQLite3 Multiple Ciphers, enabled through `hooks: user_defines: sqlite3: source: sqlite3mc` in `pubspec.yaml`. `sqlcipher_flutter_libs` is an end-of-life stub. The sqlite3 build hook downloads a prebuilt, hash-verified binary from GitHub releases at BUILD time (never at run time; the app stays offline). Do not use `drift_flutter`'s default setup. The app must assert at startup that the cipher is active (`PRAGMA cipher`), so a silently unencrypted database is impossible.
 - `device_preview` 3.0.0 failed to compile on Flutter 3.50.2 (`PlatformDispatcher.resetInternalState` missing), so the Chrome preview uses a built-in frame widget instead. The preview remains an approximation of a phone.
 - scrcpy is free and open source, mirrors an Android phone over USB or Wi-Fi, and needs USB debugging on. Download it only from the official Genymobile repository.
 
