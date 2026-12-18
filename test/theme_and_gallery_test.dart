@@ -76,6 +76,12 @@ void main() {
     );
     expect(find.text('Dinner with friends'), findsOneWidget);
     expect(find.text('No transactions yet'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Hold row to check tint'),
+      KSize.listRowMin,
+    );
+    expect(find.text('Motion check'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -128,6 +134,13 @@ void main() {
         maxScrolls: 100,
       );
       expect(find.text('No transactions yet'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Hold row to check tint'),
+        KSize.listRowMin,
+        maxScrolls: 100,
+      );
+      expect(find.text('Motion check'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

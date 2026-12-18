@@ -8,18 +8,23 @@ class KInteractiveVisualState {
     required this.focused,
     required this.disabled,
     required this.reduceMotion,
+    required this.duration,
+    required this.curve,
   });
 
   final bool pressed;
   final bool focused;
   final bool disabled;
   final bool reduceMotion;
+  final Duration duration;
+  final Curve curve;
 }
 
-/// Shared press, focus, disabled, and reduce-motion handler for UI kit widgets.
+/// Shared instant touch-down, focus, disabled, and reduce-motion handler.
 ///
-/// Guarantees a minimum [KSize.touchMin] (48x48 dp) hit target and provides
-/// press scale/opacity feedback driven exclusively by [KMotion].
+/// Uses a passive [Listener] so touch-down feedback begins immediately (within
+/// 100 ms per guideline M5) even inside scrollables, while [GestureDetector]
+/// handles tap activation. Never wraps subtrees in [Opacity] (M23).
 class KInteractiveSurface extends StatefulWidget {
   const KInteractiveSurface({
     super.key,
@@ -46,12 +51,22 @@ class KInteractiveSurface extends StatefulWidget {
 class _KInteractiveSurfaceState extends State<KInteractiveSurface> {
   bool _pressed = false;
   bool _focused = false;
+  Offset? _downPosition;
 
   bool get _enabled => widget.onTap != null;
 
   void _setPressed(bool value) {
     if (!_enabled || _pressed == value) return;
     setState(() => _pressed = value);
+  }
+
+  @override
+  void didUpdateWidget(KInteractiveSurface oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_enabled && _pressed) {
+      _pressed = false;
+      _downPosition = null;
+    }
   }
 
   @override
@@ -69,19 +84,19 @@ class _KInteractiveSurfaceState extends State<KInteractiveSurface> {
       focused: _focused && _enabled,
       disabled: !_enabled,
       reduceMotion: reduceMotion,
-    );
-
-    final child = AnimatedScale(
-      scale: state.pressed && !reduceMotion ? widget.pressScale : 1.0,
       duration: duration,
       curve: curve,
-      child: AnimatedOpacity(
-        opacity: state.pressed ? 0.88 : 1.0,
-        duration: duration,
-        curve: curve,
-        child: widget.builder(context, state),
-      ),
     );
+
+    final built = widget.builder(context, state);
+    final scaled = widget.pressScale != 1.0
+        ? AnimatedScale(
+            scale: state.pressed && !reduceMotion ? widget.pressScale : 1.0,
+            duration: duration,
+            curve: curve,
+            child: built,
+          )
+        : built;
 
     return FocusableActionDetector(
       enabled: _enabled,
@@ -98,21 +113,47 @@ class _KInteractiveSurfaceState extends State<KInteractiveSurface> {
           },
         ),
       },
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onTapDown: _enabled ? (_) => _setPressed(true) : null,
-        onTapUp: _enabled ? (_) => _setPressed(false) : null,
-        onTapCancel: _enabled ? () => _setPressed(false) : null,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minWidth: widget.minWidth,
-            minHeight: widget.minHeight,
-          ),
-          child: ClipRRect(
-            borderRadius:
-                widget.borderRadius ?? BorderRadius.circular(KRadius.pill),
-            child: child,
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: _enabled
+            ? (event) {
+                _downPosition = event.position;
+                _setPressed(true);
+              }
+            : null,
+        onPointerMove: _enabled
+            ? (event) {
+                if (_downPosition != null &&
+                    (event.position - _downPosition!).distance > KSpace.sm) {
+                  _setPressed(false);
+                }
+              }
+            : null,
+        onPointerUp: _enabled
+            ? (_) {
+                _downPosition = null;
+                _setPressed(false);
+              }
+            : null,
+        onPointerCancel: _enabled
+            ? (_) {
+                _downPosition = null;
+                _setPressed(false);
+              }
+            : null,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: widget.minWidth,
+              minHeight: widget.minHeight,
+            ),
+            child: ClipRRect(
+              borderRadius:
+                  widget.borderRadius ?? BorderRadius.circular(KRadius.pill),
+              child: scaled,
+            ),
           ),
         ),
       ),

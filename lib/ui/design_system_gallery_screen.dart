@@ -20,6 +20,10 @@ class _DesignSystemGalleryScreenState extends State<DesignSystemGalleryScreen> {
   double _textScale = 1.0;
   bool _motionExpanded = false;
   String _segment = 'spent';
+  String _motionCheckSegment = 'spent';
+  bool _motionCheckButtonEnabled = true;
+  KChipVariant _motionCheckChipVariant = KChipVariant.standard;
+  bool _simulateReduceMotion = false;
   String _lastAction = 'Tap any control to test press and semantics';
 
   @override
@@ -123,6 +127,42 @@ class _DesignSystemGalleryScreenState extends State<DesignSystemGalleryScreen> {
                         _lastAction = 'Segment: $v';
                       }),
                       onAction: (msg) => setState(() => _lastAction = msg),
+                    ),
+                    const SizedBox(height: KSpace.xxxl),
+                    const _SectionHeader(
+                      title: 'Motion check',
+                      subtitle: 'Isolated interactions, haptics, and reduce-motion check',
+                    ),
+                    const SizedBox(height: KSpace.md),
+                    MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                        textScaler: activeScaler,
+                        disableAnimations:
+                            reduceMotion || _simulateReduceMotion,
+                      ),
+                      child: _MotionCheckSection(
+                        buttonEnabled: _motionCheckButtonEnabled,
+                        chipVariant: _motionCheckChipVariant,
+                        segment: _motionCheckSegment,
+                        simulateReduceMotion: _simulateReduceMotion,
+                        onToggleButtonEnabled: () => setState(
+                          () => _motionCheckButtonEnabled =
+                              !_motionCheckButtonEnabled,
+                        ),
+                        onCycleChip: () => setState(() {
+                          _motionCheckChipVariant =
+                              switch (_motionCheckChipVariant) {
+                                KChipVariant.standard => KChipVariant.selected,
+                                KChipVariant.selected => KChipVariant.suggested,
+                                KChipVariant.suggested => KChipVariant.standard,
+                              };
+                        }),
+                        onSegmentChanged: (v) =>
+                            setState(() => _motionCheckSegment = v),
+                        onToggleReduceMotion: () => setState(
+                          () => _simulateReduceMotion = !_simulateReduceMotion,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -941,6 +981,117 @@ class _ContainersAndRowsSection extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _MotionCheckSection extends StatelessWidget {
+  const _MotionCheckSection({
+    required this.buttonEnabled,
+    required this.chipVariant,
+    required this.segment,
+    required this.simulateReduceMotion,
+    required this.onToggleButtonEnabled,
+    required this.onCycleChip,
+    required this.onSegmentChanged,
+    required this.onToggleReduceMotion,
+  });
+
+  final bool buttonEnabled;
+  final KChipVariant chipVariant;
+  final String segment;
+  final bool simulateReduceMotion;
+  final VoidCallback onToggleButtonEnabled;
+  final VoidCallback onCycleChip;
+  final ValueChanged<String> onSegmentChanged;
+  final VoidCallback onToggleReduceMotion;
+
+  @override
+  Widget build(BuildContext context) {
+    return KCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          KChip(
+            label: simulateReduceMotion
+                ? 'Reduce motion: ON'
+                : 'Simulate reduce motion',
+            variant: simulateReduceMotion
+                ? KChipVariant.selected
+                : KChipVariant.standard,
+            onPressed: onToggleReduceMotion,
+          ),
+          const SizedBox(height: KSpace.lg),
+          const Divider(),
+          const SizedBox(height: KSpace.lg),
+          Text(
+            '1. Segmented pill slide & haptic',
+            style: KText.rowTitle.copyWith(color: KColors.ink),
+          ),
+          const SizedBox(height: KSpace.sm),
+          KSegmentedControl<String>(
+            options: const [
+              KSegmentOption(value: 'spent', label: 'Spent'),
+              KSegmentOption(value: 'received', label: 'Received'),
+              KSegmentOption(value: 'transfer', label: 'Transfer'),
+            ],
+            selectedValue: segment,
+            onChanged: onSegmentChanged,
+          ),
+          const SizedBox(height: KSpace.lg),
+          const Divider(),
+          const SizedBox(height: KSpace.lg),
+          Text(
+            '2. Chip cycle (standard → selected → suggested)',
+            style: KText.rowTitle.copyWith(color: KColors.ink),
+          ),
+          const SizedBox(height: KSpace.sm),
+          KChip(label: 'Coffee', variant: chipVariant, onPressed: onCycleChip),
+          const SizedBox(height: KSpace.lg),
+          const Divider(),
+          const SizedBox(height: KSpace.lg),
+          Text(
+            '3. Button touch-down tone & enable/disable cross-fade',
+            style: KText.rowTitle.copyWith(color: KColors.ink),
+          ),
+          const SizedBox(height: KSpace.sm),
+          Wrap(
+            spacing: KSpace.sm,
+            runSpacing: KSpace.sm,
+            children: [
+              KButton(
+                label: 'Hold or tap me',
+                onPressed: buttonEnabled ? () {} : null,
+                disabledReason: 'Disabled via toggle',
+              ),
+              KButton(
+                label: buttonEnabled ? 'Disable button' : 'Enable button',
+                variant: KButtonVariant.secondary,
+                onPressed: onToggleButtonEnabled,
+              ),
+            ],
+          ),
+          const SizedBox(height: KSpace.lg),
+          const Divider(),
+          const SizedBox(height: KSpace.lg),
+          Text(
+            '4. Row & card fill tint (no ripple)',
+            style: KText.rowTitle.copyWith(color: KColors.ink),
+          ),
+          const SizedBox(height: KSpace.sm),
+          KCard(
+            padding: EdgeInsets.zero,
+            onTap: () {},
+            semanticLabel: 'Motion check card',
+            child: KListRow(
+              title: 'Hold row to check tint',
+              subtitle: 'Fades in on touch-down, out on release',
+              trailingAmount: '−₹120',
+              onTap: () {},
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

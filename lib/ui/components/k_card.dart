@@ -3,6 +3,9 @@ import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Raised white surface card with a 1 px hairline border and zero shadow.
+///
+/// When tappable, shows a fill tint fading in on touch-down (`fastIn`) and out
+/// on release (`fastOut`), with no Material ripples or large `Opacity` layers.
 class KCard extends StatelessWidget {
   const KCard({
     super.key,
@@ -47,22 +50,30 @@ class KCard extends StatelessWidget {
         minHeight: KSize.touchMin,
         borderRadius: BorderRadius.circular(KRadius.card),
         builder: (context, state) {
-          final bg = state.disabled
+          final targetBg = state.disabled
               ? KColors.surfaceMuted
-              : (state.pressed ? KColors.canvas : KColors.surface);
-          final border = state.focused ? KColors.ink : KColors.hairline;
-          return Container(
-            width: double.infinity,
-            padding: padding,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(KRadius.card),
-              border: Border.all(
-                color: border,
-                width: state.focused ? KStroke.focus : KStroke.hairline,
-              ),
-            ),
-            child: child,
+              : (state.pressed ? KColors.surfaceMuted : KColors.surface);
+          final targetBorder = state.focused ? KColors.ink : KColors.hairline;
+
+          return TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: targetBg),
+            duration: state.duration,
+            curve: state.curve,
+            builder: (context, animatedBg, _) {
+              return Container(
+                width: double.infinity,
+                padding: padding,
+                decoration: BoxDecoration(
+                  color: animatedBg ?? targetBg,
+                  borderRadius: BorderRadius.circular(KRadius.card),
+                  border: Border.all(
+                    color: targetBorder,
+                    width: state.focused ? KStroke.focus : KStroke.hairline,
+                  ),
+                ),
+                child: child,
+              );
+            },
           );
         },
       ),

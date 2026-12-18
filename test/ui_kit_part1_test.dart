@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/ui/components/components.dart';
@@ -295,6 +296,177 @@ void main() {
 
       expect(hits, 5);
       expect(lastSegment, 'received');
+    });
+  });
+
+  group('Step 3a-2 motion polish, haptics, and reduce-motion', () {
+    testWidgets('KSegmentedControl pill slides and interrupts mid-slide', (
+      WidgetTester tester,
+    ) async {
+      var selected = 'spent';
+      await tester.pumpWidget(
+        _wrap(
+          StatefulBuilder(
+            builder: (context, setState) {
+              return SizedBox(
+                width: 320,
+                child: KSegmentedControl<String>(
+                  options: const [
+                    KSegmentOption(value: 'spent', label: 'Spent'),
+                    KSegmentOption(value: 'received', label: 'Received'),
+                    KSegmentOption(value: 'transfer', label: 'Transfer'),
+                  ],
+                  selectedValue: selected,
+                  onChanged: (v) => setState(() => selected = v),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+
+      final pillFinder = find.byKey(const ValueKey('k_segmented_pill'));
+      final startX = tester.getTopLeft(pillFinder).dx;
+
+      await tester.tap(find.text('Transfer'));
+      await tester.pump();
+      await tester.pump(KMotion.fastOut);
+      final midX = tester.getTopLeft(pillFinder).dx;
+      expect(midX, greaterThan(startX));
+
+      // Interrupt mid-slide to middle segment.
+      await tester.tap(find.text('Received'));
+      await tester.pumpAndSettle();
+      final settledMidX = tester.getTopLeft(pillFinder).dx;
+      expect(settledMidX, greaterThan(startX));
+    });
+
+    testWidgets('selectionClick haptic fires only on segmented and chip taps', (
+      WidgetTester tester,
+    ) async {
+      final haptics = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'HapticFeedback.vibrate') {
+              haptics.add(call.arguments as String);
+            }
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      var segment = 'spent';
+      await tester.pumpWidget(
+        _wrap(
+          StatefulBuilder(
+            builder: (context, setState) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  KButton(label: 'Btn', onPressed: () {}),
+                  KCard(
+                    onTap: () {},
+                    semanticLabel: 'Card',
+                    child: const Text('CardTap'),
+                  ),
+                  KListRow(title: 'RowTap', onTap: () {}),
+                  KChip(label: 'ChipTap', onPressed: () {}),
+                  KSegmentedControl<String>(
+                    options: const [
+                      KSegmentOption(value: 'spent', label: 'Spent'),
+                      KSegmentOption(value: 'received', label: 'Received'),
+                    ],
+                    selectedValue: segment,
+                    onChanged: (v) => setState(() => segment = v),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Btn'));
+      await tester.tap(find.text('CardTap'));
+      await tester.tap(find.text('RowTap'));
+      await tester.pumpAndSettle();
+      expect(haptics, isEmpty);
+
+      await tester.tap(find.text('ChipTap'));
+      await tester.tap(find.text('Received'));
+      await tester.pumpAndSettle();
+      expect(haptics, [
+        'HapticFeedbackType.selectionClick',
+        'HapticFeedbackType.selectionClick',
+      ]);
+    });
+
+    testWidgets('reduce-motion disables press scale and renders cleanly', (
+      WidgetTester tester,
+    ) async {
+      var selected = 'spent';
+      var chipVariant = KChipVariant.standard;
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: _wrap(
+            StatefulBuilder(
+              builder: (context, setState) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    KButton(label: 'BtnRM', onPressed: () {}),
+                    KChip(
+                      label: 'ChipRM',
+                      variant: chipVariant,
+                      onPressed: () =>
+                          setState(() => chipVariant = KChipVariant.suggested),
+                    ),
+                    KSegmentedControl<String>(
+                      options: const [
+                        KSegmentOption(value: 'spent', label: 'Spent'),
+                        KSegmentOption(value: 'received', label: 'Received'),
+                      ],
+                      selectedValue: selected,
+                      onChanged: (v) => setState(() => selected = v),
+                    ),
+                    KCard(
+                      onTap: () {},
+                      semanticLabel: 'CardRM',
+                      child: const Text('CardRM'),
+                    ),
+                    KListRow(title: 'RowRM', onTap: () {}),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('BtnRM')),
+      );
+      await tester.pump(KMotion.reduceMotion);
+      final animatedScale = tester.widget<AnimatedScale>(
+        find
+            .ancestor(
+              of: find.text('BtnRM'),
+              matching: find.byType(AnimatedScale),
+            )
+            .first,
+      );
+      expect(animatedScale.scale, 1.0);
+      await gesture.up();
+
+      await tester.tap(find.text('ChipRM'));
+      await tester.tap(find.text('Received'));
+      await tester.pumpAndSettle();
+      expect(find.text('Suggested: ChipRM'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

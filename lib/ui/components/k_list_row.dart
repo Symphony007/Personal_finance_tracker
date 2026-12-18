@@ -8,7 +8,8 @@ enum KAmountTone { spent, received, transfer }
 
 /// Transaction or settings list row matching design system section 7.
 ///
-/// Renders as a single merged semantic node for TalkBack (guideline A2).
+/// Renders as a single merged semantic node for TalkBack (guideline A2) and
+/// uses a smooth fill tint on touch-down/release with no Material ripple.
 class KListRow extends StatelessWidget {
   const KListRow({
     super.key,
@@ -68,110 +69,120 @@ class KListRow extends StatelessWidget {
     final effectiveLabel = semanticLabel ?? _defaultSemanticLabel(isDisabled);
 
     Widget content(KInteractiveVisualState state) {
-      final bg = state.disabled
+      final targetBg = state.disabled
           ? KColors.surfaceMuted
-          : (state.pressed ? KColors.canvas : KColors.transparent);
+          : (state.pressed ? KColors.surfaceMuted : KColors.transparent);
       final titleColor = state.disabled ? KColors.textSecondary : KColors.ink;
 
-      return Container(
-        constraints: const BoxConstraints(minHeight: KSize.listRowMin),
-        padding: const EdgeInsets.symmetric(
-          horizontal: KSpace.lg,
-          vertical: KSpace.md,
-        ),
-        decoration: BoxDecoration(
-          color: bg,
-          border: state.focused
-              ? Border.all(color: KColors.ink, width: KStroke.focus)
-              : null,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              width: KSize.iconCircle,
-              height: KSize.iconCircle,
-              decoration: BoxDecoration(
-                color: state.disabled ? KColors.silver : KColors.surfaceMuted,
-                borderRadius: BorderRadius.circular(KRadius.pill),
-              ),
-              alignment: Alignment.center,
-              child: IconTheme(
-                data: IconThemeData(color: titleColor, size: KSpace.xl),
-                child:
-                    leadingIcon ??
-                    KPlaceholderIcon(
-                      kind: KPlaceholderIconKind.tag,
-                      color: titleColor,
-                    ),
-              ),
+      return TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: targetBg),
+        duration: state.duration,
+        curve: state.curve,
+        builder: (context, animatedBg, _) {
+          return Container(
+            constraints: const BoxConstraints(minHeight: KSize.listRowMin),
+            padding: const EdgeInsets.symmetric(
+              horizontal: KSpace.lg,
+              vertical: KSpace.md,
             ),
-            const SizedBox(width: KSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: KText.rowTitle.copyWith(color: titleColor),
+            decoration: BoxDecoration(
+              color: animatedBg ?? targetBg,
+              border: state.focused
+                  ? Border.all(color: KColors.ink, width: KStroke.focus)
+                  : null,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: KSize.iconCircle,
+                  height: KSize.iconCircle,
+                  decoration: BoxDecoration(
+                    color: state.disabled
+                        ? KColors.silver
+                        : KColors.surfaceMuted,
+                    borderRadius: BorderRadius.circular(KRadius.pill),
                   ),
-                  if (subtitle != null && subtitle!.isNotEmpty) ...[
-                    const SizedBox(height: KSpace.xs),
-                    Text(
-                      subtitle!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: KText.secondary.copyWith(
-                        color: KColors.textSecondary,
+                  alignment: Alignment.center,
+                  child: IconTheme(
+                    data: IconThemeData(color: titleColor, size: KSpace.xl),
+                    child:
+                        leadingIcon ??
+                        KPlaceholderIcon(
+                          kind: KPlaceholderIconKind.tag,
+                          color: titleColor,
+                        ),
+                  ),
+                ),
+                const SizedBox(width: KSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: KText.rowTitle.copyWith(color: titleColor),
                       ),
-                    ),
-                  ],
-                  if (isDisabled &&
-                      disabledReason != null &&
-                      disabledReason!.isNotEmpty) ...[
-                    const SizedBox(height: KSpace.xs),
-                    Text(
-                      disabledReason!,
-                      style: KText.caption.copyWith(
-                        color: KColors.textSecondary,
-                      ),
-                    ),
-                  ],
+                      if (subtitle != null && subtitle!.isNotEmpty) ...[
+                        const SizedBox(height: KSpace.xs),
+                        Text(
+                          subtitle!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: KText.secondary.copyWith(
+                            color: KColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                      if (isDisabled &&
+                          disabledReason != null &&
+                          disabledReason!.isNotEmpty) ...[
+                        const SizedBox(height: KSpace.xs),
+                        Text(
+                          disabledReason!,
+                          style: KText.caption.copyWith(
+                            color: KColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (trailingAmount != null || trailingBadge != null) ...[
+                  const SizedBox(width: KSpace.md),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (trailingAmount != null)
+                        Text(
+                          trailingAmount!,
+                          textAlign: TextAlign.right,
+                          style: KText.rowAmount.copyWith(
+                            color: _amountColor(state.disabled),
+                          ),
+                        ),
+                      if (trailingBadge != null &&
+                          trailingBadge!.isNotEmpty) ...[
+                        if (trailingAmount != null)
+                          const SizedBox(height: KSpace.xs),
+                        Text(
+                          trailingBadge!,
+                          style: KText.caption.copyWith(
+                            color: _amountColor(state.disabled),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
-              ),
+              ],
             ),
-            if (trailingAmount != null || trailingBadge != null) ...[
-              const SizedBox(width: KSpace.md),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (trailingAmount != null)
-                    Text(
-                      trailingAmount!,
-                      textAlign: TextAlign.right,
-                      style: KText.rowAmount.copyWith(
-                        color: _amountColor(state.disabled),
-                      ),
-                    ),
-                  if (trailingBadge != null && trailingBadge!.isNotEmpty) ...[
-                    if (trailingAmount != null)
-                      const SizedBox(height: KSpace.xs),
-                    Text(
-                      trailingBadge!,
-                      style: KText.caption.copyWith(
-                        color: _amountColor(state.disabled),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ],
-        ),
+          );
+        },
       );
     }
 
