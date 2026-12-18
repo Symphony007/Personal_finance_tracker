@@ -25,6 +25,7 @@ class _DesignSystemGalleryScreenState extends State<DesignSystemGalleryScreen> {
   bool _motionCheckButtonEnabled = true;
   KChipVariant _motionCheckChipVariant = KChipVariant.standard;
   bool _simulateReduceMotion = false;
+  bool _altAmount = false;
   String _lastAction = 'Tap any control to test press and semantics';
 
   @override
@@ -164,6 +165,18 @@ class _DesignSystemGalleryScreenState extends State<DesignSystemGalleryScreen> {
                           () => _simulateReduceMotion = !_simulateReduceMotion,
                         ),
                       ),
+                    ),
+                    const SizedBox(height: KSpace.xxxl),
+                    const _SectionHeader(
+                      title: 'UI kit — inputs, amounts, toast & skeleton',
+                      subtitle: 'Blur/submit validation, tabular amounts, overlay toast, static skeletons',
+                    ),
+                    const SizedBox(height: KSpace.md),
+                    _Step3bSection(
+                      altAmount: _altAmount,
+                      onToggleAmount: () =>
+                          setState(() => _altAmount = !_altAmount),
+                      onAction: (msg) => setState(() => _lastAction = msg),
                     ),
                   ],
                 ),
@@ -1138,4 +1151,142 @@ enum _SegmentedViewportPreset {
 
   final double width;
   final String label;
+}
+
+class _Step3bSection extends StatelessWidget {
+  const _Step3bSection({
+    required this.altAmount,
+    required this.onToggleAmount,
+    required this.onAction,
+  });
+
+  final bool altAmount;
+  final VoidCallback onToggleAmount;
+  final ValueChanged<String> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Text fields',
+                style: KText.rowTitle.copyWith(color: KColors.ink),
+              ),
+              const SizedBox(height: KSpace.md),
+              KTextField(
+                label: 'Description',
+                hintText: 'Dinner with friends',
+                helperText: 'Validates when you leave the field or submit',
+                validator: (value) => value.trim().length < 3
+                    ? 'Enter at least 3 characters'
+                    : null,
+              ),
+              const SizedBox(height: KSpace.lg),
+              const KTextField(
+                label: 'Numeric amount (later)',
+                hintText: '0.00',
+                numeric: true,
+                errorText: 'Amount must be greater than zero',
+              ),
+              const SizedBox(height: KSpace.lg),
+              const KTextField(
+                label: 'Account',
+                hintText: 'UPI',
+                enabled: false,
+                disabledReason: 'Account cannot be changed on a refund',
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: KSpace.lg),
+        KCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Amount text (cross-fade <= 150 ms, hero capped 130%)',
+                style: KText.rowTitle.copyWith(color: KColors.ink),
+              ),
+              const SizedBox(height: KSpace.md),
+              KAmountText(
+                amount: altAmount ? '₹84,920' : '₹1,24,350.50',
+                style: KAmountStyle.hero,
+                textAlign: TextAlign.left,
+              ),
+              const SizedBox(height: KSpace.md),
+              Wrap(
+                spacing: KSpace.lg,
+                runSpacing: KSpace.sm,
+                children: [
+                  KAmountText(amount: altAmount ? '−₹1,250' : '−₹450'),
+                  const KAmountText(
+                    amount: '+₹65,000',
+                    tone: KAmountTone.received,
+                  ),
+                  const KAmountText(
+                    amount: '₹2,000',
+                    tone: KAmountTone.transfer,
+                  ),
+                ],
+              ),
+              const SizedBox(height: KSpace.md),
+              KButton(
+                label: 'Cross-fade amount',
+                variant: KButtonVariant.secondary,
+                onPressed: onToggleAmount,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: KSpace.lg),
+        KCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Toast', style: KText.rowTitle.copyWith(color: KColors.ink)),
+              const SizedBox(height: KSpace.md),
+              KToastBanner(
+                message: 'Transaction deleted',
+                undoLabel: 'Undo',
+                onUndo: () => onAction('Tapped inline Undo'),
+              ),
+              const SizedBox(height: KSpace.md),
+              Wrap(
+                spacing: KSpace.sm,
+                runSpacing: KSpace.sm,
+                children: [
+                  KButton(
+                    label: 'Show 4s toast',
+                    variant: KButtonVariant.secondary,
+                    onPressed: () => KToast.show(context, message: 'Saved'),
+                  ),
+                  KButton(
+                    label: 'Show 6s undo toast',
+                    onPressed: () => KToast.show(
+                      context,
+                      message: 'Transaction deleted',
+                      undoLabel: 'Undo',
+                      onUndo: () => onAction('Restored from toast'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: KSpace.lg),
+        const KCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [KSkeletonRow(showDivider: true), KSkeletonRow()],
+          ),
+        ),
+      ],
+    );
+  }
 }

@@ -10,6 +10,10 @@ abstract final class KMotion {
   static const sheetOut = Duration(milliseconds: 200);
   static const reduceMotion = Duration(milliseconds: 100);
 
+  /// Auto-dismiss display lifetimes for [KToast] (not animation durations).
+  static const toastDisplay = Duration(seconds: 4);
+  static const toastUndoDisplay = Duration(seconds: 6);
+
   static const enter = Cubic(0.05, 0.7, 0.1, 1);
   static const exit = Cubic(0.3, 0, 0.8, 0.15);
   static const standard = Cubic(0.2, 0, 0, 1);

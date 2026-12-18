@@ -83,6 +83,13 @@ void main() {
     );
     expect(find.text('Motion check'), findsOneWidget);
     expect(find.text('393 dp inner track'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Show 6s undo toast'),
+      KSize.listRowMin,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Show 6s undo toast'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -142,6 +149,14 @@ void main() {
         maxScrolls: 120,
       );
       expect(find.text('393 dp inner track'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Show 6s undo toast'),
+        KSize.listRowMin,
+        maxScrolls: 120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Show 6s undo toast'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

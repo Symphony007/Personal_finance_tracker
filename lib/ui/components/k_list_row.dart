@@ -1,10 +1,8 @@
+import 'package:koshya/ui/components/k_amount_text.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
-
-/// Semantic tone for [KListRow.trailingAmount].
-enum KAmountTone { spent, received, transfer }
 
 /// Transaction or settings list row matching design system section 7.
 ///
@@ -155,12 +153,10 @@ class KListRow extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       if (trailingAmount != null)
-                        Text(
-                          trailingAmount!,
-                          textAlign: TextAlign.right,
-                          style: KText.rowAmount.copyWith(
-                            color: _amountColor(state.disabled),
-                          ),
+                        KAmountText(
+                          amount: trailingAmount!,
+                          tone: amountTone,
+                          enabled: !state.disabled,
                         ),
                       if (trailingBadge != null &&
                           trailingBadge!.isNotEmpty) ...[
