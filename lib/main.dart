@@ -11,6 +11,7 @@ import 'package:koshya/app/theme.dart';
 import 'package:koshya/data/drift/database_safety.dart';
 import 'package:koshya/data/drift/drift_repositories.dart';
 import 'package:koshya/dev/database_check_screen.dart';
+import 'package:koshya/dev/shared/effects_debug_screen.dart';
 import 'package:koshya/dev/shared/suggester_playground_screen.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/design_system_gallery_screen.dart';
@@ -90,6 +91,11 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
         label: 'Suggester playground',
         routeSegment: 'suggester',
         builder: (_) => const SuggesterPlaygroundScreen(),
+      ),
+      KoshyaDevTool(
+        label: 'Effects',
+        routeSegment: 'effects',
+        builder: (_) => const EffectsDebugScreen(),
       ),
       KoshyaDevTool(
         label: 'Database check',

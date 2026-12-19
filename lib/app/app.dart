@@ -1,13 +1,15 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/router.dart';
 import 'package:koshya/app/theme.dart';
+import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Root widget for Koshya configured with edge-to-edge system bars and router.
-class KoshyaApp extends StatefulWidget {
+class KoshyaApp extends ConsumerStatefulWidget {
   const KoshyaApp({super.key, this.builder, this.devTools = const []});
 
   /// Optional wrapper around the router navigator (for example, to inject
@@ -18,10 +20,10 @@ class KoshyaApp extends StatefulWidget {
   final List<KoshyaDevTool> devTools;
 
   @override
-  State<KoshyaApp> createState() => _KoshyaAppState();
+  ConsumerState<KoshyaApp> createState() => _KoshyaAppState();
 }
 
-class _KoshyaAppState extends State<KoshyaApp> {
+class _KoshyaAppState extends ConsumerState<KoshyaApp> {
   late final GoRouter _router = createKoshyaRouter(devTools: widget.devTools);
 
   @override
@@ -32,6 +34,8 @@ class _KoshyaAppState extends State<KoshyaApp> {
 
   @override
   Widget build(BuildContext context) {
+    final effects = ref.watch(kEffectsProvider);
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: KColors.transparent,
@@ -47,7 +51,13 @@ class _KoshyaAppState extends State<KoshyaApp> {
         debugShowCheckedModeBanner: false,
         theme: KoshyaTheme.light,
         routerConfig: _router,
-        builder: widget.builder,
+        builder: (appContext, child) {
+          final wrapped =
+              widget.builder?.call(appContext, child) ??
+              child ??
+              const SizedBox.shrink();
+          return KEffectsScope(config: effects, child: wrapped);
+        },
       ),
     );
   }
