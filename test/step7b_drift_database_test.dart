@@ -490,72 +490,96 @@ void main() {
       expect(liveIndexNames, equals(dumpedIndexes));
     });
 
-    test(
-      '20,000 transaction performance sanity & debug filename safety guard',
-      () async {
-        final prodFile = File(p.join(tempDir.path, kReleaseDatabaseFileName));
-        prodFile.writeAsBytesSync(const [1, 2, 3]);
-        await expectLater(
-          () => deleteDebugDatabaseFiles(prodFile),
-          throwsStateError,
-        );
+    test('20,000 transaction performance sanity & debug filename safety guard', () async {
+      final prodFile = File(p.join(tempDir.path, kReleaseDatabaseFileName));
+      prodFile.writeAsBytesSync(const [1, 2, 3]);
+      await expectLater(
+        () => deleteDebugDatabaseFiles(prodFile),
+        throwsStateError,
+      );
 
-        final debugDbFile = File(p.join(tempDir.path, kDebugDatabaseFileName));
-        final opened = await openEncryptedKoshyaDatabaseAtFile(
-          dbFile: debugDbFile,
-          keyStore: _InMemoryKeyStore(),
-          clock: FixedClock(
-            utcNow: DateTime.utc(2026, 12, 18, 12),
-            today: LocalDate(2026, 12, 18),
-          ),
-        );
-        addTearDown(opened.repositories.dispose);
-        final accounts = await opened.repositories.accounts
-            .watchAccounts()
-            .first;
+      final debugDbFile = File(p.join(tempDir.path, kDebugDatabaseFileName));
+      final opened = await openEncryptedKoshyaDatabaseAtFile(
+        dbFile: debugDbFile,
+        keyStore: _InMemoryKeyStore(),
+        clock: FixedClock(
+          utcNow: DateTime.utc(2026, 12, 18, 12),
+          today: LocalDate(2026, 12, 18),
+        ),
+      );
+      addTearDown(opened.repositories.dispose);
+      final accounts = await opened.repositories.accounts.watchAccounts().first;
 
-        await expectLater(
-          () => insertBulkTestRows(
-            db: opened.database,
-            databasePath: prodFile.path,
-            account: accounts.first,
-            count: 10,
-          ),
-          throwsStateError,
-        );
-
-        final insertMs = await insertBulkTestRows(
+      await expectLater(
+        () => insertBulkTestRows(
           db: opened.database,
-          databasePath: debugDbFile.path,
+          databasePath: prodFile.path,
           account: accounts.first,
-          count: 20000,
-        );
+          count: 10,
+        ),
+        throwsStateError,
+      );
 
-        final recentSw = Stopwatch()..start();
-        final recent20 = await opened.repositories.transactions
-            .watchRecent(limit: 20)
-            .first;
-        recentSw.stop();
-        expect(recent20, hasLength(20));
+      final insertMs = await insertBulkTestRows(
+        db: opened.database,
+        databasePath: debugDbFile.path,
+        account: accounts.first,
+        count: 20000,
+      );
 
-        final monthSw = Stopwatch()..start();
-        final decRows = await opened.repositories.transactions
-            .watchTransactions(
-              TransactionQueryFilter(month: YearMonth(2026, 12)),
-            )
-            .first;
-        monthSw.stop();
-        expect(decRows, isNotEmpty);
+      final recentSw = Stopwatch()..start();
+      final recent20 = await opened.repositories.transactions
+          .watchRecent(limit: 20)
+          .first;
+      recentSw.stop();
+      expect(recent20, hasLength(20));
 
-        // ignore: avoid_print
-        print(
-          '20,000 rows perf (Windows encrypted sqlite3mc): '
-          'insert=${insertMs}ms, '
-          'watchRecent(20)=${recentSw.elapsedMilliseconds}ms, '
-          'monthQuery(${decRows.length} rows)=${monthSw.elapsedMilliseconds}ms',
-        );
-      },
-    );
+      final monthSw = Stopwatch()..start();
+      final decRows = await opened.repositories.transactions
+          .watchTransactions(TransactionQueryFilter(month: YearMonth(2026, 12)))
+          .first;
+      monthSw.stop();
+      expect(decRows, isNotEmpty);
+
+      final activitySw = Stopwatch()..start();
+      final activityPage = await opened.repositories.transactions
+          .watchActivity(
+            ActivityQuery(
+              kind: ActivityKindFilter.spent,
+              dateRange: DateRange(
+                start: LocalDate(2026, 11, 1),
+                end: LocalDate(2026, 12, 31),
+              ),
+            ),
+            limit: 50,
+          )
+          .first;
+      activitySw.stop();
+      expect(activityPage.items, hasLength(50));
+      expect(activityPage.hasMore, isTrue);
+
+      final activityPlan = await opened.database
+          .customSelect(
+            'EXPLAIN QUERY PLAN SELECT * FROM transactions '
+            'WHERE deleted_at IS NULL '
+            'ORDER BY occurred_on DESC, occurred_time DESC NULLS LAST, '
+            'created_at DESC, id DESC LIMIT 51',
+          )
+          .get();
+      final activityPlanText = activityPlan
+          .map((r) => r.read<String>('detail'))
+          .join(' | ');
+
+      // ignore: avoid_print
+      print(
+        '20,000 rows perf (Windows encrypted sqlite3mc): '
+        'insert=${insertMs}ms, '
+        'watchRecent(20)=${recentSw.elapsedMilliseconds}ms, '
+        'monthQuery(${decRows.length} rows)=${monthSw.elapsedMilliseconds}ms, '
+        'watchActivity(50 filtered)=${activitySw.elapsedMilliseconds}ms, '
+        'plan="$activityPlanText"',
+      );
+    });
 
     testWidgets(
       'DatabaseErrorApp shows Cannot open your data with zero destructive buttons',

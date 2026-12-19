@@ -43,6 +43,94 @@ final class SpecificCategoryFilter extends CategoryFilter {
   int get hashCode => categoryId.hashCode;
 }
 
+/// Kind filter for the Activity feed.
+///
+/// `spent` matches `expense` rows, `received` matches `income` rows, and `all`
+/// includes expenses, income, transfers, and refunds without merging totals.
+enum ActivityKindFilter { all, spent, received }
+
+/// Inclusive calendar date range (`start <= end`) with no time zone.
+class DateRange {
+  DateRange({required this.start, required this.end}) {
+    if (start > end) {
+      throw ArgumentError.value(
+        end,
+        'end',
+        'DateRange end ($end) cannot be before start ($start).',
+      );
+    }
+  }
+
+  final LocalDate start;
+  final LocalDate end;
+
+  bool contains(LocalDate date) => date >= start && date <= end;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DateRange && other.start == start && other.end == end);
+
+  @override
+  int get hashCode => Object.hash(start, end);
+}
+
+/// Paged query parameters for `TransactionRepository.watchActivity`.
+class ActivityQuery {
+  const ActivityQuery({
+    this.kind = ActivityKindFilter.all,
+    this.categoryFilter = const AllCategoriesFilter(),
+    this.dateRange,
+    this.searchText,
+  });
+
+  final ActivityKindFilter kind;
+  final CategoryFilter categoryFilter;
+  final DateRange? dateRange;
+  final String? searchText;
+
+  bool get hasActiveFilters =>
+      kind != ActivityKindFilter.all ||
+      categoryFilter is! AllCategoriesFilter ||
+      dateRange != null ||
+      (searchText?.trim().isNotEmpty ?? false);
+
+  ActivityQuery copyWith({
+    ActivityKindFilter? kind,
+    CategoryFilter? categoryFilter,
+    DateRange? Function()? dateRange,
+    String? Function()? searchText,
+  }) {
+    return ActivityQuery(
+      kind: kind ?? this.kind,
+      categoryFilter: categoryFilter ?? this.categoryFilter,
+      dateRange: dateRange != null ? dateRange() : this.dateRange,
+      searchText: searchText != null ? searchText() : this.searchText,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ActivityQuery &&
+          other.kind == kind &&
+          other.categoryFilter == categoryFilter &&
+          other.dateRange == dateRange &&
+          other.searchText == searchText);
+
+  @override
+  int get hashCode => Object.hash(kind, categoryFilter, dateRange, searchText);
+}
+
+/// One paged snapshot emitted by `TransactionRepository.watchActivity`.
+class ActivityPage {
+  ActivityPage({required List<Transaction> items, required this.hasMore})
+    : items = List.unmodifiable(items);
+
+  final List<Transaction> items;
+  final bool hasMore;
+}
+
 /// Query filters for watching transactions.
 class TransactionQueryFilter {
   const TransactionQueryFilter({

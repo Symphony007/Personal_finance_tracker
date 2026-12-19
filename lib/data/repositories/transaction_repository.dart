@@ -23,6 +23,10 @@ abstract class TransactionRepository {
 
   Stream<List<Transaction>> watchRecent({int limit = 10});
 
+  /// Watches a newest-first, filtered, paged Activity snapshot up to [limit]
+  /// active (non-deleted) rows plus whether additional matching rows exist.
+  Stream<ActivityPage> watchActivity(ActivityQuery query, {required int limit});
+
   Future<Transaction?> getById(String id, {bool includeDeleted = false});
 
   Future<TransactionActionResult> softDelete(String id);

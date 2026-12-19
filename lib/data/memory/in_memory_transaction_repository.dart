@@ -2,6 +2,7 @@ import 'package:koshya/data/memory/in_memory_keyword_hint_repository.dart';
 import 'package:koshya/data/memory/in_memory_store.dart';
 import 'package:koshya/data/repositories/transaction_filters.dart';
 import 'package:koshya/data/repositories/transaction_repository.dart';
+import 'package:koshya/data/repositories/transaction_search.dart';
 import 'package:koshya/domain/category_name.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
@@ -171,6 +172,63 @@ class InMemoryTransactionRepository implements TransactionRepository {
     return watchTransactions().map(
       (list) => List.unmodifiable(list.take(limit)),
     );
+  }
+
+  @override
+  Stream<ActivityPage> watchActivity(
+    ActivityQuery query, {
+    required int limit,
+  }) {
+    if (limit < 1) {
+      throw RangeError.range(limit, 1, null, 'limit');
+    }
+    return _store.watch(() {
+      final normalizedQuery = normalizeActivitySearchQuery(query.searchText);
+      final amountToken = extractAmountSearchToken(normalizedQuery);
+      final matching = _store.transactions.values.where((tx) {
+        if (tx.isDeleted) return false;
+        switch (query.kind) {
+          case ActivityKindFilter.all:
+            break;
+          case ActivityKindFilter.spent:
+            if (tx.type != TransactionType.expense) return false;
+          case ActivityKindFilter.received:
+            if (tx.type != TransactionType.income) return false;
+        }
+        if (query.dateRange != null &&
+            !query.dateRange!.contains(tx.occurredOn)) {
+          return false;
+        }
+        switch (query.categoryFilter) {
+          case AllCategoriesFilter():
+            break;
+          case NeedsCategoryFilter():
+            if (tx.categoryId != null) return false;
+          case SpecificCategoryFilter(:final categoryId):
+            if (tx.categoryId != categoryId) return false;
+        }
+        if (normalizedQuery.isNotEmpty) {
+          final catName = tx.categoryId != null
+              ? _store.categories[tx.categoryId!]?.name
+              : null;
+          if (!matchesActivitySearch(
+            tx: tx,
+            categoryName: catName,
+            normalizedQuery: normalizedQuery,
+            amountToken: amountToken,
+          )) {
+            return false;
+          }
+        }
+        return true;
+      }).toList()..sort(_compareTransactionsNewestFirst);
+
+      final hasMore = matching.length > limit;
+      return ActivityPage(
+        items: hasMore ? matching.sublist(0, limit) : matching,
+        hasMore: hasMore,
+      );
+    });
   }
 
   @override

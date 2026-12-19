@@ -574,5 +574,240 @@ void runRepositoryContractTests({
       hints = await repos.keywordHints.getHintsForTokens(['chai']);
       expect(hints.where((h) => h.categoryId == snacksId), isEmpty);
     });
+
+    test('watchActivity supports kind, category, date range, search (note/category/amount), stable ordering, paging, and soft-delete exclusion', () async {
+      final accounts = await repos.accounts.ensureDefaults();
+      final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
+      final upi = accounts.firstWhere((a) => a.kind == AccountKind.upi);
+
+      // Day 2026-12-18: test tie-breaking (time desc, null time last, createdAt desc).
+      final txNoTimeOlder = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(450),
+          occurredOn: LocalDate(2026, 12, 18),
+          accountId: cash.id,
+          note: 'Local market misc',
+        ),
+      );
+      final txMorning = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(450, 50),
+          occurredOn: LocalDate(2026, 12, 18),
+          occurredTime: LocalTime(9, 15),
+          accountId: upi.id,
+          note: 'Breakfast cafe',
+        ),
+        newCategory: const NewCategoryInput(name: 'Food & Dining'),
+      );
+      final foodId = (txMorning as SaveTransactionSuccess).resolvedCategory!.id;
+
+      final txEvening = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(124350, 50),
+          occurredOn: LocalDate(2026, 12, 18),
+          occurredTime: LocalTime(20, 30),
+          accountId: upi.id,
+          categoryId: foodId,
+          note: 'Team dinner invoice',
+        ),
+      );
+      final txNoTimeNewer = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.income,
+          amount: Money.fromRupees(50000),
+          occurredOn: LocalDate(2026, 12, 18),
+          accountId: upi.id,
+          note: 'Freelance bonus',
+        ),
+        newCategory: const NewCategoryInput(name: 'Freelance'),
+      );
+
+      // Earlier dates, transfer, refund, voided, soft-deleted.
+      final txRefund = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.refund,
+          amount: Money.fromRupees(100),
+          occurredOn: LocalDate(2026, 12, 17),
+          occurredTime: LocalTime(12, 0),
+          accountId: upi.id,
+          categoryId: foodId,
+          refundOfId: txMorning.transaction.id,
+          note: 'Cafe refund',
+        ),
+      );
+      final txTransfer = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.transfer,
+          amount: Money.fromRupees(2000),
+          occurredOn: LocalDate(2026, 12, 16),
+          occurredTime: LocalTime(15, 0),
+          accountId: upi.id,
+          toAccountId: cash.id,
+          note: 'ATM withdrawal',
+        ),
+      );
+      final txVoided = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(600),
+          occurredOn: LocalDate(2026, 11, 20),
+          occurredTime: LocalTime(18, 0),
+          accountId: upi.id,
+          categoryId: foodId,
+          note: 'Failed order',
+        ),
+      );
+      await repos.transactions.markVoided(
+        (txVoided as SaveTransactionSuccess).transaction.id,
+      );
+
+      final txDeleted = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(450),
+          occurredOn: LocalDate(2026, 12, 18),
+          occurredTime: LocalTime(22, 0),
+          accountId: upi.id,
+          note: 'Deleted 450 test',
+        ),
+      );
+      await repos.transactions.softDelete(
+        (txDeleted as SaveTransactionSuccess).transaction.id,
+      );
+
+      // 1) Ordering + soft-deleted excluded + voided/refund kept + paging.
+      final page1 = await repos.transactions
+          .watchActivity(const ActivityQuery(), limit: 4)
+          .first;
+      expect(page1.hasMore, isTrue);
+      expect(page1.items.map((t) => t.id).toList(), [
+        (txEvening as SaveTransactionSuccess).transaction.id,
+        txMorning.transaction.id,
+        (txNoTimeNewer as SaveTransactionSuccess).transaction.id,
+        (txNoTimeOlder as SaveTransactionSuccess).transaction.id,
+      ]);
+
+      final allActive = await repos.transactions
+          .watchActivity(const ActivityQuery(), limit: 50)
+          .first;
+      expect(allActive.hasMore, isFalse);
+      expect(allActive.items, hasLength(7));
+      expect(
+        allActive.items.map((t) => t.id),
+        containsAll([
+          (txRefund as SaveTransactionSuccess).transaction.id,
+          (txTransfer as SaveTransactionSuccess).transaction.id,
+          txVoided.transaction.id,
+        ]),
+      );
+      expect(
+        allActive.items.any((t) => t.id == txDeleted.transaction.id),
+        isFalse,
+      );
+
+      // 2) Kind filter: spent / received.
+      final spent = await repos.transactions
+          .watchActivity(
+            const ActivityQuery(kind: ActivityKindFilter.spent),
+            limit: 50,
+          )
+          .first;
+      expect(
+        spent.items.every((t) => t.type == TransactionType.expense),
+        isTrue,
+      );
+      expect(spent.items, hasLength(4));
+
+      final received = await repos.transactions
+          .watchActivity(
+            const ActivityQuery(kind: ActivityKindFilter.received),
+            limit: 50,
+          )
+          .first;
+      expect(
+        received.items.every((t) => t.type == TransactionType.income),
+        isTrue,
+      );
+      expect(received.items, hasLength(1));
+
+      // 3) Category filter: NeedsCategory / Specific.
+      final needsCat = await repos.transactions
+          .watchActivity(
+            const ActivityQuery(categoryFilter: NeedsCategoryFilter()),
+            limit: 50,
+          )
+          .first;
+      expect(
+        needsCat.items.map((t) => t.id).toSet(),
+        equals({txNoTimeOlder.transaction.id, txTransfer.transaction.id}),
+      );
+
+      final foodOnly = await repos.transactions
+          .watchActivity(
+            ActivityQuery(categoryFilter: SpecificCategoryFilter(foodId)),
+            limit: 50,
+          )
+          .first;
+      expect(foodOnly.items, hasLength(4));
+
+      // 4) Date range filter (November only).
+      final novOnly = await repos.transactions
+          .watchActivity(
+            ActivityQuery(
+              dateRange: DateRange(
+                start: LocalDate(2026, 11, 1),
+                end: LocalDate(2026, 11, 30),
+              ),
+            ),
+            limit: 50,
+          )
+          .first;
+      expect(novOnly.items, hasLength(1));
+      expect(novOnly.items.single.id, txVoided.transaction.id);
+
+      // 5) Search by note/description, category name, and exact amount rules.
+      final byNote = await repos.transactions
+          .watchActivity(
+            const ActivityQuery(searchText: '  DINNER  '),
+            limit: 50,
+          )
+          .first;
+      expect(byNote.items.map((t) => t.id), [txEvening.transaction.id]);
+
+      final byCat = await repos.transactions
+          .watchActivity(
+            const ActivityQuery(searchText: 'freelance'),
+            limit: 50,
+          )
+          .first;
+      expect(byCat.items.map((t) => t.id), [txNoTimeNewer.transaction.id]);
+
+      // "450" matches ₹450 AND ₹450.50 (excluding soft-deleted ₹450).
+      final by450 = await repos.transactions
+          .watchActivity(const ActivityQuery(searchText: '450'), limit: 50)
+          .first;
+      expect(by450.items.map((t) => t.id).toList(), [
+        txMorning.transaction.id,
+        txNoTimeOlder.transaction.id,
+      ]);
+
+      // "450.5" matches ONLY ₹450.50.
+      final by4505 = await repos.transactions
+          .watchActivity(const ActivityQuery(searchText: '450.5'), limit: 50)
+          .first;
+      expect(by4505.items.map((t) => t.id), [txMorning.transaction.id]);
+
+      // Formatted rupee + commas query matches integer paise cleanly.
+      final byGrouped = await repos.transactions
+          .watchActivity(
+            const ActivityQuery(searchText: '₹1,24,350.5'),
+            limit: 50,
+          )
+          .first;
+      expect(byGrouped.items.map((t) => t.id), [txEvening.transaction.id]);
+    });
   });
 }

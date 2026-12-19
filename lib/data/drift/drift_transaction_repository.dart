@@ -4,6 +4,7 @@ import 'package:koshya/data/drift/drift_mappers.dart';
 import 'package:koshya/data/drift/koshya_database.dart';
 import 'package:koshya/data/repositories/transaction_filters.dart';
 import 'package:koshya/data/repositories/transaction_repository.dart';
+import 'package:koshya/data/repositories/transaction_search.dart';
 import 'package:koshya/domain/category_name.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
@@ -221,6 +222,104 @@ class DriftTransactionRepository implements TransactionRepository {
     return query.watch().map(
       (rows) => List.unmodifiable(rows.map(transactionFromRow)),
     );
+  }
+
+  @override
+  Stream<ActivityPage> watchActivity(
+    ActivityQuery query, {
+    required int limit,
+  }) {
+    if (limit < 1) {
+      throw RangeError.range(limit, 1, null, 'limit');
+    }
+    final stmt = _db.select(_db.transactions);
+    stmt.where((t) {
+      Expression<bool> pred = t.deletedAt.isNull();
+
+      switch (query.kind) {
+        case ActivityKindFilter.all:
+          break;
+        case ActivityKindFilter.spent:
+          pred = pred & t.type.equals(TransactionType.expense.name);
+        case ActivityKindFilter.received:
+          pred = pred & t.type.equals(TransactionType.income.name);
+      }
+      if (query.dateRange != null) {
+        pred =
+            pred &
+            t.occurredOn.isBetweenValues(
+              query.dateRange!.start.toIsoString(),
+              query.dateRange!.end.toIsoString(),
+            );
+      }
+      switch (query.categoryFilter) {
+        case AllCategoriesFilter():
+          break;
+        case NeedsCategoryFilter():
+          pred = pred & t.categoryId.isNull();
+        case SpecificCategoryFilter(:final categoryId):
+          pred = pred & t.categoryId.equals(categoryId);
+      }
+
+      final normalizedQuery = normalizeActivitySearchQuery(query.searchText);
+      if (normalizedQuery.isNotEmpty) {
+        final pattern = _likePattern(normalizedQuery);
+        final noteMatch = t.note.lower().like(pattern, escapeChar: r'\');
+        final categoryNameMatch = existsQuery(
+          _db.selectOnly(_db.categories)
+            ..addColumns([_db.categories.id])
+            ..where(
+              _db.categories.id.equalsExp(t.categoryId) &
+                  _db.categories.name.lower().like(pattern, escapeChar: r'\'),
+            ),
+        );
+        var searchPred = noteMatch | categoryNameMatch;
+
+        final amountToken = extractAmountSearchToken(normalizedQuery);
+        if (amountToken != null) {
+          final amountPattern = _likePattern(amountToken);
+          final amountMatch = const CustomExpression<String>(
+            "CASE WHEN transactions.amount_paise % 100 = 0 "
+            "THEN CAST(transactions.amount_paise / 100 AS TEXT) "
+            "ELSE CAST(transactions.amount_paise / 100 AS TEXT) || '.' || "
+            "substr('00' || (transactions.amount_paise % 100), -2) END",
+          ).like(amountPattern, escapeChar: r'\');
+          searchPred = searchPred | amountMatch;
+        }
+        pred = pred & searchPred;
+      }
+
+      return pred;
+    });
+
+    stmt.orderBy([
+      (t) => OrderingTerm.desc(t.occurredOn),
+      (t) => OrderingTerm(
+        expression: t.occurredTime,
+        mode: OrderingMode.desc,
+        nulls: NullsOrder.last,
+      ),
+      (t) => OrderingTerm.desc(t.createdAt),
+      (t) => OrderingTerm.desc(t.id),
+    ]);
+    stmt.limit(limit + 1);
+
+    return stmt.watch().map((rows) {
+      final hasMore = rows.length > limit;
+      final pageRows = hasMore ? rows.take(limit) : rows;
+      return ActivityPage(
+        items: pageRows.map(transactionFromRow).toList(growable: false),
+        hasMore: hasMore,
+      );
+    });
+  }
+
+  static String _likePattern(String raw) {
+    final escaped = raw
+        .replaceAll(r'\', r'\\')
+        .replaceAll('%', r'\%')
+        .replaceAll('_', r'\_');
+    return '%$escaped%';
   }
 
   SimpleSelectStatement<$TransactionsTable, TransactionRow> _buildFilteredQuery(

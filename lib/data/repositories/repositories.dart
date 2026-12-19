@@ -8,6 +8,7 @@ export 'category_repository.dart';
 export 'keyword_hint_repository.dart';
 export 'transaction_filters.dart';
 export 'transaction_repository.dart';
+export 'transaction_search.dart';
 
 /// Coordinated set of repositories sharing the same backing store.
 class KoshyaRepositories {
