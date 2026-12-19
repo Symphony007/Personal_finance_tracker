@@ -40,7 +40,7 @@ Future<void> showAddTransactionSheet(
     context: context,
     isScrollControlled: true,
     useRootNavigator: true,
-    backgroundColor: KColors.surface,
+    backgroundColor: KColors.transparent,
     barrierColor: KColors.scrim,
     elevation: 0,
     shape: const RoundedRectangleBorder(
@@ -49,7 +49,7 @@ Future<void> showAddTransactionSheet(
     sheetAnimationStyle: AnimationStyle(
       duration: reduceMotion ? KMotion.reduceMotion : KMotion.sheetIn,
       reverseDuration: reduceMotion ? KMotion.reduceMotion : KMotion.sheetOut,
-      curve: reduceMotion ? Curves.linear : KMotion.enter,
+      curve: reduceMotion ? Curves.linear : KMotion.apple,
       reverseCurve: reduceMotion ? Curves.linear : KMotion.exit,
     ),
     builder: (sheetContext) => const _AddTransactionSheetBody(),
@@ -323,7 +323,7 @@ class _AddTransactionSheetBodyState
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
-      backgroundColor: KColors.surface,
+      backgroundColor: KColors.transparent,
       barrierColor: KColors.scrim,
       elevation: 0,
       shape: const RoundedRectangleBorder(
@@ -334,7 +334,7 @@ class _AddTransactionSheetBodyState
       sheetAnimationStyle: AnimationStyle(
         duration: reduceMotion ? KMotion.reduceMotion : KMotion.sheetIn,
         reverseDuration: reduceMotion ? KMotion.reduceMotion : KMotion.sheetOut,
-        curve: reduceMotion ? Curves.linear : KMotion.enter,
+        curve: reduceMotion ? Curves.linear : KMotion.apple,
         reverseCurve: reduceMotion ? Curves.linear : KMotion.exit,
       ),
       builder: (_) => const _DiscardEntrySheet(),
@@ -499,206 +499,213 @@ class _AddTransactionSheetBodyState
       },
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxSheetHeight),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              KSpace.xl,
-              KSpace.md,
-              KSpace.xl,
-              KSpace.lg + keyboardInset,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. Drag handle
-                const _SheetDragHandle(),
-                const SizedBox(height: KSpace.sm),
+        child: KGlass(
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(KRadius.sheet),
+          ),
+          solidFallbackColor: KColors.surface,
+          showShadow: true,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                KSpace.xl,
+                KSpace.md,
+                KSpace.xl,
+                KSpace.lg + keyboardInset,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. Drag handle
+                  const _SheetDragHandle(),
+                  const SizedBox(height: KSpace.sm),
 
-                // 2. Title & close (pinned above scrollable body unless viewport is very tight)
-                if (!scrollHeaderWithForm) ...[
-                  headerRow,
-                  const SizedBox(height: KSpace.md),
-                ],
+                  // 2. Title & close (pinned above scrollable body unless viewport is very tight)
+                  if (!scrollHeaderWithForm) ...[
+                    headerRow,
+                    const SizedBox(height: KSpace.md),
+                  ],
 
-                // Scrollable form body (keeps Save pinned above keyboard on short screens)
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (scrollHeaderWithForm) ...[
-                          headerRow,
-                          const SizedBox(height: KSpace.md),
-                        ],
-                        Column(
-                          key: const ValueKey<String>('add_tx_form_body'),
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // 3. Segmented control (Spent / Received)
-                            KSegmentedControl<AddTransactionKind>(
-                              options: const [
-                                KSegmentOption(
-                                  value: AddTransactionKind.spent,
-                                  label: 'Spent',
-                                ),
-                                KSegmentOption(
-                                  value: AddTransactionKind.received,
-                                  label: 'Received',
-                                ),
-                              ],
-                              selectedValue: state.kind,
-                              onChanged: state.isSaving
-                                  ? null
-                                  : controller.setKind,
-                            ),
+                  // Scrollable form body (keeps Save pinned above keyboard on short screens)
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (scrollHeaderWithForm) ...[
+                            headerRow,
                             const SizedBox(height: KSpace.md),
+                          ],
+                          Column(
+                            key: const ValueKey<String>('add_tx_form_body'),
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // 3. Segmented control (Spent / Received)
+                              KSegmentedControl<AddTransactionKind>(
+                                options: const [
+                                  KSegmentOption(
+                                    value: AddTransactionKind.spent,
+                                    label: 'Spent',
+                                  ),
+                                  KSegmentOption(
+                                    value: AddTransactionKind.received,
+                                    label: 'Received',
+                                  ),
+                                ],
+                                selectedValue: state.kind,
+                                onChanged: state.isSaving
+                                    ? null
+                                    : controller.setKind,
+                              ),
+                              const SizedBox(height: KSpace.md),
 
-                            // 4. Amount in hero style (instant update, no count-up)
-                            Center(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: KAmountText(
-                                  amount: state.formattedAmount,
-                                  style: KAmountStyle.hero,
-                                  tone: state.kind == AddTransactionKind.spent
-                                      ? KAmountTone.spent
-                                      : KAmountTone.received,
-                                  textAlign: TextAlign.center,
-                                  animateChanges: false,
+                              // 4. Amount in hero style (instant update, no count-up)
+                              Center(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: KAmountText(
+                                    amount: state.formattedAmount,
+                                    style: KAmountStyle.hero,
+                                    tone: state.kind == AddTransactionKind.spent
+                                        ? KAmountTone.spent
+                                        : KAmountTone.received,
+                                    textAlign: TextAlign.center,
+                                    animateChanges: false,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: KSpace.md),
+                              const SizedBox(height: KSpace.md),
 
-                            // 5. Date and account chips
-                            Wrap(
-                              spacing: KSpace.sm,
-                              runSpacing: KSpace.sm,
-                              children: [
-                                KChip(
-                                  label: formatRelativeDateChip(
-                                    state.occurredOn,
-                                    controller.logic.today,
-                                  ),
-                                  leadingIcon: const ExcludeSemantics(
-                                    child: Icon(
-                                      LucideIcons300.calendar,
-                                      size: KSpace.lg,
-                                    ),
-                                  ),
-                                  onPressed: state.isSaving
-                                      ? null
-                                      : () => unawaited(_pickDate(state)),
-                                ),
-                                for (final account in sortedAccounts)
+                              // 5. Date and account chips
+                              Wrap(
+                                spacing: KSpace.sm,
+                                runSpacing: KSpace.sm,
+                                children: [
                                   KChip(
-                                    label: account.name,
-                                    variant:
-                                        state.selectedAccountId == account.id
-                                        ? KChipVariant.selected
-                                        : KChipVariant.standard,
-                                    leadingIcon: ExcludeSemantics(
+                                    label: formatRelativeDateChip(
+                                      state.occurredOn,
+                                      controller.logic.today,
+                                    ),
+                                    leadingIcon: const ExcludeSemantics(
                                       child: Icon(
-                                        account.kind == AccountKind.cash
-                                            ? LucideIcons300.banknote
-                                            : LucideIcons300.smartphone,
+                                        LucideIcons300.calendar,
                                         size: KSpace.lg,
                                       ),
                                     ),
                                     onPressed: state.isSaving
                                         ? null
-                                        : () => controller.selectAccount(
-                                            account.id,
-                                          ),
+                                        : () => unawaited(_pickDate(state)),
                                   ),
-                              ],
-                            ),
-                            const SizedBox(height: KSpace.md),
+                                  for (final account in sortedAccounts)
+                                    KChip(
+                                      label: account.name,
+                                      variant:
+                                          state.selectedAccountId == account.id
+                                          ? KChipVariant.selected
+                                          : KChipVariant.standard,
+                                      leadingIcon: ExcludeSemantics(
+                                        child: Icon(
+                                          account.kind == AccountKind.cash
+                                              ? LucideIcons300.banknote
+                                              : LucideIcons300.smartphone,
+                                          size: KSpace.lg,
+                                        ),
+                                      ),
+                                      onPressed: state.isSaving
+                                          ? null
+                                          : () => controller.selectAccount(
+                                              account.id,
+                                            ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: KSpace.md),
 
-                            // 6. Description field
-                            KTextField(
-                              label: 'Description',
-                              hintText: 'Add a note (optional)',
-                              controller: _noteController,
-                              focusNode: _noteFocusNode,
-                              enabled: !state.isSaving,
-                              maxLines: 1,
-                              maxLength: kMaxTransactionNoteLength,
-                              textInputAction: TextInputAction.done,
-                              onChanged: controller.setNote,
-                              onSubmitted: (_) {
-                                _noteFocusNode.unfocus();
-                              },
-                            ),
-                            const SizedBox(height: KSpace.md),
+                              // 6. Description field
+                              KTextField(
+                                label: 'Description',
+                                hintText: 'Add a note (optional)',
+                                controller: _noteController,
+                                focusNode: _noteFocusNode,
+                                enabled: !state.isSaving,
+                                maxLines: 1,
+                                maxLength: kMaxTransactionNoteLength,
+                                textInputAction: TextInputAction.done,
+                                onChanged: controller.setNote,
+                                onSubmitted: (_) {
+                                  _noteFocusNode.unfocus();
+                                },
+                              ),
+                              const SizedBox(height: KSpace.md),
 
-                            // 7. Category row (States A, B, C)
-                            _buildCategoryRow(
-                              state: state,
-                              controller: controller,
-                              activeCategories: activeCategories,
-                            ),
+                              // 7. Category row (States A, B, C)
+                              _buildCategoryRow(
+                                state: state,
+                                controller: controller,
+                                activeCategories: activeCategories,
+                              ),
 
-                            // On compact/high-scale sheets, keep the keypad inside
-                            // the scroll view so Save stays pinned at the bottom.
-                            if (scrollKeypadWithForm) keypadWidget,
-                          ],
-                        ),
-                      ],
+                              // On compact/high-scale sheets, keep the keypad inside
+                              // the scroll view so Save stays pinned at the bottom.
+                              if (scrollKeypadWithForm) keypadWidget,
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
 
-                // Error banner (keeps entered input intact, guideline U4)
-                if (state.errorMessage != null) ...[
-                  const SizedBox(height: KSpace.sm),
-                  Semantics(
-                    liveRegion: true,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const ExcludeSemantics(
-                          child: Icon(
-                            LucideIcons300.circleAlert,
-                            size: KSpace.lg,
-                            color: KColors.destructive,
-                          ),
-                        ),
-                        const SizedBox(width: KSpace.xs),
-                        Expanded(
-                          child: Text(
-                            state.errorMessage!,
-                            style: KText.secondary.copyWith(
+                  // Error banner (keeps entered input intact, guideline U4)
+                  if (state.errorMessage != null) ...[
+                    const SizedBox(height: KSpace.sm),
+                    Semantics(
+                      liveRegion: true,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const ExcludeSemantics(
+                            child: Icon(
+                              LucideIcons300.circleAlert,
+                              size: KSpace.lg,
                               color: KColors.destructive,
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: KSpace.xs),
+                          Expanded(
+                            child: Text(
+                              state.errorMessage!,
+                              style: KText.secondary.copyWith(
+                                color: KColors.destructive,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                  ],
+                  const SizedBox(height: KSpace.md),
+
+                  // 8. Save button (always pinned and visible above keyboard)
+                  KButton(
+                    label: state.isSaving ? 'Saving...' : 'Save',
+                    variant: KButtonVariant.primary,
+                    fullWidth: true,
+                    onPressed: state.canSave
+                        ? () => unawaited(_handleSave())
+                        : null,
+                    disabledReason: state.canSave
+                        ? null
+                        : state.saveDisabledReason,
                   ),
+
+                  // 9. Custom amount keypad (collapses when description keyboard opens)
+                  if (!scrollKeypadWithForm) keypadWidget,
                 ],
-                const SizedBox(height: KSpace.md),
-
-                // 8. Save button (always pinned and visible above keyboard)
-                KButton(
-                  label: state.isSaving ? 'Saving...' : 'Save',
-                  variant: KButtonVariant.primary,
-                  fullWidth: true,
-                  onPressed: state.canSave
-                      ? () => unawaited(_handleSave())
-                      : null,
-                  disabledReason: state.canSave
-                      ? null
-                      : state.saveDisabledReason,
-                ),
-
-                // 9. Custom amount keypad (collapses when description keyboard opens)
-                if (!scrollKeypadWithForm) keypadWidget,
-              ],
+              ),
             ),
           ),
         ),
@@ -977,48 +984,54 @@ class _DiscardEntrySheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          KSpace.xl,
-          KSpace.md,
-          KSpace.xl,
-          KSpace.xxl,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const _SheetDragHandle(),
-            const SizedBox(height: KSpace.lg),
-            Semantics(
-              header: true,
-              child: Text(
-                'Discard this entry?',
-                style: KText.sectionTitle.copyWith(color: KColors.ink),
+    return KGlass(
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(KRadius.sheet),
+      ),
+      solidFallbackColor: KColors.surface,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.xl,
+            KSpace.md,
+            KSpace.xl,
+            KSpace.xxl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _SheetDragHandle(),
+              const SizedBox(height: KSpace.lg),
+              Semantics(
+                header: true,
+                child: Text(
+                  'Discard this entry?',
+                  style: KText.sectionTitle.copyWith(color: KColors.ink),
+                ),
               ),
-            ),
-            const SizedBox(height: KSpace.sm),
-            Text(
-              'The amount or note you entered will not be saved.',
-              style: KText.secondary.copyWith(color: KColors.textSecondary),
-            ),
-            const SizedBox(height: KSpace.xl),
-            KButton(
-              label: 'Discard',
-              variant: KButtonVariant.destructive,
-              fullWidth: true,
-              onPressed: () => Navigator.of(context).pop(true),
-            ),
-            const SizedBox(height: KSpace.sm),
-            KButton(
-              label: 'Keep editing',
-              variant: KButtonVariant.secondary,
-              fullWidth: true,
-              onPressed: () => Navigator.of(context).pop(false),
-            ),
-          ],
+              const SizedBox(height: KSpace.sm),
+              Text(
+                'The amount or note you entered will not be saved.',
+                style: KText.secondary.copyWith(color: KColors.textSecondary),
+              ),
+              const SizedBox(height: KSpace.xl),
+              KButton(
+                label: 'Discard',
+                variant: KButtonVariant.destructive,
+                fullWidth: true,
+                onPressed: () => Navigator.of(context).pop(true),
+              ),
+              const SizedBox(height: KSpace.sm),
+              KButton(
+                label: 'Keep editing',
+                variant: KButtonVariant.secondary,
+                fullWidth: true,
+                onPressed: () => Navigator.of(context).pop(false),
+              ),
+            ],
+          ),
         ),
       ),
     );

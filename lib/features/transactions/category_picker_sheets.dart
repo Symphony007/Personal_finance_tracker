@@ -45,7 +45,7 @@ Future<String?> showCategoryNameSheet(
     context: context,
     isScrollControlled: true,
     useRootNavigator: true,
-    backgroundColor: KColors.surface,
+    backgroundColor: KColors.transparent,
     barrierColor: KColors.scrim,
     elevation: 0,
     shape: const RoundedRectangleBorder(
@@ -54,7 +54,7 @@ Future<String?> showCategoryNameSheet(
     sheetAnimationStyle: AnimationStyle(
       duration: reduceMotion ? KMotion.reduceMotion : KMotion.sheetIn,
       reverseDuration: reduceMotion ? KMotion.reduceMotion : KMotion.sheetOut,
-      curve: reduceMotion ? Curves.linear : KMotion.enter,
+      curve: reduceMotion ? Curves.linear : KMotion.apple,
       reverseCurve: reduceMotion ? Curves.linear : KMotion.exit,
     ),
     builder: (_) => _CategoryNameSheetBody(
@@ -127,87 +127,93 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     final duplicate = _duplicateMatch;
 
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          KSpace.xl,
-          KSpace.md,
-          KSpace.xl,
-          KSpace.xl + keyboardInset,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const _PickerDragHandle(),
-            const SizedBox(height: KSpace.md),
-            Semantics(
-              header: true,
-              child: Text(
-                widget.title,
-                style: KText.sectionTitle.copyWith(color: KColors.ink),
-              ),
-            ),
-            const SizedBox(height: KSpace.md),
-            KTextField(
-              label: 'Category name',
-              hintText: widget.kind == CategoryKind.expense
-                  ? 'For example Food & Dining'
-                  : 'For example Salary',
-              controller: _controller,
-              errorText: _errorText,
-              maxLength: 40,
-              textInputAction: TextInputAction.done,
-              onChanged: (value) {
-                setState(() {
-                  _errorText = null;
-                  _updateDuplicateMatch(value);
-                });
-              },
-              onSubmitted: (_) => _submit(),
-            ),
-            if (duplicate != null) ...[
-              const SizedBox(height: KSpace.sm),
+    return KGlass(
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(KRadius.sheet),
+      ),
+      solidFallbackColor: KColors.surface,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            KSpace.xl,
+            KSpace.md,
+            KSpace.xl,
+            KSpace.xl + keyboardInset,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _PickerDragHandle(),
+              const SizedBox(height: KSpace.md),
               Semantics(
-                liveRegion: true,
-                child: Row(
-                  children: [
-                    const ExcludeSemantics(
-                      child: Icon(
-                        LucideIcons300.info,
-                        size: KSpace.lg,
-                        color: KColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(width: KSpace.xs),
-                    Expanded(
-                      child: Text(
-                        "Using existing '${duplicate.name}'",
-                        style: KText.secondary.copyWith(
+                header: true,
+                child: Text(
+                  widget.title,
+                  style: KText.sectionTitle.copyWith(color: KColors.ink),
+                ),
+              ),
+              const SizedBox(height: KSpace.md),
+              KTextField(
+                label: 'Category name',
+                hintText: widget.kind == CategoryKind.expense
+                    ? 'For example Food & Dining'
+                    : 'For example Salary',
+                controller: _controller,
+                errorText: _errorText,
+                maxLength: 40,
+                textInputAction: TextInputAction.done,
+                onChanged: (value) {
+                  setState(() {
+                    _errorText = null;
+                    _updateDuplicateMatch(value);
+                  });
+                },
+                onSubmitted: (_) => _submit(),
+              ),
+              if (duplicate != null) ...[
+                const SizedBox(height: KSpace.sm),
+                Semantics(
+                  liveRegion: true,
+                  child: Row(
+                    children: [
+                      const ExcludeSemantics(
+                        child: Icon(
+                          LucideIcons300.info,
+                          size: KSpace.lg,
                           color: KColors.textSecondary,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: KSpace.xs),
+                      Expanded(
+                        child: Text(
+                          "Using existing '${duplicate.name}'",
+                          style: KText.secondary.copyWith(
+                            color: KColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+              ],
+              const SizedBox(height: KSpace.lg),
+              KButton(
+                label: duplicate != null ? 'Use existing' : 'Use category',
+                variant: KButtonVariant.primary,
+                fullWidth: true,
+                onPressed: _submit,
+              ),
+              const SizedBox(height: KSpace.sm),
+              KButton(
+                label: 'Cancel',
+                variant: KButtonVariant.secondary,
+                fullWidth: true,
+                onPressed: () => Navigator.of(context).pop(),
               ),
             ],
-            const SizedBox(height: KSpace.lg),
-            KButton(
-              label: duplicate != null ? 'Use existing' : 'Use category',
-              variant: KButtonVariant.primary,
-              fullWidth: true,
-              onPressed: _submit,
-            ),
-            const SizedBox(height: KSpace.sm),
-            KButton(
-              label: 'Cancel',
-              variant: KButtonVariant.secondary,
-              fullWidth: true,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -231,7 +237,7 @@ Future<AllCategoryPickerChoice?> showAllCategoriesPickerSheet(
     context: context,
     isScrollControlled: true,
     useRootNavigator: true,
-    backgroundColor: KColors.surface,
+    backgroundColor: KColors.transparent,
     barrierColor: KColors.scrim,
     elevation: 0,
     shape: const RoundedRectangleBorder(
@@ -240,7 +246,7 @@ Future<AllCategoryPickerChoice?> showAllCategoriesPickerSheet(
     sheetAnimationStyle: AnimationStyle(
       duration: reduceMotion ? KMotion.reduceMotion : KMotion.sheetIn,
       reverseDuration: reduceMotion ? KMotion.reduceMotion : KMotion.sheetOut,
-      curve: reduceMotion ? Curves.linear : KMotion.enter,
+      curve: reduceMotion ? Curves.linear : KMotion.apple,
       reverseCurve: reduceMotion ? Curves.linear : KMotion.exit,
     ),
     builder: (_) => _AllCategoriesSheetBody(
@@ -307,101 +313,107 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            KSpace.xl,
-            KSpace.md,
-            KSpace.xl,
-            KSpace.lg + keyboardInset,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _PickerDragHandle(),
-              const SizedBox(height: KSpace.md),
-              Semantics(
-                header: true,
-                child: Text(
-                  'Choose category',
-                  style: KText.sectionTitle.copyWith(color: KColors.ink),
+      child: KGlass(
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(KRadius.sheet),
+        ),
+        solidFallbackColor: KColors.surface,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              KSpace.xl,
+              KSpace.md,
+              KSpace.xl,
+              KSpace.lg + keyboardInset,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _PickerDragHandle(),
+                const SizedBox(height: KSpace.md),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Choose category',
+                    style: KText.sectionTitle.copyWith(color: KColors.ink),
+                  ),
                 ),
-              ),
-              const SizedBox(height: KSpace.md),
-              KTextField(
-                label: 'Search categories',
-                hintText: 'Type a category name',
-                controller: _searchController,
-                textInputAction: TextInputAction.search,
-                prefixIcon: const ExcludeSemantics(
-                  child: Icon(LucideIcons300.search, size: KSpace.lg),
+                const SizedBox(height: KSpace.md),
+                KTextField(
+                  label: 'Search categories',
+                  hintText: 'Type a category name',
+                  controller: _searchController,
+                  textInputAction: TextInputAction.search,
+                  prefixIcon: const ExcludeSemantics(
+                    child: Icon(LucideIcons300.search, size: KSpace.lg),
+                  ),
+                  onChanged: (value) => setState(() => _search = value),
                 ),
-                onChanged: (value) => setState(() => _search = value),
-              ),
-              const SizedBox(height: KSpace.md),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    if (widget.includeAllCategoriesOption)
-                      KListRow(
-                        title: 'All categories',
-                        leadingIcon: const Icon(LucideIcons300.layers),
-                        trailingBadge: widget.allCategoriesSelected
-                            ? 'Selected'
-                            : null,
-                        showDivider: true,
-                        onTap: () =>
-                            Navigator.of(context)
-                                .pop(const PickerAllCategoriesChoice()),
-                      ),
-                    KListRow(
-                      title: widget.noneLabel,
-                      leadingIcon: const Icon(LucideIcons300.circleHelp),
-                      trailingBadge: noneSelected ? 'Selected' : null,
-                      showDivider: filtered.isNotEmpty,
-                      onTap: () =>
-                          Navigator.of(context).pop(const PickerNoneChoice()),
-                    ),
-                    for (var i = 0; i < filtered.length; i++)
-                      KListRow(
-                        title: filtered[i].name,
-                        subtitle: widget.kind == null
-                            ? (filtered[i].kind == CategoryKind.expense
-                                  ? 'Spent'
-                                  : 'Received')
-                            : null,
-                        leadingIcon: Icon(
-                          iconForCategoryKey(filtered[i].iconKey),
+                const SizedBox(height: KSpace.md),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      if (widget.includeAllCategoriesOption)
+                        KListRow(
+                          title: 'All categories',
+                          leadingIcon: const Icon(LucideIcons300.layers),
+                          trailingBadge: widget.allCategoriesSelected
+                              ? 'Selected'
+                              : null,
+                          showDivider: true,
+                          onTap: () =>
+                              Navigator.of(context)
+                                  .pop(const PickerAllCategoriesChoice()),
                         ),
-                        trailingBadge:
-                            widget.selectedCategoryId == filtered[i].id
-                            ? 'Selected'
-                            : null,
-                        showDivider: i < filtered.length - 1,
+                      KListRow(
+                        title: widget.noneLabel,
+                        leadingIcon: const Icon(LucideIcons300.circleHelp),
+                        trailingBadge: noneSelected ? 'Selected' : null,
+                        showDivider: filtered.isNotEmpty,
                         onTap: () =>
-                            Navigator.of(context)
-                                .pop(PickerCategoryChoice(filtered[i])),
+                            Navigator.of(context).pop(const PickerNoneChoice()),
                       ),
-                    if (filtered.isEmpty && needle.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: KSpace.lg,
-                        ),
-                        child: Text(
-                          'No matching categories found.',
-                          style: KText.secondary.copyWith(
-                            color: KColors.textSecondary,
+                      for (var i = 0; i < filtered.length; i++)
+                        KListRow(
+                          title: filtered[i].name,
+                          subtitle: widget.kind == null
+                              ? (filtered[i].kind == CategoryKind.expense
+                                    ? 'Spent'
+                                    : 'Received')
+                              : null,
+                          leadingIcon: Icon(
+                            iconForCategoryKey(filtered[i].iconKey),
                           ),
-                          textAlign: TextAlign.center,
+                          trailingBadge:
+                              widget.selectedCategoryId == filtered[i].id
+                              ? 'Selected'
+                              : null,
+                          showDivider: i < filtered.length - 1,
+                          onTap: () =>
+                              Navigator.of(context)
+                                  .pop(PickerCategoryChoice(filtered[i])),
                         ),
-                      ),
-                  ],
+                      if (filtered.isEmpty && needle.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: KSpace.lg,
+                          ),
+                          child: Text(
+                            'No matching categories found.',
+                            style: KText.secondary.copyWith(
+                              color: KColors.textSecondary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
