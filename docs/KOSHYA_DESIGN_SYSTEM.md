@@ -21,8 +21,9 @@ Source of truth: this document for values. The Figma screenshots in `docs/design
 | Token | Value | Use |
 |---|---|---|
 | `canvas` | `#F5F5F7` | Screen background |
+| `canvasSticky` | `#EBF5F5F7` (92% canvas) | Sticky Activity date headers (no blur) |
 | `surface` | `#FFFFFF` | Cards, list groups, solid sheet fallback |
-| `surfaceFloating` | `#FFFFFF` at 92% | Solid fallback for `KGlass` surfaces |
+| `surfaceFloating` | `#FFFFFF` at 92% | Solid fallback for `KGlass` chrome surfaces |
 | `surfaceMuted` | `#E8E8ED` | Inputs, unselected chips, tracks, skeletons |
 | `silver` | `#D2D2D7` | Chart bars, dividers, disabled fills (decorative only) |
 | `borderStrong` | `#888C93` | Outline of controls that need a visible boundary |
@@ -35,10 +36,33 @@ Source of truth: this document for values. The Figma screenshots in `docs/design
 | `scrim` | `rgba(29,29,31,0.40)` (`#661D1D1F`) | Backdrop behind sheets |
 | `shadow` | `rgba(29,29,31,0.10)` (`#1A1D1D1F`) | Soft floating shadow |
 | `navBead` | `rgba(120,120,128,0.16)` (`#29787880`) | Active tab pill inside `KFloatingTabBar` |
-| `glassFillTop` | `#F2FFFFFF` (95% white) | `KGlass` top gradient stop *(raised from 78% so worst-case contrast passes `≥4.5:1` over black/grey/white)* |
-| `glassFillBottom` | `#EBFFFFFF` (92% white) | `KGlass` bottom gradient stop *(raised from 50% for worst-case contrast)* |
+| `glassFillTop` | `#C7FFFFFF` (78% white) | `KGlass` top gradient stop for tab bar / Add button |
+| `glassFillBottom` | `#99FFFFFF` (60% white) | `KGlass` bottom gradient stop for tab bar / Add button *(tuned from 50% so `ink` and `navBead` stay `≥4.5:1` over `#808080`, `#FFFFFF`, `canvas`)* |
+| `glassSheetFillTop` | `#E6FFFFFF` (90.2% white) | `KGlass` top stop for modal sheets (`≥88%` for form/secondary text) |
+| `glassSheetFillBottom` | `#E1FFFFFF` (88.2% white) | `KGlass` bottom stop for modal sheets (`textSecondary`, `received`, `destructive` all `≥4.73:1` over `#808080`) |
 | `glassBorder` | `#B3FFFFFF` (70% white) | `KGlass` inner highlight edge |
 | `glassShadow` | `#24000000` (14% black) | `KGlass` single soft drop shadow |
+| `ambient1` | `#8096AAD2` | Pre-rendered ambient radial glow blob 1 (ref `--amb1`) |
+| `ambient2` | `#73E1CDB4` | Pre-rendered ambient radial glow blob 2 (ref `--amb2`) |
+| `ambient3` | `#66AAB9D7` | Pre-rendered ambient radial glow blob 3 (ref `--amb3`) |
+
+**Category tile palette (`categoryHues`, 15% tint fill via `categoryTileFillAlpha = 0.15`):**
+No pure green or red (reserved for `received` / `destructive`). Stable FNV-1a hash of `category.id` selects the hue (no schema change; Phase 4 will let users pick). Contrast of icon on its 15% tint (`surface` / `canvas`):
+
+| Hue | Hex | On 15% tint (`surface` / `canvas`) |
+|---|---|---|
+| terracotta | `#C84E1D` | `3.76:1` / `3.47:1` |
+| ochre | `#9B6F00` | `3.73:1` / `3.45:1` |
+| bronze | `#8A6238` | `4.42:1` / `4.09:1` |
+| olive | `#6D7A1F` | `3.91:1` / `3.62:1` |
+| teal | `#0B7B7E` | `4.12:1` / `3.81:1` |
+| cyan | `#0A7898` | `4.12:1` / `3.81:1` |
+| blue | `#2563C9` | `4.57:1` / `4.23:1` |
+| indigo | `#4F46C5` | `5.53:1` / `5.11:1` |
+| violet | `#7340D6` | `4.89:1` / `4.52:1` |
+| plum | `#9A3586` | `5.16:1` / `4.77:1` |
+| rose | `#B83276` | `4.46:1` / `4.12:1` |
+| slate | `#5A6270` | `4.99:1` / `4.61:1` |
 
 Contrast (calculated by hand, re-check with a tool in Phase 1): ink on canvas about 18:1; `textSecondary` on canvas about 5.2:1 and on surface about 5.8:1; `received` on surface about 5.9:1 and on canvas about 5.4:1; `destructive` on surface about 5.3:1; `borderStrong` on canvas about 3:1. `silver` is never used for text or the only boundary of a control.
 
@@ -168,9 +192,9 @@ Tabs: **Home**, **Activity**, **Add (+)**, **Insights**, **More**.
 | Onboarding (3 slides) | Serif headlines; abstract graphics from layered rounded rectangles in silver and ink |
 | Create profile | Name, optional lock toggle, note "No account needed. Your data stays on this phone." |
 | Home | Greeting; month switcher; "Spent in {month}" hero amount directly on the canvas (no card); Received and Net columns; three pill actions (Add expense, Add income, Transfer) of equal width; "n to review" banner (future, hidden until detection exists); "Recent" card with 5 rows |
-| Add transaction (sheet) | Order top to bottom: handle, title and close, Spent / Received / Transfer, amount, date and Cash / UPI chips, description, category row, keypad, Save. Amount always visible. See states below. |
+| Add transaction (sheet) | Figma order top to bottom: handle, title and close, Spent / Received segmented control, hero amount, keypad (collapses when Description has focus or keyboard opens), date and Cash / UPI chips, description, category row, pinned Save. On short + large-text screens (`baseAvailableHeight < 560` or `textScale > 1.5 && baseAvailableHeight < 660`, e.g. `320×640` at `2.0×`), automatically falls back to the compact order (chips, description, category before keypad inside the scroll view) with Save pinned. See states below. |
 | Transaction detail | Amount, status, date, account, category chip (tap to change), note, Edit, Delete (removes at once and shows a 6 s Undo toast; no confirmation, because it is a soft delete) |
-| Activity | Search, All / Spent / Received / Transfers, sticky date headers, rows, loading and empty states |
+| Activity | Search, `KSegmentedControl` Kind filter (All / Spent / Received), Period & Category chips, pinned sticky date headers (`canvasSticky`, ~92% canvas, no blur), hairline card groups with 40 dp rounded-square `KCategoryTile` icons (neutral `surfaceMuted` for "Needs category"), inline swap icon on transfer amounts, loading and empty states |
 | Insights | Month switcher, Spent / Received toggle, daily chart, three tiles, "By category", neutral "Small spends" card, neutral insight card, empty state |
 | More | Profile, Categories, Accounts, Backup, Smart detection ("Coming soon"), Privacy, App lock, Appearance (Light; Dark "Soon"), About |
 | Categories / Category detail | List with count and total; Rename, Archive, Delete (safe flow) |
@@ -229,6 +253,7 @@ abstract final class KSpace {
 
 // radius.dart
 abstract final class KRadius {
+  static const tile = 12.0; // concentric: card (24) - row padding (12)
   static const input = 16.0, card = 24.0, sheet = 32.0, pill = 999.0;
 }
 
@@ -251,6 +276,8 @@ abstract final class KMotion {
   static const enter = Cubic(0.05, 0.7, 0.1, 1);
   static const exit = Cubic(0.3, 0, 0.8, 0.15);
   static const standard = Cubic(0.2, 0, 0, 1);
+  static const ambientDrift = Duration(seconds: 12); // opt-in loop only
+  static const liveDotPing = Duration(milliseconds: 1800); // opt-in loop only
 }
 
 // text.dart (font families 'Geist' and 'InstrumentSerif' declared in pubspec.yaml)
@@ -258,6 +285,7 @@ abstract final class KText {
   static const _tabular = [FontFeature.tabularFigures()];
   static const hero = TextStyle(fontFamily: 'Geist', fontSize: 48, height: 56 / 48,
       fontWeight: FontWeight.w600, letterSpacing: -0.72, fontFeatures: _tabular);
+  static const serifHeroComparison = TextStyle(fontFamily: 'InstrumentSerif', fontFamilyFallback: ['Geist'], fontSize: 64, height: 68 / 64); // debug-only Showpiece comparison
   static const serifDisplay = TextStyle(fontFamily: 'InstrumentSerif', fontSize: 40, height: 44 / 40);
   static const serifMonth = TextStyle(fontFamily: 'InstrumentSerif', fontSize: 30, height: 34 / 30);
   static const title = TextStyle(fontFamily: 'Geist', fontSize: 28, height: 34 / 28, fontWeight: FontWeight.w600);
@@ -278,8 +306,8 @@ Rules for using them:
 
 ## 12. Differences from the first Figma mockup (to implement correctly)
 
-1. The Add sheet is opaque, with a scrim, and the amount is always visible; the keypad sits below the form.
-2. The tab bar is about 92% opaque with fade-out above it; no text collides with it.
-3. Totals have no sign; transactions do.
+1. The Add sheet uses `KGlass` sheet fills (`90.2% → 88.2%` white with `KColors.surface` solid fallback and scrim) and Figma order (keypad between hero amount and chips), collapsing on keyboard focus and falling back to compact order on short + large-text viewports (`320×640 @ 2.0×`).
+2. The floating tab bar uses `KGlass` chrome fills (`78% → 60%` white with `92%` solid fallback) and fade-out above it; no text collides with it. Activity sticky date headers use `canvasSticky` (`92%` canvas) with no blur.
+3. Totals have no sign; transactions do. Showpiece widgets (`KCountUp`, `KAmbientGlow`, `KSparkline`) live in `lib/ui/components/` and are demonstrated in the debug-only `More → Showpiece` gallery.
 4. Uncategorised rows show a single "Needs category" badge, not duplicate text.
 5. No scrollbars, no horizontal overflow, no device frame or fake status bar.
