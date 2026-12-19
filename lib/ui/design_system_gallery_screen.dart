@@ -493,7 +493,7 @@ class _TypographySection extends StatelessWidget {
           isHero: false,
         ),
         (
-          name: 'title (28 / 34)',
+          name: 'title (34 / 40)',
           style: KText.title,
           sample: 'Activity',
           isHero: false,

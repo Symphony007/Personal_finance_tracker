@@ -34,9 +34,10 @@ abstract final class KText {
   );
   static const title = TextStyle(
     fontFamily: 'Geist',
-    fontSize: 28,
-    height: 34 / 28,
+    fontSize: 34,
+    height: 40 / 34,
     fontWeight: FontWeight.w600,
+    letterSpacing: -0.85,
   );
   static const sectionTitle = TextStyle(
     fontFamily: 'Geist',
