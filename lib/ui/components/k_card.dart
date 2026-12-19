@@ -1,11 +1,13 @@
 import 'package:koshya/ui/components/k_interactive_surface.dart';
+import 'package:koshya/ui/components/k_surfaces.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Raised white surface card with a 1 px hairline border and zero shadow.
+/// Opaque surface card with exact `--card-shadow` ring/elevation from
+/// `src/index.css` lines 19 & 33 and `KRadius.card = 22`.
 ///
-/// When tappable, shows a fill tint fading in on touch-down (`fastIn`) and out
-/// on release (`fastOut`), with no Material ripples or large `Opacity` layers.
+/// Stays opaque (`p.surface`) so text and scrolling rows never lose contrast
+/// over the ambient glow.
 class KCard extends StatelessWidget {
   const KCard({
     super.key,
@@ -27,13 +29,14 @@ class KCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
+    final radius = BorderRadius.circular(KRadius.card);
     if (onTap == null && enabled) {
       return Container(
         padding: padding,
         decoration: BoxDecoration(
           color: p.surface,
-          borderRadius: BorderRadius.circular(KRadius.card),
-          border: Border.all(color: p.hairline, width: KStroke.hairline),
+          borderRadius: radius,
+          boxShadow: kCardShadows(p),
         ),
         child: child,
       );
@@ -49,13 +52,11 @@ class KCard extends StatelessWidget {
         onTap: isDisabled ? null : onTap,
         minWidth: KSize.touchMin,
         minHeight: KSize.touchMin,
-        borderRadius: BorderRadius.circular(KRadius.card),
+        borderRadius: radius,
         builder: (context, state) {
           final targetBg = state.disabled
               ? p.surfaceMuted
               : (state.pressed ? p.surfaceMuted : p.surface);
-          final targetBorder = state.focused ? p.ink : p.hairline;
-
           return TweenAnimationBuilder<Color?>(
             tween: ColorTween(end: targetBg),
             duration: state.duration,
@@ -66,11 +67,11 @@ class KCard extends StatelessWidget {
                 padding: padding,
                 decoration: BoxDecoration(
                   color: animatedBg ?? targetBg,
-                  borderRadius: BorderRadius.circular(KRadius.card),
-                  border: Border.all(
-                    color: targetBorder,
-                    width: state.focused ? KStroke.focus : KStroke.hairline,
-                  ),
+                  borderRadius: radius,
+                  border: state.focused
+                      ? Border.all(color: p.ink, width: KStroke.focus)
+                      : null,
+                  boxShadow: state.focused ? null : kCardShadows(p),
                 ),
                 child: child,
               );

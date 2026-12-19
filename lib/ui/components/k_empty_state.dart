@@ -39,21 +39,23 @@ class KEmptyState extends StatelessWidget {
             ),
             alignment: Alignment.center,
             child: IconTheme(
-              data: IconThemeData(color: p.ink, size: KSpace.xl),
-              child: icon ?? Icon(LucideIcons300.tag, color: p.ink),
+              data: IconThemeData(color: p.textSecondary, size: KSpace.xxl),
+              child:
+                  icon ??
+                  Icon(LucideIcons300.tag, color: p.textSecondary),
             ),
           ),
           const SizedBox(height: KSpace.lg),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: KText.rowTitle.copyWith(color: p.ink),
+            style: KText.emptyTitle.copyWith(color: p.ink),
           ),
-          const SizedBox(height: KSpace.sm),
+          const SizedBox(height: KSpace.xs),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: KText.secondary.copyWith(color: p.textSecondary),
+            style: KText.body.copyWith(color: p.textSecondary),
           ),
           if (actionLabel != null) ...[
             const SizedBox(height: KSpace.xl),

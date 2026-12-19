@@ -37,11 +37,13 @@ class KCategoryTile extends StatelessWidget {
     super.key,
     required this.icon,
     this.categoryId,
+    this.size = KSize.iconCircle,
     this.disabled = false,
   });
 
   final Widget icon;
   final String? categoryId;
+  final double size;
   final bool disabled;
 
   @override
@@ -62,8 +64,8 @@ class KCategoryTile extends StatelessWidget {
     }
 
     return Container(
-      width: KSize.iconCircle,
-      height: KSize.iconCircle,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(KRadius.tile),

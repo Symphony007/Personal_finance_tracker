@@ -1,4 +1,5 @@
 import 'package:koshya/ui/components/k_interactive_surface.dart';
+import 'package:koshya/ui/components/k_surfaces.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -118,6 +119,57 @@ class KButton extends StatelessWidget {
                     curve: colorCurve,
                     builder: (context, animatedFg, _) {
                       final fg = animatedFg ?? palette.fg;
+                      final rowBody = Row(
+                        mainAxisSize: fullWidth
+                            ? MainAxisSize.max
+                            : MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (leadingIcon != null) ...[
+                            IconTheme(
+                              data: IconThemeData(color: fg, size: KSpace.xl),
+                              child: leadingIcon!,
+                            ),
+                            const SizedBox(width: KSpace.sm),
+                          ],
+                          Flexible(
+                            child: Text(
+                              label,
+                              maxLines: label.contains(RegExp(r'\s'))
+                                  ? null
+                                  : 1,
+                              softWrap: label.contains(RegExp(r'\s')),
+                              overflow: TextOverflow.clip,
+                              textAlign: TextAlign.center,
+                              style: KText.rowTitle.copyWith(color: fg),
+                            ),
+                          ),
+                        ],
+                      );
+
+                      final useInkSurface =
+                          variant == KButtonVariant.primary && !state.disabled;
+                      if (useInkSurface) {
+                        return KInkSurface(
+                          borderRadius: BorderRadius.circular(KRadius.pill),
+                          pressed: state.pressed,
+                          focused: state.focused,
+                          child: Container(
+                            width: fullWidth ? double.infinity : null,
+                            constraints: const BoxConstraints(
+                              minWidth: KSize.touchMin,
+                              minHeight: KSize.button,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: KSpace.xl,
+                              vertical: KSpace.md,
+                            ),
+                            alignment: Alignment.center,
+                            child: rowBody,
+                          ),
+                        );
+                      }
+
                       return Container(
                         width: fullWidth ? double.infinity : null,
                         constraints: const BoxConstraints(
@@ -138,33 +190,7 @@ class KButton extends StatelessWidget {
                                 : KStroke.hairline,
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: fullWidth
-                              ? MainAxisSize.max
-                              : MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (leadingIcon != null) ...[
-                              IconTheme(
-                                data: IconThemeData(color: fg, size: KSpace.xl),
-                                child: leadingIcon!,
-                              ),
-                              const SizedBox(width: KSpace.sm),
-                            ],
-                            Flexible(
-                              child: Text(
-                                label,
-                                maxLines: label.contains(RegExp(r'\s'))
-                                    ? null
-                                    : 1,
-                                softWrap: label.contains(RegExp(r'\s')),
-                                overflow: TextOverflow.clip,
-                                textAlign: TextAlign.center,
-                                style: KText.rowTitle.copyWith(color: fg),
-                              ),
-                            ),
-                          ],
-                        ),
+                        child: rowBody,
                       );
                     },
                   );

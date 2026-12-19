@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:koshya/app/navigation_state.dart';
 import 'package:koshya/ui/components/k_glass.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
+import 'package:koshya/ui/components/k_surfaces.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:lucide_icons_flutter/lucide_icons_400.dart';
@@ -42,8 +43,9 @@ class KFloatingTabBar extends StatefulWidget {
 class _KFloatingTabBarState extends State<KFloatingTabBar>
     with SingleTickerProviderStateMixin {
   static const double _pressScale = 0.97;
-  static const double _iconPopStartScale = 0.85;
+  static const double _fabPressScale = 0.90;
   static const double _maxExpandingTextScale = 1.3;
+  static const double _activeFlex = 2.3;
   static const List<KoshyaTab> _tabs = [
     KoshyaTab.home,
     KoshyaTab.activity,
@@ -121,7 +123,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
   double _measureLongestLabelWidth(BuildContext context) {
     final textScaler = MediaQuery.textScalerOf(context);
     final textDirection = Directionality.of(context);
-    final style = KText.caption.copyWith(fontWeight: FontWeight.w600);
+    final style = KText.tabLabel;
     var maxW = 0.0;
     for (final tab in _tabs) {
       final painter = TextPainter(
@@ -147,15 +149,18 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
             constraints.maxWidth -
             KSpace.xl * 2 -
             KSize.addFab -
-            KSpace.sm -
-            KSpace.xs * 2;
+            KGlassMetrics.tabBarGap -
+            KGlassMetrics.tabBarInnerPad * 2;
         final longestLabel = _measureLongestLabelWidth(context);
-        // Active pill holds left/right pad (sm * 2) + icon (xl) + gap (xs) + label.
+        // Active pill holds left/right pad (sm * 2) + icon (22) + gap (6) + label.
         final activeNeededWidth =
-            KSpace.sm * 2 + KSpace.xl + KSpace.xs + longestLabel;
+            KSpace.sm * 2 +
+            KGlassMetrics.tabIconSize +
+            KGlassMetrics.tabBarInnerPad +
+            longestLabel;
         final minExpandingInnerWidth =
             KSize.touchMin * (_tabs.length - 1) +
-            KSpace.sm * (_tabs.length - 1) +
+            KSpace.xs * (_tabs.length - 1) +
             activeNeededWidth;
 
         final useExpanding =
@@ -177,13 +182,15 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
     required double bottomInset,
     required double innerWidth,
   }) {
-    const gap = KSpace.sm;
-    const inactiveWidth = KSize.touchMin;
+    // Match source `2.3fr` active vs `1fr` inactive while keeping >= 48 dp.
+    const gap = KSpace.xs;
+    final available = math.max(0.0, innerWidth - gap * (_tabs.length - 1));
+    final flexTotal = _activeFlex + (_tabs.length - 1);
+    final rawInactive = available / flexTotal;
+    final inactiveWidth = math.max(KSize.touchMin, rawInactive);
     final activeWidth = math.max(
       inactiveWidth,
-      innerWidth -
-          inactiveWidth * (_tabs.length - 1) -
-          gap * (_tabs.length - 1),
+      available - inactiveWidth * (_tabs.length - 1),
     );
 
     return Padding(
@@ -198,10 +205,11 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
         children: [
           Expanded(
             child: KGlass(
+              variant: KGlassVariant.tabBar,
               borderRadius: BorderRadius.circular(KRadius.pill),
               child: Container(
                 height: KSize.tabBar,
-                padding: const EdgeInsets.all(KSpace.xs),
+                padding: const EdgeInsets.all(KGlassMetrics.tabBarInnerPad),
                 alignment: Alignment.center,
                 child: RepaintBoundary(
                   child: AnimatedBuilder(
@@ -261,7 +269,6 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
                                         outgoingLabelOpacity > 0.0),
                                 reduceMotion: _reduceMotion,
                                 pressScale: _pressScale,
-                                iconPopStartScale: _iconPopStartScale,
                                 onTap: () => widget.onSelectTab(_tabs[i]),
                               ),
                             ),
@@ -274,11 +281,11 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
               ),
             ),
           ),
-          const SizedBox(width: KSpace.sm),
+          const SizedBox(width: KGlassMetrics.tabBarGap),
           _AddActionButton(
             size: KSize.addFab,
             focusNode: widget.addButtonFocusNode,
-            pressScale: _pressScale,
+            pressScale: _fabPressScale,
             showShadow: true,
             onPressed: widget.onAddPressed,
           ),
@@ -307,6 +314,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
         bottom: bottomInset + KSize.tabBarOffset,
       ),
       child: KGlass(
+        variant: KGlassVariant.tabBar,
         borderRadius: BorderRadius.circular(KRadius.pill),
         child: Container(
           constraints: const BoxConstraints(minHeight: KSize.tabBar),
@@ -392,7 +400,6 @@ class _ExpandingTabItem extends StatelessWidget {
     required this.showLabelSlot,
     required this.reduceMotion,
     required this.pressScale,
-    required this.iconPopStartScale,
     required this.onTap,
   });
 
@@ -403,7 +410,6 @@ class _ExpandingTabItem extends StatelessWidget {
   final bool showLabelSlot;
   final bool reduceMotion;
   final double pressScale;
-  final double iconPopStartScale;
   final VoidCallback onTap;
 
   @override
@@ -411,18 +417,34 @@ class _ExpandingTabItem extends StatelessWidget {
     final p = context.kColors;
     final iconWidget = Icon(
       icon,
-      size: KSpace.xl,
+      size: KGlassMetrics.tabIconSize,
       color: selected ? p.ink : p.textSecondary,
     );
 
     final animatedIcon = selected && !reduceMotion
         ? TweenAnimationBuilder<double>(
             key: ValueKey<String>('pop_${tab.name}_on'),
-            tween: Tween<double>(begin: iconPopStartScale, end: 1.0),
+            tween: Tween<double>(begin: 0.0, end: 1.0),
             duration: KMotion.baseIn,
-            curve: KMotion.pop,
-            builder: (context, scale, child) =>
-                Transform.scale(scale: scale, child: child),
+            curve: Curves.linear,
+            builder: (context, t, child) {
+              // CSS iconPop: 0% scale(.7) y=3 -> 55% scale(1.18) y=-2 -> 100% 1.0/0
+              final double scale;
+              final double dy;
+              if (t < 0.55) {
+                final u = KMotion.pop.transform(t / 0.55);
+                scale = 0.70 + (1.18 - 0.70) * u;
+                dy = 3.0 + (-2.0 - 3.0) * u;
+              } else {
+                final u = KMotion.apple.transform((t - 0.55) / 0.45);
+                scale = 1.18 + (1.0 - 1.18) * u;
+                dy = -2.0 + (0.0 - -2.0) * u;
+              }
+              return Transform.translate(
+                offset: Offset(0, dy),
+                child: Transform.scale(scale: scale, child: child),
+              );
+            },
             child: iconWidget,
           )
         : iconWidget;
@@ -439,17 +461,8 @@ class _ExpandingTabItem extends StatelessWidget {
         minHeight: KSize.touchMin,
         borderRadius: BorderRadius.circular(KRadius.pill),
         builder: (context, state) {
-          final bg = selected
-              ? (state.pressed ? p.silver : p.navBead)
-              : (state.pressed ? p.surfaceMuted : KColors.transparent);
-          return Container(
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(KRadius.pill),
-              border: state.focused
-                  ? Border.all(color: p.ink, width: KStroke.focus)
-                  : null,
-            ),
+          final radius = BorderRadius.circular(KRadius.pill);
+          final innerRow = Container(
             alignment: Alignment.center,
             padding: EdgeInsets.symmetric(
               horizontal: selected ? KSpace.sm : KSpace.xs,
@@ -463,7 +476,9 @@ class _ExpandingTabItem extends StatelessWidget {
                   if (showLabelSlot)
                     Flexible(
                       child: Padding(
-                        padding: const EdgeInsets.only(left: KSpace.xs),
+                        padding: const EdgeInsets.only(
+                          left: KGlassMetrics.tabBarInnerPad,
+                        ),
                         child: FadeTransition(
                           opacity: AlwaysStoppedAnimation<double>(labelOpacity),
                           child: Text(
@@ -471,10 +486,7 @@ class _ExpandingTabItem extends StatelessWidget {
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.clip,
-                            style: KText.caption.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: p.ink,
-                            ),
+                            style: KText.tabLabel.copyWith(color: p.ink),
                           ),
                         ),
                       ),
@@ -482,6 +494,42 @@ class _ExpandingTabItem extends StatelessWidget {
                 ],
               ),
             ),
+          );
+
+          if (selected) {
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                color: state.pressed ? p.silver : p.navBead,
+                borderRadius: radius,
+                border: state.focused
+                    ? Border.all(color: p.ink, width: KStroke.focus)
+                    : null,
+                boxShadow: [
+                  BoxShadow(
+                    color: p.navBeadShadow,
+                    offset: const Offset(0, 2),
+                    blurRadius: 8,
+                  ),
+                ],
+              ),
+              child: KInsetHighlight(
+                borderRadius: radius,
+                ringColor: p.navBeadRing,
+                topColor: p.navBeadInsetTop,
+                child: innerRow,
+              ),
+            );
+          }
+
+          return Container(
+            decoration: BoxDecoration(
+              color: state.pressed ? p.surfaceMuted : KColors.transparent,
+              borderRadius: radius,
+              border: state.focused
+                  ? Border.all(color: p.ink, width: KStroke.focus)
+                  : null,
+            ),
+            child: innerRow,
           );
         },
       ),
@@ -590,64 +638,43 @@ class _AddActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
+    final radius = BorderRadius.circular(KRadius.pill);
     return Focus(
       focusNode: focusNode,
       child: Semantics(
         button: true,
         label: 'Add transaction',
         excludeSemantics: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(KRadius.pill),
-            boxShadow: showShadow
-                ? [
-                    BoxShadow(
-                      color: p.glassShadow,
-                      offset: const Offset(0, KSpace.sm),
-                      blurRadius: KSpace.xxl,
-                    ),
-                  ]
-                : null,
-          ),
-          child: KInteractiveSurface(
-            onTap: onPressed,
-            pressScale: pressScale,
-            minWidth: size,
-            minHeight: size,
-            borderRadius: BorderRadius.circular(KRadius.pill),
-            builder: (context, state) {
-              final bg = state.pressed
-                  ? Color.lerp(p.ink, p.surface, 0.24)!
-                  : p.ink;
-              return TweenAnimationBuilder<Color?>(
-                tween: ColorTween(end: bg),
-                duration: state.duration,
-                curve: state.curve,
-                builder: (context, animatedBg, _) {
-                  return Container(
-                    width: size,
-                    height: size,
-                    decoration: BoxDecoration(
-                      color: animatedBg ?? bg,
-                      borderRadius: BorderRadius.circular(KRadius.pill),
-                      border: state.focused
-                          ? Border.all(
-                              color: p.borderStrong,
-                              width: KStroke.focus,
-                            )
-                          : null,
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      LucideIcons400.plus,
-                      size: KSpace.xxl,
-                      color: p.onInk,
-                    ),
-                  );
-                },
-              );
-            },
-          ),
+        child: KInteractiveSurface(
+          onTap: onPressed,
+          pressScale: pressScale,
+          minWidth: size,
+          minHeight: size,
+          borderRadius: radius,
+          builder: (context, state) {
+            return KInkSurface(
+              borderRadius: radius,
+              pressed: state.pressed,
+              focused: state.focused,
+              showShadow: showShadow,
+              child: SizedBox(
+                width: size,
+                height: size,
+                child: AnimatedRotation(
+                  turns: state.pressed && !state.reduceMotion ? 0.5 : 0.0,
+                  duration: state.reduceMotion
+                      ? KMotion.reduceMotion
+                      : KMotion.baseIn,
+                  curve: state.reduceMotion ? Curves.linear : KMotion.apple,
+                  child: Icon(
+                    LucideIcons400.plus,
+                    size: KSpace.xxl,
+                    color: p.onInk,
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

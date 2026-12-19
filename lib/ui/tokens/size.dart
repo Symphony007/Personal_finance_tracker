@@ -6,6 +6,8 @@ abstract final class KSize {
   static const keypadKey = 52.0;
   static const listRowMin = 64.0;
   static const iconCircle = 40.0;
+  /// `TxRow` category tile (`h-11 w-11` = 44 dp in `src/ui.tsx` line 386).
+  static const txTile = 44.0;
   static const tabBar = 60.0;
   static const addFab = 60.0;
   static const tabBarOffset = 16.0;
@@ -24,6 +26,7 @@ abstract final class KSize {
     keypadKey,
     listRowMin,
     iconCircle,
+    txTile,
     tabBar,
     addFab,
     tabBarOffset,

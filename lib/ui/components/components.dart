@@ -8,6 +8,7 @@ export 'k_category_tile.dart';
 export 'k_chip.dart';
 export 'k_count_up.dart';
 export 'k_empty_state.dart';
+export 'k_figma_primitives.dart';
 export 'k_floating_tab_bar.dart';
 export 'k_glass.dart';
 export 'k_interactive_surface.dart';

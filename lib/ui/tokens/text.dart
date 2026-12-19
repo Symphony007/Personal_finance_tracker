@@ -90,4 +90,20 @@ abstract final class KText {
     height: 16 / 12,
     fontWeight: FontWeight.w500,
   );
+
+  /// Active tab bar pill label (`text-[13px] font-semibold` in `src/ui.tsx` line 499).
+  static const tabLabel = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 13,
+    height: 16 / 13,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// Empty-state headline (`text-[18px] font-semibold` in `src/ui.tsx` line 404).
+  static const emptyTitle = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 18,
+    height: 24 / 18,
+    fontWeight: FontWeight.w600,
+  );
 }

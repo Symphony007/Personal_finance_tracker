@@ -205,10 +205,19 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
                 decoration: BoxDecoration(
                   color: pillColor,
                   borderRadius: BorderRadius.circular(KRadius.pill),
-                  border: Border.all(
-                    color: p.hairline,
-                    width: KStroke.hairline,
-                  ),
+                  boxShadow: isDisabled
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: p.thumbShadow,
+                            offset: const Offset(0, 2),
+                            blurRadius: 8,
+                          ),
+                          BoxShadow(
+                            color: p.thumbRing,
+                            spreadRadius: KStroke.thin,
+                          ),
+                        ],
                 ),
               );
 
