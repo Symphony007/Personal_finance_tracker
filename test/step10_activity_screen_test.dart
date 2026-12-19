@@ -357,7 +357,7 @@ void main() {
           await tester.tap(
             find.descendant(
               of: find.byType(KFloatingTabBar),
-              matching: find.text('Activity'),
+              matching: find.bySemanticsLabel('Activity'),
             ),
           );
           await tester.pumpAndSettle();
@@ -455,7 +455,7 @@ void main() {
             await tester.tap(
               find.descendant(
                 of: find.byType(KFloatingTabBar),
-                matching: find.text('Activity'),
+                matching: find.bySemanticsLabel('Activity'),
               ),
             );
             await tester.pumpAndSettle();
@@ -479,14 +479,14 @@ void main() {
             await tester.tap(
               find.descendant(
                 of: find.byType(KFloatingTabBar),
-                matching: find.text('Home'),
+                matching: find.bySemanticsLabel('Home'),
               ),
             );
             await tester.pumpAndSettle();
             await tester.tap(
               find.descendant(
                 of: find.byType(KFloatingTabBar),
-                matching: find.text('Activity'),
+                matching: find.bySemanticsLabel('Activity'),
               ),
             );
             await tester.pumpAndSettle();

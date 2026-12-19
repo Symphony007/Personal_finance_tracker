@@ -29,7 +29,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.text('More'));
+      await tester.tap(find.bySemanticsLabel('More'));
       await tester.pumpAndSettle();
 
       expect(find.text('Design system gallery'), findsOneWidget);

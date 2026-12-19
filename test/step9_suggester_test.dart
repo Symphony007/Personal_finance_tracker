@@ -1099,7 +1099,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(KFloatingTabBar),
-          matching: find.text('More'),
+          matching: find.bySemanticsLabel('More'),
         ),
       );
       await tester.pumpAndSettle();

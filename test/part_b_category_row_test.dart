@@ -435,7 +435,7 @@ void main() {
         await tester.tap(
           find.descendant(
             of: find.byType(KFloatingTabBar),
-            matching: find.text('Activity'),
+            matching: find.bySemanticsLabel('Activity'),
           ),
         );
         await tester.pumpAndSettle();

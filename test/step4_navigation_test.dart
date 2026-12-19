@@ -77,7 +77,7 @@ void main() {
         expect(isTabSelected('More'), isFalse);
 
         await tester.tap(
-          find.descendant(of: bar, matching: find.text('Insights')),
+          find.descendant(of: bar, matching: find.bySemanticsLabel('Insights')),
         );
         await tester.pumpAndSettle();
         expect(isTabSelected('Home'), isFalse);
@@ -186,7 +186,7 @@ void main() {
 
       final bar = find.byType(KFloatingTabBar);
       await tester.tap(
-        find.descendant(of: bar, matching: find.text('Insights')),
+        find.descendant(of: bar, matching: find.bySemanticsLabel('Insights')),
       );
       await tester.pumpAndSettle();
 
@@ -270,5 +270,74 @@ void main() {
       expect(moreSource.contains('package:koshya/dev/'), isFalse);
       expect(kDebugMode, isTrue);
     });
+  });
+
+  group('KFloatingTabBar v2 responsive matrix', () {
+    for (final size in [
+      const Size(320, 640),
+      const Size(360, 800),
+      const Size(393, 852),
+    ]) {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        testWidgets(
+          'renders cleanly with >=48 dp targets at ${size.width.toInt()}x${size.height.toInt()}, ${scale}x',
+          (WidgetTester tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
+
+            await tester.pumpWidget(
+              MediaQuery(
+                data: MediaQueryData(
+                  size: size,
+                  textScaler: TextScaler.linear(scale),
+                  disableAnimations: scale == 2.0,
+                ),
+                child: MaterialApp(
+                  home: Scaffold(
+                    body: Stack(
+                      children: [
+                        const SizedBox.expand(),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: KFloatingTabBar(
+                            selectedTab: KoshyaTab.home,
+                            onSelectTab: (_) {},
+                            onAddPressed: () {},
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(tester.takeException(), isNull);
+            final bar = find.byType(KFloatingTabBar);
+            for (final surface in tester.elementList(
+              find.descendant(
+                of: bar,
+                matching: find.byType(KInteractiveSurface),
+              ),
+            )) {
+              final s = surface.size!;
+              expect(s.width, greaterThanOrEqualTo(48));
+              expect(s.height, greaterThanOrEqualTo(48));
+            }
+            if (scale > 1.3 || size.width <= 320) {
+              expect(
+                find.byKey(const ValueKey<String>('k_tabbar_fallback')),
+                findsOneWidget,
+              );
+            }
+          },
+        );
+      }
+    }
   });
 }
