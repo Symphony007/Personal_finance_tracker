@@ -1,0 +1,10 @@
+{
+  "description": "A private, local-first finance app for tracking expenses, income, transfers, and spending insights in Indian rupees, helping you keep your money organized with ease.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

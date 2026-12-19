@@ -1,0 +1,171 @@
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif&display=swap');
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+:root {
+  --canvas: #f5f5f7; --surface: #ffffff; --surface-2: #e8e8ed; --silver: #d2d2d7;
+  --text-secondary: #6e6e73; --ink: #1d1d1f; --on-ink: #ffffff;
+  --hairline: rgba(0,0,0,.08); --received: #1d8348; --destructive: #d70015;
+  --scrim: rgba(0,0,0,.35); --page: #e4e4e8;
+  --glass-bg: linear-gradient(180deg, rgba(255,255,255,.78), rgba(255,255,255,.5));
+  --glass-border: rgba(255,255,255,.7);
+  --glass-shadow: 0 12px 36px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.9);
+  --bead-bg: rgba(120,120,128,.16);
+  --card-shadow: 0 0 0 .5px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.03), 0 12px 32px -12px rgba(30,40,70,.12);
+  --thumb: #ffffff;
+  --hero-bg: linear-gradient(150deg, #34373e 0%, #15161a 55%, #0a0a0c 100%);
+  --amb1: rgba(150,170,210,.5); --amb2: rgba(225,205,180,.45); --amb3: rgba(170,185,215,.4);
+}
+.dark {
+  --canvas: #000000; --surface: #1c1c1e; --surface-2: #2c2c2e; --silver: #48484a;
+  --text-secondary: #98989f; --ink: #f5f5f7; --on-ink: #000000;
+  --hairline: rgba(255,255,255,.1); --received: #30d158; --destructive: #ff6961;
+  --scrim: rgba(0,0,0,.6); --page: #111113;
+  --glass-bg: linear-gradient(180deg, rgba(60,60,64,.7), rgba(30,30,32,.5));
+  --glass-border: rgba(255,255,255,.14);
+  --glass-shadow: 0 12px 36px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.14);
+  --bead-bg: rgba(255,255,255,.14);
+  --card-shadow: 0 0 0 .5px rgba(255,255,255,.07);
+  --thumb: #636366;
+  --hero-bg: linear-gradient(150deg, #4a4e58 0%, #25272d 55%, #17181c 100%);
+  --amb1: rgba(70,90,160,.35); --amb2: rgba(40,110,120,.22); --amb3: rgba(90,70,150,.28);
+  color-scheme: dark;
+}
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-silver: var(--silver);
+  --color-text-secondary: var(--text-secondary);
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-hairline: var(--hairline);
+  --color-received: var(--received);
+  --color-destructive: var(--destructive);
+  --color-scrim: var(--scrim);
+  --font-sans: 'Geist', 'Inter', system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', serif;
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--page);
+    transition: background-color .5s ease;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    font-size: 15px;
+  }
+  button {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  input::placeholder {
+    color: var(--color-text-secondary);
+  }
+}
+
+@layer utilities {
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  .glass {
+    background: var(--glass-bg);
+    backdrop-filter: blur(28px) saturate(1.8);
+    -webkit-backdrop-filter: blur(28px) saturate(1.8);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+  .noscroll {
+    scrollbar-width: none;
+  }
+  .noscroll::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes riseIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes sheetIn { from { transform: translateY(100%) } to { transform: none } }
+@keyframes pulse2 { 0%,100% { opacity: 1 } 50% { opacity: .5 } }
+.a-fade { animation: fadeIn 0.9s ease both }
+.a-rise { animation: riseIn 0.9s ease both }
+.a-sheet { animation: sheetIn 0.32s cubic-bezier(.2,.8,.2,1) both }
+.a-pulse { animation: pulse2 1.4s ease-in-out infinite }
+
+@keyframes screenIn { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+@keyframes pushIn { from { opacity: 0; transform: translateX(28px) } to { opacity: 1; transform: none } }
+@keyframes sheetOut { to { transform: translateY(100%) } }
+@keyframes fadeOut { to { opacity: 0 } }
+@keyframes barGrow { from { transform: scaleY(0) } to { transform: scaleY(1) } }
+@keyframes pop { 0% { transform: scale(.7); opacity: 0 } 60% { transform: scale(1.06) } 100% { transform: none; opacity: 1 } }
+@keyframes tip { from { opacity: 0; transform: translate(-50%, 4px) } to { opacity: 1; transform: translate(-50%, 0) } }
+.a-screen { animation: screenIn .38s cubic-bezier(.2,.8,.2,1) both }
+.a-push { animation: pushIn .38s cubic-bezier(.2,.8,.2,1) both }
+.a-sheet-out { animation: sheetOut .24s ease-in both }
+.a-fade-out { animation: fadeOut .24s ease-in both }
+.a-bar { transform-origin: bottom; animation: barGrow .55s cubic-bezier(.2,.8,.2,1) both }
+.a-pop { animation: pop .35s cubic-bezier(.2,.8,.2,1) both }
+.a-tip { animation: tip .2s ease both }
+.stagger > * { animation: riseIn .5s cubic-bezier(.2,.8,.2,1) both }
+.stagger > *:nth-child(1) { animation-delay: .02s }
+.stagger > *:nth-child(2) { animation-delay: .07s }
+.stagger > *:nth-child(3) { animation-delay: .12s }
+.stagger > *:nth-child(4) { animation-delay: .17s }
+.stagger > *:nth-child(5) { animation-delay: .22s }
+.stagger > *:nth-child(6) { animation-delay: .27s }
+.stagger > *:nth-child(n+7) { animation-delay: .32s }
+@layer utilities {
+  .press { transition: transform .15s ease, background-color .2s ease, opacity .2s ease, color .2s ease; }
+  .press:active { transform: scale(.96); }
+  @media (hover: hover) {
+    .lift:hover { background-color: rgba(11,11,12,.04); }
+    .press:hover:not(:disabled) { opacity: .88; }
+  }
+}
+button { transition: transform .15s ease, background-color .2s ease, opacity .2s ease, color .2s ease; }
+button:active:not(:disabled) { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+@keyframes fromRight { from { opacity: 0; transform: translateX(36px) } to { opacity: 1; transform: none } }
+@keyframes fromLeft { from { opacity: 0; transform: translateX(-36px) } to { opacity: 1; transform: none } }
+.a-from-right { animation: fromRight .45s cubic-bezier(.2,.8,.2,1) both }
+.a-from-left { animation: fromLeft .45s cubic-bezier(.2,.8,.2,1) both }
+
+/* Apple-style spring easing and smooth theme crossfade */
+.a-sheet { animation-duration: .5s; animation-timing-function: cubic-bezier(.32,.72,0,1) }
+.a-screen, .a-push, .a-from-right, .a-from-left { animation-timing-function: cubic-bezier(.32,.72,0,1); animation-duration: .5s }
+
+.ambient { background:
+  radial-gradient(60% 38% at 100% 0%, var(--amb1), transparent 72%),
+  radial-gradient(55% 34% at 0% 34%, var(--amb2), transparent 72%),
+  radial-gradient(70% 40% at 90% 100%, var(--amb3), transparent 72%); }
+.tabbar-glass { background: var(--glass-bg); backdrop-filter: blur(30px) saturate(2); -webkit-backdrop-filter: blur(30px) saturate(2);
+  border: .5px solid var(--glass-border);
+  box-shadow: 0 18px 40px -12px rgba(20,25,45,.28), 0 2px 6px rgba(0,0,0,.06), inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.12), inset 0 0 18px rgba(255,255,255,.08); }
+.dark .tabbar-glass { box-shadow: 0 18px 40px -12px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.2), inset 0 -1px 0 rgba(255,255,255,.04); }
+.tabbar-bead { background: var(--bead-bg); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.35), inset 0 1px 0 rgba(255,255,255,.3), 0 2px 8px rgba(0,0,0,.06); }
+.btn-ink { background: linear-gradient(180deg, color-mix(in oklab, var(--ink) 86%, white), var(--ink)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 8px 18px -8px rgba(0,0,0,.45); }
+.hero { background: var(--hero-bg); box-shadow: 0 24px 48px -20px rgba(10,12,24,.55), inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 .5px rgba(255,255,255,.08); }
+.hero { --mx: 85%; --my: -5%; }
+.hero::before { transition: opacity .4s; content:''; position:absolute; inset:0; background: radial-gradient(60% 55% at var(--mx, 85%) var(--my, -5%), rgba(255,255,255,.16), transparent 65%); pointer-events:none; }
+@keyframes draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+.a-draw { stroke-dasharray: 1; stroke-dashoffset: 0; animation: draw 1.4s cubic-bezier(.32,.72,0,1) both }
+.hairline-in { position:absolute; bottom:0; left:58px; right:0; height:.5px; background: var(--hairline); }
+
+@keyframes iconPop { 0% { transform: scale(.7) translateY(3px) } 55% { transform: scale(1.18) translateY(-2px) } 100% { transform: none } }
+.a-icon { animation: iconPop .55s cubic-bezier(.34,1.56,.64,1) both }
+@keyframes ping { 0% { transform: scale(.6); opacity: .5 } 100% { transform: scale(2.2); opacity: 0 } }
+.a-ping { transform-box: fill-box; transform-origin: center; animation: ping 2.2s ease-out 1.2s infinite }
+.fab { transition: transform .5s cubic-bezier(.32,.72,0,1), box-shadow .3s ease; }
+.fab:hover { transform: translateY(-2px) scale(1.04); }
+.fab:active { transform: scale(.9) !important; }
+.lift { transition: background-color .25s ease, transform .3s cubic-bezier(.32,.72,0,1); }
+.lift:active { transform: scale(.985); background-color: rgba(120,120,128,.1); }
+.stagger > * { animation-name: riseIn; animation-duration: .7s; animation-timing-function: cubic-bezier(.32,.72,0,1) }
+@keyframes riseIn { from { opacity: 0; transform: translateY(16px) scale(.985); filter: blur(4px) } to { opacity: 1; transform: none; filter: blur(0) } }
+@keyframes float { 0%,100% { transform: translate3d(0,0,0) } 50% { transform: translate3d(0,-14px,0) } }
+.ambient { animation: float 14s ease-in-out infinite; }
