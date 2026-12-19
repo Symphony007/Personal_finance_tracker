@@ -7,10 +7,12 @@ import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/data/memory/demo_data.dart';
+import 'package:koshya/data/memory/in_memory_appearance_repository.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/dev/shared/effects_debug_screen.dart';
 import 'package:koshya/dev/shared/showpiece_screen.dart';
 import 'package:koshya/dev/shared/suggester_playground_screen.dart';
+import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/design_system_gallery_screen.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -35,6 +37,8 @@ class KoshyaPreviewApp extends StatefulWidget {
 }
 
 class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
+  final InMemoryAppearanceRepository _appearanceRepo =
+      InMemoryAppearanceRepository();
   DemoState _demoState = DemoState.freshInstall;
   KoshyaRepositories? _freshRepos;
   KoshyaRepositories? _livedInRepos;
@@ -117,6 +121,8 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
     return ProviderScope(
       key: ValueKey(_demoState),
       overrides: [
+        appearanceRepositoryProvider.overrideWithValue(_appearanceRepo),
+        initialAppearanceProvider.overrideWithValue(KAppearanceMode.dark),
         accountRepositoryProvider.overrideWithValue(activeRepos.accounts),
         categoryRepositoryProvider.overrideWithValue(activeRepos.categories),
         transactionRepositoryProvider.overrideWithValue(

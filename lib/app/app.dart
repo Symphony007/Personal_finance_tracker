@@ -2,13 +2,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koshya/app/dev_tools.dart';
+import 'package:koshya/app/providers.dart';
 import 'package:koshya/app/router.dart';
 import 'package:koshya/app/theme.dart';
+import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Root widget for Koshya configured with edge-to-edge system bars and router.
+/// Root widget for Koshya configured with dark-first theming, edge-to-edge
+/// theme-aware system bars, and router.
 class KoshyaApp extends ConsumerStatefulWidget {
   const KoshyaApp({super.key, this.builder, this.devTools = const []});
 
@@ -35,15 +38,31 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp> {
   @override
   Widget build(BuildContext context) {
     final effects = ref.watch(kEffectsProvider);
+    final appearance = ref.watch(appearanceControllerProvider);
+    final platformBrightness = MediaQuery.platformBrightnessOf(context);
+    final themeMode = switch (appearance) {
+      KAppearanceMode.dark => ThemeMode.dark,
+      KAppearanceMode.light => ThemeMode.light,
+      KAppearanceMode.system => ThemeMode.system,
+    };
+    final effectiveDark = switch (appearance) {
+      KAppearanceMode.dark => true,
+      KAppearanceMode.light => false,
+      KAppearanceMode.system => platformBrightness == Brightness.dark,
+    };
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
+      value: SystemUiOverlayStyle(
         statusBarColor: KColors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
+        statusBarIconBrightness: effectiveDark
+            ? Brightness.light
+            : Brightness.dark,
+        statusBarBrightness: effectiveDark ? Brightness.dark : Brightness.light,
         systemNavigationBarColor: KColors.transparent,
         systemNavigationBarDividerColor: KColors.transparent,
-        systemNavigationBarIconBrightness: Brightness.light,
+        systemNavigationBarIconBrightness: effectiveDark
+            ? Brightness.light
+            : Brightness.dark,
         systemNavigationBarContrastEnforced: false,
       ),
       child: MaterialApp.router(
@@ -51,7 +70,7 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp> {
         debugShowCheckedModeBanner: false,
         theme: KoshyaTheme.light,
         darkTheme: KoshyaTheme.dark,
-        themeMode: ThemeMode.dark,
+        themeMode: themeMode,
         routerConfig: _router,
         builder: (appContext, child) {
           final wrapped =
