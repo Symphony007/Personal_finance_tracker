@@ -80,7 +80,7 @@ Motion exists to explain change. It must be fast enough to disappear and consist
 
 **Purpose**
 - **M8 (MUST).** Every animation must be justified as exactly one of: **spatial continuity** (where did this come from, where did it go), **state change** (what just changed), or **feedback** (the app received my input). If it is none of these, delete it.
-- **M9 (MUST).** No looping, autoplay, pulsing, shaking, wiggling, attention-seeking or purely decorative animation. **Exceptions** *(amended 2026-12-19, owner approved)*: (1) a progress indicator after ~400 ms of real waiting; (2) the slow ambient glow and Home sparkline live dot when implemented as transform/opacity-only loops inside a `RepaintBoundary`, never under scrolling lists, automatically off when reduce-motion is on, paused via `TickerMode` when the app/tab is not visible, and controllable via `KEffects.ambient`.
+- **M9 (MUST).** No looping, autoplay, pulsing, shaking, wiggling, attention-seeking or purely decorative animation. **Exceptions** *(amended 2026-12-19, v3)*: (1) a progress indicator after ~400 ms of real waiting; (2) the slow app-wide ambient glow (`KAmbientGlow`, `14 s` ease-in-out `-14 dp` drift) and Home sparkline live dot when implemented as transform/opacity-only loops inside a `RepaintBoundary`, automatically off when reduce-motion is on, paused via `TickerMode` when the app/tab is not visible, paused while scrolling (resuming after `~1 s` idle) and while a modal sheet/popup is open, and controllable via `KEffects.ambient` / `KEffects.ambientDrift`.
 - **M10 (MUST).** Local operations (reading or writing the on-device database) are instant from the user's point of view. Do not add spinners, fake delays or "loading" animations to hide them. Show a skeleton only if something truly takes longer than about 150 ms.
 
 **What may animate**
@@ -134,8 +134,8 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 - **D2 (MUST).** Depth is communicated with **at most three levels**: the page background, raised surfaces (cards, list groups) and floating overlays (sheets, tab bar, toasts). Do not add intermediate levels.
 - **D3 (SHOULD).** Prefer a hairline border or a tonal difference to a shadow. Use shadows only on floating overlays, and keep them soft and single (one shadow, not stacked layers).
 - **D4 (MUST).** No card inside a card inside a card. Group with spacing or dividers instead of nesting surfaces more than one level deep.
-- **D5 (MUST).** Translucency and real frosted blur are allowed **only** through the shared `KGlass` widget *(amended 2026-12-19, owner approved)* on: the floating tab bar, the detached Add button, bottom sheets, and (Phase 3) the Home hero card and quick actions. `KGlass` is never used inside scrolling list items, never nested, and never on Activity headers. It sits inside a `RepaintBoundary`, switches automatically to a solid fill when `KEffects.glass` is off or `MediaQuery.highContrast` is true, and its fill opacity must pass worst-case WCAG AA contrast (`≥ 4.5:1`) against black, white, and mid-grey (`#808080`).
-- **D6 (MUST).** No random decorative gradients, neon or unapproved glass. **Exceptions** *(amended 2026-12-19, owner approved)*: subtle vertical fill gradients inside `KGlass`, static sparkline area fills, and the switchable `KEffects.ambient` background glow on non-scrolling canvases (never behind scrolling lists, never animated blur).
+- **D5 (MUST).** Translucency and real frosted blur are allowed **only** through the shared `KGlass` widget *(amended 2026-12-19, v3)* on: the floating tab bar, the detached Add button, bottom sheets, and (Phase 3) the Home hero card and quick actions. `KGlass` composes blur with saturation (`blur(N/2)` sigma + Rec.709 saturation matrix) inside a single `ClipRRect` and `RepaintBoundary`, uses static inset highlights (`KInsetHighlight`), is never used inside scrolling list items, never nested, and never on Activity headers. It switches automatically to a solid fill when `KEffects.glass` is off or `MediaQuery.highContrast` is true, and its fill opacity must pass worst-case WCAG AA contrast (`≥ 4.5:1`) against its theme's backdrop set (dark: `{#000000, #2C2C2E, #48484A, ambient1}`; light: `{#808080, #FFFFFF, canvas}`).
+- **D6 (MUST).** No random decorative gradients, neon or unapproved glass. **Exceptions** *(amended 2026-12-19, v3)*: static vertical fill gradients inside `KGlass` and primary ink surfaces (`.btn-ink` / `KInkSurface`), the static `150°` hero gradient and radial spotlight (`KHeroSurface`), static sparkline area fills, and the switchable app-wide `KAmbientGlow` (`KEffects.ambient`) background layer behind the shell (transform/opacity-only drift paused on scroll and modal sheets, never animated blur/shadow/gradient).
 - **D7 (MUST).** Overlays that take focus (sheets, dialogs) have a **scrim**, a clear dismiss path and legible content area (`KGlass` with worst-case WCAG AA opacity or solid fallback when `highContrast` / `KEffects.glass` is off).
 
 ---
@@ -147,7 +147,7 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 - **C3 (MUST).** **Colour never carries meaning alone.** Every state shown by colour also has a sign, label, shape or icon (colour-blind users, bright sunlight, grayscale mode).
 - **C4 (MUST).** Meaning colours (positive, destructive, warning) are reserved for those meanings. Never reuse a meaning colour for decoration or branding.
 - **C5 (SHOULD).** Keep the palette small: neutral surfaces, one dominant text colour, one secondary text colour, one accent idea and a small set of meaning colours. A new colour needs a role first.
-- **C6 (MUST).** Do not use Android dynamic colour (Material You wallpaper colours) to restyle the app; the brand palette is fixed. System light/dark is handled by swapping token values, never by hard-coding.
+- **C6 (MUST).** Do not use Android dynamic colour (Material You wallpaper colours) to restyle the app; the brand palette is fixed. Koshya is **dark-first** *(amended 2026-12-19, v3)* with an explicit Appearance setting (`Dark` default, `Light`, `System`) that swaps the `KPalette` `ThemeExtension` values; widgets never hard-code colours.
 - **C7 (MUST).** Chart colours follow the same rules: direct labels or an unambiguous legend, never colour as the only way to tell series apart, and a decorative colour never implies a meaning.
 
 ---
@@ -272,10 +272,10 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 - [ ] Edge-to-edge insets and keyboard behave correctly (S14, S15, S16).
 
 **Motion**
-- [ ] No animation over 300 ms including delays and stagger (M1).
+- [ ] Duration obeys tiered M1 limits (`micro ≤ 300 ms`, `screen/sheet/tab ≤ 500 ms`, `Home showpiece ≤ 900 ms`).
 - [ ] Every exit is 60–75% of its entry (M2).
-- [ ] Each animation has one stated purpose (M8); none loops (M9).
-- [ ] Only transform and opacity continuously animated (M11); no counting numbers (M13).
+- [ ] Each animation has one stated purpose (M8); only approved ambient/live-dot loops run, paused on scroll/sheet/hidden tab (M9).
+- [ ] Only transform and opacity continuously animated (M11); count-up restricted to Home totals via integer paise (M13).
 - [ ] Interruptible, non-blocking, reduce-motion tested (M17, M18, M21).
 - [ ] Smooth in profile mode on the low-end phone (M22).
 
@@ -285,8 +285,9 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 - [ ] Undo is used instead of confirmation where reversible (U3); no gesture-only actions (U10).
 
 **Colour and effects**
-- [ ] Roles and tokens only (C1); contrast measured (C2); colour never alone (C3).
-- [ ] At most three depth levels; no decorative gradient, glow or glass (D2, D6).
+- [ ] Roles and tokens only (C1); contrast measured in **both** Dark and Light palettes (C2); colour never alone (C3).
+- [ ] At most three depth levels; glass, gradients and ambient glow follow D5/D6 (D2, D5, D6).
+- [ ] Any Figma-derived UI has a corresponding row in `docs/design_reference/PORT_MAP.md` noting `ported 1:1`, `ported with deviation`, or `not ported`.
 
 **Content and accessibility**
 - [ ] Copy is calm, specific and consistent (W1–W5).

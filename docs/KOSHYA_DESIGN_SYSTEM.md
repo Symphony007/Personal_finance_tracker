@@ -1,80 +1,90 @@
-# Koshya — Design System v1.1 (Flutter edition)
+# Koshya — Design System v2.0 (Dark-first, Flutter edition)
 
-**Direction: "quiet paper and silver."** Calm, precise, editorial, Apple-like restraint. Light theme only for now; tokens are named by role so a dark theme can be added later by swapping values.
+**Direction: "dark-first frosted glass & quiet precision."** *(Amended 2026-12-19, Design refresh v3.)* Koshya opens in **Dark** mode by default with user-selectable **Dark / Light / System** appearance persisted locally in `koshya_prefs.json`. Both palettes share the same role-named `KPalette` `ThemeExtension` (`context.kColors`).
 
 This document holds the **values** (colours, sizes, specs). The **rules** that every value and every new component must obey (motion limits, spacing logic, typography rules, modern-component rules, accessibility, performance) live in `KOSHYA_DESIGN_GUIDELINES.md`. If a value here breaks a hard rule there, the hard rule wins and this document must be corrected.
 
-Source of truth: this document for values. The Figma screenshots in `docs/design/` are a visual reference; if they disagree with this document, this document wins.
+Source of truth: this document for values, and `docs/design_reference/figma_frontend_code.md` + `docs/design_reference/PORT_MAP.md` for ported Figma v3 details. If a reference value breaks an accessibility, privacy, or financial-integrity rule, our rule wins and the deviation is recorded in `PORT_MAP.md`.
 
 **Principles**
 1. Numbers come first. Money is the hero of every screen.
-2. One accent idea: ink (near-black) on stone and silver. Colour is reserved for meaning (received, destructive).
-3. Depth is quiet: hairlines and one soft shadow, never glow or gradients.
-4. Every animation explains a change of state.
-5. Readability beats decoration: no text below 12, no touch target below 48.
-6. Performance on low-end Android beats effects: no live blur on Android.
+2. One accent idea: monochrome ink (`#F5F5F7` dark / `#1D1D1F` light) on quiet obsidian or stone surfaces. Colour is reserved for meaning (`received`, `destructive`) and 12-hue category tiles.
+3. Depth through frosted glass (`KGlass`), subtle static inset highlights (`KInsetHighlight`), hairline rings, and an app-wide ambient glow (`KAmbientGlow`) that pauses on scroll and modal sheets.
+4. Every animation explains a change of state within tiered `KMotion` limits.
+5. Readability beats decoration: no text below 12, no touch target below 48, worst-case AA contrast verified in both themes.
+6. Performance on low-end Android stays protected: every glass/ambient layer is isolated in a `RepaintBoundary` with `KEffects` switches and automatic OS fallbacks.
 
 ---
 
-## 1. Colour tokens
+## 1. Colour tokens (`KPalette` — `KColors.dark` & `KColors.light`)
 
-| Token | Value | Use |
-|---|---|---|
-| `canvas` | `#F5F5F7` | Screen background |
-| `canvasSticky` | `#EBF5F5F7` (92% canvas) | Sticky Activity date headers (no blur) |
-| `surface` | `#FFFFFF` | Cards, list groups, solid sheet fallback |
-| `surfaceFloating` | `#FFFFFF` at 92% | Solid fallback for `KGlass` chrome surfaces |
-| `surfaceMuted` | `#E8E8ED` | Inputs, unselected chips, tracks, skeletons |
-| `silver` | `#D2D2D7` | Chart bars, dividers, disabled fills (decorative only) |
-| `borderStrong` | `#888C93` | Outline of controls that need a visible boundary |
-| `hairline` | `rgba(29,29,31,0.08)` (`#141D1D1F`) | 1 px borders and separators |
-| `ink` | `#1D1D1F` | Primary text, primary buttons, selected states, selected bar |
-| `onInk` | `#FFFFFF` | Text and icons on ink |
-| `textSecondary` | `#62666D` | Secondary text, inactive icons *(kept over ref `#6E6E73` to pass WCAG AA on `surfaceMuted`)* |
-| `received` | `#14724A` | Money received and refunds only *(kept over ref `#1D8348` to pass WCAG AA on `canvas`)* |
-| `destructive` | `#D70015` | Delete actions only |
-| `scrim` | `rgba(29,29,31,0.40)` (`#661D1D1F`) | Backdrop behind sheets |
-| `shadow` | `rgba(29,29,31,0.10)` (`#1A1D1D1F`) | Soft floating shadow |
-| `navBead` | `rgba(120,120,128,0.16)` (`#29787880`) | Active tab pill inside `KFloatingTabBar` |
-| `glassFillTop` | `#C7FFFFFF` (78% white) | `KGlass` top gradient stop for tab bar / Add button |
-| `glassFillBottom` | `#99FFFFFF` (60% white) | `KGlass` bottom gradient stop for tab bar / Add button *(tuned from 50% so `ink` and `navBead` stay `≥4.5:1` over `#808080`, `#FFFFFF`, `canvas`)* |
-| `glassSheetFillTop` | `#E6FFFFFF` (90.2% white) | `KGlass` top stop for modal sheets (`≥88%` for form/secondary text) |
-| `glassSheetFillBottom` | `#E1FFFFFF` (88.2% white) | `KGlass` bottom stop for modal sheets (`textSecondary`, `received`, `destructive` all `≥4.73:1` over `#808080`) |
-| `glassBorder` | `#B3FFFFFF` (70% white) | `KGlass` inner highlight edge |
-| `glassShadow` | `#24000000` (14% black) | `KGlass` single soft drop shadow |
-| `ambient1` | `#8096AAD2` | Pre-rendered ambient radial glow blob 1 (ref `--amb1`) |
-| `ambient2` | `#73E1CDB4` | Pre-rendered ambient radial glow blob 2 (ref `--amb2`) |
-| `ambient3` | `#66AAB9D7` | Pre-rendered ambient radial glow blob 3 (ref `--amb3`) |
+All widgets read `context.kColors`. Only `lib/ui/tokens/colors.dart` may contain raw `Color(...)` literals.
+
+| Token | Dark (default) | Light | Use |
+|---|---|---|---|
+| `canvas` | `#000000` | `#F5F5F7` | Screen background |
+| `canvasSticky` | `#EB000000` (92%) | `#EBF5F5F7` (92%) | Pinned Activity date headers (no blur) |
+| `surface` | `#1C1C1E` | `#FFFFFF` | Cards, list groups, solid sheet fallback |
+| `surfaceFloating` | `#EB1C1C1E` (92%) | `#EBFFFFFF` (92%) | Solid fallback for `KGlass` chrome surfaces |
+| `surfaceMuted` | `#2C2C2E` | `#E8E8ED` | Inputs, unselected chips, tracks, skeletons |
+| `silver` | `#48484A` | `#D2D2D7` | Chart bars, dividers, disabled/zero-amount fills (decorative only) |
+| `borderStrong` | `#636366` *(source `--thumb`, `3.51:1`)* | `#888C93` *(`3.10:1`)* | Visible control outline (`≥ 3:1` UI contrast) |
+| `hairline` | `#1AFFFFFF` (10% white) | `#141D1D1F` (8% ink) | Dividers and fallback borders |
+| `ink` | `#F5F5F7` | `#1D1D1F` | Primary text, primary buttons, selected states |
+| `onInk` | `#000000` | `#FFFFFF` | Text/icons on `ink` (and dark destructive button) |
+| `textSecondary` | `#98989F` | `#62666D` *(over ref `#6E6E73`)* | Secondary text, inactive icons |
+| `received` | `#30D158` | `#14724A` *(over ref `#1D8348`)* | Money received and refunds only |
+| `destructive` | `#FF6961` | `#D70015` | Delete/error actions only |
+| `scrim` | `#99000000` (60% black) | `#661D1D1F` (40% ink) | Backdrop behind modal sheets |
+| `shadow` | `#99000000` (60% black) | `#1A1D1D1F` (10% ink) | Floating shadow base |
+| `thumb` | `#636366` | `#FFFFFF` | Segmented control active pill |
+| `thumbShadow` | `#4D000000` (30% black) | `#1F000000` (12% black) | Segmented thumb drop shadow |
+| `thumbRing` | `#14FFFFFF` (8% white) | `#0A000000` (4% black) | Segmented thumb outline ring |
+| `navBead` | `#24FFFFFF` (14% white) | `#29787880` (16% slate) | Active tab pill inside `KFloatingTabBar` |
+| `navBeadRing` / `InsetTop` / `Shadow` | `35% w` / `30% w` / `12% b` | `35% w` / `30% w` / `6% b` | Active bead highlight and lift |
+| `glassFillTop` → `Bottom` | `#B33C3C40` (70%) → `#801E1E20` (50%) *(exact source)* | `#C7FFFFFF` (78%) → `#99FFFFFF` (60%) | `KGlass` tab bar / chrome gradient |
+| `glassSheetFillTop` → `Bottom` | `#E62C2C2E` (90.2%) → `#E11C1C1E` (88.2%) *(raised for AA)* | `#E6FFFFFF` (90.2%) → `#E1FFFFFF` (88.2%) | `KGlass` modal sheet fills |
+| `glassBorder` / `glassInsetTop` | `#24FFFFFF` (14% white) | `#B3FFFFFF` (70%) / `#E6FFFFFF` (90%) | `KGlass` hairline & top specular edge |
+| `glassShadow` | `#99000000` (60% black) | `#24000000` (14% black) | Standard `KGlass` shadow |
+| `tabBarShadowPrimary` / `Secondary` | `#CC000000` / transparent | `#4714192D` / `#0F000000` | `.tabbar-glass` elevation |
+| `cardRing` / `Ambient` / `Drop` | `#12FFFFFF` / transparent / transparent | `#0F000000` / `#08000000` / `#1F1E2846` | `--card-shadow` on opaque `KCard` |
+| `btnInkTop` | `#F6F6F8` *(sRGB mix)* | `#3D3D3E` *(sRGB mix)* | `.btn-ink` vertical gradient top |
+| `heroGradStart` / `Mid` / `End` | `#4A4E58` / `#25272D` / `#17181C` | `#34373E` / `#15161A` / `#0A0A0C` | `KHeroSurface` `150°` gradient |
+| `ambient1` / `ambient2` / `ambient3` | `#59465AA0` / `#38286E78` / `#475A4696` | `#8096AAD2` / `#73E1CDB4` / `#66AAB9D7` | App-wide `KAmbientGlow` radial blobs |
 
 **Category tile palette (`categoryHues`, 15% tint fill via `categoryTileFillAlpha = 0.15`):**
-No pure green or red (reserved for `received` / `destructive`). Stable FNV-1a hash of `category.id` selects the hue (no schema change; Phase 4 will let users pick). Contrast of icon on its 15% tint (`surface` / `canvas`):
+No pure green or red (reserved for `received` / `destructive`). Stable FNV-1a hash of `category.id` selects the hue (no schema change; Phase 4 will let users pick).
 
-| Hue | Hex | On 15% tint (`surface` / `canvas`) |
+| Hue | Light Hex | Dark Hex |
 |---|---|---|
-| terracotta | `#C84E1D` | `3.76:1` / `3.47:1` |
-| ochre | `#9B6F00` | `3.73:1` / `3.45:1` |
-| bronze | `#8A6238` | `4.42:1` / `4.09:1` |
-| olive | `#6D7A1F` | `3.91:1` / `3.62:1` |
-| teal | `#0B7B7E` | `4.12:1` / `3.81:1` |
-| cyan | `#0A7898` | `4.12:1` / `3.81:1` |
-| blue | `#2563C9` | `4.57:1` / `4.23:1` |
-| indigo | `#4F46C5` | `5.53:1` / `5.11:1` |
-| violet | `#7340D6` | `4.89:1` / `4.52:1` |
-| plum | `#9A3586` | `5.16:1` / `4.77:1` |
-| rose | `#B83276` | `4.46:1` / `4.12:1` |
-| slate | `#5A6270` | `4.99:1` / `4.61:1` |
+| terracotta | `#C84E1D` | `#F08A5D` |
+| ochre | `#9B6F00` | `#E5B53A` |
+| bronze | `#8A6238` | `#C99B6B` |
+| olive | `#6D7A1F` | `#B5C44F` |
+| teal | `#0B7B7E` | `#3CC2C5` |
+| cyan | `#0A7898` | `#38B6DB` |
+| blue | `#2563C9` | `#64A0FF` |
+| indigo | `#4F46C5` | `#938BFF` |
+| violet | `#7340D6` | `#B286FF` |
+| plum | `#9A3586` | `#E07BC7` |
+| rose | `#B83276` | `#F078AD` |
+| slate | `#5A6270` | `#9FA7B5` |
 
-Contrast (calculated by hand, re-check with a tool in Phase 1): ink on canvas about 18:1; `textSecondary` on canvas about 5.2:1 and on surface about 5.8:1; `received` on surface about 5.9:1 and on canvas about 5.4:1; `destructive` on surface about 5.3:1; `borderStrong` on canvas about 3:1. `silver` is never used for text or the only boundary of a control.
+All light hues are `≥ 3.73:1` on `surface` / `≥ 3.45:1` on `canvas`. All dark hues are `≥ 4.73:1` on `surface` (`#1C1C1E`) / `≥ 6.31:1` on `canvas` (`#000000`).
+
+**Verified contrast (`test/contrast_test.dart`):**
+- **Dark base:** `ink/canvas 19.29:1`, `ink/surface 15.63:1`, `ink/surfaceMuted 12.80:1`, `onInk/ink 19.29:1`, `textSecondary/canvas 7.33:1`, `textSecondary/surface 5.94:1`, `textSecondary/surfaceMuted 4.86:1`, `received/surface 8.42:1`, `received/canvas 10.39:1`, `destructive/surface 6.03:1`, `destructive/canvas 7.45:1`, `borderStrong/canvas 3.51:1`, `onInk/destructive 7.45:1`, `textSecondary on canvasSticky over ink 6.47:1`.
+- **Dark chrome glass (`70% → 50%`) over `{#000, #2C2C2E, #48484A, ambient1}`:** `ink` `9.55–17.59:1`, `ink on navBead` `6.25–11.95:1`; `surfaceFloating` `ink` `15.03–15.99:1`, `navBead` `9.65–10.40:1`.
+- **Dark sheet glass (`90.2% → 88.2%`) over `{#000, #2C2C2E, #48484A, ambient1}`:** `ink` `12.31–16.17:1`, `textSecondary` `4.68–6.14:1`, `received` `6.63–8.71:1`, `destructive` `4.75–6.24:1`.
+- **Light key pairs:** `ink/canvas 15.46:1`, `textSecondary/surfaceMuted 4.72:1`, `received/canvas 5.46:1`, `destructive/canvas 4.94:1`, `borderStrong/canvas 3.10:1`, `textSecondary on canvasSticky over ink 4.55:1`; chrome glass worst `ink` `10.50:1` (`navBead` `9.13:1`); sheet glass worst `destructive` `4.73:1`.
 
 **Money colour rules**
-- Spent: ink, with a minus sign on individual transactions (`−₹450`).
+- Spent: `ink`, with a true minus sign (`U+2212`) on individual transactions (`−₹450`).
 - Received: `received` green, plus sign (`+₹65,000`).
 - Refund: `received` green, plus sign, always with the label "Refund".
 - Transfer: `textSecondary`, swap icon, no sign (`₹2,000`).
 - Aggregate totals (hero, tiles) carry no sign; colour and label say what they are.
 - Colour never carries meaning alone: a label, sign or icon is always present.
-
-**Dark theme (reserved, not designed yet):** keep the same token names; define a second value set later. Do not hard-code colours anywhere.
 
 ## 2. Typography
 
@@ -88,10 +98,13 @@ Contrast (calculated by hand, re-check with a tool in Phase 1): ink on canvas ab
 | `serifDisplay` | 40 / 44 | 400 serif | Onboarding headlines, splash |
 | `serifMonth` | 30 / 34 | 400 serif | Month title |
 | `title` | 34 / 40 | 600, tracking −2.5% (−0.85) | Tab screen titles *(amended 2026-12-19)* |
+| `keypadKey` | 22 / 28 | 500, tabular | `KAmountKeypad` digits |
 | `sectionTitle` | 20 / 26 | 600 | "Recent", "By category" |
+| `emptyTitle` | 18 / 24 | 600 | Empty-state headline |
 | `rowTitle` | 16 / 22 | 500 | List row title |
-| `rowAmount` | 16 / 22 | 600 | List row amount |
+| `rowAmount` | 16 / 22 | 600, tabular | List row amount |
 | `body` | 15 / 22 | 400 | Body text, inputs |
+| `tabLabel` | 13 / 16 | 600 | Expanding active label in `KFloatingTabBar` |
 | `secondary` | 13 / 18 | 400 | Secondary lines, helper text |
 | `caption` | 12 / 16 | 500 | Axis labels, badges (the minimum size) |
 
@@ -100,12 +113,14 @@ Respect the system font-size setting; layouts must survive 200% text scaling wit
 ## 3. Spacing, radius, elevation
 
 - **Spacing scale (4 pt grid):** 4, 8, 12, 16, 20, 24, 32, 48. Screen side padding 20.
-- **Radius:** input 16, card 24, sheet top corners 32, chips and buttons 999 (pill), icon circle 999.
-- **Borders:** 1 px `hairline`. Cards are white with a hairline and no shadow.
-- **Shadow (tab bar and sheets only):** offset 0, 8; blur 24; `rgba(11,11,12,0.10)`. In Flutter draw it with an explicit `BoxShadow`, not the default Material elevation tint.
-- **Surface treatment (`KGlass`, amended 2026-12-19):** the floating tab bar, detached Add button, bottom sheets, and (Phase 3) Home hero card/quick actions use the shared `KGlass` widget (`ClipRRect` + `BackdropFilter` sigma 20 + white gradient + hairline + soft shadow, inside `RepaintBoundary`). `KGlass` falls back to solid `surfaceFloating` / `surface` when `KEffects.glass` is off or `MediaQuery.highContrast` is true. Worst-case contrast on `KGlass` against black, mid-grey `#808080`, and white must stay `≥ 4.5:1` for `ink`, `textSecondary`, `received`, and `destructive`.
+- **Radius:** category tile 14, input 16, card 22, sheet top corners 32, chips and buttons 999 (pill), icon circle 999.
+- **Strokes (`KStroke`):** `thin = 0.5`, `hairline = 1.0`, `focus = 2.0`.
+- **Card shadow (`kCardShadows(p)`):** opaque `p.surface` with `0.5 px` `cardRing` plus soft ambient/drop shadows in Light (`cardShadowAmbient`, `cardShadowDrop`).
+- **Surface treatment (`KGlass`, v3):** `.glass` (`sigma: 14, saturate: 1.8`) and `.tabbar-glass` (`sigma: 15, saturate: 2.0`) compose `ImageFilter.blur` with Rec.709 `cssSaturationColorMatrix`, vertical gradient, border, `KInsetHighlight`, and drop shadows inside `ClipRRect` + `RepaintBoundary`. Falls back to solid `surfaceFloating` / `surface` when `KEffects.glass` is off or `MediaQuery.highContrast` is true.
+- **Ink & hero surfaces:** `KInkSurface` (`.btn-ink`) and `KHeroSurface` (`150°` linear gradient + radial spotlight) live in `lib/ui/components/k_surfaces.dart`.
+- **App-wide ambient glow (`KAmbientGlow`):** 3 CSS elliptical radial gradients behind `KoshyaShell` with `14 s` `-14 dp` drift, paused on scroll (`~1 s` idle resume) and while modal sheets are open, gated by `KEffects.ambient`, `KEffects.ambientDrift`, `TickerMode`, and reduce-motion.
 
-**Component sizes.** Spacing uses the scale above. Fixed component dimensions are not spacing, but they are also tokens (`KSize`): every value is a multiple of 4 and defined once.
+**Component sizes.** Spacing uses the scale above. Fixed component dimensions are also tokens (`KSize`): every value is a multiple of 4 and defined once. Non-4pt Figma chrome geometry lives separately in `KGlassMetrics` (`tabBarGap: 10`, `tabBarInnerPad: 6`, `tabIconSize: 22`, `standardSigma: 14`, `tabBarSigma: 15`, `heroGradientDegrees: 150`).
 
 | Size token | Value |
 |---|---|
@@ -114,15 +129,17 @@ Respect the system font-size setting; layouts must survive 200% text scaling wit
 | `input` | 56 |
 | `keypadKey` | 52 |
 | `listRowMin` | 64 |
+| `txRowMin` | 68 *(Activity `TxRow`)* |
 | `iconCircle` | 40 |
-| `tabBar` | 60 *(was 64; amended 2026-12-19)* |
-| `addFab` | 60 *(detached Add button; amended 2026-12-19)* |
+| `txTile` | 44 *(Activity category tile)* |
+| `tabBar` | 60 |
+| `addFab` | 60 |
 | `tabBarOffset` | 16 |
 | `handleWidth` × `handleHeight` | 40 × 4 |
 | `barTrack` | 8 |
 | `scrollBottomPad` | 120 |
 | `fadeHeight` | 32 |
-| `glassBlur` | 20 *(sigma for `KGlass`, tunable)* |
+| `glassBlur` | 20 *(legacy reference token)* |
 
 ## 4. Layout
 
@@ -154,12 +171,14 @@ Values only. The rules (300 ms ceiling, entry slower than exit, what may animate
 | `exit` | cubic-bezier(0.3, 0, 0.8, 0.15) | Things leaving (accelerate) |
 | `standard` | cubic-bezier(0.2, 0, 0, 1) | Things moving or changing in place |
 | `apple` | cubic-bezier(0.32, 0.72, 0, 1) | Smooth screen/sheet/tab transitions |
+| `snap` | cubic-bezier(0.2, 0.8, 0.2, 1) | Ported CSS `.a-screen/.a-sheet/.a-bar` easing |
 | `pop` | cubic-bezier(0.34, 1.56, 0.64, 1) | Micro pops ≤ 300 ms only (e.g. active tab icon) |
 
-- Chart bars appear on first load only: the whole intro, including stagger, finishes within 300 ms.
-- Press state: scale 0.98 on buttons, `fast` in.
+- Ambient loop tokens (excluded from `KMotion.durations`): `ambientDrift = 14 s`, `ambientResumeDelay = 1000 ms`, `liveDotPing = 1800 ms`.
+- `KStaggerItem`: opacity + `12 dp` vertical translate (`KMotion.screenIn = 400 ms`), never animates blur.
+- Press state: scale 0.98 on buttons (`0.90` on detached Add button), `fast` in.
 - Reduce motion: replace movement with a fade of at most 100 ms.
-- No looping or decorative animation.
+- Only approved ambient/live-dot loops run (gated by `KEffects`, `TickerMode`, scroll/sheet pause, and reduce-motion).
 
 ## 7. Components
 
@@ -194,9 +213,9 @@ Tabs: **Home**, **Activity**, **Add (+)**, **Insights**, **More**.
 | Home | Greeting; month switcher; "Spent in {month}" hero amount directly on the canvas (no card); Received and Net columns; three pill actions (Add expense, Add income, Transfer) of equal width; "n to review" banner (future, hidden until detection exists); "Recent" card with 5 rows |
 | Add transaction (sheet) | Figma order top to bottom: handle, title and close, Spent / Received segmented control, hero amount, keypad (collapses when Description has focus or keyboard opens), date and Cash / UPI chips, description, category row, pinned Save. On short + large-text screens (`baseAvailableHeight < 560` or `textScale > 1.5 && baseAvailableHeight < 660`, e.g. `320×640` at `2.0×`), automatically falls back to the compact order (chips, description, category before keypad inside the scroll view) with Save pinned. See states below. |
 | Transaction detail | Amount, status, date, account, category chip (tap to change), note, Edit, Delete (removes at once and shows a 6 s Undo toast; no confirmation, because it is a soft delete) |
-| Activity | Search, `KSegmentedControl` Kind filter (All / Spent / Received), Period & Category chips, pinned sticky date headers (`canvasSticky`, ~92% canvas, no blur), hairline card groups with 40 dp rounded-square `KCategoryTile` icons (neutral `surfaceMuted` for "Needs category"), inline swap icon on transfer amounts, loading and empty states |
+| Activity | Search, `KSegmentedControl` Kind filter (All / Spent / Received), Period & Category chips, pinned sticky date headers (`canvasSticky`, 92% canvas, no blur), opaque `kCardShadows` card groups (`KRadius.card = 22`) with `44 dp` rounded-square `KCategoryTile` (`KRadius.tile = 14`) icons, `68 dp` min row height, `0.5 px` inset dividers, inline swap icon on transfer amounts, static 6-row skeleton and empty states |
 | Insights | Month switcher, Spent / Received toggle, daily chart, three tiles, "By category", neutral "Small spends" card, neutral insight card, empty state |
-| More | Profile, Categories, Accounts, Backup, Smart detection ("Coming soon"), Privacy, App lock, Appearance (Light; Dark "Soon"), About |
+| More | Profile `KAvatar` card (`"You · Stored only on this phone"`), grouped opaque `KCard`s with `0.5 px` inset dividers: `Appearance` (`Dark` default / `Light` / `System`, persisted in `koshya_prefs.json`), `Categories` (`"Coming soon"`), `Accounts` (`"Cash & UPI"`), `App lock` (`"Coming soon"`), plus debug-only `Developer` group |
 | Categories / Category detail | List with count and total; Rename, Archive, Delete (safe flow) |
 | Accounts / Transfer | Cash and UPI accounts, balances, transfer sheet with the note that transfers are not spending or income |
 | Backup, Privacy, App lock | Plain-language, honest limits stated |

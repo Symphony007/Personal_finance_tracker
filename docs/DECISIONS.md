@@ -175,3 +175,30 @@ Owner approved adopting the Figma reference (`docs/design_reference/`) in both l
 - **12-hue category tiles (`0ee1a2b`):** `KCategoryTile` uses `40 dp` rounded-square tiles (`KRadius.tile = 12.0`, concentric with `KRadius.card = 24` minus `KSpace.md = 12` row padding per `S8`), `15%` tint (`KColors.categoryTileFillAlpha`) + full-hue icon from a deterministic 32-bit FNV-1a hash of `category.id` (no schema change). All 12 hues pass `≥ 3.73:1` on `surface` / `≥ 3.45:1` on `canvas` with zero pure green/red collision. `"Needs category"` and null IDs render neutral `surfaceMuted` + `ink` icon. **Phase 4 category management will let users pick the hue.**
 - **Activity visual refresh (`d31f886`):** Kind filter switched to `KSegmentedControl<ActivityKindFilter>` (`All` / `Spent` / `Received`); Period & Category stay `KChip`s. Date headers use `SliverMainAxisGroup` + `SliverPersistentHeader(pinned: true)` with `KColors.canvasSticky` (`#EBF5F5F7`, ~92% canvas, **no blur**). Groups sit inside `DecoratedSliver` hairline cards; transfer amounts render an inline `LucideIcons300.arrowLeftRight` icon. Lazy list stays minimal (`builtRows = 5` on 5,000 rows).
 - **Showpiece widgets & gallery (`27cb557`):** Added `KCountUp`, `KAmbientGlow`, `KSparkline` in `lib/ui/components/`, loop tokens `KMotion.ambientDrift` (`12 s`) and `KMotion.liveDotPing` (`1800 ms`) excluded from `KMotion.durations`, `KColors.ambient1..3` (ref `--amb1..3`), debug-only `KText.serifHeroComparison` (`Instrument Serif 64` w/ `Geist` fallback), and `More → Showpiece` registered in both `lib/main.dart` and `lib/main_preview.dart`. **Hero font (`Instrument Serif 64` vs `Geist 48/56`) remains undecided** pending owner visual check on device.
+
+## 2026-12-19 — Design Refresh v3 (Dark-First Faithful Port)
+
+Supersedes the light-first Part 1–2 direction. Ported directly from `docs/design_reference/figma_frontend_code.md` and `docs/design_reference/figma_design_system.md` with traceability in `docs/design_reference/PORT_MAP.md`.
+
+- **Dark-first default & Appearance setting (`f62a75f`, `80c7be4`):**
+  - Converted `lib/ui/tokens/colors.dart` into `KPalette extends ThemeExtension<KPalette>` (`context.kColors`) with `KColors.dark` (default) and `KColors.light`.
+  - Added `KAppearanceMode` (`dark` default, `light`, `system`) via `AppearanceRepository` (`FileAppearanceRepository` persists atomically to `koshya_prefs.json` using temp-then-rename and preserves unknown keys; `InMemoryAppearanceRepository` for `lib/main_preview.dart`, kept across preset switches). Loaded **before** `runApp` so there is no light flash in Dark mode.
+  - Set native Android launch background (`styles.xml` / `launch_background.xml`) to dark (`Theme.Black.NoTitleBar` + `@android:color/black`). Residual trade-off: users who switch to Light mode see one brief dark native frame before Flutter draws its first Light frame.
+- **App-wide ambient glow & pause rules (`85ba0a2`):**
+  - Moved `KAmbientGlow` (exact 3 CSS elliptical radial gradients, `KMotion.ambientDrift = 14 s`, `-14 dp` ease-in-out float inside `RepaintBoundary`) to the root of `KoshyaShell` behind all tabs and removed opaque bottom `canvas` slabs so `KGlass` blurs real glow and scrolled rows.
+  - Added `ambientDrift` switch to `KEffectsConfig` (default `true`; static glow remains visible if only drift is off/paused). Automatically pauses during scrolling (resuming after `KMotion.ambientResumeDelay = 1000 ms`) and while modal sheets/popups are open (`KPopupRouteObserver`).
+- **Glass, gradients, surfaces & shared primitives (`4b71f09`, `2990ce0`, `4ba1fd0`):**
+  - Added `lib/ui/tokens/geometry.dart` (`cssLinearGradientAlignment`, `cssSaturationColorMatrix`), `lib/ui/tokens/glass.dart` (`KGlassMetrics`: `standardSigma: 14 / sat 1.8`, `tabBarSigma: 15 / sat 2.0`, `heroGradientDegrees: 150`, `tabBarGap: 10`, `tabBarInnerPad: 6`, `tabIconSize: 22`), `KStroke.thin = 0.5`, `KRadius.tile = 14`, `KRadius.card = 22`, `KSize.txTile = 44`, `KSize.txRowMin = 68`, `KText.tabLabel`, `KText.emptyTitle`, and `KMotion.snap`.
+  - Added `KInsetHighlight`, `kCardShadows`, `KInkSurface` (`.btn-ink`), `KHeroSurface`, `KStaggerItem` (no blur animation), and shared primitives (`KToggle`, `KAvatar`, `KBackBar`, `KMonthSwitcher`, `KDailyBars`, `KCategoryBar`).
+  - Re-skinned `KFloatingTabBar`, `KButton`, `KCard`, `KSegmentedControl`, `KEmptyState`, `ActivityScreen`, `AddTransactionSheet`, `category_picker_sheets.dart`, `MoreScreen`, and `ShowpieceScreen`.
+- **Intentional deviations & unspecified choices made:**
+  - `KColors.dark.borderStrong = #636366` (reuses source `--thumb`; source `--silver #48484A` is `2.30:1 < 3:1` on `#000`).
+  - Dark chrome glass kept exact source (`#B33C3C40 → #801E1E20`, `ink >= 9.55:1`, `navBead >= 6.25:1`). Dark modal sheet glass raised to `#E62C2C2E → #E11C1C1E` because source failed `textSecondary` (`3.63:1`) and `destructive` (`3.68:1`) over `#48484A`; raised fills pass `>= 4.68:1` and `>= 4.75:1`.
+  - `canvasSticky` kept `92%` opaque with zero blur (`6.47:1` dark / `4.55:1` light) because source `bg-canvas/60` dropped `textSecondary` to `2.13:1` / `2.17:1` over `ink`.
+  - Dark destructive button text uses `p.onInk` (`#000`, `7.45:1` on `#FF6961`; source `text-white` fails `2.82:1`).
+  - `btnInkTop` approximates CSS `color-mix(in oklab, ink 86%, white)` in sRGB (`#3D3D3E` light / `#F6F6F8` dark).
+  - Light glass fills (`78% → 60%`) and Light `received` / `textSecondary` WCAG fixes retained.
+  - 12 dark-tuned `categoryHues` (`>= 4.73:1` on `#1C1C1E`) with FNV-1a id hash (no schema change, no seeded categories, no `"Other"`).
+  - `KSize.txRowMin = 68` added for Activity rows; `riseIn` `blur(4px) -> 0` omitted; `DeleteSheet` rejected in favour of immediate soft-delete + `6 s` Undo toast.
+  - Hero font (`Instrument Serif 64` vs `Geist 48/56`) remains **undecided** pending owner visual check.
+- **Mandatory `PORT_MAP.md` rule:** Any future Figma-derived screen or component must add or update its row in `docs/design_reference/PORT_MAP.md` (`ported 1:1`, `ported with deviation`, or `not ported`).
