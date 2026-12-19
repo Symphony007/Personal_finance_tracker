@@ -221,6 +221,32 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
             ),
             const SizedBox(height: KSpace.xxl),
 
+            // (e) .hero + spotlight gradient surface preview
+            Text(
+              'KHeroSurface (.hero + spotlight)',
+              style: KText.sectionTitle.copyWith(color: context.kColors.ink),
+            ),
+            const SizedBox(height: KSpace.sm),
+            KHeroSurface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Spent in November',
+                    style: KText.secondary.copyWith(
+                      color: KColors.dark.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: KSpace.xs),
+                  Text(
+                    activeMonthAmount.format(),
+                    style: KText.hero.copyWith(color: KColors.dark.ink),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: KSpace.xxl),
+
             // (d) KSparkline demo
             Text(
               'KSparkline',

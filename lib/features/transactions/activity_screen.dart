@@ -436,14 +436,9 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                       decoration: BoxDecoration(
                         color: context.kColors.surface,
                         borderRadius: BorderRadius.circular(KRadius.card),
-                        border: Border.all(
-                          color: context.kColors.hairline,
-                          width: KStroke.hairline,
-                        ),
+                        boxShadow: kCardShadows(context.kColors),
                       ),
-                      sliver: SliverPadding(
-                        padding: const EdgeInsets.all(KStroke.hairline),
-                        sliver: SliverList.builder(
+                      sliver: SliverList.builder(
                           itemCount: groups[g].transactions.length,
                           itemBuilder: (context, rowIndex) {
                             final tx = groups[g].transactions[rowIndex];
@@ -464,7 +459,6 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                             );
                           },
                         ),
-                      ),
                     ),
                   ),
                 ],
@@ -594,14 +588,16 @@ class _ActivitySkeletonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const KCard(
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          KSkeletonBox(height: KSpace.xl),
-          SizedBox(height: KSpace.md),
-          KSkeletonBox(height: KSpace.xl),
-          SizedBox(height: KSpace.md),
-          KSkeletonBox(height: KSpace.xl),
+          KSkeletonRow(showDivider: true),
+          KSkeletonRow(showDivider: true),
+          KSkeletonRow(showDivider: true),
+          KSkeletonRow(showDivider: true),
+          KSkeletonRow(showDivider: true),
+          KSkeletonRow(),
         ],
       ),
     );
@@ -737,6 +733,7 @@ class _ActivityTransactionRow extends StatelessWidget {
 
     final iconTile = KCategoryTile(
       categoryId: category?.id,
+      size: KSize.txTile,
       icon: Icon(iconData),
     );
 
@@ -793,7 +790,7 @@ class _ActivityTransactionRow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            constraints: const BoxConstraints(minHeight: KSize.listRowMin),
+            constraints: const BoxConstraints(minHeight: KSize.txRowMin),
             padding: const EdgeInsets.symmetric(
               horizontal: KSpace.lg,
               vertical: KSpace.md,
@@ -828,7 +825,7 @@ class _ActivityTransactionRow extends StatelessWidget {
                     ? amountWidth
                     : badgeWidth;
                 final availableForTextAndAmount =
-                    constraints.maxWidth - KSize.iconCircle - KSpace.md;
+                    constraints.maxWidth - KSize.txTile - KSpace.md;
                 final stackAmountBelow =
                     availableForTextAndAmount - trailingWidth - KSpace.md <
                     _minInlineTitleWidth;
@@ -885,7 +882,13 @@ class _ActivityTransactionRow extends StatelessWidget {
             ),
           ),
           if (entry.showDivider)
-            const Divider(indent: KSpace.lg, endIndent: KSpace.lg),
+            Divider(
+              height: KStroke.thin,
+              thickness: KStroke.thin,
+              indent: KSpace.lg + KSize.txTile + KSpace.md,
+              endIndent: 0,
+              color: context.kColors.hairline,
+            ),
         ],
       ),
     );

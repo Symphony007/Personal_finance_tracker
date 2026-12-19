@@ -16,6 +16,7 @@ export 'k_list_row.dart';
 export 'k_segmented_control.dart';
 export 'k_skeleton.dart';
 export 'k_sparkline.dart';
+export 'k_stagger.dart';
 export 'k_surfaces.dart';
 export 'k_tab_page_scaffold.dart';
 export 'k_text_field.dart';

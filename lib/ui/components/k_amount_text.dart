@@ -24,6 +24,7 @@ class KAmountText extends StatelessWidget {
     this.textAlign = TextAlign.right,
     this.semanticLabel,
     this.animateChanges = true,
+    this.colorOverride,
   });
 
   final String amount;
@@ -33,8 +34,10 @@ class KAmountText extends StatelessWidget {
   final TextAlign textAlign;
   final String? semanticLabel;
   final bool animateChanges;
+  final Color? colorOverride;
 
   Color _color(KPalette p) {
+    if (colorOverride != null) return colorOverride!;
     if (!enabled) return p.textSecondary;
     return switch (tone) {
       KAmountTone.spent => p.ink,

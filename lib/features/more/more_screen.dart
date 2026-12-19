@@ -11,8 +11,10 @@ import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// More screen with the persisted Appearance picker (`Dark` / `Light` /
-/// `System`) and debug-only tool entries.
+/// More screen ported from `More` in `src/screens.tsx` lines 1009–1037.
+///
+/// Houses the persisted Appearance picker (`Dark` / `Light` / `System`) and,
+/// in debug builds only, entry-point-registered developer tools.
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key, this.devTools = const []});
 
@@ -58,49 +60,241 @@ class MoreScreen extends ConsumerWidget {
     return KTabPageScaffold(
       title: 'More',
       children: [
-        KCard(
-          padding: EdgeInsets.zero,
-          child: KListRow(
-            title: 'Appearance',
-            subtitle: appearance.label,
-            leadingIcon: Icon(
-              appearance == KAppearanceMode.light
-                  ? LucideIcons300.sun
-                  : LucideIcons300.moon,
+        KStaggerItem(
+          index: 0,
+          child: KCard(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KSpace.lg,
+              vertical: KSpace.md,
             ),
-            trailingBadge: 'Change',
-            onTap: () => unawaited(_openAppearancePicker(context, ref, appearance)),
+            child: Row(
+              children: [
+                const KAvatar(name: 'You', size: KSize.button),
+                const SizedBox(width: KSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'You',
+                        style: KText.emptyTitle.copyWith(color: p.ink),
+                      ),
+                      const SizedBox(height: KSpace.xs),
+                      Text(
+                        'Stored only on this phone',
+                        style: KText.secondary.copyWith(color: p.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: KSpace.lg),
-        KCard(
+        const SizedBox(height: KSpace.xxl),
+        KStaggerItem(
+          index: 1,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const KEmptyState(
-                icon: Icon(LucideIcons300.ellipsis),
-                title: 'More',
-                message:
-                    'Profile, categories, accounts, and backup will live here.',
-              ),
-              if (kDebugMode && devTools.isNotEmpty)
-                for (final tool in devTools) ...[
-                  const SizedBox(height: KSpace.sm),
-                  KButton(
-                    label: tool.label,
-                    variant: KButtonVariant.secondary,
-                    fullWidth: true,
-                    onPressed: () => context.push('/more/${tool.routeSegment}'),
+              Padding(
+                padding: const EdgeInsets.only(bottom: KSpace.sm),
+                child: Text(
+                  'Preferences',
+                  style: KText.secondary.copyWith(
+                    color: p.textSecondary,
+                    fontWeight: FontWeight.w500,
                   ),
-                ],
+                ),
+              ),
+              KCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    _MoreRow(
+                      icon: appearance == KAppearanceMode.light
+                          ? LucideIcons300.sun
+                          : LucideIcons300.moon,
+                      label: 'Appearance',
+                      trailingText: appearance.label,
+                      showChevron: true,
+                      showDivider: true,
+                      onTap: () => unawaited(
+                        _openAppearancePicker(context, ref, appearance),
+                      ),
+                    ),
+                    const _MoreRow(
+                      icon: LucideIcons300.tag,
+                      label: 'Categories',
+                      trailingText: 'Coming soon',
+                      showDivider: true,
+                    ),
+                    const _MoreRow(
+                      icon: LucideIcons300.landmark,
+                      label: 'Accounts',
+                      trailingText: 'Cash & UPI',
+                      showDivider: true,
+                    ),
+                    const _MoreRow(
+                      icon: LucideIcons300.lock,
+                      label: 'App lock',
+                      trailingText: 'Coming soon',
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
-        const SizedBox(height: KSpace.xl),
-        Text(
-          'Koshya · Private, local-first',
-          textAlign: TextAlign.center,
-          style: KText.secondary.copyWith(color: p.textSecondary),
+        if (kDebugMode && devTools.isNotEmpty) ...[
+          const SizedBox(height: KSpace.xxl),
+          KStaggerItem(
+            index: 2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: KSpace.sm),
+                  child: Text(
+                    'Developer',
+                    style: KText.secondary.copyWith(
+                      color: p.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                KCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < devTools.length; i++)
+                        _MoreRow(
+                          icon: LucideIcons300.sparkles,
+                          label: devTools[i].label,
+                          showChevron: true,
+                          showDivider: i < devTools.length - 1,
+                          onTap: () =>
+                              context.push('/more/${devTools[i].routeSegment}'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: KSpace.xxl),
+        KStaggerItem(
+          index: 3,
+          child: Text(
+            'Koshya · Private, local-first',
+            textAlign: TextAlign.center,
+            style: KText.secondary.copyWith(color: p.textSecondary),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MoreRow extends StatelessWidget {
+  const _MoreRow({
+    required this.icon,
+    required this.label,
+    this.trailingText,
+    this.showChevron = false,
+    this.showDivider = false,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? trailingText;
+  final bool showChevron;
+  final bool showDivider;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.kColors;
+    final hasTap = onTap != null;
+    final semanticLabel = trailingText == null
+        ? label
+        : '$label, $trailingText';
+
+    Widget rowContent(Color bg, bool focused) {
+      return Container(
+        constraints: const BoxConstraints(minHeight: KSize.input),
+        padding: const EdgeInsets.symmetric(
+          horizontal: KSpace.lg,
+          vertical: KSpace.md,
+        ),
+        decoration: BoxDecoration(
+          color: bg,
+          border: focused
+              ? Border.all(color: p.ink, width: KStroke.focus)
+              : null,
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: KSpace.xl, color: p.textSecondary),
+            const SizedBox(width: KSpace.md),
+            Expanded(
+              child: Text(
+                label,
+                style: KText.rowTitle.copyWith(
+                  color: hasTap ? p.ink : p.textSecondary,
+                ),
+              ),
+            ),
+            if (trailingText != null) ...[
+              const SizedBox(width: KSpace.sm),
+              Text(
+                trailingText!,
+                style: KText.secondary.copyWith(color: p.textSecondary),
+              ),
+            ],
+            if (showChevron) ...[
+              const SizedBox(width: KSpace.xs),
+              Icon(
+                LucideIcons300.chevronRight,
+                size: KSpace.lg,
+                color: p.textSecondary,
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    final body = Semantics(
+      button: hasTap,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: hasTap
+          ? KInteractiveSurface(
+              onTap: onTap,
+              minWidth: KSize.touchMin,
+              minHeight: KSize.input,
+              borderRadius: BorderRadius.circular(KRadius.input),
+              builder: (context, state) => rowContent(
+                state.pressed ? p.liftPressed : KColors.transparent,
+                state.focused,
+              ),
+            )
+          : rowContent(KColors.transparent, false),
+    );
+
+    if (!showDivider) return body;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        body,
+        Divider(
+          height: KStroke.thin,
+          thickness: KStroke.thin,
+          indent: KSpace.lg + KSpace.xl + KSpace.md,
+          color: p.hairline,
         ),
       ],
     );
@@ -156,13 +350,12 @@ class _AppearancePickerSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: KSpace.md),
-              for (var i = 0; i < KAppearanceMode.values.length; i++) ...[
+              for (var i = 0; i < KAppearanceMode.values.length; i++)
                 _AppearanceOptionRow(
                   mode: KAppearanceMode.values[i],
                   selected: KAppearanceMode.values[i] == current,
                   showDivider: i < KAppearanceMode.values.length - 1,
                 ),
-              ],
             ],
           ),
         ),
@@ -251,7 +444,12 @@ class _AppearanceOptionRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (showDivider) const Divider(),
+              if (showDivider)
+                Divider(
+                  height: KStroke.thin,
+                  thickness: KStroke.thin,
+                  color: p.hairline,
+                ),
             ],
           );
         },

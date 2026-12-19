@@ -578,6 +578,10 @@ class _AddTransactionSheetBodyState
                                     tone: state.kind == AddTransactionKind.spent
                                         ? KAmountTone.spent
                                         : KAmountTone.received,
+                                    colorOverride:
+                                        state.validPositiveAmount == null
+                                        ? context.kColors.silver
+                                        : null,
                                     textAlign: TextAlign.center,
                                     animateChanges: false,
                                   ),
