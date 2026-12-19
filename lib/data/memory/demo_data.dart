@@ -688,3 +688,204 @@ Future<KoshyaRepositories> buildHeavyRepositories({
 
   return repos;
 }
+
+/// TSX reference constants matching `docs/design_reference/figma_make_original/src/ui.tsx`.
+const List<String> kFigmaReferenceSavedCategories = <String>[
+  'Food & Dining',
+  'Groceries',
+  'Transport',
+  'Shopping',
+  'Bills',
+];
+const List<String> kFigmaReferenceAccounts = <String>[
+  'HDFC Savings',
+  'Cash wallet',
+  'SBI Salary',
+];
+
+/// Builds the "Figma reference" dataset mirroring `INITIAL_TX` and
+/// `DEFAULT_SAVED` from `figma_make_original/src/ui.tsx` relative to [clock]
+/// (defaulting to `2026-11-14` when pinned by conformance tests).
+///
+/// Uses the app's default `Cash` and `UPI` accounts so the Add sheet chips
+/// match the rendered reference (`Today`, `Cash`, `UPI`) without altering
+/// domain rules; `ACCOUNTS` (`HDFC Savings`, `Cash wallet`, `SBI Salary`) are
+/// documented as a deviation until multi-account management arrives.
+///
+/// Categories are created strictly via saved transactions (no seeded rows,
+/// no `"Other"`). `Amazon refund` links to an earlier `Amazon order` on
+/// `today - 9 days` so domain refund invariants hold.
+Future<KoshyaRepositories> buildFigmaReferenceRepositories({
+  Clock? clock,
+  int seed = 20261114,
+}) async {
+  final activeClock = clock ?? const SystemClock();
+  final rng = Random(seed);
+  final repos = await createInMemoryRepositories(
+    clock: activeClock,
+    idGenerator: RandomUuidGenerator(random: rng),
+  );
+
+  final accounts = await repos.accounts.ensureDefaults();
+  final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
+  final upi = accounts.firstWhere((a) => a.kind == AccountKind.upi);
+  final today = activeClock.today();
+
+  Future<Transaction> save(
+    TransactionDraft draft, {
+    String? newCategoryName,
+    String? iconKey,
+  }) async {
+    final result = await repos.transactions.saveTransaction(
+      draft,
+      newCategory: newCategoryName == null
+          ? null
+          : NewCategoryInput(name: newCategoryName, iconKey: iconKey),
+    );
+    return switch (result) {
+      SaveTransactionSuccess(:final transaction) => transaction,
+      SaveTransactionFailure(:final message) => throw StateError(
+        'Figma reference seed failed: $message',
+      ),
+    };
+  }
+
+  // Off-screen prior expense so `Amazon refund` satisfies domain refund rules.
+  final amazonOrder = await save(
+    TransactionDraft(
+      type: TransactionType.expense,
+      amount: Money.fromRupees(1299),
+      occurredOn: today.addDays(-9),
+      occurredTime: LocalTime(11, 0),
+      accountId: upi.id,
+      note: 'Amazon order',
+    ),
+    newCategoryName: 'Shopping',
+    iconKey: 'shopping-bag',
+  );
+
+  // 10 Nov (today - 4 days)
+  await save(
+    TransactionDraft(
+      type: TransactionType.expense,
+      amount: Money.fromRupees(3240),
+      occurredOn: today.addDays(-4),
+      occurredTime: LocalTime(20, 15),
+      accountId: upi.id,
+      note: 'Dinner at Barbeque Nation',
+    ),
+    newCategoryName: 'Food & Dining',
+    iconKey: 'utensils',
+  );
+
+  // 12 Nov (today - 2 days) — order reversed by time DESC: refund, Jio, Auto
+  await save(
+    TransactionDraft(
+      type: TransactionType.expense,
+      amount: Money.fromRupees(40),
+      occurredOn: today.addDays(-2),
+      occurredTime: LocalTime(9, 10),
+      accountId: cash.id,
+      note: 'Auto rickshaw',
+    ),
+    newCategoryName: 'Transport',
+    iconKey: 'car',
+  );
+  await save(
+    TransactionDraft(
+      type: TransactionType.expense,
+      amount: Money.fromRupees(799),
+      occurredOn: today.addDays(-2),
+      occurredTime: LocalTime(12, 30),
+      accountId: upi.id,
+      note: 'Jio recharge',
+    ),
+    newCategoryName: 'Bills',
+    iconKey: 'receipt',
+  );
+  await save(
+    TransactionDraft(
+      type: TransactionType.refund,
+      amount: Money.fromRupees(1299),
+      occurredOn: today.addDays(-2),
+      occurredTime: LocalTime(16, 45),
+      accountId: upi.id,
+      categoryId: amazonOrder.categoryId,
+      refundOfId: amazonOrder.id,
+      note: 'Amazon refund',
+    ),
+  );
+
+  // Yesterday (today - 1 day) — Salary, BigBasket, Move to cash
+  await save(
+    TransactionDraft(
+      type: TransactionType.transfer,
+      amount: Money.fromRupees(5000),
+      occurredOn: today.addDays(-1),
+      occurredTime: LocalTime(10, 0),
+      accountId: upi.id,
+      toAccountId: cash.id,
+      note: 'Move to cash',
+    ),
+  );
+  await save(
+    TransactionDraft(
+      type: TransactionType.expense,
+      amount: Money.fromRupees(2486, 50),
+      occurredOn: today.addDays(-1),
+      occurredTime: LocalTime(14, 20),
+      accountId: upi.id,
+      note: 'BigBasket order',
+    ),
+    newCategoryName: 'Groceries',
+    iconKey: 'shopping-basket',
+  );
+  await save(
+    TransactionDraft(
+      type: TransactionType.income,
+      amount: Money.fromRupees(85000),
+      occurredOn: today.addDays(-1),
+      occurredTime: LocalTime(18, 0),
+      accountId: upi.id,
+      note: 'Salary, Acme Pvt Ltd',
+    ),
+    newCategoryName: 'Salary',
+    iconKey: 'coins',
+  );
+
+  // Today — Blue Tokai Coffee, Uber to office, Paid to R. Menon
+  await save(
+    TransactionDraft(
+      type: TransactionType.expense,
+      amount: Money.fromRupees(1150),
+      occurredOn: today,
+      occurredTime: LocalTime(9, 15),
+      accountId: upi.id,
+      note: 'Paid to R. Menon',
+    ),
+  );
+  await save(
+    TransactionDraft(
+      type: TransactionType.expense,
+      amount: Money.fromRupees(218),
+      occurredOn: today,
+      occurredTime: LocalTime(10, 30),
+      accountId: upi.id,
+      note: 'Uber to office',
+    ),
+    newCategoryName: 'Transport',
+  );
+  await save(
+    TransactionDraft(
+      type: TransactionType.expense,
+      amount: Money.fromRupees(340),
+      occurredOn: today,
+      occurredTime: LocalTime(11, 45),
+      accountId: upi.id,
+      note: 'Blue Tokai Coffee',
+    ),
+    newCategoryName: 'Food & Dining',
+  );
+
+  return repos;
+}

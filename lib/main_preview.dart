@@ -20,7 +20,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Preview data preset toggle for `main_preview.dart`.
-enum DemoState { freshInstall, livedIn, heavy }
+enum DemoState { freshInstall, livedIn, figmaReference, heavy }
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,8 +42,10 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
   DemoState _demoState = DemoState.freshInstall;
   KoshyaRepositories? _freshRepos;
   KoshyaRepositories? _livedInRepos;
+  KoshyaRepositories? _figmaRepos;
   KoshyaRepositories? _heavyRepos;
   bool _buildingHeavy = false;
+  bool _buildingFigma = false;
 
   @override
   void initState() {
@@ -67,6 +69,18 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
 
   Future<void> _selectDemoState(DemoState next) async {
     setState(() => _demoState = next);
+    if (next == DemoState.figmaReference &&
+        _figmaRepos == null &&
+        !_buildingFigma) {
+      _buildingFigma = true;
+      final figma = await buildFigmaReferenceRepositories();
+      _buildingFigma = false;
+      if (!mounted) {
+        await figma.dispose();
+        return;
+      }
+      setState(() => _figmaRepos = figma);
+    }
     if (next == DemoState.heavy && _heavyRepos == null && !_buildingHeavy) {
       _buildingHeavy = true;
       final heavy = await buildHeavyRepositories();
@@ -83,12 +97,15 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
   void dispose() {
     final fresh = _freshRepos;
     final livedIn = _livedInRepos;
+    final figma = _figmaRepos;
     final heavy = _heavyRepos;
     _freshRepos = null;
     _livedInRepos = null;
+    _figmaRepos = null;
     _heavyRepos = null;
     if (fresh != null) unawaited(fresh.dispose());
     if (livedIn != null) unawaited(livedIn.dispose());
+    if (figma != null) unawaited(figma.dispose());
     if (heavy != null) unawaited(heavy.dispose());
     super.dispose();
   }
@@ -98,6 +115,7 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
     final activeRepos = switch (_demoState) {
       DemoState.freshInstall => _freshRepos,
       DemoState.livedIn => _livedInRepos,
+      DemoState.figmaReference => _figmaRepos,
       DemoState.heavy => _heavyRepos,
     };
 
@@ -200,6 +218,10 @@ class _KoshyaPreviewShell extends ConsumerWidget {
                 label: 'Fresh install',
               ),
               KSegmentOption(value: DemoState.livedIn, label: 'Lived-in'),
+              KSegmentOption(
+                value: DemoState.figmaReference,
+                label: 'Figma reference',
+              ),
               KSegmentOption(value: DemoState.heavy, label: 'Heavy (5,000)'),
             ],
             selectedValue: demoState,
@@ -244,6 +266,13 @@ class _KoshyaPreviewShell extends ConsumerWidget {
                   ? KChipVariant.selected
                   : KChipVariant.standard,
               onPressed: () => onDemoStateChanged(DemoState.livedIn),
+            ),
+            KChip(
+              label: 'Figma reference',
+              variant: demoState == DemoState.figmaReference
+                  ? KChipVariant.selected
+                  : KChipVariant.standard,
+              onPressed: () => onDemoStateChanged(DemoState.figmaReference),
             ),
             KChip(
               label: 'Heavy (5,000)',
