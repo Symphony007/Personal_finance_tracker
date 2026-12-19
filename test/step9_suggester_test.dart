@@ -1107,6 +1107,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -250));
+      await tester.pumpAndSettle();
       expect(find.text('Suggester playground'), findsOneWidget);
       await tester.tap(find.text('Suggester playground'));
       await tester.pumpAndSettle();

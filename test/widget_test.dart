@@ -4,6 +4,7 @@ import 'package:koshya/app/app.dart';
 import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/ui/design_system_gallery_screen.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'test_helpers.dart';
 
@@ -38,6 +39,8 @@ void main() {
       await tester.tap(find.bySemanticsLabel('More'));
       await tester.pumpAndSettle();
 
+      await tester.drag(find.byType(ListView), const Offset(0, -250));
+      await tester.pumpAndSettle();
       expect(find.text('Design system gallery'), findsOneWidget);
       await tester.tap(find.text('Design system gallery'));
       await tester.pumpAndSettle();
