@@ -7,11 +7,11 @@ import 'package:material_ui/material_ui.dart';
 /// Shared frosted-glass surface for approved floating chrome only.
 ///
 /// Renders a single [BackdropFilter] (`sigma = KSize.glassBlur` = 20) inside
-/// [ClipRRect] and [RepaintBoundary], topped with the vertical white gradient
-/// (`KColors.glassFillTop` 95% -> `KColors.glassFillBottom` 92.5%, raised from
-/// the reference's 78% -> 50% so worst-case contrast stays >= 4.5:1 over black,
-/// mid-grey `#808080`, and white), hairline highlight border, and one soft
-/// shadow.
+/// [ClipRRect] and [RepaintBoundary], topped with a vertical white gradient
+/// (default `KColors.glassFillTop` 78% -> `KColors.glassFillBottom` 60% for
+/// floating chrome; sheets pass `KColors.glassSheetFillTop` 90.2% ->
+/// `KColors.glassSheetFillBottom` 88.2%), hairline highlight border, and one
+/// soft shadow.
 ///
 /// Automatically falls back to a solid fill (with zero [BackdropFilter]) when
 /// `KEffects.glass` is off or `MediaQuery.highContrast` is enabled.

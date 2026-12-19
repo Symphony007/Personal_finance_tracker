@@ -132,6 +132,8 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
         top: Radius.circular(KRadius.sheet),
       ),
       solidFallbackColor: KColors.surface,
+      fillTop: KColors.glassSheetFillTop,
+      fillBottom: KColors.glassSheetFillBottom,
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -318,6 +320,8 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
           top: Radius.circular(KRadius.sheet),
         ),
         solidFallbackColor: KColors.surface,
+        fillTop: KColors.glassSheetFillTop,
+        fillBottom: KColors.glassSheetFillBottom,
         child: SafeArea(
           top: false,
           child: Padding(

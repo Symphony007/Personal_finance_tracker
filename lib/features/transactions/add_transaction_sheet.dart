@@ -504,6 +504,8 @@ class _AddTransactionSheetBodyState
             top: Radius.circular(KRadius.sheet),
           ),
           solidFallbackColor: KColors.surface,
+          fillTop: KColors.glassSheetFillTop,
+          fillBottom: KColors.glassSheetFillBottom,
           showShadow: true,
           child: SafeArea(
             top: false,
@@ -989,6 +991,8 @@ class _DiscardEntrySheet extends StatelessWidget {
         top: Radius.circular(KRadius.sheet),
       ),
       solidFallbackColor: KColors.surface,
+      fillTop: KColors.glassSheetFillTop,
+      fillBottom: KColors.glassSheetFillBottom,
       child: SafeArea(
         top: false,
         child: Padding(

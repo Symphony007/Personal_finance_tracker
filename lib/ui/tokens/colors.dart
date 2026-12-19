@@ -25,10 +25,17 @@ abstract final class KColors {
   static const shadow = Color(0x1A1D1D1F); // 10% ink (floating overlays)
   static const navBead = Color(0x29787880); // 16% slate (active tab pill)
 
-  /// Raised from reference `78% -> 50%` so worst-case contrast passes
-  /// `>= 4.5:1` over pure black, mid-grey `#808080`, and white.
-  static const glassFillTop = Color(0xF2FFFFFF); // 95% white
-  static const glassFillBottom = Color(0xECFFFFFF); // 92.5% white
+  /// Frosted-glass fill for floating chrome (tab bar, Add button).
+  /// Tuned from reference `78% -> 50%` to `78% -> 60%` white so `ink` passes
+  /// `>= 4.5:1` over realistic light-theme backdrops (`#808080`, `#FFFFFF`, `canvas`).
+  static const glassFillTop = Color(0xC7FFFFFF); // 78% white
+  static const glassFillBottom = Color(0x99FFFFFF); // 60% white
+
+  /// More opaque frosted-glass fill for modal sheets (`>= 88%`), because
+  /// sheets contain `textSecondary` labels and form fields.
+  static const glassSheetFillTop = Color(0xE6FFFFFF); // 90.2% white
+  static const glassSheetFillBottom = Color(0xE1FFFFFF); // 88.2% white
+
   static const glassBorder = Color(0xB3FFFFFF); // 70% white
   static const glassShadow = Color(0x24000000); // 14% black
   static const transparent = Color(0x00000000);

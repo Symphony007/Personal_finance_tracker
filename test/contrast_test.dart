@@ -123,29 +123,75 @@ void main() {
       );
     }
 
-    // Worst-case KGlass checks over pure black, mid-grey #808080, and white.
+    // Realistic light-theme worst-case backdrop set (no pure black behind
+    // floating chrome or sheets in the light theme).
     final worstBackdrops = <String, Color>{
-      'black': const Color(0xFF000000),
       'mid-grey': const Color(0xFF808080),
       'white': const Color(0xFFFFFFFF),
       'canvas': KColors.canvas,
     };
-    final glassStops = <String, Color>{
+
+    // Floating chrome (tab bar & Add button): ink text >= 4.5:1, icons >= 3:1
+    // (checked at 4.5:1 for both), plus ink on active navBead pill >= 4.5:1.
+    final chromeStops = <String, Color>{
       'glassFillTop': KColors.glassFillTop,
       'glassFillBottom': KColors.glassFillBottom,
       'surfaceFloating': KColors.surfaceFloating,
     };
-    final glassFgs = <String, Color>{
+    for (final stop in chromeStops.entries) {
+      for (final backdrop in worstBackdrops.entries) {
+        final effectiveBg = Color.alphaBlend(stop.value, backdrop.value);
+        final inkRatio = _contrastRatio(KColors.ink, effectiveBg);
+        // ignore: avoid_print
+        print(
+          'ink on ${stop.key} over ${backdrop.key}: '
+          '${inkRatio.toStringAsFixed(2)}:1 (min 4.5:1)',
+        );
+        expect(
+          inkRatio,
+          greaterThanOrEqualTo(4.5),
+          reason:
+              'ink on ${stop.key} over ${backdrop.key} failed '
+              'WCAG contrast: ${inkRatio.toStringAsFixed(2)}:1 < 4.5:1',
+        );
+
+        final beadBg = Color.alphaBlend(KColors.navBead, effectiveBg);
+        final inkBeadRatio = _contrastRatio(KColors.ink, beadBg);
+        // ignore: avoid_print
+        print(
+          'ink on navBead atop ${stop.key} over ${backdrop.key}: '
+          '${inkBeadRatio.toStringAsFixed(2)}:1 (min 4.5:1)',
+        );
+        expect(
+          inkBeadRatio,
+          greaterThanOrEqualTo(4.5),
+          reason:
+              'ink on navBead atop ${stop.key} over ${backdrop.key}: '
+              '${inkBeadRatio.toStringAsFixed(2)}:1 < 4.5:1',
+        );
+      }
+    }
+
+    // Modal sheets (>= 88% white): all body/label/semantic tones >= 4.5:1.
+    final sheetStops = <String, Color>{
+      'glassSheetFillTop': KColors.glassSheetFillTop,
+      'glassSheetFillBottom': KColors.glassSheetFillBottom,
+    };
+    final sheetFgs = <String, Color>{
       'ink': KColors.ink,
       'textSecondary': KColors.textSecondary,
       'received': KColors.received,
       'destructive': KColors.destructive,
     };
-
-    for (final stop in glassStops.entries) {
+    for (final stop in sheetStops.entries) {
+      expect(
+        stop.value.a,
+        greaterThanOrEqualTo(0.88),
+        reason: '${stop.key} opacity must stay >= 88%',
+      );
       for (final backdrop in worstBackdrops.entries) {
         final effectiveBg = Color.alphaBlend(stop.value, backdrop.value);
-        for (final fg in glassFgs.entries) {
+        for (final fg in sheetFgs.entries) {
           final ratio = _contrastRatio(fg.value, effectiveBg);
           // ignore: avoid_print
           print(
@@ -160,17 +206,6 @@ void main() {
                 'WCAG contrast: ${ratio.toStringAsFixed(2)}:1 < 4.5:1',
           );
         }
-
-        // Also check ink on active navBead pill atop glass surface.
-        final beadBg = Color.alphaBlend(KColors.navBead, effectiveBg);
-        final inkBeadRatio = _contrastRatio(KColors.ink, beadBg);
-        expect(
-          inkBeadRatio,
-          greaterThanOrEqualTo(4.5),
-          reason:
-              'ink on navBead atop ${stop.key} over ${backdrop.key}: '
-              '${inkBeadRatio.toStringAsFixed(2)}:1 < 4.5:1',
-        );
       }
     }
   });
