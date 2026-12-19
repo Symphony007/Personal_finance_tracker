@@ -6,6 +6,9 @@ import 'package:flutter/widgets.dart';
 /// role-based so a dark palette can be swapped in later without screen edits.
 abstract final class KColors {
   static const canvas = Color(0xFFF5F5F7);
+
+  /// Sticky date-header fill on Activity (~92% `canvas`, no blur).
+  static const canvasSticky = Color(0xEBF5F5F7);
   static const surface = Color(0xFFFFFFFF);
   static const surfaceFloating = Color(0xEBFFFFFF); // solid fallback at 92%
   static const surfaceMuted = Color(0xFFE8E8ED);

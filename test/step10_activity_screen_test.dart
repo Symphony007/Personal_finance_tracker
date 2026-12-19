@@ -341,6 +341,11 @@ void main() {
       testWidgets(
         'empty state opens Add sheet and no-results state clears filters',
         (WidgetTester tester) async {
+          tester.view.physicalSize = const Size(393, 852);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+
           final repos = await createInMemoryRepositories(clock: fixedClock);
           addTearDown(repos.dispose);
           await repos.accounts.ensureDefaults();
@@ -468,12 +473,24 @@ void main() {
               findsOneWidget,
             );
 
-            // Apply Spent filter -> check icon shown & Salary hidden.
-            await tester.tap(find.widgetWithText(KChip, 'Spent'));
+            // Apply Spent filter via KSegmentedControl -> Salary hidden.
+            await tester.tap(
+              find.descendant(
+                of: find.byType(KSegmentedControl<ActivityKindFilter>),
+                matching: find.text('Spent'),
+              ),
+            );
             await tester.pumpAndSettle();
-            expect(find.byIcon(LucideIcons300.check), findsOneWidget);
             expect(find.text('Salary credit'), findsNothing);
             expect(find.text('dinner with friends'), findsOneWidget);
+            expect(
+              tester
+                  .widget<KSegmentedControl<ActivityKindFilter>>(
+                    find.byType(KSegmentedControl<ActivityKindFilter>),
+                  )
+                  .selectedValue,
+              ActivityKindFilter.spent,
+            );
 
             // Switch away to Home and back -> filter survives!
             await tester.tap(
@@ -581,6 +598,23 @@ void main() {
             expect(find.text('₹2,000'), findsOneWidget);
             expect(find.text('−₹400'), findsOneWidget);
             expect(find.text('+₹100'), findsOneWidget);
+            // Sticky date header uses SliverPersistentHeader with pinned: true
+            // and NO BackdropFilter blur.
+            expect(
+              find.byWidgetPredicate(
+                (w) => w is SliverPersistentHeader && w.pinned,
+              ),
+              findsWidgets,
+            );
+            expect(
+              find.descendant(
+                of: find.byType(ActivityScreen),
+                matching: find.byType(BackdropFilter),
+              ),
+              findsNothing,
+            );
+            // Transfer shows swap icon inline with the amount (tile + inline icon).
+            expect(find.byIcon(LucideIcons300.arrowLeftRight), findsNWidgets(2));
 
             // Verify row is NOT marked as a button (not tappable yet).
             final rowFinder = find.byKey(
@@ -597,6 +631,8 @@ void main() {
             );
             expect(searchField.focusNode!.hasFocus, isTrue);
 
+            await tester.ensureVisible(find.text('Order paid'));
+            await tester.pumpAndSettle();
             await tester.tapAt(tester.getCenter(find.text('Order paid')));
             await tester.pumpAndSettle();
             expect(searchField.focusNode!.hasFocus, isFalse);

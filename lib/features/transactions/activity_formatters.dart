@@ -147,6 +147,37 @@ final class ActivityTransactionRowEntry extends ActivityListEntry {
   final bool showDivider;
 }
 
+/// Date group used by Activity sticky headers and lazy grouped card slivers.
+final class ActivityDateGroup {
+  const ActivityDateGroup({required this.date, required this.transactions});
+
+  final LocalDate date;
+  final List<Transaction> transactions;
+}
+
+/// Groups an already newest-first list of [transactions] by calendar date
+/// (headers show dates only, no totals).
+List<ActivityDateGroup> buildActivityDateGroups(
+  List<Transaction> transactions,
+) {
+  if (transactions.isEmpty) return const [];
+  final groups = <ActivityDateGroup>[];
+  var currentDate = transactions.first.occurredOn;
+  var currentItems = <Transaction>[transactions.first];
+  for (var i = 1; i < transactions.length; i++) {
+    final tx = transactions[i];
+    if (tx.occurredOn == currentDate) {
+      currentItems.add(tx);
+    } else {
+      groups.add(ActivityDateGroup(date: currentDate, transactions: currentItems));
+      currentDate = tx.occurredOn;
+      currentItems = <Transaction>[tx];
+    }
+  }
+  groups.add(ActivityDateGroup(date: currentDate, transactions: currentItems));
+  return groups;
+}
+
 /// Groups an already newest-first list of [transactions] into flat date header
 /// and transaction row entries (headers show dates only, no totals).
 List<ActivityListEntry> buildActivityListEntries(

@@ -224,6 +224,22 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                 onSubmitted: (_) => _searchFocusNode.unfocus(),
               ),
               const SizedBox(height: KSpace.sm),
+              KSegmentedControl<ActivityKindFilter>(
+                options: const [
+                  KSegmentOption(value: ActivityKindFilter.all, label: 'All'),
+                  KSegmentOption(
+                    value: ActivityKindFilter.spent,
+                    label: 'Spent',
+                  ),
+                  KSegmentOption(
+                    value: ActivityKindFilter.received,
+                    label: 'Received',
+                  ),
+                ],
+                selectedValue: filterState.kind,
+                onChanged: controller.setKind,
+              ),
+              const SizedBox(height: KSpace.sm),
             ],
           ),
         ),
@@ -234,41 +250,6 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
           padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
           child: Row(
             children: [
-              KChip(
-                label: 'All',
-                variant: filterState.kind == ActivityKindFilter.all
-                    ? KChipVariant.selected
-                    : KChipVariant.standard,
-                onPressed: () => controller.setKind(ActivityKindFilter.all),
-              ),
-              const SizedBox(width: KSpace.sm),
-              KChip(
-                label: 'Spent',
-                variant: filterState.kind == ActivityKindFilter.spent
-                    ? KChipVariant.selected
-                    : KChipVariant.standard,
-                leadingIcon: filterState.kind == ActivityKindFilter.spent
-                    ? const ExcludeSemantics(
-                        child: Icon(LucideIcons300.check, size: KSpace.lg),
-                      )
-                    : null,
-                onPressed: () => controller.setKind(ActivityKindFilter.spent),
-              ),
-              const SizedBox(width: KSpace.sm),
-              KChip(
-                label: 'Received',
-                variant: filterState.kind == ActivityKindFilter.received
-                    ? KChipVariant.selected
-                    : KChipVariant.standard,
-                leadingIcon: filterState.kind == ActivityKindFilter.received
-                    ? const ExcludeSemantics(
-                        child: Icon(LucideIcons300.check, size: KSpace.lg),
-                      )
-                    : null,
-                onPressed: () =>
-                    controller.setKind(ActivityKindFilter.received),
-              ),
-              const SizedBox(width: KSpace.md),
               KChip(
                 label: ActivityPeriod.thisMonth.label,
                 variant: filterState.period == ActivityPeriod.thisMonth
@@ -434,62 +415,79 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
             ];
           }
 
-          final entries = buildActivityListEntries(page.items);
-          return [
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
-              sliver: SliverList.builder(
-                itemCount: entries.length + (page.hasMore ? 1 : 0),
-                itemBuilder: (context, index) {
-                  if (index == entries.length) {
-                    return Padding(
-                      padding: const EdgeInsets.only(top: KSpace.lg),
-                      child: Center(
-                        child: KButton(
-                          label: 'Load more',
-                          variant: KButtonVariant.secondary,
-                          onPressed: () {
-                            _lastLoadMoreRequestedForLimit = filterState.limit;
-                            controller.loadMore();
+          final groups = buildActivityDateGroups(page.items);
+          final textScaler = MediaQuery.textScalerOf(context);
+          final textDirection = Directionality.of(context);
+          final groupSlivers = <Widget>[
+            for (var g = 0; g < groups.length; g++)
+              SliverMainAxisGroup(
+                slivers: [
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _ActivityDateHeaderDelegate(
+                      label: formatActivityDateHeader(groups[g].date, today),
+                      topPadding: g == 0 ? KSpace.xs : KSpace.lg,
+                      textScaler: textScaler,
+                      textDirection: textDirection,
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
+                    sliver: DecoratedSliver(
+                      decoration: BoxDecoration(
+                        color: KColors.surface,
+                        borderRadius: BorderRadius.circular(KRadius.card),
+                        border: Border.all(
+                          color: KColors.hairline,
+                          width: KStroke.hairline,
+                        ),
+                      ),
+                      sliver: SliverPadding(
+                        padding: const EdgeInsets.all(KStroke.hairline),
+                        sliver: SliverList.builder(
+                          itemCount: groups[g].transactions.length,
+                          itemBuilder: (context, rowIndex) {
+                            final tx = groups[g].transactions[rowIndex];
+                            final count = groups[g].transactions.length;
+                            final entry = ActivityTransactionRowEntry(
+                              transaction: tx,
+                              isFirstInGroup: rowIndex == 0,
+                              isLastInGroup: rowIndex == count - 1,
+                              showDivider: rowIndex < count - 1,
+                            );
+                            return _ActivityTransactionRow(
+                              key: ValueKey<String>('activity_tx_${tx.id}'),
+                              entry: entry,
+                              accountsById: accountsById,
+                              categoriesById: categoriesById,
+                              showAccount: showAccount,
+                              today: today,
+                            );
                           },
                         ),
                       ),
-                    );
-                  }
-
-                  final entry = entries[index];
-                  return switch (entry) {
-                    ActivityDateHeaderEntry(:final date) => Padding(
-                      padding: EdgeInsets.only(
-                        top: index == 0 ? KSpace.xs : KSpace.lg,
-                        bottom: KSpace.sm,
-                        left: KSpace.xs,
-                      ),
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          formatActivityDateHeader(date, today),
-                          style: KText.caption.copyWith(
-                            color: KColors.textSecondary,
-                          ),
-                        ),
-                      ),
                     ),
-                    ActivityTransactionRowEntry() => _ActivityTransactionRow(
-                      key: ValueKey<String>(
-                        'activity_tx_${entry.transaction.id}',
-                      ),
-                      entry: entry,
-                      accountsById: accountsById,
-                      categoriesById: categoriesById,
-                      showAccount: showAccount,
-                      today: today,
-                    ),
-                  };
-                },
+                  ),
+                ],
               ),
-            ),
+            if (page.hasMore)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: KSpace.lg),
+                  child: Center(
+                    child: KButton(
+                      label: 'Load more',
+                      variant: KButtonVariant.secondary,
+                      onPressed: () {
+                        _lastLoadMoreRequestedForLimit = filterState.limit;
+                        controller.loadMore();
+                      },
+                    ),
+                  ),
+                ),
+              ),
           ];
+          return groupSlivers;
         },
       ),
     );
@@ -540,6 +538,81 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
         ),
       ],
     );
+  }
+}
+
+class _ActivityDateHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _ActivityDateHeaderDelegate({
+    required this.label,
+    required this.topPadding,
+    required this.textScaler,
+    required this.textDirection,
+  }) : _extent = _measureExtent(label, topPadding, textScaler, textDirection);
+
+  final String label;
+  final double topPadding;
+  final TextScaler textScaler;
+  final TextDirection textDirection;
+  final double _extent;
+
+  static double _measureExtent(
+    String label,
+    double topPadding,
+    TextScaler textScaler,
+    TextDirection textDirection,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: KText.caption),
+      maxLines: 1,
+      textDirection: textDirection,
+      textScaler: textScaler,
+    )..layout();
+    final height = topPadding + painter.height.ceilToDouble() + KSpace.sm;
+    painter.dispose();
+    return height;
+  }
+
+  @override
+  double get minExtent => _extent;
+
+  @override
+  double get maxExtent => _extent;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    // Opaque-ish ~92% canvas fill with NO blur (design refresh v2 rule).
+    return Container(
+      color: KColors.canvasSticky,
+      padding: EdgeInsets.fromLTRB(
+        KSpace.xl + KSpace.xs,
+        topPadding,
+        KSpace.xl + KSpace.xs,
+        KSpace.sm,
+      ),
+      alignment: Alignment.bottomLeft,
+      child: Semantics(
+        header: true,
+        child: Text(
+          label,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          style: KText.caption.copyWith(color: KColors.textSecondary),
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _ActivityDateHeaderDelegate oldDelegate) {
+    return label != oldDelegate.label ||
+        topPadding != oldDelegate.topPadding ||
+        textScaler != oldDelegate.textScaler ||
+        textDirection != oldDelegate.textDirection;
   }
 }
 
@@ -680,15 +753,6 @@ class _ActivityTransactionRow extends StatelessWidget {
       today: today,
     );
 
-    final borderRadius = BorderRadius.vertical(
-      top: entry.isFirstInGroup
-          ? const Radius.circular(KRadius.card)
-          : Radius.zero,
-      bottom: entry.isLastInGroup
-          ? const Radius.circular(KRadius.card)
-          : Radius.zero,
-    );
-
     final textScaler = MediaQuery.textScalerOf(context);
 
     Widget buildBadge(String text) => Text(
@@ -726,120 +790,131 @@ class _ActivityTransactionRow extends StatelessWidget {
       ],
     );
 
+    Widget buildAmountDisplay({TextAlign textAlign = TextAlign.right}) {
+      final text = KAmountText(
+        amount: amountText,
+        tone: tone,
+        textAlign: textAlign,
+        animateChanges: false,
+      );
+      if (!isTransfer) return text;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const ExcludeSemantics(
+            child: Icon(
+              LucideIcons300.arrowLeftRight,
+              size: KSpace.lg,
+              color: KColors.textSecondary,
+            ),
+          ),
+          const SizedBox(width: KSpace.xs),
+          text,
+        ],
+      );
+    }
+
     return Semantics(
       label: semanticLabel,
       excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: KColors.surface,
-          borderRadius: borderRadius,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              constraints: const BoxConstraints(minHeight: KSize.listRowMin),
-              padding: const EdgeInsets.symmetric(
-                horizontal: KSpace.lg,
-                vertical: KSpace.md,
-              ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final textDirection = Directionality.of(context);
-                  final amountPainter = TextPainter(
-                    text: TextSpan(text: amountText, style: KText.rowAmount),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            constraints: const BoxConstraints(minHeight: KSize.listRowMin),
+            padding: const EdgeInsets.symmetric(
+              horizontal: KSpace.lg,
+              vertical: KSpace.md,
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final textDirection = Directionality.of(context);
+                final amountPainter = TextPainter(
+                  text: TextSpan(text: amountText, style: KText.rowAmount),
+                  maxLines: 1,
+                  textDirection: textDirection,
+                  textScaler: textScaler,
+                )..layout();
+                final amountWidth =
+                    amountPainter.width +
+                    (isTransfer ? KSpace.lg + KSpace.xs : 0.0);
+                amountPainter.dispose();
+
+                var badgeWidth = 0.0;
+                if (badge != null) {
+                  final badgePainter = TextPainter(
+                    text: TextSpan(text: badge, style: KText.caption),
                     maxLines: 1,
                     textDirection: textDirection,
                     textScaler: textScaler,
                   )..layout();
-                  final amountWidth = amountPainter.width;
-                  amountPainter.dispose();
+                  badgeWidth = badgePainter.width;
+                  badgePainter.dispose();
+                }
 
-                  var badgeWidth = 0.0;
-                  if (badge != null) {
-                    final badgePainter = TextPainter(
-                      text: TextSpan(text: badge, style: KText.caption),
-                      maxLines: 1,
-                      textDirection: textDirection,
-                      textScaler: textScaler,
-                    )..layout();
-                    badgeWidth = badgePainter.width;
-                    badgePainter.dispose();
-                  }
+                final trailingWidth = amountWidth > badgeWidth
+                    ? amountWidth
+                    : badgeWidth;
+                final availableForTextAndAmount =
+                    constraints.maxWidth - KSize.iconCircle - KSpace.md;
+                final stackAmountBelow =
+                    availableForTextAndAmount - trailingWidth - KSpace.md <
+                    _minInlineTitleWidth;
 
-                  final trailingWidth = amountWidth > badgeWidth
-                      ? amountWidth
-                      : badgeWidth;
-                  final availableForTextAndAmount =
-                      constraints.maxWidth - KSize.iconCircle - KSpace.md;
-                  final stackAmountBelow =
-                      availableForTextAndAmount - trailingWidth - KSpace.md <
-                      _minInlineTitleWidth;
-
-                  if (stackAmountBelow) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            iconTile,
-                            const SizedBox(width: KSpace.md),
-                            Expanded(child: titleColumn),
-                          ],
-                        ),
-                        const SizedBox(height: KSpace.sm),
-                        Wrap(
-                          spacing: KSpace.sm,
-                          runSpacing: KSpace.xs,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          alignment: WrapAlignment.spaceBetween,
-                          children: [
-                            KAmountText(
-                              amount: amountText,
-                              tone: tone,
-                              textAlign: TextAlign.left,
-                              animateChanges: false,
-                            ),
-                            if (badge != null) buildBadge(badge),
-                          ],
-                        ),
-                      ],
-                    );
-                  }
-
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                if (stackAmountBelow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      iconTile,
-                      const SizedBox(width: KSpace.md),
-                      Expanded(child: titleColumn),
-                      const SizedBox(width: KSpace.md),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          KAmountText(
-                            amount: amountText,
-                            tone: tone,
-                            animateChanges: false,
-                          ),
-                          if (badge != null) ...[
-                            const SizedBox(height: KSpace.xs),
-                            buildBadge(badge),
-                          ],
+                          iconTile,
+                          const SizedBox(width: KSpace.md),
+                          Expanded(child: titleColumn),
+                        ],
+                      ),
+                      const SizedBox(height: KSpace.sm),
+                      Wrap(
+                        spacing: KSpace.sm,
+                        runSpacing: KSpace.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        alignment: WrapAlignment.spaceBetween,
+                        children: [
+                          buildAmountDisplay(textAlign: TextAlign.left),
+                          if (badge != null) buildBadge(badge),
                         ],
                       ),
                     ],
                   );
-                },
-              ),
+                }
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    iconTile,
+                    const SizedBox(width: KSpace.md),
+                    Expanded(child: titleColumn),
+                    const SizedBox(width: KSpace.md),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        buildAmountDisplay(),
+                        if (badge != null) ...[
+                          const SizedBox(height: KSpace.xs),
+                          buildBadge(badge),
+                        ],
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
-            if (entry.showDivider)
-              const Divider(indent: KSpace.lg, endIndent: KSpace.lg),
-          ],
-        ),
+          ),
+          if (entry.showDivider)
+            const Divider(indent: KSpace.lg, endIndent: KSpace.lg),
+        ],
       ),
     );
   }
