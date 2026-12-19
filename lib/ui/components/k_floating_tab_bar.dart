@@ -63,7 +63,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
     _toIndex = _fromIndex;
     _expandController = AnimationController(
       vsync: this,
-      duration: KMotion.baseIn,
+      duration: KMotion.fastOut + KMotion.fastIn,
       value: 1.0,
     );
   }
@@ -89,7 +89,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
       } else {
         _fromIndex = _toIndex;
         _toIndex = nextIdx;
-        _expandController.duration = KMotion.baseIn;
+        _expandController.duration = KMotion.fastOut + KMotion.fastIn;
         _expandController.forward(from: 0.0);
       }
     }
@@ -207,9 +207,29 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
                   child: AnimatedBuilder(
                     animation: _expandController,
                     builder: (context, _) {
-                      final t = _reduceMotion
+                      final raw = _reduceMotion ? 1.0 : _expandController.value;
+                      final totalMs =
+                          (KMotion.fastOut + KMotion.fastIn).inMilliseconds;
+                      final exitShare =
+                          KMotion.fastOut.inMilliseconds / totalMs;
+                      final widthT = _reduceMotion
                           ? 1.0
-                          : KMotion.apple.transform(_expandController.value);
+                          : KMotion.apple.transform(raw);
+                      final outgoingLabelOpacity =
+                          _reduceMotion || raw >= exitShare
+                          ? 0.0
+                          : 1.0 -
+                                KMotion.exit.transform(
+                                  (raw / exitShare).clamp(0.0, 1.0),
+                                );
+                      final incomingLabelOpacity = _reduceMotion
+                          ? 1.0
+                          : (raw <= exitShare
+                                ? 0.0
+                                : KMotion.enter.transform(
+                                    ((raw - exitShare) / (1.0 - exitShare))
+                                        .clamp(0.0, 1.0),
+                                  ));
                       return Row(
                         children: [
                           for (var i = 0; i < _tabs.length; i++) ...[
@@ -217,7 +237,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
                             SizedBox(
                               width: _tabWidthFor(
                                 index: i,
-                                t: t,
+                                t: widthT,
                                 inactiveWidth: inactiveWidth,
                                 activeWidth: activeWidth,
                               ),
@@ -229,6 +249,16 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
                                   active: _tabs[i] == widget.selectedTab,
                                 ),
                                 selected: _tabs[i] == widget.selectedTab,
+                                labelOpacity: i == _toIndex
+                                    ? incomingLabelOpacity
+                                    : (i == _fromIndex && _fromIndex != _toIndex
+                                          ? outgoingLabelOpacity
+                                          : 0.0),
+                                showLabelSlot:
+                                    i == _toIndex ||
+                                    (i == _fromIndex &&
+                                        _fromIndex != _toIndex &&
+                                        outgoingLabelOpacity > 0.0),
                                 reduceMotion: _reduceMotion,
                                 pressScale: _pressScale,
                                 iconPopStartScale: _iconPopStartScale,
@@ -358,6 +388,8 @@ class _ExpandingTabItem extends StatelessWidget {
     required this.tab,
     required this.icon,
     required this.selected,
+    required this.labelOpacity,
+    required this.showLabelSlot,
     required this.reduceMotion,
     required this.pressScale,
     required this.iconPopStartScale,
@@ -367,6 +399,8 @@ class _ExpandingTabItem extends StatelessWidget {
   final KoshyaTab tab;
   final IconData icon;
   final bool selected;
+  final double labelOpacity;
+  final bool showLabelSlot;
   final bool reduceMotion;
   final double pressScale;
   final double iconPopStartScale;
@@ -419,27 +453,33 @@ class _ExpandingTabItem extends StatelessWidget {
             padding: EdgeInsets.symmetric(
               horizontal: selected ? KSpace.sm : KSpace.xs,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                animatedIcon,
-                if (selected) ...[
-                  const SizedBox(width: KSpace.xs),
-                  Flexible(
-                    child: Text(
-                      tab.label,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.clip,
-                      style: KText.caption.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: KColors.ink,
+            child: ClipRect(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  animatedIcon,
+                  if (showLabelSlot)
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: KSpace.xs),
+                        child: FadeTransition(
+                          opacity: AlwaysStoppedAnimation<double>(labelOpacity),
+                          child: Text(
+                            tab.label,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.clip,
+                            style: KText.caption.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: KColors.ink,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
                 ],
-              ],
+              ),
             ),
           );
         },

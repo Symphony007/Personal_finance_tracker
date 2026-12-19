@@ -7,7 +7,6 @@ import 'package:koshya/features/home/home_screen.dart';
 import 'package:koshya/features/insights/insights_screen.dart';
 import 'package:koshya/features/more/more_screen.dart';
 import 'package:koshya/features/transactions/activity_screen.dart';
-import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Creates Koshya's [GoRouter] with a shallow 4-tab shell and optional
@@ -16,22 +15,11 @@ GoRouter createKoshyaRouter({List<KoshyaDevTool> devTools = const []}) {
   final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
   final shellNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'shell');
 
-  Page<void> fadeTabPage(GoRouterState state, Widget child) {
-    return CustomTransitionPage<void>(
-      key: state.pageKey,
-      transitionDuration: KMotion.baseIn,
-      reverseTransitionDuration: KMotion.baseOut,
-      transitionsBuilder: (context, animation, secondaryAnimation, pageChild) {
-        final reduceMotion = MediaQuery.disableAnimationsOf(context);
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: reduceMotion ? Curves.linear : KMotion.enter,
-          reverseCurve: reduceMotion ? Curves.linear : KMotion.exit,
-        );
-        return FadeTransition(opacity: curved, child: pageChild);
-      },
-      child: child,
-    );
+  Page<void> tabPage(GoRouterState state, Widget child) {
+    // Route swaps instantly; KoshyaShell's _TabFadeThrough owns the sequential
+    // fade-out (baseOut) -> fade-in (baseIn) so old and new page text are never
+    // painted on top of each other on the same frame.
+    return NoTransitionPage<void>(key: state.pageKey, child: child);
   }
 
   return GoRouter(
@@ -44,22 +32,21 @@ GoRouter createKoshyaRouter({List<KoshyaDevTool> devTools = const []}) {
         routes: [
           GoRoute(
             path: KoshyaTab.home.routePath,
-            pageBuilder: (context, state) =>
-                fadeTabPage(state, const HomeScreen()),
+            pageBuilder: (context, state) => tabPage(state, const HomeScreen()),
           ),
           GoRoute(
             path: KoshyaTab.activity.routePath,
             pageBuilder: (context, state) =>
-                fadeTabPage(state, const ActivityScreen()),
+                tabPage(state, const ActivityScreen()),
           ),
           GoRoute(
             path: KoshyaTab.insights.routePath,
             pageBuilder: (context, state) =>
-                fadeTabPage(state, const InsightsScreen()),
+                tabPage(state, const InsightsScreen()),
           ),
           GoRoute(
             path: KoshyaTab.more.routePath,
-            pageBuilder: (context, state) => fadeTabPage(
+            pageBuilder: (context, state) => tabPage(
               state,
               MoreScreen(devTools: kDebugMode ? devTools : const []),
             ),
