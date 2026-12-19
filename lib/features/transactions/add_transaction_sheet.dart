@@ -819,7 +819,10 @@ class _AddTransactionSheetBodyState
                   color: bg,
                   borderRadius: BorderRadius.circular(KRadius.pill),
                   border: interactive.focused
-                      ? Border.all(color: context.kColors.ink, width: KStroke.focus)
+                      ? Border.all(
+                          color: context.kColors.ink,
+                          width: KStroke.focus,
+                        )
                       : null,
                 ),
                 alignment: Alignment.center,
@@ -931,12 +934,16 @@ class _AddTransactionSheetBodyState
           children: [
             Text(
               'Category',
-              style: KText.secondary.copyWith(color: context.kColors.textSecondary),
+              style: KText.secondary.copyWith(
+                color: context.kColors.textSecondary,
+              ),
             ),
             if (isStateA || selected is NoCategorySelected)
               Text(
                 'Needs category',
-                style: KText.caption.copyWith(color: context.kColors.textSecondary),
+                style: KText.caption.copyWith(
+                  color: context.kColors.textSecondary,
+                ),
               ),
           ],
         ),
@@ -957,7 +964,9 @@ class _AddTransactionSheetBodyState
                 Expanded(
                   child: Text(
                     state.categoryNotice!,
-                    style: KText.caption.copyWith(color: context.kColors.textSecondary),
+                    style: KText.caption.copyWith(
+                      color: context.kColors.textSecondary,
+                    ),
                   ),
                 ),
               ],
@@ -1022,13 +1031,17 @@ class _DiscardEntrySheet extends StatelessWidget {
                 header: true,
                 child: Text(
                   'Discard this entry?',
-                  style: KText.sectionTitle.copyWith(color: context.kColors.ink),
+                  style: KText.sectionTitle.copyWith(
+                    color: context.kColors.ink,
+                  ),
                 ),
               ),
               const SizedBox(height: KSpace.sm),
               Text(
                 'The amount or note you entered will not be saved.',
-                style: KText.secondary.copyWith(color: context.kColors.textSecondary),
+                style: KText.secondary.copyWith(
+                  color: context.kColors.textSecondary,
+                ),
               ),
               const SizedBox(height: KSpace.xl),
               KButton(

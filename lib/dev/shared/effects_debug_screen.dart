@@ -46,9 +46,7 @@ class EffectsDebugScreen extends ConsumerWidget {
                       ),
                       subtitle: Text(
                         'KGlass BackdropFilter on tab bar, Add button, and sheets.',
-                        style: KText.secondary.copyWith(
-                          color: p.textSecondary,
-                        ),
+                        style: KText.secondary.copyWith(color: p.textSecondary),
                       ),
                       value: configured.glass,
                       onChanged: controller.setGlass,
@@ -61,9 +59,7 @@ class EffectsDebugScreen extends ConsumerWidget {
                       ),
                       subtitle: Text(
                         'App-wide radial glow layer behind glass surfaces.',
-                        style: KText.secondary.copyWith(
-                          color: p.textSecondary,
-                        ),
+                        style: KText.secondary.copyWith(color: p.textSecondary),
                       ),
                       value: configured.ambient,
                       onChanged: controller.setAmbient,
@@ -77,9 +73,7 @@ class EffectsDebugScreen extends ConsumerWidget {
                       subtitle: Text(
                         '14 s vertical float loop (pauses on scroll and sheets). '
                         'Static glow stays when off.',
-                        style: KText.secondary.copyWith(
-                          color: p.textSecondary,
-                        ),
+                        style: KText.secondary.copyWith(color: p.textSecondary),
                       ),
                       value: configured.ambientDrift,
                       onChanged: configured.ambient
@@ -94,9 +88,7 @@ class EffectsDebugScreen extends ConsumerWidget {
                       ),
                       subtitle: Text(
                         'Integer-paise count-up on Home totals only (<= 900 ms).',
-                        style: KText.secondary.copyWith(
-                          color: p.textSecondary,
-                        ),
+                        style: KText.secondary.copyWith(color: p.textSecondary),
                       ),
                       value: configured.countUp,
                       onChanged: controller.setCountUp,
@@ -138,9 +130,7 @@ class EffectsDebugScreen extends ConsumerWidget {
                   Text(
                     'OS highContrast: ${media.highContrast ? 'ON' : 'OFF'} · '
                     'disableAnimations: ${media.disableAnimations ? 'ON' : 'OFF'}',
-                    style: KText.secondary.copyWith(
-                      color: p.textSecondary,
-                    ),
+                    style: KText.secondary.copyWith(color: p.textSecondary),
                   ),
                 ],
               ),

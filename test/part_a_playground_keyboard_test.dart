@@ -117,7 +117,8 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
 
         await tester.pumpWidget(const KoshyaPreviewApp());
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
 
         // Compact single-line counts format in phone layout.
         expect(find.text('0 tx · 0 cat · 2 acc'), findsOneWidget);

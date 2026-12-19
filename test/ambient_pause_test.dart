@@ -14,10 +14,8 @@ void main() {
     expect(defaults.ambient, isTrue);
     expect(defaults.ambientDrift, isTrue);
 
-    final driftOnlyOff = const KEffectsConfig(ambientDrift: false).resolve(
-      highContrast: false,
-      disableAnimations: false,
-    );
+    final driftOnlyOff = const KEffectsConfig(ambientDrift: false)
+        .resolve(highContrast: false, disableAnimations: false);
     expect(driftOnlyOff.ambient, isTrue);
     expect(driftOnlyOff.ambientDrift, isFalse);
 
@@ -57,28 +55,45 @@ void main() {
 
       // Ambient glow mounted behind shell root and running by default.
       expect(find.byType(KAmbientGlow), findsOneWidget);
-      expect(tester.widget<KAmbientGlow>(find.byType(KAmbientGlow)).paused, isFalse);
+      expect(
+        tester.widget<KAmbientGlow>(find.byType(KAmbientGlow)).paused,
+        isFalse,
+      );
 
       // Opening the Add sheet pauses drift via KPopupRouteObserver.
       await tester.tap(find.bySemanticsLabel('Add transaction'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(tester.widget<KAmbientGlow>(find.byType(KAmbientGlow)).paused, isTrue);
+      expect(
+        tester.widget<KAmbientGlow>(find.byType(KAmbientGlow)).paused,
+        isTrue,
+      );
 
       // Closing the sheet resumes drift.
       await tester.tap(find.bySemanticsLabel('Close'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(tester.widget<KAmbientGlow>(find.byType(KAmbientGlow)).paused, isFalse);
+      expect(
+        tester.widget<KAmbientGlow>(find.byType(KAmbientGlow)).paused,
+        isFalse,
+      );
 
       // Scrolling pauses drift immediately and resumes after ~1 s idle.
       final listFinder = find.byType(ListView);
       await tester.drag(listFinder, const Offset(0, -100));
       await tester.pump();
-      expect(tester.widget<KAmbientGlow>(find.byType(KAmbientGlow)).paused, isTrue);
+      expect(
+        tester.widget<KAmbientGlow>(find.byType(KAmbientGlow)).paused,
+        isTrue,
+      );
 
-      await tester.pump(KMotion.ambientResumeDelay + const Duration(milliseconds: 50));
-      expect(tester.widget<KAmbientGlow>(find.byType(KAmbientGlow)).paused, isFalse);
+      await tester.pump(
+        KMotion.ambientResumeDelay + const Duration(milliseconds: 50),
+      );
+      expect(
+        tester.widget<KAmbientGlow>(find.byType(KAmbientGlow)).paused,
+        isFalse,
+      );
     },
   );
 }

@@ -5,9 +5,11 @@ abstract final class KSize {
   static const input = 56.0;
   static const keypadKey = 52.0;
   static const listRowMin = 64.0;
+
   /// `TxRow` height (`min-h-[68px]` in `src/ui.tsx` line 385).
   static const txRowMin = 68.0;
   static const iconCircle = 40.0;
+
   /// `TxRow` category tile (`h-11 w-11` = 44 dp in `src/ui.tsx` line 386).
   static const txTile = 44.0;
   static const tabBar = 60.0;

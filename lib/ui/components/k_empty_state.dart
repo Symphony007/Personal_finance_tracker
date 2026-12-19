@@ -40,9 +40,7 @@ class KEmptyState extends StatelessWidget {
             alignment: Alignment.center,
             child: IconTheme(
               data: IconThemeData(color: p.textSecondary, size: KSpace.xxl),
-              child:
-                  icon ??
-                  Icon(LucideIcons300.tag, color: p.textSecondary),
+              child: icon ?? Icon(LucideIcons300.tag, color: p.textSecondary),
             ),
           ),
           const SizedBox(height: KSpace.lg),

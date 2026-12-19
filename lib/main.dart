@@ -63,9 +63,7 @@ Future<void> main() async {
       ),
     );
   } on DatabaseOpenException catch (error) {
-    runApp(
-      DatabaseErrorApp(message: error.message, isDark: isInitialDark),
-    );
+    runApp(DatabaseErrorApp(message: error.message, isDark: isInitialDark));
   } catch (_) {
     runApp(DatabaseErrorApp(isDark: isInitialDark));
   }

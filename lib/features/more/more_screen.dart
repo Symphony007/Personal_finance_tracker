@@ -223,6 +223,9 @@ class _MoreRow extends StatelessWidget {
         : '$label, $trailingText';
 
     Widget rowContent(Color bg, bool focused) {
+      final stackTrailing =
+          trailingText != null &&
+          MediaQuery.textScalerOf(context).scale(1.0) > 1.3;
       return Container(
         constraints: const BoxConstraints(minHeight: KSize.input),
         padding: const EdgeInsets.symmetric(
@@ -240,18 +243,41 @@ class _MoreRow extends StatelessWidget {
             Icon(icon, size: KSpace.xl, color: p.textSecondary),
             const SizedBox(width: KSpace.md),
             Expanded(
-              child: Text(
-                label,
-                style: KText.rowTitle.copyWith(
-                  color: hasTap ? p.ink : p.textSecondary,
-                ),
-              ),
+              child: stackTrailing
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label,
+                          style: KText.rowTitle.copyWith(
+                            color: hasTap ? p.ink : p.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: KSpace.xs),
+                        Text(
+                          trailingText!,
+                          style: KText.secondary.copyWith(
+                            color: p.textSecondary,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Text(
+                      label,
+                      style: KText.rowTitle.copyWith(
+                        color: hasTap ? p.ink : p.textSecondary,
+                      ),
+                    ),
             ),
-            if (trailingText != null) ...[
+            if (trailingText != null && !stackTrailing) ...[
               const SizedBox(width: KSpace.sm),
-              Text(
-                trailingText!,
-                style: KText.secondary.copyWith(color: p.textSecondary),
+              Flexible(
+                child: Text(
+                  trailingText!,
+                  textAlign: TextAlign.right,
+                  style: KText.secondary.copyWith(color: p.textSecondary),
+                ),
               ),
             ],
             if (showChevron) ...[

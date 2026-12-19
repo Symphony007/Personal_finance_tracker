@@ -103,11 +103,7 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
     KInteractiveVisualState state,
   ) {
     if (state.disabled) {
-      return (
-        bg: p.silver,
-        fg: p.textSecondary,
-        border: KColors.transparent,
-      );
+      return (bg: p.silver, fg: p.textSecondary, border: KColors.transparent);
     }
     if (_isSelected) {
       return (

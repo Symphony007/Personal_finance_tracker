@@ -211,7 +211,9 @@ class _SuggesterPlaygroundScreenState
                       ? iconForCategoryKey(resolvedIconKey)
                       : LucideIcons300.circleHelp,
                   size: KSpace.xl,
-                  color: suggestion.isClear ? context.kColors.onInk : context.kColors.ink,
+                  color: suggestion.isClear
+                      ? context.kColors.onInk
+                      : context.kColors.ink,
                 ),
               ),
               const SizedBox(width: KSpace.md),
@@ -242,14 +244,18 @@ class _SuggesterPlaygroundScreenState
                           ),
                           Text(
                             'Clear',
-                            style: KText.caption.copyWith(color: context.kColors.ink),
+                            style: KText.caption.copyWith(
+                              color: context.kColors.ink,
+                            ),
                           ),
                         ],
                       ],
                     ),
                     Text(
                       resolvedName,
-                      style: KText.sectionTitle.copyWith(color: context.kColors.ink),
+                      style: KText.sectionTitle.copyWith(
+                        color: context.kColors.ink,
+                      ),
                     ),
                   ],
                 ),
@@ -298,12 +304,16 @@ class _SuggesterPlaygroundScreenState
           if (sameKindCategories.isEmpty)
             Text(
               'None yet — category table starts empty until a saved transaction uses one.',
-              style: KText.secondary.copyWith(color: context.kColors.textSecondary),
+              style: KText.secondary.copyWith(
+                color: context.kColors.textSecondary,
+              ),
             )
           else
             Text(
               sameKindCategories.map((c) => c.name).join(' · '),
-              style: KText.secondary.copyWith(color: context.kColors.textSecondary),
+              style: KText.secondary.copyWith(
+                color: context.kColors.textSecondary,
+              ),
             ),
           if (tokens.isNotEmpty) ...[
             const SizedBox(height: KSpace.md),
@@ -315,12 +325,16 @@ class _SuggesterPlaygroundScreenState
             if (_hints.isEmpty)
               Text(
                 'No learned hints for these tokens yet.',
-                style: KText.secondary.copyWith(color: context.kColors.textSecondary),
+                style: KText.secondary.copyWith(
+                  color: context.kColors.textSecondary,
+                ),
               )
             else
               Text(
                 _hints.map((h) => '${h.token} -> ${h.hits} hits').join(' · '),
-                style: KText.secondary.copyWith(color: context.kColors.textSecondary),
+                style: KText.secondary.copyWith(
+                  color: context.kColors.textSecondary,
+                ),
               ),
           ],
         ],
@@ -345,7 +359,10 @@ class _MetricLine extends StatelessWidget {
           label,
           style: KText.caption.copyWith(color: context.kColors.textSecondary),
         ),
-        Text(value, style: KText.secondary.copyWith(color: context.kColors.ink)),
+        Text(
+          value,
+          style: KText.secondary.copyWith(color: context.kColors.ink),
+        ),
       ],
     );
   }

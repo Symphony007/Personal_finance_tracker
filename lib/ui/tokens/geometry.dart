@@ -25,9 +25,25 @@ List<double> cssSaturationColorMatrix(double saturation) {
   final g = inv * gw;
   final b = inv * bw;
   return <double>[
-    r + saturation, g, b, 0, 0,
-    r, g + saturation, b, 0, 0,
-    r, g, b + saturation, 0, 0,
-    0, 0, 0, 1, 0,
+    r + saturation,
+    g,
+    b,
+    0,
+    0,
+    r,
+    g + saturation,
+    b,
+    0,
+    0,
+    r,
+    g,
+    b + saturation,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
   ];
 }

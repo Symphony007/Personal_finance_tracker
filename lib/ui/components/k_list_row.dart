@@ -76,6 +76,37 @@ class KListRow extends StatelessWidget {
           : (state.pressed ? p.surfaceMuted : KColors.transparent);
       final titleColor = state.disabled ? p.textSecondary : p.ink;
 
+      final hasTrailing =
+          trailingAmount != null ||
+          (trailingBadge != null && trailingBadge!.isNotEmpty);
+      final stackTrailing =
+          hasTrailing && MediaQuery.textScalerOf(context).scale(1.0) > 1.3;
+
+      Widget trailingBlock({required CrossAxisAlignment alignment}) {
+        return Column(
+          crossAxisAlignment: alignment,
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (trailingAmount != null)
+              KAmountText(
+                amount: trailingAmount!,
+                tone: amountTone,
+                enabled: !state.disabled,
+              ),
+            if (trailingBadge != null && trailingBadge!.isNotEmpty) ...[
+              if (trailingAmount != null) const SizedBox(height: KSpace.xs),
+              Text(
+                trailingBadge!,
+                style: KText.caption.copyWith(
+                  color: _amountColor(p, state.disabled),
+                ),
+              ),
+            ],
+          ],
+        );
+      }
+
       return TweenAnimationBuilder<Color?>(
         tween: ColorTween(end: targetBg),
         duration: state.duration,
@@ -130,39 +161,19 @@ class KListRow extends StatelessWidget {
                         const SizedBox(height: KSpace.xs),
                         Text(
                           disabledReason!,
-                          style: KText.caption.copyWith(
-                            color: p.textSecondary,
-                          ),
+                          style: KText.caption.copyWith(color: p.textSecondary),
                         ),
+                      ],
+                      if (stackTrailing) ...[
+                        const SizedBox(height: KSpace.xs),
+                        trailingBlock(alignment: CrossAxisAlignment.start),
                       ],
                     ],
                   ),
                 ),
-                if (trailingAmount != null || trailingBadge != null) ...[
+                if (hasTrailing && !stackTrailing) ...[
                   const SizedBox(width: KSpace.md),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (trailingAmount != null)
-                        KAmountText(
-                          amount: trailingAmount!,
-                          tone: amountTone,
-                          enabled: !state.disabled,
-                        ),
-                      if (trailingBadge != null &&
-                          trailingBadge!.isNotEmpty) ...[
-                        if (trailingAmount != null)
-                          const SizedBox(height: KSpace.xs),
-                        Text(
-                          trailingBadge!,
-                          style: KText.caption.copyWith(
-                            color: _amountColor(p, state.disabled),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                  trailingBlock(alignment: CrossAxisAlignment.end),
                 ],
               ],
             ),

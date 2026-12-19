@@ -163,7 +163,10 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Activity', style: KText.title.copyWith(color: context.kColors.ink)),
+              Text(
+                'Activity',
+                style: KText.title.copyWith(color: context.kColors.ink),
+              ),
               const SizedBox(height: KSpace.lg),
               KTextField(
                 label: 'Search',
@@ -439,26 +442,26 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                         boxShadow: kCardShadows(context.kColors),
                       ),
                       sliver: SliverList.builder(
-                          itemCount: groups[g].transactions.length,
-                          itemBuilder: (context, rowIndex) {
-                            final tx = groups[g].transactions[rowIndex];
-                            final count = groups[g].transactions.length;
-                            final entry = ActivityTransactionRowEntry(
-                              transaction: tx,
-                              isFirstInGroup: rowIndex == 0,
-                              isLastInGroup: rowIndex == count - 1,
-                              showDivider: rowIndex < count - 1,
-                            );
-                            return _ActivityTransactionRow(
-                              key: ValueKey<String>('activity_tx_${tx.id}'),
-                              entry: entry,
-                              accountsById: accountsById,
-                              categoriesById: categoriesById,
-                              showAccount: showAccount,
-                              today: today,
-                            );
-                          },
-                        ),
+                        itemCount: groups[g].transactions.length,
+                        itemBuilder: (context, rowIndex) {
+                          final tx = groups[g].transactions[rowIndex];
+                          final count = groups[g].transactions.length;
+                          final entry = ActivityTransactionRowEntry(
+                            transaction: tx,
+                            isFirstInGroup: rowIndex == 0,
+                            isLastInGroup: rowIndex == count - 1,
+                            showDivider: rowIndex < count - 1,
+                          );
+                          return _ActivityTransactionRow(
+                            key: ValueKey<String>('activity_tx_${tx.id}'),
+                            entry: entry,
+                            accountsById: accountsById,
+                            categoriesById: categoriesById,
+                            showAccount: showAccount,
+                            today: today,
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ],
@@ -753,7 +756,9 @@ class _ActivityTransactionRow extends StatelessWidget {
             subtitle,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: KText.secondary.copyWith(color: context.kColors.textSecondary),
+            style: KText.secondary.copyWith(
+              color: context.kColors.textSecondary,
+            ),
           ),
         ],
       ],

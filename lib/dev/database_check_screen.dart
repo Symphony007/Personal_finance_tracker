@@ -371,16 +371,12 @@ class _DatabaseCheckScreenState extends ConsumerState<DatabaseCheckScreen> {
                   const SizedBox(height: KSpace.xs),
                   Text(
                     'Cipher: ${status?.activeCipher ?? kKoshyaCipherName}',
-                    style: KText.secondary.copyWith(
-                      color: pal.textSecondary,
-                    ),
+                    style: KText.secondary.copyWith(color: pal.textSecondary),
                   ),
                   const SizedBox(height: KSpace.xs),
                   Text(
                     'File: $fileName',
-                    style: KText.secondary.copyWith(
-                      color: pal.textSecondary,
-                    ),
+                    style: KText.secondary.copyWith(color: pal.textSecondary),
                   ),
                   const SizedBox(height: KSpace.xs),
                   StreamBuilder<int>(

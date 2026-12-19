@@ -42,11 +42,7 @@ class KButton extends StatelessWidget {
           fg: p.textSecondary,
           border: KColors.transparent,
         ),
-        _ => (
-          bg: p.silver,
-          fg: p.textSecondary,
-          border: KColors.transparent,
-        ),
+        _ => (bg: p.silver, fg: p.textSecondary, border: KColors.transparent),
       };
     }
 

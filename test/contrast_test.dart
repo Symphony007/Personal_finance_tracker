@@ -58,7 +58,12 @@ void _verifyPalette(
       bg: p.surfaceMuted,
       minRatio: 4.5,
     ),
-    (label: 'received on surface', fg: p.received, bg: p.surface, minRatio: 4.5),
+    (
+      label: 'received on surface',
+      fg: p.received,
+      bg: p.surface,
+      minRatio: 4.5,
+    ),
     (label: 'received on canvas', fg: p.received, bg: p.canvas, minRatio: 4.5),
     (
       label: 'destructive on surface',
@@ -78,7 +83,12 @@ void _verifyPalette(
       bg: p.canvas,
       minRatio: 3.0,
     ),
-    (label: 'onInk on destructive', fg: p.onInk, bg: p.destructive, minRatio: 4.5),
+    (
+      label: 'onInk on destructive',
+      fg: p.onInk,
+      bg: p.destructive,
+      minRatio: 4.5,
+    ),
     (
       label: 'textSecondary on canvasSticky over ink',
       fg: p.textSecondary,

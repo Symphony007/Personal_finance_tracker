@@ -90,10 +90,7 @@ class KToastBanner extends StatelessWidget {
                           color: bg,
                           borderRadius: BorderRadius.circular(KRadius.pill),
                           border: state.focused
-                              ? Border.all(
-                                  color: p.onInk,
-                                  width: KStroke.focus,
-                                )
+                              ? Border.all(color: p.onInk, width: KStroke.focus)
                               : null,
                         ),
                         alignment: Alignment.center,

@@ -50,75 +50,82 @@ void main() {
     }
   });
 
-  test('stableCategoryHueIndex is deterministic across calls and uses FNV-1a', () {
-    const ids = <String>[
-      'cat-food-01',
-      'cat-transport-02',
-      'cat-bills-03',
-      '123e4567-e89b-12d3-a456-426614174000',
-    ];
-    for (final id in ids) {
-      final first = stableCategoryHueIndex(id);
-      final second = stableCategoryHueIndex(id);
-      expect(first, second);
-      expect(first, inInclusiveRange(0, KColors.light.categoryHues.length - 1));
-      expect(categoryHueForId(id), KColors.light.categoryHues[first]);
-      expect(
-        categoryHueForId(id, palette: KColors.dark),
-        KColors.dark.categoryHues[first],
-      );
-    }
-  });
+  test(
+    'stableCategoryHueIndex is deterministic across calls and uses FNV-1a',
+    () {
+      const ids = <String>[
+        'cat-food-01',
+        'cat-transport-02',
+        'cat-bills-03',
+        '123e4567-e89b-12d3-a456-426614174000',
+      ];
+      for (final id in ids) {
+        final first = stableCategoryHueIndex(id);
+        final second = stableCategoryHueIndex(id);
+        expect(first, second);
+        expect(
+          first,
+          inInclusiveRange(0, KColors.light.categoryHues.length - 1),
+        );
+        expect(categoryHueForId(id), KColors.light.categoryHues[first]);
+        expect(
+          categoryHueForId(id, palette: KColors.dark),
+          KColors.dark.categoryHues[first],
+        );
+      }
+    },
+  );
 
-  testWidgets('KCategoryTile renders dark tinted hue for category and neutral for null', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: KoshyaTheme.dark,
-        home: const Scaffold(
-          body: Row(
-            children: [
-              KCategoryTile(
-                categoryId: 'cat-123',
-                icon: Icon(LucideIcons300.utensils),
-              ),
-              KCategoryTile(
-                categoryId: null,
-                icon: Icon(LucideIcons300.circleHelp),
-              ),
-            ],
+  testWidgets(
+    'KCategoryTile renders dark tinted hue for category and neutral for null',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: KoshyaTheme.dark,
+          home: const Scaffold(
+            body: Row(
+              children: [
+                KCategoryTile(
+                  categoryId: 'cat-123',
+                  icon: Icon(LucideIcons300.utensils),
+                ),
+                KCategoryTile(
+                  categoryId: null,
+                  icon: Icon(LucideIcons300.circleHelp),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    final containers = tester
-        .widgetList<Container>(find.byType(Container))
-        .toList();
-    expect(containers, hasLength(2));
+      final containers = tester
+          .widgetList<Container>(find.byType(Container))
+          .toList();
+      expect(containers, hasLength(2));
 
-    final catDeco = containers[0].decoration! as BoxDecoration;
-    final expectedHue = categoryHueForId('cat-123', palette: KColors.dark);
-    expect(
-      catDeco.color,
-      expectedHue.withValues(alpha: KPalette.categoryTileFillAlpha),
-    );
-    expect(catDeco.borderRadius, BorderRadius.circular(KRadius.tile));
+      final catDeco = containers[0].decoration! as BoxDecoration;
+      final expectedHue = categoryHueForId('cat-123', palette: KColors.dark);
+      expect(
+        catDeco.color,
+        expectedHue.withValues(alpha: KPalette.categoryTileFillAlpha),
+      );
+      expect(catDeco.borderRadius, BorderRadius.circular(KRadius.tile));
 
-    final neutralDeco = containers[1].decoration! as BoxDecoration;
-    expect(neutralDeco.color, KColors.dark.surfaceMuted);
-    expect(neutralDeco.borderRadius, BorderRadius.circular(KRadius.tile));
+      final neutralDeco = containers[1].decoration! as BoxDecoration;
+      expect(neutralDeco.color, KColors.dark.surfaceMuted);
+      expect(neutralDeco.borderRadius, BorderRadius.circular(KRadius.tile));
 
-    final iconThemes = tester
-        .widgetList<IconTheme>(
-          find.descendant(
-            of: find.byType(KCategoryTile),
-            matching: find.byType(IconTheme),
-          ),
-        )
-        .toList();
-    expect(iconThemes[0].data.color, expectedHue);
-    expect(iconThemes[1].data.color, KColors.dark.ink);
-  });
+      final iconThemes = tester
+          .widgetList<IconTheme>(
+            find.descendant(
+              of: find.byType(KCategoryTile),
+              matching: find.byType(IconTheme),
+            ),
+          )
+          .toList();
+      expect(iconThemes[0].data.color, expectedHue);
+      expect(iconThemes[1].data.color, KColors.dark.ink);
+    },
+  );
 }

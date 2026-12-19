@@ -266,7 +266,9 @@ class _ScalePill extends StatelessWidget {
               vertical: KSpace.md,
             ),
             decoration: BoxDecoration(
-              color: selected ? context.kColors.ink : context.kColors.surfaceMuted,
+              color: selected
+                  ? context.kColors.ink
+                  : context.kColors.surfaceMuted,
               borderRadius: BorderRadius.circular(KRadius.pill),
             ),
             alignment: Alignment.center,
@@ -294,7 +296,10 @@ class _SectionHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: KText.sectionTitle.copyWith(color: context.kColors.ink)),
+        Text(
+          title,
+          style: KText.sectionTitle.copyWith(color: context.kColors.ink),
+        ),
         const SizedBox(height: KSpace.xs),
         Text(
           subtitle,
@@ -317,7 +322,10 @@ class _TokenCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.kColors.surface,
         borderRadius: BorderRadius.circular(KRadius.card),
-        border: Border.all(color: context.kColors.hairline, width: KStroke.hairline),
+        border: Border.all(
+          color: context.kColors.hairline,
+          width: KStroke.hairline,
+        ),
       ),
       child: child,
     );
@@ -335,25 +343,120 @@ class _ColourSection extends StatelessWidget {
   List<({String name, Color color, String hex, String role})> _items(
     KPalette p,
   ) => [
-    (name: 'canvas', color: p.canvas, hex: _hex(p.canvas), role: 'Screen background'),
-    (name: 'canvasSticky', color: p.canvasSticky, hex: _hex(p.canvasSticky), role: 'Sticky Activity date headers'),
-    (name: 'surface', color: p.surface, hex: _hex(p.surface), role: 'Cards, list groups, sheet fallback'),
-    (name: 'surfaceFloating', color: p.surfaceFloating, hex: _hex(p.surfaceFloating), role: 'Floating chrome solid fallback'),
-    (name: 'surfaceMuted', color: p.surfaceMuted, hex: _hex(p.surfaceMuted), role: 'Inputs, unselected chips, tracks'),
-    (name: 'silver', color: p.silver, hex: _hex(p.silver), role: 'Bars, dividers, disabled fills'),
-    (name: 'borderStrong', color: p.borderStrong, hex: _hex(p.borderStrong), role: 'Control boundaries (>= 3:1)'),
-    (name: 'hairline', color: p.hairline, hex: _hex(p.hairline), role: '1 px borders and separators'),
-    (name: 'ink', color: p.ink, hex: _hex(p.ink), role: 'Primary text, primary buttons'),
-    (name: 'onInk', color: p.onInk, hex: _hex(p.onInk), role: 'Text and icons on ink'),
-    (name: 'textSecondary', color: p.textSecondary, hex: _hex(p.textSecondary), role: 'Secondary text, inactive icons'),
-    (name: 'received', color: p.received, hex: _hex(p.received), role: 'Money received and refunds only'),
-    (name: 'destructive', color: p.destructive, hex: _hex(p.destructive), role: 'Delete actions only'),
-    (name: 'scrim', color: p.scrim, hex: _hex(p.scrim), role: 'Backdrop behind sheets'),
-    (name: 'shadow', color: p.shadow, hex: _hex(p.shadow), role: 'Floating bar and sheet shadow'),
-    (name: 'thumb', color: p.thumb, hex: _hex(p.thumb), role: 'Segmented control thumb'),
-    (name: 'navBead', color: p.navBead, hex: _hex(p.navBead), role: 'Active tab bar bead'),
-    (name: 'glassFillTop', color: p.glassFillTop, hex: _hex(p.glassFillTop), role: 'Glass chrome top stop'),
-    (name: 'glassFillBottom', color: p.glassFillBottom, hex: _hex(p.glassFillBottom), role: 'Glass chrome bottom stop'),
+    (
+      name: 'canvas',
+      color: p.canvas,
+      hex: _hex(p.canvas),
+      role: 'Screen background',
+    ),
+    (
+      name: 'canvasSticky',
+      color: p.canvasSticky,
+      hex: _hex(p.canvasSticky),
+      role: 'Sticky Activity date headers',
+    ),
+    (
+      name: 'surface',
+      color: p.surface,
+      hex: _hex(p.surface),
+      role: 'Cards, list groups, sheet fallback',
+    ),
+    (
+      name: 'surfaceFloating',
+      color: p.surfaceFloating,
+      hex: _hex(p.surfaceFloating),
+      role: 'Floating chrome solid fallback',
+    ),
+    (
+      name: 'surfaceMuted',
+      color: p.surfaceMuted,
+      hex: _hex(p.surfaceMuted),
+      role: 'Inputs, unselected chips, tracks',
+    ),
+    (
+      name: 'silver',
+      color: p.silver,
+      hex: _hex(p.silver),
+      role: 'Bars, dividers, disabled fills',
+    ),
+    (
+      name: 'borderStrong',
+      color: p.borderStrong,
+      hex: _hex(p.borderStrong),
+      role: 'Control boundaries (>= 3:1)',
+    ),
+    (
+      name: 'hairline',
+      color: p.hairline,
+      hex: _hex(p.hairline),
+      role: '1 px borders and separators',
+    ),
+    (
+      name: 'ink',
+      color: p.ink,
+      hex: _hex(p.ink),
+      role: 'Primary text, primary buttons',
+    ),
+    (
+      name: 'onInk',
+      color: p.onInk,
+      hex: _hex(p.onInk),
+      role: 'Text and icons on ink',
+    ),
+    (
+      name: 'textSecondary',
+      color: p.textSecondary,
+      hex: _hex(p.textSecondary),
+      role: 'Secondary text, inactive icons',
+    ),
+    (
+      name: 'received',
+      color: p.received,
+      hex: _hex(p.received),
+      role: 'Money received and refunds only',
+    ),
+    (
+      name: 'destructive',
+      color: p.destructive,
+      hex: _hex(p.destructive),
+      role: 'Delete actions only',
+    ),
+    (
+      name: 'scrim',
+      color: p.scrim,
+      hex: _hex(p.scrim),
+      role: 'Backdrop behind sheets',
+    ),
+    (
+      name: 'shadow',
+      color: p.shadow,
+      hex: _hex(p.shadow),
+      role: 'Floating bar and sheet shadow',
+    ),
+    (
+      name: 'thumb',
+      color: p.thumb,
+      hex: _hex(p.thumb),
+      role: 'Segmented control thumb',
+    ),
+    (
+      name: 'navBead',
+      color: p.navBead,
+      hex: _hex(p.navBead),
+      role: 'Active tab bar bead',
+    ),
+    (
+      name: 'glassFillTop',
+      color: p.glassFillTop,
+      hex: _hex(p.glassFillTop),
+      role: 'Glass chrome top stop',
+    ),
+    (
+      name: 'glassFillBottom',
+      color: p.glassFillBottom,
+      hex: _hex(p.glassFillBottom),
+      role: 'Glass chrome bottom stop',
+    ),
   ];
 
   @override
@@ -390,7 +493,9 @@ class _ColourSection extends StatelessWidget {
                     children: [
                       Text(
                         items[i].name,
-                        style: KText.rowTitle.copyWith(color: context.kColors.ink),
+                        style: KText.rowTitle.copyWith(
+                          color: context.kColors.ink,
+                        ),
                       ),
                       const SizedBox(height: KSpace.xs),
                       Text(
@@ -494,7 +599,9 @@ class _TypographySection extends StatelessWidget {
             ],
             Text(
               _styles[i].name,
-              style: KText.caption.copyWith(color: context.kColors.textSecondary),
+              style: KText.caption.copyWith(
+                color: context.kColors.textSecondary,
+              ),
             ),
             const SizedBox(height: KSpace.xs),
             if (_styles[i].isHero)
@@ -550,7 +657,10 @@ class _SpacingAndSizeSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('KSpace', style: KText.rowTitle.copyWith(color: context.kColors.ink)),
+          Text(
+            'KSpace',
+            style: KText.rowTitle.copyWith(color: context.kColors.ink),
+          ),
           const SizedBox(height: KSpace.md),
           for (final item in _spacingItems) ...[
             Row(
@@ -579,7 +689,10 @@ class _SpacingAndSizeSection extends StatelessWidget {
           ],
           const Divider(),
           const SizedBox(height: KSpace.md),
-          Text('KSize', style: KText.rowTitle.copyWith(color: context.kColors.ink)),
+          Text(
+            'KSize',
+            style: KText.rowTitle.copyWith(color: context.kColors.ink),
+          ),
           const SizedBox(height: KSpace.md),
           for (final item in _sizeItems) ...[
             Row(
@@ -594,7 +707,9 @@ class _SpacingAndSizeSection extends StatelessWidget {
                 const SizedBox(width: KSpace.sm),
                 Text(
                   '${item.value.toInt()} dp',
-                  style: KText.rowAmount.copyWith(color: context.kColors.textSecondary),
+                  style: KText.rowAmount.copyWith(
+                    color: context.kColors.textSecondary,
+                  ),
                 ),
               ],
             ),
@@ -642,7 +757,9 @@ class _RadiusSection extends StatelessWidget {
                 const SizedBox(height: KSpace.sm),
                 Text(
                   item.name,
-                  style: KText.caption.copyWith(color: context.kColors.textSecondary),
+                  style: KText.caption.copyWith(
+                    color: context.kColors.textSecondary,
+                  ),
                 ),
               ],
             ),
@@ -702,7 +819,9 @@ class _MotionSection extends StatelessWidget {
           Text(
             'reduceMotion: ${KMotion.reduceMotion.inMilliseconds} ms fade · '
             'system reduce motion: ${reduceMotion ? 'on' : 'off'}',
-            style: KText.secondary.copyWith(color: context.kColors.textSecondary),
+            style: KText.secondary.copyWith(
+              color: context.kColors.textSecondary,
+            ),
           ),
           const SizedBox(height: KSpace.lg),
           Row(
@@ -757,10 +876,15 @@ class _ButtonsAndChipsSection extends StatelessWidget {
         children: [
           Text(
             lastAction,
-            style: KText.secondary.copyWith(color: context.kColors.textSecondary),
+            style: KText.secondary.copyWith(
+              color: context.kColors.textSecondary,
+            ),
           ),
           const SizedBox(height: KSpace.lg),
-          Text('Buttons', style: KText.rowTitle.copyWith(color: context.kColors.ink)),
+          Text(
+            'Buttons',
+            style: KText.rowTitle.copyWith(color: context.kColors.ink),
+          ),
           const SizedBox(height: KSpace.sm),
           Wrap(
             spacing: KSpace.sm,
@@ -800,7 +924,10 @@ class _ButtonsAndChipsSection extends StatelessWidget {
           const SizedBox(height: KSpace.xl),
           const Divider(),
           const SizedBox(height: KSpace.lg),
-          Text('Chips', style: KText.rowTitle.copyWith(color: context.kColors.ink)),
+          Text(
+            'Chips',
+            style: KText.rowTitle.copyWith(color: context.kColors.ink),
+          ),
           const SizedBox(height: KSpace.sm),
           Wrap(
             spacing: KSpace.sm,
@@ -927,7 +1054,9 @@ class _ContainersAndRowsSection extends StatelessWidget {
               const SizedBox(height: KSpace.xs),
               Text(
                 'Tap to test press scale and focus ring',
-                style: KText.secondary.copyWith(color: context.kColors.textSecondary),
+                style: KText.secondary.copyWith(
+                  color: context.kColors.textSecondary,
+                ),
               ),
             ],
           ),
@@ -1062,7 +1191,9 @@ class _MotionCheckSection extends StatelessWidget {
           for (final preset in _SegmentedViewportPreset.values) ...[
             Text(
               preset.label,
-              style: KText.caption.copyWith(color: context.kColors.textSecondary),
+              style: KText.caption.copyWith(
+                color: context.kColors.textSecondary,
+              ),
             ),
             const SizedBox(height: KSpace.xs),
             Align(
@@ -1197,7 +1328,10 @@ class _Step3bSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Toast', style: KText.rowTitle.copyWith(color: context.kColors.ink)),
+              Text(
+                'Toast',
+                style: KText.rowTitle.copyWith(color: context.kColors.ink),
+              ),
               const SizedBox(height: KSpace.md),
               KToastBanner(
                 message: 'Transaction deleted',

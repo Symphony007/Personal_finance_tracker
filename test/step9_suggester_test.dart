@@ -15,8 +15,11 @@ import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/domain/suggester/suggester.dart';
 import 'package:koshya/ui/components/components.dart';
+import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'test_helpers.dart';
 
 enum _ExpectedKind { existing, newCategory, none }
 
@@ -1077,6 +1080,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
             accountRepositoryProvider.overrideWithValue(repos.accounts),
             categoryRepositoryProvider.overrideWithValue(repos.categories),
             transactionRepositoryProvider.overrideWithValue(repos.transactions),

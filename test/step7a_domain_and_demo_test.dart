@@ -18,8 +18,10 @@ import 'package:koshya/domain/id_generator.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/main_preview.dart';
+import 'package:koshya/ui/effects/k_effects.dart';
 
 import 'repository_contract_suite.dart';
+import 'test_helpers.dart';
 
 void main() {
   final storeByBundle = <KoshyaRepositories, InMemoryDataStore>{};
@@ -310,7 +312,14 @@ void main() {
     testWidgets(
       'real KoshyaApp starts cleanly without hitting unimplemented providers',
       (tester) async {
-        await tester.pumpWidget(const ProviderScope(child: KoshyaApp()));
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
+            ],
+            child: const KoshyaApp(),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Home'), findsAtLeastNWidgets(1));
       },
@@ -320,7 +329,8 @@ void main() {
       'KoshyaPreviewApp swaps live counts when toggling Fresh install and Lived-in',
       (tester) async {
         await tester.pumpWidget(const KoshyaPreviewApp());
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
 
         expect(
           find.text(
@@ -330,8 +340,8 @@ void main() {
         );
 
         await tester.tap(find.text('Lived-in'));
-        await tester.pumpAndSettle();
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
 
         expect(
           find.text(
@@ -341,8 +351,8 @@ void main() {
         );
 
         await tester.tap(find.text('Fresh install'));
-        await tester.pumpAndSettle();
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
 
         expect(
           find.text(

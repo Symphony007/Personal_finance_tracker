@@ -153,7 +153,9 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
                 header: true,
                 child: Text(
                   widget.title,
-                  style: KText.sectionTitle.copyWith(color: context.kColors.ink),
+                  style: KText.sectionTitle.copyWith(
+                    color: context.kColors.ink,
+                  ),
                 ),
               ),
               const SizedBox(height: KSpace.md),
@@ -341,7 +343,9 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                   header: true,
                   child: Text(
                     'Choose category',
-                    style: KText.sectionTitle.copyWith(color: context.kColors.ink),
+                    style: KText.sectionTitle.copyWith(
+                      color: context.kColors.ink,
+                    ),
                   ),
                 ),
                 const SizedBox(height: KSpace.md),
