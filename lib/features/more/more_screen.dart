@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,42 +57,60 @@ class MoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.kColors;
     final appearance = ref.watch(appearanceControllerProvider);
+    final media = MediaQuery.of(context);
+    final topPad = math.max(
+      KGlassMetrics.screenTopPad,
+      media.padding.top + KSpace.md,
+    );
+    final bottomInset = media.viewPadding.bottom;
 
-    return KTabPageScaffold(
-      title: 'More',
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        KSpace.xl,
+        topPad,
+        KSpace.xl,
+        KSize.scrollBottomPad + bottomInset,
+      ),
       children: [
-        KStaggerItem(
-          index: 0,
-          child: KCard(
-            padding: const EdgeInsets.symmetric(
-              horizontal: KSpace.lg,
-              vertical: KSpace.md,
-            ),
-            child: Row(
-              children: [
-                const KAvatar(name: 'You', size: KSize.button),
-                const SizedBox(width: KSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'You',
-                        style: KText.emptyTitle.copyWith(color: p.ink),
-                      ),
-                      const SizedBox(height: KSpace.xs),
-                      Text(
-                        'Stored only on this phone',
-                        style: KText.secondary.copyWith(color: p.textSecondary),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+        SizedBox(
+          height: KSize.input,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Semantics(
+              header: true,
+              child: Text('More', style: KText.title.copyWith(color: p.ink)),
             ),
           ),
         ),
-        const SizedBox(height: KSpace.xxl),
+        const SizedBox(height: KSpace.xl),
+        KStaggerItem(
+          index: 0,
+          child: Row(
+            children: [
+              const KAvatar(name: 'You', size: KSize.button),
+              const SizedBox(width: KSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'You',
+                      style: KText.emptyTitle.copyWith(
+                        color: p.ink,
+                        height: KText.input.height,
+                      ),
+                    ),
+                    Text(
+                      'Stored only on this phone',
+                      style: KText.secondary.copyWith(color: p.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: KSpace.xxl + KSpace.md),
         KStaggerItem(
           index: 1,
           child: Column(
@@ -101,47 +120,36 @@ class MoreScreen extends ConsumerWidget {
                 padding: const EdgeInsets.only(bottom: KSpace.sm),
                 child: Text(
                   'Preferences',
-                  style: KText.secondary.copyWith(
-                    color: p.textSecondary,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: KText.dateHeader.copyWith(color: p.textSecondary),
                 ),
               ),
-              KCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    _MoreRow(
-                      icon: appearance == KAppearanceMode.light
-                          ? LucideIcons300.sun
-                          : LucideIcons300.moon,
-                      label: 'Appearance',
-                      trailingText: appearance.label,
-                      showChevron: true,
-                      showDivider: true,
-                      onTap: () => unawaited(
-                        _openAppearancePicker(context, ref, appearance),
-                      ),
-                    ),
-                    const _MoreRow(
-                      icon: LucideIcons300.tag,
-                      label: 'Categories',
-                      trailingText: 'Coming soon',
-                      showDivider: true,
-                    ),
-                    const _MoreRow(
-                      icon: LucideIcons300.landmark,
-                      label: 'Accounts',
-                      trailingText: 'Cash & UPI',
-                      showDivider: true,
-                    ),
-                    const _MoreRow(
-                      icon: LucideIcons300.lock,
-                      label: 'App lock',
-                      trailingText: 'Coming soon',
-                    ),
-                  ],
-                ),
+              _MoreRow(
+                icon: appearance == KAppearanceMode.light
+                    ? LucideIcons300.sun
+                    : LucideIcons300.moon,
+                label: 'Appearance',
+                trailingText: appearance.label,
+                showChevron: true,
+                showDivider: true,
+                onTap: () =>
+                    unawaited(_openAppearancePicker(context, ref, appearance)),
+              ),
+              const _MoreRow(
+                icon: LucideIcons300.tag,
+                label: 'Categories',
+                trailingText: 'Coming soon',
+                showDivider: true,
+              ),
+              const _MoreRow(
+                icon: LucideIcons300.landmark,
+                label: 'Accounts',
+                trailingText: 'Cash & UPI',
+                showDivider: true,
+              ),
+              const _MoreRow(
+                icon: LucideIcons300.lock,
+                label: 'App lock',
+                trailingText: 'Coming soon',
               ),
             ],
           ),
@@ -157,28 +165,18 @@ class MoreScreen extends ConsumerWidget {
                   padding: const EdgeInsets.only(bottom: KSpace.sm),
                   child: Text(
                     'Developer',
-                    style: KText.secondary.copyWith(
-                      color: p.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
+                    style: KText.dateHeader.copyWith(color: p.textSecondary),
                   ),
                 ),
-                KCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < devTools.length; i++)
-                        _MoreRow(
-                          icon: LucideIcons300.sparkles,
-                          label: devTools[i].label,
-                          showChevron: true,
-                          showDivider: i < devTools.length - 1,
-                          onTap: () =>
-                              context.push('/more/${devTools[i].routeSegment}'),
-                        ),
-                    ],
+                for (var i = 0; i < devTools.length; i++)
+                  _MoreRow(
+                    icon: LucideIcons300.sparkles,
+                    label: devTools[i].label,
+                    showChevron: true,
+                    showDivider: i < devTools.length - 1,
+                    onTap: () =>
+                        context.push('/more/${devTools[i].routeSegment}'),
                   ),
-                ),
               ],
             ),
           ),
@@ -250,7 +248,7 @@ class _MoreRow extends StatelessWidget {
                       children: [
                         Text(
                           label,
-                          style: KText.rowTitle.copyWith(
+                          style: KText.input.copyWith(
                             color: hasTap ? p.ink : p.textSecondary,
                           ),
                         ),
@@ -265,7 +263,7 @@ class _MoreRow extends StatelessWidget {
                     )
                   : Text(
                       label,
-                      style: KText.rowTitle.copyWith(
+                      style: KText.input.copyWith(
                         color: hasTap ? p.ink : p.textSecondary,
                       ),
                     ),
@@ -281,10 +279,10 @@ class _MoreRow extends StatelessWidget {
               ),
             ],
             if (showChevron) ...[
-              const SizedBox(width: KSpace.xs),
+              const SizedBox(width: KSpace.md),
               Icon(
                 LucideIcons300.chevronRight,
-                size: KSpace.lg,
+                size: KGlassMetrics.searchIconSize,
                 color: p.textSecondary,
               ),
             ],
@@ -319,7 +317,6 @@ class _MoreRow extends StatelessWidget {
         Divider(
           height: KStroke.thin,
           thickness: KStroke.thin,
-          indent: KSpace.lg + KSpace.xl + KSpace.md,
           color: p.hairline,
         ),
       ],

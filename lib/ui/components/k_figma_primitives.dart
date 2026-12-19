@@ -98,7 +98,10 @@ class KAvatar extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(color: p.ink, shape: BoxShape.circle),
       alignment: Alignment.center,
-      child: Text(initial, style: KText.rowTitle.copyWith(color: p.onInk)),
+      child: Text(
+        initial,
+        style: KText.rowTitle.copyWith(color: p.onInk, fontSize: size * 0.42),
+      ),
     );
   }
 }
