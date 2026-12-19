@@ -112,3 +112,24 @@ This file records owner-confirmed decisions, rule clarifications, and permanent 
 
 - Category suggestion is pluggable. The keyword suggester is a placeholder; an AI categorizer may replace or supplement it later (needs owner approval: network permission, cost, privacy).
 - Verified via `test/part_c_suggester_boundary_test.dart` that `lib/features/transactions/` references only the `CategorySuggester` interface and never `KeywordCategorySuggester` or `vocabulary.json`; `lib/app/providers.dart` is the single wiring point.
+
+## 2026-12-19 — Phase 2 Step 4: Real Activity Screen
+
+- **Query shape & paging (`transaction_filters.dart`, `transaction_repository.dart`):**
+  - Added `watchActivity(ActivityQuery query, {required int limit})` returning `Stream<ActivityPage>` (`items` + `hasMore`). `hasMore` is computed by querying `limit + 1` rows and slicing to `limit`, avoiding a separate `COUNT(*)` query.
+  - `ActivityQuery` holds `kind` (`all` / `spent` = `expense` / `received` = `income`; transfers and refunds appear under `all`), `CategoryFilter` (`AllCategoriesFilter` / `NeedsCategoryFilter` / `SpecificCategoryFilter`), inclusive `DateRange`, and `searchText`.
+  - Ordering is strictly `occurred_on DESC`, `occurred_time DESC NULLS LAST`, `created_at DESC`, `id DESC`. Soft-deleted rows are excluded; voided and refund rows remain visible.
+  - Page size starts at `50` (`kActivityPageSize = 50`) and grows by `50` when scrolling within `300 px` of the bottom or tapping `"Load more"`.
+- **Search matching parity (`transaction_search.dart`):**
+  - Case-insensitive, trimmed substring match across `note` (description), category `name`, and integer-paise canonical decimal amount text (whole rupees without `.00`, non-zero paise with two digits: `"450"` matches `₹450` and `₹450.50`; `"450.5"` matches `₹450.50` only). Formatting strips `₹`, commas, spaces, and leading sign tokens for amount queries, and Drift executes the same logic in integer-only SQL (`CASE`/`CAST`/`substr`, zero `REAL`/`double`).
+- **Index decision (no schema v2 bump):**
+  - Measured on 20,000 encrypted `sqlite3mc` rows on Windows: filtered `watchActivity(50)` ran in `2 ms` and unfiltered `watchRecent(20)` ran in `10 ms` (`EXPLAIN QUERY PLAN`: `SEARCH transactions USING INDEX idx_transactions_deleted_at (deleted_at=?) | USE TEMP B-TREE FOR ORDER BY` for unfiltered, `SEARCH transactions USING INDEX idx_transactions_active_occurred_on (deleted_at=? AND occurred_on>? AND occurred_on<?) | USE TEMP B-TREE FOR LAST 3 TERMS OF ORDER BY` for date-bounded queries). Because both are well under a 16 ms frame budget, `schemaVersion` remains `1` with no extra composite index write overhead.
+- **UI & interaction scope (`activity_controller.dart`, `activity_screen.dart`):**
+  - Filter/search state lives in a non-autoDispose `NotifierProvider` so it survives tab switches and resets on app restart; search debounces with `KMotion.fastIn` (`150 ms`).
+  - Date group headers show dates only (`"Today"`, `"Yesterday"`, `"Mon, 14 Dec"`, adding year for prior years) with **no totals**.
+  - Rows are intentionally **not tappable** (no ripple, no press highlight, no `button` semantics, no swipe actions) until Step 5 introduces the transaction detail screen.
+  - Because `KListRow(onTap: null)` renders as disabled grey, Activity uses a dedicated non-interactive row that uses `LayoutBuilder` to stack large amounts cleanly below the description on tight/high-scale screens so amounts never truncate or overflow.
+  - Account name is shown only when more than one account exists.
+  - Reused `showAllCategoriesPickerSheet` extended with optional nullable `kind` (showing both expense and income categories with `"Spent"`/`"Received"` subtitles) and `"All categories"` option.
+- **Preview `"Heavy (5,000)"` preset (`demo_data.dart`, `main_preview.dart`):**
+  - Added deterministic `buildHeavyRepositories` generating 5,000 active transactions across ~12 months relative to `Clock.today()`, built lazily only when the preset is selected so initial preview startup stays instant.

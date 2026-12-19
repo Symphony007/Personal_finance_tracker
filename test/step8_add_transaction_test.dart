@@ -67,6 +67,12 @@ class _FailingTransactionRepository implements TransactionRepository {
       _inner.watchRecent(limit: limit);
 
   @override
+  Stream<ActivityPage> watchActivity(
+    ActivityQuery query, {
+    required int limit,
+  }) => _inner.watchActivity(query, limit: limit);
+
+  @override
   Future<Transaction?> getById(String id, {bool includeDeleted = false}) =>
       _inner.getById(id, includeDeleted: includeDeleted);
 
@@ -438,7 +444,7 @@ void main() {
           expect(savedRows.single.categoryId, isNull);
           expect(savedRows.single.type, TransactionType.expense);
 
-          // Navigate to Activity tab to verify temporary list shows it.
+          // Navigate to Activity tab to verify real Activity list shows it.
           await tester.tap(
             find.descendant(
               of: find.byType(KFloatingTabBar),
@@ -446,7 +452,8 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.text('Cash · Today'), findsOneWidget);
+          expect(find.text('Today'), findsOneWidget);
+          expect(find.text('Cash'), findsOneWidget);
           expect(find.text('Needs category'), findsOneWidget);
 
           // Tap Undo and verify soft-delete hides it from Activity & watchRecent.

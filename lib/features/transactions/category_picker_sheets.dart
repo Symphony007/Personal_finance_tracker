@@ -12,6 +12,10 @@ sealed class AllCategoryPickerChoice {
   const AllCategoryPickerChoice();
 }
 
+final class PickerAllCategoriesChoice extends AllCategoryPickerChoice {
+  const PickerAllCategoriesChoice();
+}
+
 final class PickerNoneChoice extends AllCategoryPickerChoice {
   const PickerNoneChoice();
 }
@@ -211,12 +215,16 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
 }
 
 /// Opens a searchable modal bottom sheet listing all non-archived categories of
-/// [kind] plus a `"None (Needs category)"` option.
+/// [kind] (or both kinds when [kind] is `null`), plus a `"Needs category"`
+/// option and optional `"All categories"` option.
 Future<AllCategoryPickerChoice?> showAllCategoriesPickerSheet(
   BuildContext context, {
   required List<Category> categories,
   required String? selectedCategoryId,
-  required CategoryKind kind,
+  required CategoryKind? kind,
+  bool includeAllCategoriesOption = false,
+  bool allCategoriesSelected = false,
+  String noneLabel = 'None (Needs category)',
 }) {
   final reduceMotion = MediaQuery.disableAnimationsOf(context);
   return showModalBottomSheet<AllCategoryPickerChoice>(
@@ -239,6 +247,9 @@ Future<AllCategoryPickerChoice?> showAllCategoriesPickerSheet(
       categories: categories,
       selectedCategoryId: selectedCategoryId,
       kind: kind,
+      includeAllCategoriesOption: includeAllCategoriesOption,
+      allCategoriesSelected: allCategoriesSelected,
+      noneLabel: noneLabel,
     ),
   );
 }
@@ -248,11 +259,17 @@ class _AllCategoriesSheetBody extends StatefulWidget {
     required this.categories,
     required this.selectedCategoryId,
     required this.kind,
+    required this.includeAllCategoriesOption,
+    required this.allCategoriesSelected,
+    required this.noneLabel,
   });
 
   final List<Category> categories;
   final String? selectedCategoryId;
-  final CategoryKind kind;
+  final CategoryKind? kind;
+  final bool includeAllCategoriesOption;
+  final bool allCategoriesSelected;
+  final String noneLabel;
 
   @override
   State<_AllCategoriesSheetBody> createState() =>
@@ -278,12 +295,15 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
 
     final filtered = widget.categories
         .where((c) {
-          if (c.isArchived || c.kind != widget.kind) return false;
+          if (c.isArchived) return false;
+          if (widget.kind != null && c.kind != widget.kind) return false;
           if (needle.isEmpty) return true;
           return c.nameKey.contains(needle) ||
               c.name.toLowerCase().contains(_search.trim().toLowerCase());
         })
         .toList(growable: false);
+    final noneSelected =
+        widget.selectedCategoryId == null && !widget.allCategoriesSelected;
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
@@ -325,12 +345,22 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                 child: ListView(
                   shrinkWrap: true,
                   children: [
+                    if (widget.includeAllCategoriesOption)
+                      KListRow(
+                        title: 'All categories',
+                        leadingIcon: const Icon(LucideIcons300.layers),
+                        trailingBadge: widget.allCategoriesSelected
+                            ? 'Selected'
+                            : null,
+                        showDivider: true,
+                        onTap: () =>
+                            Navigator.of(context)
+                                .pop(const PickerAllCategoriesChoice()),
+                      ),
                     KListRow(
-                      title: 'None (Needs category)',
+                      title: widget.noneLabel,
                       leadingIcon: const Icon(LucideIcons300.circleHelp),
-                      trailingBadge: widget.selectedCategoryId == null
-                          ? 'Selected'
-                          : null,
+                      trailingBadge: noneSelected ? 'Selected' : null,
                       showDivider: filtered.isNotEmpty,
                       onTap: () =>
                           Navigator.of(context).pop(const PickerNoneChoice()),
@@ -338,6 +368,11 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                     for (var i = 0; i < filtered.length; i++)
                       KListRow(
                         title: filtered[i].name,
+                        subtitle: widget.kind == null
+                            ? (filtered[i].kind == CategoryKind.expense
+                                  ? 'Spent'
+                                  : 'Received')
+                            : null,
                         leadingIcon: Icon(
                           iconForCategoryKey(filtered[i].iconKey),
                         ),

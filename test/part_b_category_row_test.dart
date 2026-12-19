@@ -440,12 +440,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.text('Today'), findsOneWidget);
         expect(find.text('Biryani night'), findsOneWidget);
-        expect(find.text('Cash · Dining Out · Today'), findsOneWidget);
+        expect(find.text('Dining Out · Cash'), findsOneWidget);
         expect(find.byIcon(LucideIcons300.utensils), findsOneWidget);
         // Exactly ONE "Needs category" badge for the uncategorised row.
         expect(find.text('Needs category'), findsOneWidget);
-        expect(find.text('Cash · Today'), findsOneWidget);
+        expect(find.text('Cash'), findsOneWidget);
       },
     );
 

@@ -284,6 +284,8 @@ class _AddTransactionSheetBodyState
     if (choice == null || !mounted) return;
     final controller = ref.read(addTransactionControllerProvider.notifier);
     switch (choice) {
+      case PickerAllCategoriesChoice():
+        break;
       case PickerNoneChoice():
         controller.clearCategorySelection();
       case PickerCategoryChoice(:final category):

@@ -1,99 +1,589 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/app/providers.dart';
+import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
-import 'package:koshya/features/transactions/add_transaction_logic.dart';
+import 'package:koshya/features/transactions/activity_controller.dart';
+import 'package:koshya/features/transactions/activity_formatters.dart';
+import 'package:koshya/features/transactions/add_transaction_sheet.dart';
+import 'package:koshya/features/transactions/category_picker_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Temporary Activity list displaying the most recent transactions from
-/// `watchRecent` until the full searchable, filterable Activity screen is
-/// built later in Phase 2.
-class ActivityScreen extends ConsumerWidget {
+/// Real Activity screen with lazy grouped list, SQL-backed search, filters,
+/// and pagination.
+///
+/// Rows are intentionally non-tappable until Step 5 adds the detail screen.
+class ActivityScreen extends ConsumerStatefulWidget {
   const ActivityScreen({super.key});
 
-  static const int _recentLimit = 50;
+  @override
+  ConsumerState<ActivityScreen> createState() => _ActivityScreenState();
+}
+
+class _ActivityScreenState extends ConsumerState<ActivityScreen> {
+  static const double _loadMoreThresholdPx = 300;
+
+  final ScrollController _scrollController = ScrollController();
+  final FocusNode _searchFocusNode = FocusNode();
+  late final TextEditingController _searchController;
+
+  int? _lastLoadMoreRequestedForLimit;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final recentAsync = ref.watch(recentTransactionsProvider(_recentLimit));
+  void initState() {
+    super.initState();
+    final initialSearch = ref.read(activityControllerProvider).searchInput;
+    _searchController = TextEditingController(text: initialSearch);
+    _scrollController.addListener(_handleScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_handleScroll);
+    _scrollController.dispose();
+    _searchFocusNode.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _handleScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.pixels < position.maxScrollExtent - _loadMoreThresholdPx) {
+      return;
+    }
+    final page = ref.read(activityPageProvider).asData?.value;
+    if (page == null || !page.hasMore) return;
+    final currentLimit = ref.read(activityControllerProvider).limit;
+    if (_lastLoadMoreRequestedForLimit == currentLimit) return;
+    _lastLoadMoreRequestedForLimit = currentLimit;
+    ref.read(activityControllerProvider.notifier).loadMore();
+  }
+
+  void _syncSearchController(String value) {
+    if (_searchController.text == value) return;
+    _searchController.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+  }
+
+  Future<void> _openCategoryFilterSheet({
+    required CategoryFilter currentFilter,
+    required List<Category> categories,
+  }) async {
+    _searchFocusNode.unfocus();
+    final selectedId = currentFilter is SpecificCategoryFilter
+        ? currentFilter.categoryId
+        : null;
+    final choice = await showAllCategoriesPickerSheet(
+      context,
+      categories: categories,
+      selectedCategoryId: selectedId,
+      kind: null,
+      includeAllCategoriesOption: true,
+      allCategoriesSelected: currentFilter is AllCategoriesFilter,
+      noneLabel: 'Needs category',
+    );
+    if (choice == null || !mounted) return;
+    final controller = ref.read(activityControllerProvider.notifier);
+    switch (choice) {
+      case PickerAllCategoriesChoice():
+        controller.setCategoryFilter(const AllCategoriesFilter());
+      case PickerNoneChoice():
+        controller.setCategoryFilter(const NeedsCategoryFilter());
+      case PickerCategoryChoice(:final category):
+        controller.setCategoryFilter(SpecificCategoryFilter(category.id));
+    }
+  }
+
+  void _clearAllFilters() {
+    _lastLoadMoreRequestedForLimit = null;
+    _searchFocusNode.unfocus();
+    ref.read(activityControllerProvider.notifier).clearFilters();
+  }
+
+  String _categoryChipLabel(
+    CategoryFilter filter,
+    Map<String, Category> categoriesById,
+  ) {
+    return switch (filter) {
+      AllCategoriesFilter() => 'Category',
+      NeedsCategoryFilter() => 'Needs category',
+      SpecificCategoryFilter(:final categoryId) =>
+        categoriesById[categoryId]?.name ?? 'Category',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filterState = ref.watch(activityControllerProvider);
+    final controller = ref.read(activityControllerProvider.notifier);
+    final pageAsync = ref.watch(activityPageProvider);
+    final hasAnyAsync = ref.watch(hasAnyTransactionsProvider);
     final accountsAsync = ref.watch(accountsStreamProvider);
     final categoriesAsync = ref.watch(categoriesStreamProvider);
     final today = ref.watch(clockProvider).today();
 
-    final accountsById = {
-      for (final account in accountsAsync.asData?.value ?? const <Account>[])
-        account.id: account,
-    };
+    _syncSearchController(filterState.searchInput);
+
+    final activePage = pageAsync.asData?.value;
+    if (activePage != null &&
+        _lastLoadMoreRequestedForLimit != null &&
+        filterState.limit > _lastLoadMoreRequestedForLimit!) {
+      _lastLoadMoreRequestedForLimit = null;
+    }
+
+    final accounts = accountsAsync.asData?.value ?? const <Account>[];
+    final accountsById = {for (final account in accounts) account.id: account};
+    final showAccount = accounts.length > 1;
+
+    final categories = categoriesAsync.asData?.value ?? const <Category>[];
     final categoriesById = {
-      for (final category
-          in categoriesAsync.asData?.value ?? const <Category>[])
-        category.id: category,
+      for (final category in categories) category.id: category,
     };
 
-    final bodyChild = recentAsync.when<Widget>(
-      loading: () => const KCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            KSkeletonBox(height: KSpace.xl),
-            SizedBox(height: KSpace.md),
-            KSkeletonBox(height: KSpace.xl),
-            SizedBox(height: KSpace.md),
-            KSkeletonBox(height: KSpace.xl),
-          ],
-        ),
-      ),
-      error: (_, _) => const KCard(
-        child: KEmptyState(
-          icon: Icon(LucideIcons300.circleAlert),
-          title: 'Could not load activity',
-          message: 'Your recent transactions could not be read right now.',
-        ),
-      ),
-      data: (rows) {
-        final activeRows = rows.where((t) => !t.isDeleted).toList();
-        if (activeRows.isEmpty) {
-          return const KCard(
-            child: KEmptyState(
-              icon: Icon(LucideIcons300.receiptText),
-              title: 'Nothing to review yet',
-              message: 'Every spent, received or transferred rupee shows up here with search and filters.',
-            ),
-          );
-        }
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    final fadeBottom = bottomInset + KSize.tabBarOffset + KSize.tabBar;
+    final hasActiveFilters = filterState.hasActiveFilters;
 
-        return KCard(
-          padding: const EdgeInsets.symmetric(vertical: KSpace.xs),
+    final slivers = <Widget>[
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(
+          KSpace.xl,
+          KSpace.xl,
+          KSpace.xl,
+          KSpace.md,
+        ),
+        sliver: SliverToBoxAdapter(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var i = 0; i < activeRows.length; i++)
-                _buildRow(
-                  tx: activeRows[i],
-                  accountsById: accountsById,
-                  categoriesById: categoriesById,
-                  today: today,
-                  showDivider: i < activeRows.length - 1,
+              Text('Activity', style: KText.title.copyWith(color: KColors.ink)),
+              const SizedBox(height: KSpace.lg),
+              KTextField(
+                label: 'Search',
+                hintText: 'Description, category or amount',
+                controller: _searchController,
+                focusNode: _searchFocusNode,
+                textInputAction: TextInputAction.search,
+                prefixIcon: const ExcludeSemantics(
+                  child: Icon(LucideIcons300.search),
                 ),
+                suffixIcon: SizedBox(
+                  width: KSize.touchMin,
+                  height: KSize.touchMin,
+                  child: filterState.searchInput.isNotEmpty
+                      ? Semantics(
+                          button: true,
+                          label: 'Clear search',
+                          excludeSemantics: true,
+                          child: KInteractiveSurface(
+                            onTap: () {
+                              _searchController.clear();
+                              controller.clearSearch();
+                            },
+                            minWidth: KSize.touchMin,
+                            minHeight: KSize.touchMin,
+                            borderRadius: BorderRadius.circular(KRadius.pill),
+                            builder: (context, state) {
+                              final bg = state.pressed
+                                  ? KColors.silver
+                                  : KColors.transparent;
+                              return Container(
+                                decoration: BoxDecoration(
+                                  color: bg,
+                                  borderRadius: BorderRadius.circular(
+                                    KRadius.pill,
+                                  ),
+                                  border: state.focused
+                                      ? Border.all(
+                                          color: KColors.ink,
+                                          width: KStroke.focus,
+                                        )
+                                      : null,
+                                ),
+                                alignment: Alignment.center,
+                                child: const Icon(
+                                  LucideIcons300.x,
+                                  size: KSpace.lg,
+                                  color: KColors.ink,
+                                ),
+                              );
+                            },
+                          ),
+                        )
+                      : null,
+                ),
+                onChanged: controller.setSearch,
+                onSubmitted: (_) => _searchFocusNode.unfocus(),
+              ),
+              const SizedBox(height: KSpace.sm),
             ],
           ),
-        );
-      },
+        ),
+      ),
+      SliverToBoxAdapter(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
+          child: Row(
+            children: [
+              KChip(
+                label: 'All',
+                variant: filterState.kind == ActivityKindFilter.all
+                    ? KChipVariant.selected
+                    : KChipVariant.standard,
+                onPressed: () => controller.setKind(ActivityKindFilter.all),
+              ),
+              const SizedBox(width: KSpace.sm),
+              KChip(
+                label: 'Spent',
+                variant: filterState.kind == ActivityKindFilter.spent
+                    ? KChipVariant.selected
+                    : KChipVariant.standard,
+                leadingIcon: filterState.kind == ActivityKindFilter.spent
+                    ? const ExcludeSemantics(
+                        child: Icon(LucideIcons300.check, size: KSpace.lg),
+                      )
+                    : null,
+                onPressed: () => controller.setKind(ActivityKindFilter.spent),
+              ),
+              const SizedBox(width: KSpace.sm),
+              KChip(
+                label: 'Received',
+                variant: filterState.kind == ActivityKindFilter.received
+                    ? KChipVariant.selected
+                    : KChipVariant.standard,
+                leadingIcon: filterState.kind == ActivityKindFilter.received
+                    ? const ExcludeSemantics(
+                        child: Icon(LucideIcons300.check, size: KSpace.lg),
+                      )
+                    : null,
+                onPressed: () =>
+                    controller.setKind(ActivityKindFilter.received),
+              ),
+              const SizedBox(width: KSpace.md),
+              KChip(
+                label: ActivityPeriod.thisMonth.label,
+                variant: filterState.period == ActivityPeriod.thisMonth
+                    ? KChipVariant.selected
+                    : KChipVariant.standard,
+                leadingIcon: ExcludeSemantics(
+                  child: Icon(
+                    filterState.period == ActivityPeriod.thisMonth
+                        ? LucideIcons300.check
+                        : LucideIcons300.calendar,
+                    size: KSpace.lg,
+                  ),
+                ),
+                onPressed: () =>
+                    controller.togglePeriod(ActivityPeriod.thisMonth),
+              ),
+              const SizedBox(width: KSpace.sm),
+              KChip(
+                label: ActivityPeriod.lastMonth.label,
+                variant: filterState.period == ActivityPeriod.lastMonth
+                    ? KChipVariant.selected
+                    : KChipVariant.standard,
+                leadingIcon: ExcludeSemantics(
+                  child: Icon(
+                    filterState.period == ActivityPeriod.lastMonth
+                        ? LucideIcons300.check
+                        : LucideIcons300.calendar,
+                    size: KSpace.lg,
+                  ),
+                ),
+                onPressed: () =>
+                    controller.togglePeriod(ActivityPeriod.lastMonth),
+              ),
+              const SizedBox(width: KSpace.md),
+              KChip(
+                label: _categoryChipLabel(
+                  filterState.categoryFilter,
+                  categoriesById,
+                ),
+                variant: filterState.categoryFilter is! AllCategoriesFilter
+                    ? KChipVariant.selected
+                    : KChipVariant.standard,
+                leadingIcon: ExcludeSemantics(
+                  child: Icon(
+                    filterState.categoryFilter is! AllCategoriesFilter
+                        ? LucideIcons300.check
+                        : LucideIcons300.tag,
+                    size: KSpace.lg,
+                  ),
+                ),
+                onPressed: () => unawaited(
+                  _openCategoryFilterSheet(
+                    currentFilter: filterState.categoryFilter,
+                    categories: categories,
+                  ),
+                ),
+              ),
+              if (filterState.categoryFilter is! AllCategoriesFilter) ...[
+                const SizedBox(width: KSpace.xs),
+                Semantics(
+                  button: true,
+                  label: 'Clear category filter',
+                  excludeSemantics: true,
+                  child: KInteractiveSurface(
+                    onTap: () => controller.setCategoryFilter(
+                      const AllCategoriesFilter(),
+                    ),
+                    minWidth: KSize.touchMin,
+                    minHeight: KSize.touchMin,
+                    borderRadius: BorderRadius.circular(KRadius.pill),
+                    builder: (context, state) {
+                      return Container(
+                        width: KSize.touchMin,
+                        height: KSize.touchMin,
+                        decoration: BoxDecoration(
+                          color: state.pressed
+                              ? KColors.silver
+                              : KColors.surfaceMuted,
+                          borderRadius: BorderRadius.circular(KRadius.pill),
+                          border: state.focused
+                              ? Border.all(
+                                  color: KColors.ink,
+                                  width: KStroke.focus,
+                                )
+                              : null,
+                        ),
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          LucideIcons300.x,
+                          size: KSpace.lg,
+                          color: KColors.ink,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+              if (hasActiveFilters) ...[
+                const SizedBox(width: KSpace.sm),
+                KButton(
+                  label: 'Clear filters',
+                  variant: KButtonVariant.ghost,
+                  onPressed: _clearAllFilters,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      const SliverToBoxAdapter(child: SizedBox(height: KSpace.md)),
+    ];
+
+    slivers.addAll(
+      pageAsync.when<List<Widget>>(
+        loading: () => [
+          const SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: KSpace.xl),
+            sliver: SliverToBoxAdapter(child: _ActivitySkeletonCard()),
+          ),
+        ],
+        error: (_, _) => [
+          const SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: KSpace.xl),
+            sliver: SliverToBoxAdapter(
+              child: KCard(
+                child: KEmptyState(
+                  icon: Icon(LucideIcons300.circleAlert),
+                  title: 'Could not load activity',
+                  message: 'Your transactions could not be read right now.',
+                ),
+              ),
+            ),
+          ),
+        ],
+        data: (page) {
+          if (page.items.isEmpty) {
+            final anyExist = hasAnyAsync.asData?.value ?? false;
+            final showNoResults = hasActiveFilters || anyExist;
+            return [
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
+                sliver: SliverToBoxAdapter(
+                  child: KCard(
+                    child: showNoResults
+                        ? KEmptyState(
+                            icon: const Icon(LucideIcons300.searchX),
+                            title: 'No matching transactions',
+                            message: 'Try another search term or clear your active filters.',
+                            actionLabel: 'Clear filters',
+                            onAction: _clearAllFilters,
+                          )
+                        : KEmptyState(
+                            icon: const Icon(LucideIcons300.receiptText),
+                            title: 'Nothing to review yet',
+                            message: 'Add your first spent or received entry to see it grouped by date here.',
+                            actionLabel: 'Add transaction',
+                            onAction: () =>
+                                unawaited(showAddTransactionSheet(context)),
+                          ),
+                  ),
+                ),
+              ),
+            ];
+          }
+
+          final entries = buildActivityListEntries(page.items);
+          return [
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
+              sliver: SliverList.builder(
+                itemCount: entries.length + (page.hasMore ? 1 : 0),
+                itemBuilder: (context, index) {
+                  if (index == entries.length) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: KSpace.lg),
+                      child: Center(
+                        child: KButton(
+                          label: 'Load more',
+                          variant: KButtonVariant.secondary,
+                          onPressed: () {
+                            _lastLoadMoreRequestedForLimit = filterState.limit;
+                            controller.loadMore();
+                          },
+                        ),
+                      ),
+                    );
+                  }
+
+                  final entry = entries[index];
+                  return switch (entry) {
+                    ActivityDateHeaderEntry(:final date) => Padding(
+                      padding: EdgeInsets.only(
+                        top: index == 0 ? KSpace.xs : KSpace.lg,
+                        bottom: KSpace.sm,
+                        left: KSpace.xs,
+                      ),
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          formatActivityDateHeader(date, today),
+                          style: KText.caption.copyWith(
+                            color: KColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    ActivityTransactionRowEntry() => _ActivityTransactionRow(
+                      key: ValueKey<String>(
+                        'activity_tx_${entry.transaction.id}',
+                      ),
+                      entry: entry,
+                      accountsById: accountsById,
+                      categoriesById: categoriesById,
+                      showAccount: showAccount,
+                      today: today,
+                    ),
+                  };
+                },
+              ),
+            ),
+          ];
+        },
+      ),
     );
 
-    return KTabPageScaffold(title: 'Activity', children: [bodyChild]);
-  }
+    // Extra bottom clearance so the last row scrolls cleanly above the tab bar.
+    slivers.add(
+      SliverToBoxAdapter(
+        child: SizedBox(height: KSize.scrollBottomPad + bottomInset),
+      ),
+    );
 
-  Widget _buildRow({
-    required Transaction tx,
-    required Map<String, Account> accountsById,
-    required Map<String, Category> categoriesById,
-    required LocalDate today,
-    required bool showDivider,
-  }) {
+    return Stack(
+      children: [
+        SafeArea(
+          bottom: false,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+            child: CustomScrollView(
+              controller: _scrollController,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: slivers,
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: fadeBottom + KSize.fadeHeight,
+          child: IgnorePointer(
+            child: Column(
+              children: [
+                Container(
+                  height: KSize.fadeHeight,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [KColors.transparent, KColors.canvas],
+                    ),
+                  ),
+                ),
+                Expanded(child: Container(color: KColors.canvas)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ActivitySkeletonCard extends StatelessWidget {
+  const _ActivitySkeletonCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return const KCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          KSkeletonBox(height: KSpace.xl),
+          SizedBox(height: KSpace.md),
+          KSkeletonBox(height: KSpace.xl),
+          SizedBox(height: KSpace.md),
+          KSkeletonBox(height: KSpace.xl),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActivityTransactionRow extends StatelessWidget {
+  const _ActivityTransactionRow({
+    super.key,
+    required this.entry,
+    required this.accountsById,
+    required this.categoriesById,
+    required this.showAccount,
+    required this.today,
+  });
+
+  final ActivityTransactionRowEntry entry;
+  final Map<String, Account> accountsById;
+  final Map<String, Category> categoriesById;
+  final bool showAccount;
+  final LocalDate today;
+
+  static const double _minInlineTitleWidth = 100;
+
+  @override
+  Widget build(BuildContext context) {
+    final tx = entry.transaction;
     final typeLabel = switch (tx.type) {
       TransactionType.expense => 'Spent',
       TransactionType.income => 'Received',
@@ -104,9 +594,9 @@ class ActivityScreen extends ConsumerWidget {
     final title = trimmedNote.isNotEmpty ? trimmedNote : typeLabel;
 
     final sourceAccount = accountsById[tx.accountId]?.name ?? 'Account';
-    final accountText =
+    final accountLabel =
         tx.type == TransactionType.transfer && tx.toAccountId != null
-        ? '$sourceAccount -> ${accountsById[tx.toAccountId]?.name ?? 'Account'}'
+        ? '$sourceAccount to ${accountsById[tx.toAccountId]?.name ?? 'Account'}'
         : sourceAccount;
 
     final category = tx.categoryId == null
@@ -114,34 +604,39 @@ class ActivityScreen extends ConsumerWidget {
         : categoriesById[tx.categoryId!];
     final isTransfer = tx.type == TransactionType.transfer;
     final needsCategory = !isTransfer && category == null;
-    final dateText = formatRelativeDateChip(tx.occurredOn, today);
 
-    // Reserve trailingBadge for Voided/Refund when present; otherwise show a
-    // single "Needs category" badge and never duplicate it inside subtitle.
+    // Show each badge exactly once: reserve trailingBadge for Voided, Refund,
+    // or Transfer when applicable; otherwise use trailingBadge for "Needs
+    // category" and never duplicate it inside subtitle.
     final String? badge;
-    final String subtitle;
+    final subtitleParts = <String>[];
     if (tx.isVoided) {
       badge = 'Voided';
-      subtitle = needsCategory
-          ? '$accountText · Needs category · $dateText'
-          : (category != null
-                ? '$accountText · ${category.name} · $dateText'
-                : '$accountText · Transfer · $dateText');
+      if (needsCategory) {
+        subtitleParts.add('Needs category');
+      } else if (category != null) {
+        subtitleParts.add(category.name);
+      }
     } else if (tx.type == TransactionType.refund) {
       badge = 'Refund';
-      subtitle = needsCategory
-          ? '$accountText · Needs category · $dateText'
-          : '$accountText · ${category!.name} · $dateText';
+      if (needsCategory) {
+        subtitleParts.add('Needs category');
+      } else if (category != null) {
+        subtitleParts.add(category.name);
+      }
+    } else if (isTransfer) {
+      badge = 'Transfer';
     } else if (needsCategory) {
       badge = 'Needs category';
-      subtitle = '$accountText · $dateText';
-    } else if (isTransfer) {
-      badge = null;
-      subtitle = '$accountText · Transfer · $dateText';
     } else {
       badge = null;
-      subtitle = '$accountText · ${category!.name} · $dateText';
+      subtitleParts.add(category!.name);
     }
+
+    if (showAccount) {
+      subtitleParts.add(accountLabel);
+    }
+    final subtitle = subtitleParts.join(' · ');
 
     final (amountText, tone) = switch (tx.type) {
       TransactionType.expense => (
@@ -170,14 +665,188 @@ class ActivityScreen extends ConsumerWidget {
                   TransactionType.refund => LucideIcons300.rotateCcw,
                 });
 
-    return KListRow(
+    final badgeColor = switch (tone) {
+      KAmountTone.spent => KColors.ink,
+      KAmountTone.received => KColors.received,
+      KAmountTone.transfer => KColors.textSecondary,
+    };
+
+    final semanticLabel = buildActivityRowSemanticLabel(
+      tx: tx,
       title: title,
-      subtitle: subtitle,
-      trailingAmount: amountText,
-      amountTone: tone,
-      trailingBadge: badge,
-      leadingIcon: Icon(iconData),
-      showDivider: showDivider,
+      categoryName: category?.name,
+      accountLabel: accountLabel,
+      showAccount: showAccount,
+      today: today,
+    );
+
+    final borderRadius = BorderRadius.vertical(
+      top: entry.isFirstInGroup
+          ? const Radius.circular(KRadius.card)
+          : Radius.zero,
+      bottom: entry.isLastInGroup
+          ? const Radius.circular(KRadius.card)
+          : Radius.zero,
+    );
+
+    final textScaler = MediaQuery.textScalerOf(context);
+
+    Widget buildBadge(String text) => Text(
+      text,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.visible,
+      style: KText.caption.copyWith(color: badgeColor),
+    );
+
+    final iconCircle = Container(
+      width: KSize.iconCircle,
+      height: KSize.iconCircle,
+      decoration: BoxDecoration(
+        color: KColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(KRadius.pill),
+      ),
+      alignment: Alignment.center,
+      child: Icon(iconData, color: KColors.ink, size: KSpace.xl),
+    );
+
+    final titleColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: KText.rowTitle.copyWith(color: KColors.ink),
+        ),
+        if (subtitle.isNotEmpty) ...[
+          const SizedBox(height: KSpace.xs),
+          Text(
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: KText.secondary.copyWith(color: KColors.textSecondary),
+          ),
+        ],
+      ],
+    );
+
+    return Semantics(
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: KColors.surface,
+          borderRadius: borderRadius,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              constraints: const BoxConstraints(minHeight: KSize.listRowMin),
+              padding: const EdgeInsets.symmetric(
+                horizontal: KSpace.lg,
+                vertical: KSpace.md,
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final textDirection = Directionality.of(context);
+                  final amountPainter = TextPainter(
+                    text: TextSpan(text: amountText, style: KText.rowAmount),
+                    maxLines: 1,
+                    textDirection: textDirection,
+                    textScaler: textScaler,
+                  )..layout();
+                  final amountWidth = amountPainter.width;
+                  amountPainter.dispose();
+
+                  var badgeWidth = 0.0;
+                  if (badge != null) {
+                    final badgePainter = TextPainter(
+                      text: TextSpan(text: badge, style: KText.caption),
+                      maxLines: 1,
+                      textDirection: textDirection,
+                      textScaler: textScaler,
+                    )..layout();
+                    badgeWidth = badgePainter.width;
+                    badgePainter.dispose();
+                  }
+
+                  final trailingWidth = amountWidth > badgeWidth
+                      ? amountWidth
+                      : badgeWidth;
+                  final availableForTextAndAmount =
+                      constraints.maxWidth - KSize.iconCircle - KSpace.md;
+                  final stackAmountBelow =
+                      availableForTextAndAmount - trailingWidth - KSpace.md <
+                      _minInlineTitleWidth;
+
+                  if (stackAmountBelow) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            iconCircle,
+                            const SizedBox(width: KSpace.md),
+                            Expanded(child: titleColumn),
+                          ],
+                        ),
+                        const SizedBox(height: KSpace.sm),
+                        Wrap(
+                          spacing: KSpace.sm,
+                          runSpacing: KSpace.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          alignment: WrapAlignment.spaceBetween,
+                          children: [
+                            KAmountText(
+                              amount: amountText,
+                              tone: tone,
+                              textAlign: TextAlign.left,
+                              animateChanges: false,
+                            ),
+                            if (badge != null) buildBadge(badge),
+                          ],
+                        ),
+                      ],
+                    );
+                  }
+
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      iconCircle,
+                      const SizedBox(width: KSpace.md),
+                      Expanded(child: titleColumn),
+                      const SizedBox(width: KSpace.md),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          KAmountText(
+                            amount: amountText,
+                            tone: tone,
+                            animateChanges: false,
+                          ),
+                          if (badge != null) ...[
+                            const SizedBox(height: KSpace.xs),
+                            buildBadge(badge),
+                          ],
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            if (entry.showDivider)
+              const Divider(indent: KSpace.lg, endIndent: KSpace.lg),
+          ],
+        ),
+      ),
     );
   }
 }
