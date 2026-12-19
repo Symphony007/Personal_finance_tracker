@@ -93,3 +93,17 @@ This file records owner-confirmed decisions, rule clarifications, and permanent 
   - Extended `TransactionRepository.saveTransaction` with optional `rejectedCategoryId` (fallback to `draft.rejectedCategoryId`). Both `InMemoryTransactionRepository` and `DriftTransactionRepository` decrement rejected token hits by 1 (deleting the row at 0, never negative) even when the user saves without a new category ("Needs category"), inside the same database/in-memory transaction.
 - **Playground isolation (`lib/dev/shared/`):**
   - Placed `SuggesterPlaygroundScreen` in `lib/dev/shared/` using only Riverpod, repositories, and design-system tokens (no `drift`, `dart:io`, or native plugin imports) so both `lib/main.dart` and `lib/main_preview.dart` register it under `kDebugMode` without violating preview isolation.
+
+## 2026-12-19 — Phase 2 Step 3: Category Row in Add Transaction Sheet (Part B)
+
+- **`CategorySuggester` interface extraction (`lib/domain/suggester/category_suggester.dart`):**
+  - Extracted `abstract interface class CategorySuggester` (`suggest` and `findExistingMatch`) and renamed the concrete keyword implementation to `KeywordCategorySuggester implements CategorySuggester`. `categorySuggesterProvider` exposes `FutureProvider<CategorySuggester>`.
+- **Debounce & chip selection overrides (`add_transaction_controller.dart`, `k_chip.dart`, `k_interactive_surface.dart`):**
+  - Debounced description-driven suggestion lookups with `Timer(KMotion.fastIn, ...)` (reusing the 150 ms motion token with zero raw `Duration` literals) and a stale-request counter.
+  - Added optional `onLongPress` on `KInteractiveSurface` / `KChip` (used alongside a tappable `48×48` edit-pencil button for `NewCategorySuggestion` chips so renaming is never gesture-only) and optional `selected` override on `KChip` so unclear `ExistingCategorySuggestion` chips render with the sparkle icon and `"Suggested: ..."` cue while staying unselected.
+- **Responsive sheet layout (`add_transaction_sheet.dart`):**
+  - On compact/high-scale sheets (`baseAvailableHeight < 560` or `textScale > 1.5 && baseAvailableHeight < 660`), kept `KAmountKeypad` inside the `SingleChildScrollView` regardless of note focus so tapping Description never moves the keypad out mid-collapse. On very tight viewports (`availableSheetHeight < 420`, e.g. `320×640` with keyboard open), the title/close header row scrolls inside the `SingleChildScrollView` (with a `ValueKey` on the form body to preserve focus) so `Save` stays pinned and form content stays reachable above the keyboard.
+- **Temporary `ActivityScreen` `"Needs category"` badge:**
+  - Categorised rows show `iconForCategoryKey(category.iconKey)` and `category.name`. Uncategorised rows show exactly one `"Needs category"` badge: as `trailingBadge` on normal rows, or once inside the subtitle on voided/refund rows where `trailingBadge` already carries `"Voided"` / `"Refund"`.
+- **Discard prompt & pending selection (`add_transaction_logic.dart`):**
+  - `hasUnsavedChanges` also turns `true` when the user manually selects or creates a pending category (not just amount or note), so closing does not silently lose a manual category choice.

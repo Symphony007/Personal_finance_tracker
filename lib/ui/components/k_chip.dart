@@ -17,14 +17,21 @@ class KChip extends StatefulWidget {
     super.key,
     required this.label,
     required this.onPressed,
+    this.onLongPress,
     this.variant = KChipVariant.standard,
+    this.selected,
     this.leadingIcon,
     this.disabledReason,
   });
 
   final String label;
   final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
   final KChipVariant variant;
+
+  /// Optional explicit selection override (e.g. `false` for an unselected
+  /// [KChipVariant.suggested] chip that still keeps its sparkle + text cue).
+  final bool? selected;
   final Widget? leadingIcon;
   final String? disabledReason;
 
@@ -41,8 +48,9 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
   late final Animation<double> _sparkleScale;
 
   bool get _isSelected =>
-      widget.variant == KChipVariant.selected ||
-      widget.variant == KChipVariant.suggested;
+      widget.selected ??
+      (widget.variant == KChipVariant.selected ||
+          widget.variant == KChipVariant.suggested);
 
   String get _displayLabel => widget.variant == KChipVariant.suggested
       ? 'Suggested: ${widget.label}'
@@ -112,7 +120,11 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
     return (
       bg: state.pressed ? KColors.silver : KColors.surfaceMuted,
       fg: KColors.ink,
-      border: state.focused ? KColors.ink : KColors.transparent,
+      border: state.focused
+          ? KColors.ink
+          : (widget.variant == KChipVariant.suggested
+                ? KColors.borderStrong
+                : KColors.transparent),
     );
   }
 
@@ -135,6 +147,7 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
       excludeSemantics: true,
       child: KInteractiveSurface(
         onTap: isDisabled ? null : _handleTap,
+        onLongPress: isDisabled ? null : widget.onLongPress,
         pressScale: _pressScale,
         minWidth: KSize.touchMin,
         minHeight: KSize.touchMin,

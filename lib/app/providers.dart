@@ -72,6 +72,14 @@ final categoriesStreamProvider = StreamProvider<List<Category>>((ref) {
   return ref.watch(categoryRepositoryProvider).watchCategories();
 });
 
+/// Reactive usage-ordered non-archived categories for a given [CategoryKind].
+final categoryUsageStreamProvider =
+    StreamProvider.family<List<CategoryUsage>, CategoryKind>((ref, kind) {
+      return ref
+          .watch(categoryRepositoryProvider)
+          .watchUsage(kind: kind, includeArchived: false);
+    });
+
 /// Reactive stream of active (non-deleted) transactions.
 final transactionsStreamProvider = StreamProvider<List<Transaction>>((ref) {
   return ref.watch(transactionRepositoryProvider).watchTransactions();
@@ -88,10 +96,10 @@ final vocabularyProvider = FutureProvider<Vocabulary>((ref) {
   return loadVocabularyFromAsset(rootBundle.loadString);
 });
 
-/// Configured pure-Dart category suggester backed by [vocabularyProvider].
+/// Configured pluggable category suggester (currently keyword-based).
 final categorySuggesterProvider = FutureProvider<CategorySuggester>((
   ref,
 ) async {
   final vocabulary = await ref.watch(vocabularyProvider.future);
-  return CategorySuggester(vocabulary);
+  return KeywordCategorySuggester(vocabulary);
 });

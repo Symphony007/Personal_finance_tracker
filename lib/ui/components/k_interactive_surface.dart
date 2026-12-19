@@ -29,6 +29,7 @@ class KInteractiveSurface extends StatefulWidget {
   const KInteractiveSurface({
     super.key,
     required this.onTap,
+    this.onLongPress,
     required this.builder,
     this.pressScale = 1.0,
     this.minWidth = KSize.touchMin,
@@ -37,6 +38,7 @@ class KInteractiveSurface extends StatefulWidget {
   });
 
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final Widget Function(BuildContext context, KInteractiveVisualState state)
   builder;
   final double pressScale;
@@ -144,6 +146,7 @@ class _KInteractiveSurfaceState extends State<KInteractiveSurface> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
+          onLongPress: _enabled ? widget.onLongPress : null,
           child: ConstrainedBox(
             constraints: BoxConstraints(
               minWidth: widget.minWidth,

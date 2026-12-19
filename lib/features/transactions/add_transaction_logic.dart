@@ -1,8 +1,10 @@
 import 'package:koshya/data/repositories/repositories.dart';
+import 'package:koshya/domain/category_name.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/domain/rules/transaction_validator.dart';
+import 'package:koshya/domain/suggester/suggester.dart';
 
 /// Entry direction supported by the Phase 2 Add transaction sheet.
 enum AddTransactionKind {
@@ -14,10 +16,82 @@ enum AddTransactionKind {
     AddTransactionKind.received => TransactionType.income,
   };
 
+  CategoryKind get categoryKind => switch (this) {
+    AddTransactionKind.spent => CategoryKind.expense,
+    AddTransactionKind.received => CategoryKind.income,
+  };
+
   String get label => switch (this) {
     AddTransactionKind.spent => 'Spent',
     AddTransactionKind.received => 'Received',
   };
+}
+
+/// Category selection state inside the Add transaction sheet.
+sealed class SelectedCategory {
+  const SelectedCategory();
+}
+
+/// Transaction will be saved with `categoryId = null` ("Needs category").
+final class NoCategorySelected extends SelectedCategory {
+  const NoCategorySelected();
+
+  @override
+  bool operator ==(Object other) => other is NoCategorySelected;
+
+  @override
+  int get hashCode => (NoCategorySelected).hashCode;
+}
+
+/// Transaction will reuse an existing saved category row.
+final class ExistingCategorySelected extends SelectedCategory {
+  const ExistingCategorySelected({
+    required this.categoryId,
+    required this.kind,
+    required this.name,
+    this.iconKey,
+  });
+
+  final String categoryId;
+  final CategoryKind kind;
+  final String name;
+  final String? iconKey;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ExistingCategorySelected &&
+          other.categoryId == categoryId &&
+          other.kind == kind &&
+          other.name == name &&
+          other.iconKey == iconKey);
+
+  @override
+  int get hashCode => Object.hash(categoryId, kind, name, iconKey);
+}
+
+/// Pending new category that will be created ONLY when the transaction is saved.
+final class PendingNewCategorySelected extends SelectedCategory {
+  const PendingNewCategorySelected({
+    required this.name,
+    required this.kind,
+    this.iconKey,
+  });
+
+  final String name;
+  final CategoryKind kind;
+  final String? iconKey;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PendingNewCategorySelected &&
+          other.name == name &&
+          other.kind == kind &&
+          other.iconKey == iconKey);
+
+  @override
+  int get hashCode => Object.hash(name, kind, iconKey);
 }
 
 /// Earliest date accepted by the transaction date picker and validator.
@@ -65,6 +139,12 @@ class AddTransactionState {
     this.isSaving = false,
     this.errorMessage,
     this.userPickedAccount = false,
+    this.selectedCategory = const NoCategorySelected(),
+    this.suggestion = const NoSuggestion(),
+    this.autoPreselectedCategoryId,
+    this.userLockedCategory = false,
+    this.editedSuggestedNewName,
+    this.categoryNotice,
   });
 
   final String amountInput;
@@ -75,6 +155,25 @@ class AddTransactionState {
   final bool isSaving;
   final String? errorMessage;
   final bool userPickedAccount;
+
+  final SelectedCategory selectedCategory;
+  final CategorySuggestion suggestion;
+
+  /// Category ID automatically preselected by a clear [ExistingCategorySuggestion].
+  ///
+  /// Kept even after the user changes/clears their pick so Save can report it
+  /// as `rejectedCategoryId` (within the same kind).
+  final String? autoPreselectedCategoryId;
+
+  /// True once the user manually chooses, edits, or clears a category in this
+  /// sheet session, blocking further automatic selection changes.
+  final bool userLockedCategory;
+
+  /// User-edited display name overriding a [NewCategorySuggestion]'s default name.
+  final String? editedSuggestedNewName;
+
+  /// Optional inline feedback (for example `"Using existing 'Food'"`).
+  final String? categoryNotice;
 
   /// Parses [amountInput] via [Money.parse].
   MoneyParseResult get parsedAmount => Money.parse(amountInput);
@@ -92,9 +191,11 @@ class AddTransactionState {
   String get formattedAmount =>
       AmountKeypad.formatLive(amountInput, includeRupeeSymbol: true);
 
-  /// True when the user has entered an amount or non-empty description.
+  /// True when the user has entered an amount, description, or custom category.
   bool get hasUnsavedChanges =>
-      amountInput.isNotEmpty || note.trim().isNotEmpty;
+      amountInput.isNotEmpty ||
+      note.trim().isNotEmpty ||
+      (userLockedCategory && selectedCategory is! NoCategorySelected);
 
   /// True when all inputs satisfy submission constraints.
   bool get canSave =>
@@ -108,6 +209,26 @@ class AddTransactionState {
     return null;
   }
 
+  /// Effective category ID when an existing category was auto-preselected and
+  /// later overridden or cleared by the user.
+  String? get rejectedCategoryIdForSave {
+    final preselectedId = autoPreselectedCategoryId;
+    if (preselectedId == null) return null;
+    final current = selectedCategory;
+    if (current is ExistingCategorySelected &&
+        current.categoryId == preselectedId) {
+      return null;
+    }
+    return preselectedId;
+  }
+
+  /// Effective display name for an active [NewCategorySuggestion].
+  String? get effectiveSuggestedNewName {
+    final s = suggestion;
+    if (s is! NewCategorySuggestion) return null;
+    return editedSuggestedNewName ?? s.name;
+  }
+
   AddTransactionState copyWith({
     String? amountInput,
     AddTransactionKind? kind,
@@ -117,6 +238,12 @@ class AddTransactionState {
     bool? isSaving,
     String? Function()? errorMessage,
     bool? userPickedAccount,
+    SelectedCategory? selectedCategory,
+    CategorySuggestion? suggestion,
+    String? Function()? autoPreselectedCategoryId,
+    bool? userLockedCategory,
+    String? Function()? editedSuggestedNewName,
+    String? Function()? categoryNotice,
   }) {
     return AddTransactionState(
       amountInput: amountInput ?? this.amountInput,
@@ -129,6 +256,18 @@ class AddTransactionState {
       isSaving: isSaving ?? this.isSaving,
       errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
       userPickedAccount: userPickedAccount ?? this.userPickedAccount,
+      selectedCategory: selectedCategory ?? this.selectedCategory,
+      suggestion: suggestion ?? this.suggestion,
+      autoPreselectedCategoryId: autoPreselectedCategoryId != null
+          ? autoPreselectedCategoryId()
+          : this.autoPreselectedCategoryId,
+      userLockedCategory: userLockedCategory ?? this.userLockedCategory,
+      editedSuggestedNewName: editedSuggestedNewName != null
+          ? editedSuggestedNewName()
+          : this.editedSuggestedNewName,
+      categoryNotice: categoryNotice != null
+          ? categoryNotice()
+          : this.categoryNotice,
     );
   }
 }
@@ -136,7 +275,8 @@ class AddTransactionState {
 /// Pure, Flutter-free business logic for adding a transaction.
 ///
 /// Manages keypad edits, Spend/Receive toggle, date bounds (`2000-01-01` to
-/// `clock.today()`), Cash/UPI default account resolution, draft validation, and
+/// `clock.today()`), Cash/UPI default account resolution, category selection &
+/// suggestion rules (through [CategorySuggester] only), draft validation, and
 /// atomic repository persistence.
 class AddTransactionLogic {
   AddTransactionLogic({
@@ -164,7 +304,6 @@ class AddTransactionLogic {
   LocalDate get minDate => kMinTransactionDate;
   LocalDate get maxDate => _clock.today();
 
-  /// Registers a listener invoked whenever [state] changes.
   void addListener(void Function(AddTransactionState) listener) {
     _listeners.add(listener);
   }
@@ -184,10 +323,6 @@ class AddTransactionLogic {
 
   /// Resolves the initial/default account ID from [accounts] and
   /// [mostRecentTransaction].
-  ///
-  /// Uses the account of [mostRecentTransaction] when it matches an active
-  /// Cash or UPI account, otherwise picks Cash, falling back to the first
-  /// active Cash/UPI account or `null` if none exist.
   static String? resolveDefaultAccountId({
     required List<Account> accounts,
     Transaction? mostRecentTransaction,
@@ -259,15 +394,33 @@ class AddTransactionLogic {
     _emit(_state.copyWith(amountInput: nextAmount, errorMessage: () => null));
   }
 
-  /// Switches between Spent and Received.
+  /// Switches between Spent and Received, clearing any category from the other
+  /// kind and clearing the current suggestion so it re-runs for the new kind.
   void setKind(AddTransactionKind kind) {
     if (_state.isSaving || _state.kind == kind) return;
-    _emit(_state.copyWith(kind: kind, errorMessage: () => null));
+    final targetKind = kind.categoryKind;
+    final selected = _state.selectedCategory;
+    final shouldClearSelection = switch (selected) {
+      NoCategorySelected() => false,
+      ExistingCategorySelected(:final kind) => kind != targetKind,
+      PendingNewCategorySelected(:final kind) => kind != targetKind,
+    };
+    _emit(
+      _state.copyWith(
+        kind: kind,
+        selectedCategory: shouldClearSelection
+            ? const NoCategorySelected()
+            : selected,
+        autoPreselectedCategoryId: () => null,
+        suggestion: const NoSuggestion(),
+        editedSuggestedNewName: () => null,
+        categoryNotice: () => null,
+        errorMessage: () => null,
+      ),
+    );
   }
 
   /// Sets [occurredOn] if it falls within `[kMinTransactionDate, today]`.
-  ///
-  /// Returns `false` and records a user-facing error if out of bounds.
   bool setDate(LocalDate date) {
     if (_state.isSaving) return false;
     final upperBound = today;
@@ -312,24 +465,355 @@ class AddTransactionLogic {
     _emit(_state.copyWith(note: bounded, errorMessage: () => null));
   }
 
+  /// Applies a [CategorySuggestion] produced via the [CategorySuggester]
+  /// interface.
+  ///
+  /// When [AddTransactionState.userLockedCategory] is already true, only the
+  /// displayed suggestion updates; the user's manual selection is never changed.
+  void applySuggestion({
+    required CategorySuggestion suggestion,
+    required List<Category> categories,
+  }) {
+    final currentKind = _state.kind.categoryKind;
+    final prevSuggestion = _state.suggestion;
+    final keepEditedName =
+        prevSuggestion is NewCategorySuggestion &&
+        suggestion is NewCategorySuggestion &&
+        normalizeCategoryNameKey(prevSuggestion.name) ==
+            normalizeCategoryNameKey(suggestion.name);
+
+    final nextEditedName = keepEditedName
+        ? _state.editedSuggestedNewName
+        : null;
+
+    if (_state.userLockedCategory) {
+      _emit(
+        _state.copyWith(
+          suggestion: suggestion,
+          editedSuggestedNewName: () => nextEditedName,
+        ),
+      );
+      return;
+    }
+
+    switch (suggestion) {
+      case ExistingCategorySuggestion(:final categoryId, :final isClear):
+        final match = categories
+            .where(
+              (c) =>
+                  !c.isArchived && c.kind == currentKind && c.id == categoryId,
+            )
+            .firstOrNull;
+        if (match == null) {
+          _emit(
+            _state.copyWith(
+              suggestion: const NoSuggestion(),
+              selectedCategory: const NoCategorySelected(),
+              autoPreselectedCategoryId: () => null,
+              editedSuggestedNewName: () => null,
+            ),
+          );
+          return;
+        }
+        if (isClear) {
+          _emit(
+            _state.copyWith(
+              suggestion: suggestion,
+              selectedCategory: ExistingCategorySelected(
+                categoryId: match.id,
+                kind: match.kind,
+                name: match.name,
+                iconKey: match.iconKey,
+              ),
+              autoPreselectedCategoryId: () => match.id,
+              editedSuggestedNewName: () => null,
+              categoryNotice: () => null,
+            ),
+          );
+        } else {
+          _emit(
+            _state.copyWith(
+              suggestion: suggestion,
+              selectedCategory: const NoCategorySelected(),
+              autoPreselectedCategoryId: () => null,
+              editedSuggestedNewName: () => null,
+            ),
+          );
+        }
+
+      case NewCategorySuggestion(:final name, :final iconKey, :final isClear):
+        final resolvedName = nextEditedName ?? name;
+        if (isClear) {
+          _emit(
+            _state.copyWith(
+              suggestion: suggestion,
+              selectedCategory: PendingNewCategorySelected(
+                name: resolvedName,
+                kind: currentKind,
+                iconKey: iconKey,
+              ),
+              autoPreselectedCategoryId: () => null,
+              editedSuggestedNewName: () => nextEditedName,
+              categoryNotice: () => null,
+            ),
+          );
+        } else {
+          _emit(
+            _state.copyWith(
+              suggestion: suggestion,
+              selectedCategory: const NoCategorySelected(),
+              autoPreselectedCategoryId: () => null,
+              editedSuggestedNewName: () => nextEditedName,
+            ),
+          );
+        }
+
+      case NoSuggestion():
+        _emit(
+          _state.copyWith(
+            suggestion: suggestion,
+            selectedCategory: const NoCategorySelected(),
+            autoPreselectedCategoryId: () => null,
+            editedSuggestedNewName: () => null,
+          ),
+        );
+    }
+  }
+
+  /// Manually selects (or toggles off) an existing saved [category].
+  void toggleExistingCategory(Category category) {
+    if (_state.isSaving || category.kind != _state.kind.categoryKind) return;
+    final current = _state.selectedCategory;
+    if (current is ExistingCategorySelected &&
+        current.categoryId == category.id) {
+      clearCategorySelection();
+      return;
+    }
+    _emit(
+      _state.copyWith(
+        selectedCategory: ExistingCategorySelected(
+          categoryId: category.id,
+          kind: category.kind,
+          name: category.name,
+          iconKey: category.iconKey,
+        ),
+        userLockedCategory: true,
+        categoryNotice: () => null,
+        errorMessage: () => null,
+      ),
+    );
+  }
+
+  /// Explicitly selects an existing saved [category] (for example from the All
+  /// picker sheet) without toggling it off if already selected.
+  void selectExistingCategory(Category category) {
+    if (_state.isSaving || category.kind != _state.kind.categoryKind) return;
+    _emit(
+      _state.copyWith(
+        selectedCategory: ExistingCategorySelected(
+          categoryId: category.id,
+          kind: category.kind,
+          name: category.name,
+          iconKey: category.iconKey,
+        ),
+        userLockedCategory: true,
+        categoryNotice: () => null,
+        errorMessage: () => null,
+      ),
+    );
+  }
+
+  /// Manually selects (or toggles off) a [NewCategorySuggestion] chip.
+  ///
+  /// Runs a duplicate check via [suggester] first so an existing category is
+  /// reused instead of proposing a near-duplicate.
+  void toggleSuggestedNewCategory(
+    NewCategorySuggestion suggestion, {
+    required List<Category> categories,
+    CategorySuggester? suggester,
+  }) {
+    if (_state.isSaving) return;
+    final displayName = _state.editedSuggestedNewName ?? suggestion.name;
+    final current = _state.selectedCategory;
+    if (current is PendingNewCategorySelected &&
+        normalizeCategoryNameKey(current.name) ==
+            normalizeCategoryNameKey(displayName)) {
+      clearCategorySelection();
+      return;
+    }
+
+    setCustomOrEditedNewCategory(
+      rawName: displayName,
+      categories: categories,
+      suggester: suggester,
+      iconKey: suggestion.iconKey,
+      fromSuggestedEdit: _state.editedSuggestedNewName != null,
+    );
+  }
+
+  /// Validates a user-entered new or edited category name, reusing an existing
+  /// non-archived same-kind category if it matches by normalised key, alias,
+  /// or near-duplicate rules.
+  ({bool ok, String? error, Category? reusedExisting, String? notice})
+  setCustomOrEditedNewCategory({
+    required String rawName,
+    required List<Category> categories,
+    CategorySuggester? suggester,
+    String? iconKey,
+    bool fromSuggestedEdit = false,
+  }) {
+    final trimmed = rawName.trim();
+    final nameKey = normalizeCategoryNameKey(trimmed);
+    if (trimmed.isEmpty || nameKey.isEmpty) {
+      return (
+        ok: false,
+        error: 'Enter a category name.',
+        reusedExisting: null,
+        notice: null,
+      );
+    }
+
+    final targetKind = _state.kind.categoryKind;
+    final existing = findMatchingCategoryForName(
+      rawName: trimmed,
+      kind: targetKind,
+      categories: categories,
+      suggester: suggester,
+    );
+
+    if (existing != null) {
+      final notice = "Using existing '${existing.name}'";
+      _emit(
+        _state.copyWith(
+          selectedCategory: ExistingCategorySelected(
+            categoryId: existing.id,
+            kind: existing.kind,
+            name: existing.name,
+            iconKey: existing.iconKey,
+          ),
+          userLockedCategory: true,
+          categoryNotice: () => notice,
+          errorMessage: () => null,
+        ),
+      );
+      return (ok: true, error: null, reusedExisting: existing, notice: notice);
+    }
+
+    _emit(
+      _state.copyWith(
+        selectedCategory: PendingNewCategorySelected(
+          name: trimmed,
+          kind: targetKind,
+          iconKey: iconKey,
+        ),
+        editedSuggestedNewName: fromSuggestedEdit
+            ? () => trimmed
+            : () => _state.editedSuggestedNewName,
+        userLockedCategory: true,
+        categoryNotice: () => null,
+        errorMessage: () => null,
+      ),
+    );
+    return (ok: true, error: null, reusedExisting: null, notice: null);
+  }
+
+  /// Pure helper for live duplicate preview inside the `+ New` / Edit sheet.
+  static Category? findMatchingCategoryForName({
+    required String rawName,
+    required CategoryKind kind,
+    required List<Category> categories,
+    CategorySuggester? suggester,
+  }) {
+    final nameKey = normalizeCategoryNameKey(rawName);
+    if (nameKey.isEmpty) return null;
+
+    for (final c in categories) {
+      if (!c.isArchived && c.kind == kind && c.nameKey == nameKey) {
+        return c;
+      }
+    }
+    return suggester?.findExistingMatch(
+      name: rawName,
+      kind: kind,
+      categories: categories,
+    );
+  }
+
+  /// Clears category selection back to "Needs category" and locks auto-changes
+  /// for the remainder of this sheet session.
+  void clearCategorySelection() {
+    if (_state.isSaving) return;
+    _emit(
+      _state.copyWith(
+        selectedCategory: const NoCategorySelected(),
+        userLockedCategory: true,
+        categoryNotice: () => null,
+        errorMessage: () => null,
+      ),
+    );
+  }
+
   /// Builds a [TransactionDraft] and validates it against domain rules.
-  ({TransactionDraft? draft, String? error}) buildValidatedDraft() {
+  ({
+    TransactionDraft? draft,
+    NewCategoryInput? newCategory,
+    String? rejectedCategoryId,
+    String? error,
+  })
+  buildValidatedDraft() {
     final amount = _state.validPositiveAmount;
     if (amount == null) {
-      return (draft: null, error: 'Enter an amount');
+      return (
+        draft: null,
+        newCategory: null,
+        rejectedCategoryId: null,
+        error: 'Enter an amount',
+      );
     }
 
     final accountId = _state.selectedAccountId;
     if (accountId == null || accountId.isEmpty) {
-      return (draft: null, error: 'Select an account');
+      return (
+        draft: null,
+        newCategory: null,
+        rejectedCategoryId: null,
+        error: 'Select an account',
+      );
     }
 
     if (_state.occurredOn.compareTo(kMinTransactionDate) < 0) {
-      return (draft: null, error: 'Choose a date from 1 Jan 2000 onward.');
+      return (
+        draft: null,
+        newCategory: null,
+        rejectedCategoryId: null,
+        error: 'Choose a date from 1 Jan 2000 onward.',
+      );
     }
     if (_state.occurredOn.compareTo(today) > 0) {
-      return (draft: null, error: 'Future dates are not allowed.');
+      return (
+        draft: null,
+        newCategory: null,
+        rejectedCategoryId: null,
+        error: 'Future dates are not allowed.',
+      );
     }
+
+    final selected = _state.selectedCategory;
+    final String? categoryId;
+    final NewCategoryInput? newCategory;
+    switch (selected) {
+      case NoCategorySelected():
+        categoryId = null;
+        newCategory = null;
+      case ExistingCategorySelected(categoryId: final id):
+        categoryId = id;
+        newCategory = null;
+      case PendingNewCategorySelected(:final name, :final iconKey):
+        categoryId = null;
+        newCategory = NewCategoryInput(name: name, iconKey: iconKey);
+    }
+
+    final rejectedCategoryId = _state.rejectedCategoryIdForSave;
 
     final draft = TransactionDraft(
       type: _state.kind.transactionType,
@@ -337,26 +821,35 @@ class AddTransactionLogic {
       amount: amount,
       occurredOn: _state.occurredOn,
       accountId: accountId,
-      categoryId: null, // Needs category in Phase 2 Step 1 (no suggester yet).
+      categoryId: categoryId,
       note: _state.note.trim(),
       source: TransactionSource.manual,
+      rejectedCategoryId: rejectedCategoryId,
     );
 
-    final errors = TransactionValidator.validateDraftShape(draft);
+    final errors = TransactionValidator.validateDraftShape(
+      draft,
+      newCategoryName: newCategory?.name,
+    );
     if (errors.isNotEmpty) {
       return (
         draft: null,
+        newCategory: null,
+        rejectedCategoryId: null,
         error: describeTransactionValidationError(errors.first),
       );
     }
 
-    return (draft: draft, error: null);
+    return (
+      draft: draft,
+      newCategory: newCategory,
+      rejectedCategoryId: rejectedCategoryId,
+      error: null,
+    );
   }
 
-  /// Validates and atomically persists the transaction.
-  ///
-  /// Preserves all entered fields on failure and exposes [errorMessage] so
-  /// user input is never lost silently.
+  /// Validates and atomically persists the transaction (and any pending new
+  /// category). Preserves all entered fields on failure.
   Future<SaveTransactionResult> save() async {
     if (_state.isSaving) {
       return const SaveTransactionFailure(
@@ -374,7 +867,11 @@ class AddTransactionLogic {
 
     _emit(_state.copyWith(isSaving: true, errorMessage: () => null));
     try {
-      final result = await transactionRepository.saveTransaction(built.draft!);
+      final result = await transactionRepository.saveTransaction(
+        built.draft!,
+        newCategory: built.newCategory,
+        rejectedCategoryId: built.rejectedCategoryId,
+      );
       if (result is SaveTransactionFailure) {
         _emit(
           _state.copyWith(isSaving: false, errorMessage: () => result.message),

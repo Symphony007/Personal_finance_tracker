@@ -170,7 +170,7 @@ void main() {
   });
 
   group('Data-driven suggester cases (60+ scenarios)', () {
-    final engine = CategorySuggester(vocab);
+    final engine = KeywordCategorySuggester(vocab);
 
     final cFood = _cat('c-food', 'Food & Dining', iconKey: 'utensils');
     final cFoodShort = _cat('c-food-short', 'Food', iconKey: 'utensils');
@@ -844,7 +844,7 @@ void main() {
 
   group('End-to-end learning + rejection loop with repositories', () {
     test('saving "chai" under Snacks 3x beats vocabulary, then rejections lower hints and stop suggesting Snacks', () async {
-      final engine = CategorySuggester(vocab);
+      final engine = KeywordCategorySuggester(vocab);
       final clock = FixedClock(
         utcNow: DateTime.utc(2026, 12, 18),
         today: LocalDate(2026, 12, 18),
@@ -944,7 +944,7 @@ void main() {
     test(
       'suggest completes well under 5 ms with 500 categories and 5,000 hints',
       () {
-        final engine = CategorySuggester(vocab);
+        final engine = KeywordCategorySuggester(vocab);
         final categories = List<Category>.generate(
           500,
           (i) => _cat(

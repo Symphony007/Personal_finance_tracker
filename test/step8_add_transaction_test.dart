@@ -446,7 +446,8 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.text('Cash · Needs category · Today'), findsOneWidget);
+          expect(find.text('Cash · Today'), findsOneWidget);
+          expect(find.text('Needs category'), findsOneWidget);
 
           // Tap Undo and verify soft-delete hides it from Activity & watchRecent.
           await tester.tap(find.text('Undo'));

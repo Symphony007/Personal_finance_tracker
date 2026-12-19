@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/models/models.dart';
+import 'package:koshya/domain/suggester/suggester.dart';
 import 'package:koshya/features/transactions/add_transaction_controller.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
+import 'package:koshya/features/transactions/category_picker_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
@@ -81,6 +83,8 @@ class _AddTransactionSheetBody extends ConsumerStatefulWidget {
 class _AddTransactionSheetBodyState
     extends ConsumerState<_AddTransactionSheetBody>
     with SingleTickerProviderStateMixin {
+  static const int _maxQuickCategoryChips = 5;
+
   final FocusNode _closeFocusNode = FocusNode();
   final FocusNode _noteFocusNode = FocusNode();
   final TextEditingController _noteController = TextEditingController();
@@ -91,6 +95,7 @@ class _AddTransactionSheetBodyState
   bool _isConfirmingDiscard = false;
   bool _noteFocused = false;
   bool _keypadCollapsed = false;
+  bool _didInitKeypadState = false;
 
   @override
   void initState() {
@@ -116,6 +121,19 @@ class _AddTransactionSheetBodyState
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_didInitKeypadState) {
+      _didInitKeypadState = true;
+      final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+      if (keyboardInset > 0) {
+        _keypadCollapsed = true;
+        _keypadController.value = 0.0;
+      }
+    }
+  }
+
+  @override
   void dispose() {
     _noteFocusNode.removeListener(_handleNoteFocusChange);
     _noteFocusNode.dispose();
@@ -134,6 +152,7 @@ class _AddTransactionSheetBodyState
 
   void _syncKeypadCollapse({
     required bool shouldCollapse,
+    required bool keyboardOpen,
     required bool reduceMotion,
   }) {
     final targetDuration = reduceMotion ? KMotion.reduceMotion : KMotion.baseIn;
@@ -143,6 +162,16 @@ class _AddTransactionSheetBodyState
     }
     if (_keypadController.reverseDuration != targetReverse) {
       _keypadController.reverseDuration = targetReverse;
+    }
+
+    if (keyboardOpen && shouldCollapse) {
+      // Drop keypad immediately when the system keyboard claims vertical space
+      // so frame 1 never overflows on short screens or 200% text scale.
+      _keypadCollapsed = true;
+      if (_keypadController.value != 0.0) {
+        _keypadController.value = 0.0;
+      }
+      return;
     }
 
     if (shouldCollapse == _keypadCollapsed) return;
@@ -184,6 +213,81 @@ class _AddTransactionSheetBodyState
     );
     if (picked != null && mounted) {
       controller.setDate(LocalDate(picked.year, picked.month, picked.day));
+    }
+  }
+
+  Future<void> _openNewCategorySheet(AddTransactionState state) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final categories =
+        ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
+    final suggester = ref.read(categorySuggesterProvider).asData?.value;
+
+    final entered = await showCategoryNameSheet(
+      context,
+      title: 'New category',
+      kind: state.kind.categoryKind,
+      existingCategories: categories,
+      suggester: suggester,
+    );
+    if (entered != null && mounted) {
+      ref
+          .read(addTransactionControllerProvider.notifier)
+          .applyCustomOrEditedNewCategory(entered);
+    }
+  }
+
+  Future<void> _openEditSuggestedNameSheet(
+    AddTransactionState state,
+    NewCategorySuggestion suggestion,
+  ) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final categories =
+        ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
+    final suggester = ref.read(categorySuggesterProvider).asData?.value;
+    final initial = state.editedSuggestedNewName ?? suggestion.name;
+
+    final entered = await showCategoryNameSheet(
+      context,
+      title: 'Edit category name',
+      initialName: initial,
+      kind: state.kind.categoryKind,
+      existingCategories: categories,
+      suggester: suggester,
+    );
+    if (entered != null && mounted) {
+      ref
+          .read(addTransactionControllerProvider.notifier)
+          .applyCustomOrEditedNewCategory(
+            entered,
+            iconKey: suggestion.iconKey,
+            fromSuggestedEdit: true,
+          );
+    }
+  }
+
+  Future<void> _openAllCategoriesSheet(
+    AddTransactionState state,
+    List<Category> sameKindCategories,
+  ) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final selectedId = switch (state.selectedCategory) {
+      ExistingCategorySelected(:final categoryId) => categoryId,
+      _ => null,
+    };
+
+    final choice = await showAllCategoriesPickerSheet(
+      context,
+      categories: sameKindCategories,
+      selectedCategoryId: selectedId,
+      kind: state.kind.categoryKind,
+    );
+    if (choice == null || !mounted) return;
+    final controller = ref.read(addTransactionControllerProvider.notifier);
+    switch (choice) {
+      case PickerNoneChoice():
+        controller.clearCategorySelection();
+      case PickerCategoryChoice(:final category):
+        controller.selectExistingCategory(category);
     }
   }
 
@@ -246,21 +350,143 @@ class _AddTransactionSheetBodyState
     final state = ref.watch(addTransactionControllerProvider);
     final controller = ref.read(addTransactionControllerProvider.notifier);
     final accountsAsync = ref.watch(accountsStreamProvider);
+    final categoryKind = state.kind.categoryKind;
+    final usageAsync = ref.watch(categoryUsageStreamProvider(categoryKind));
+    final allCategoriesAsync = ref.watch(categoriesStreamProvider);
+
     final accounts = accountsAsync.asData?.value ?? const <Account>[];
     final sortedAccounts = _sortCashFirst(accounts);
+
+    final usageList = usageAsync.asData?.value ?? const <CategoryUsage>[];
+    final fallbackCategories = (allCategoriesAsync.asData?.value ?? const [])
+        .where((c) => !c.isArchived && c.kind == categoryKind)
+        .toList(growable: false);
+    final activeCategories = usageList.isNotEmpty
+        ? usageList.map((u) => u.category).toList(growable: false)
+        : fallbackCategories;
 
     final media = MediaQuery.of(context);
     final reduceMotion = media.disableAnimations;
     final keyboardInset = media.viewInsets.bottom;
-    final shouldCollapseKeypad = _noteFocused || keyboardInset > 0;
+    final keyboardOpen = keyboardInset > 0;
+    final shouldCollapseKeypad = _noteFocused || keyboardOpen;
     _syncKeypadCollapse(
       shouldCollapse: shouldCollapseKeypad,
+      keyboardOpen: keyboardOpen,
       reduceMotion: reduceMotion,
     );
 
     final maxSheetHeight = media.size.height * 0.94;
+    final verticalPadding = KSpace.md + KSpace.lg + media.padding.bottom;
+    final baseAvailableHeight = maxSheetHeight - verticalPadding;
+    final availableSheetHeight = baseAvailableHeight - keyboardInset;
+    final textScale = media.textScaler.scale(1.0);
+    // Keep keypad placement stable on compact/high-scale sheets so tapping
+    // Description never moves the keypad out of the scroll view mid-collapse.
+    final scrollKeypadWithForm =
+        baseAvailableHeight < 560 ||
+        (textScale > 1.5 && baseAvailableHeight < 660);
+    // On very short viewports (e.g. 320x640 with keyboard open), let the title
+    // row scroll with the form so the user still has room above Save.
+    final scrollHeaderWithForm = availableSheetHeight < 420;
     final canPopWithoutPrompt =
         _allowForcePop || (!state.hasUnsavedChanges && !state.isSaving);
+
+    final headerRow = Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(
+              'Add transaction',
+              style: KText.sectionTitle.copyWith(color: KColors.ink),
+            ),
+          ),
+        ),
+        const SizedBox(width: KSpace.sm),
+        Focus(
+          focusNode: _closeFocusNode,
+          child: Semantics(
+            button: true,
+            label: 'Close',
+            excludeSemantics: true,
+            child: KInteractiveSurface(
+              onTap: () => unawaited(_attemptDismiss(state)),
+              minWidth: KSize.touchMin,
+              minHeight: KSize.touchMin,
+              borderRadius: BorderRadius.circular(KRadius.pill),
+              builder: (context, interactive) {
+                final bg = interactive.pressed
+                    ? KColors.silver
+                    : KColors.surfaceMuted;
+                return TweenAnimationBuilder<Color?>(
+                  tween: ColorTween(end: bg),
+                  duration: interactive.duration,
+                  curve: interactive.curve,
+                  builder: (context, animatedBg, _) {
+                    return Container(
+                      width: KSize.touchMin,
+                      height: KSize.touchMin,
+                      decoration: BoxDecoration(
+                        color: animatedBg ?? bg,
+                        borderRadius: BorderRadius.circular(KRadius.pill),
+                        border: interactive.focused
+                            ? Border.all(
+                                color: KColors.ink,
+                                width: KStroke.focus,
+                              )
+                            : null,
+                      ),
+                      alignment: Alignment.center,
+                      child: const ExcludeSemantics(
+                        child: Icon(
+                          LucideIcons300.x,
+                          size: KSpace.xl,
+                          color: KColors.ink,
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+
+    final keypadWidget = AnimatedBuilder(
+      animation: _keypadFactor,
+      builder: (context, child) {
+        final v = _keypadFactor.value;
+        if (v == 0.0) {
+          return const SizedBox.shrink();
+        }
+        return IgnorePointer(
+          ignoring: _keypadCollapsed,
+          child: ExcludeSemantics(
+            excluding: _keypadCollapsed,
+            child: ClipRect(
+              child: Align(
+                alignment: Alignment.topCenter,
+                heightFactor: v,
+                child: FadeTransition(
+                  opacity: _keypadFactor,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: KSpace.md),
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      child: KAmountKeypad(
+        enabled: !state.isSaving,
+        onKeyPressed: controller.pressKey,
+      ),
+    );
 
     return PopScope<AddTransactionSheetResult>(
       canPop: canPopWithoutPrompt,
@@ -288,261 +514,443 @@ class _AddTransactionSheetBodyState
                 const _SheetDragHandle(),
                 const SizedBox(height: KSpace.sm),
 
-                // 2. Title & close (pinned above scrollable body)
-                Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          'Add transaction',
-                          style: KText.sectionTitle.copyWith(
-                            color: KColors.ink,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: KSpace.sm),
-                    Focus(
-                      focusNode: _closeFocusNode,
-                      child: Semantics(
-                        button: true,
-                        label: 'Close',
-                        excludeSemantics: true,
-                        child: KInteractiveSurface(
-                          onTap: () => unawaited(_attemptDismiss(state)),
-                          minWidth: KSize.touchMin,
-                          minHeight: KSize.touchMin,
-                          borderRadius: BorderRadius.circular(KRadius.pill),
-                          builder: (context, interactive) {
-                            final bg = interactive.pressed
-                                ? KColors.silver
-                                : KColors.surfaceMuted;
-                            return TweenAnimationBuilder<Color?>(
-                              tween: ColorTween(end: bg),
-                              duration: interactive.duration,
-                              curve: interactive.curve,
-                              builder: (context, animatedBg, _) {
-                                return Container(
-                                  width: KSize.touchMin,
-                                  height: KSize.touchMin,
-                                  decoration: BoxDecoration(
-                                    color: animatedBg ?? bg,
-                                    borderRadius: BorderRadius.circular(
-                                      KRadius.pill,
-                                    ),
-                                    border: interactive.focused
-                                        ? Border.all(
-                                            color: KColors.ink,
-                                            width: KStroke.focus,
-                                          )
-                                        : null,
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: const ExcludeSemantics(
-                                    child: Icon(
-                                      LucideIcons300.x,
-                                      size: KSpace.xl,
-                                      color: KColors.ink,
-                                    ),
-                                  ),
-                                );
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: KSpace.md),
+                // 2. Title & close (pinned above scrollable body unless viewport is very tight)
+                if (!scrollHeaderWithForm) ...[
+                  headerRow,
+                  const SizedBox(height: KSpace.md),
+                ],
 
+                // Scrollable form body (keeps Save pinned above keyboard on short screens)
                 Flexible(
                   child: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // 3. Segmented control (Spent / Received only in Phase 2 Step 1)
-                        KSegmentedControl<AddTransactionKind>(
-                          options: const [
-                            KSegmentOption(
-                              value: AddTransactionKind.spent,
-                              label: 'Spent',
-                            ),
-                            KSegmentOption(
-                              value: AddTransactionKind.received,
-                              label: 'Received',
-                            ),
-                          ],
-                          selectedValue: state.kind,
-                          onChanged: state.isSaving ? null : controller.setKind,
-                        ),
-                        const SizedBox(height: KSpace.md),
-
-                        // 4. Amount in hero style (instant update, no count-up)
-                        Center(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: KAmountText(
-                              amount: state.formattedAmount,
-                              style: KAmountStyle.hero,
-                              tone: state.kind == AddTransactionKind.spent
-                                  ? KAmountTone.spent
-                                  : KAmountTone.received,
-                              textAlign: TextAlign.center,
-                              animateChanges: false,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: KSpace.md),
-
-                        // 5. Date and account chips
-                        Wrap(
-                          spacing: KSpace.sm,
-                          runSpacing: KSpace.sm,
+                        if (scrollHeaderWithForm) ...[
+                          headerRow,
+                          const SizedBox(height: KSpace.md),
+                        ],
+                        Column(
+                          key: const ValueKey<String>('add_tx_form_body'),
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            KChip(
-                              label: formatRelativeDateChip(
-                                state.occurredOn,
-                                controller.logic.today,
-                              ),
-                              leadingIcon: const ExcludeSemantics(
-                                child: Icon(
-                                  LucideIcons300.calendar,
-                                  size: KSpace.lg,
+                            // 3. Segmented control (Spent / Received)
+                            KSegmentedControl<AddTransactionKind>(
+                              options: const [
+                                KSegmentOption(
+                                  value: AddTransactionKind.spent,
+                                  label: 'Spent',
                                 ),
-                              ),
-                              onPressed: state.isSaving
-                                  ? null
-                                  : () => unawaited(_pickDate(state)),
-                            ),
-                            for (final account in sortedAccounts)
-                              KChip(
-                                label: account.name,
-                                variant: state.selectedAccountId == account.id
-                                    ? KChipVariant.selected
-                                    : KChipVariant.standard,
-                                leadingIcon: ExcludeSemantics(
-                                  child: Icon(
-                                    account.kind == AccountKind.cash
-                                        ? LucideIcons300.banknote
-                                        : LucideIcons300.smartphone,
-                                    size: KSpace.lg,
-                                  ),
-                                ),
-                                onPressed: state.isSaving
-                                    ? null
-                                    : () =>
-                                          controller.selectAccount(account.id),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: KSpace.md),
-
-                        // 6. Description field
-                        KTextField(
-                          label: 'Description',
-                          hintText: 'Add a note (optional)',
-                          controller: _noteController,
-                          focusNode: _noteFocusNode,
-                          enabled: !state.isSaving,
-                          maxLines: 1,
-                          maxLength: kMaxTransactionNoteLength,
-                          textInputAction: TextInputAction.done,
-                          onChanged: controller.setNote,
-                          onSubmitted: (_) {
-                            _noteFocusNode.unfocus();
-                          },
-                        ),
-
-                        // Error banner (keeps entered input intact, guideline U4)
-                        if (state.errorMessage != null) ...[
-                          const SizedBox(height: KSpace.sm),
-                          Semantics(
-                            liveRegion: true,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const ExcludeSemantics(
-                                  child: Icon(
-                                    LucideIcons300.circleAlert,
-                                    size: KSpace.lg,
-                                    color: KColors.destructive,
-                                  ),
-                                ),
-                                const SizedBox(width: KSpace.xs),
-                                Expanded(
-                                  child: Text(
-                                    state.errorMessage!,
-                                    style: KText.secondary.copyWith(
-                                      color: KColors.destructive,
-                                    ),
-                                  ),
+                                KSegmentOption(
+                                  value: AddTransactionKind.received,
+                                  label: 'Received',
                                 ),
                               ],
+                              selectedValue: state.kind,
+                              onChanged: state.isSaving
+                                  ? null
+                                  : controller.setKind,
                             ),
-                          ),
-                        ],
-                        const SizedBox(height: KSpace.md),
+                            const SizedBox(height: KSpace.md),
 
-                        // 7. Save button
-                        KButton(
-                          label: state.isSaving ? 'Saving...' : 'Save',
-                          variant: KButtonVariant.primary,
-                          fullWidth: true,
-                          onPressed: state.canSave
-                              ? () => unawaited(_handleSave())
-                              : null,
-                          disabledReason: state.canSave
-                              ? null
-                              : state.saveDisabledReason,
-                        ),
-
-                        // 8. Custom amount keypad (collapses when description keyboard opens)
-                        AnimatedBuilder(
-                          animation: _keypadFactor,
-                          builder: (context, child) {
-                            final v = _keypadFactor.value;
-                            if (v == 0.0) {
-                              return const SizedBox.shrink();
-                            }
-                            return IgnorePointer(
-                              ignoring: _keypadCollapsed,
-                              child: ExcludeSemantics(
-                                excluding: _keypadCollapsed,
-                                child: ClipRect(
-                                  child: Align(
-                                    alignment: Alignment.topCenter,
-                                    heightFactor: v,
-                                    child: FadeTransition(
-                                      opacity: _keypadFactor,
-                                      child: Padding(
-                                        padding: const EdgeInsets.only(
-                                          top: KSpace.md,
-                                        ),
-                                        child: child,
-                                      ),
-                                    ),
-                                  ),
+                            // 4. Amount in hero style (instant update, no count-up)
+                            Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: KAmountText(
+                                  amount: state.formattedAmount,
+                                  style: KAmountStyle.hero,
+                                  tone: state.kind == AddTransactionKind.spent
+                                      ? KAmountTone.spent
+                                      : KAmountTone.received,
+                                  textAlign: TextAlign.center,
+                                  animateChanges: false,
                                 ),
                               ),
-                            );
-                          },
-                          child: KAmountKeypad(
-                            enabled: !state.isSaving,
-                            onKeyPressed: controller.pressKey,
-                          ),
+                            ),
+                            const SizedBox(height: KSpace.md),
+
+                            // 5. Date and account chips
+                            Wrap(
+                              spacing: KSpace.sm,
+                              runSpacing: KSpace.sm,
+                              children: [
+                                KChip(
+                                  label: formatRelativeDateChip(
+                                    state.occurredOn,
+                                    controller.logic.today,
+                                  ),
+                                  leadingIcon: const ExcludeSemantics(
+                                    child: Icon(
+                                      LucideIcons300.calendar,
+                                      size: KSpace.lg,
+                                    ),
+                                  ),
+                                  onPressed: state.isSaving
+                                      ? null
+                                      : () => unawaited(_pickDate(state)),
+                                ),
+                                for (final account in sortedAccounts)
+                                  KChip(
+                                    label: account.name,
+                                    variant:
+                                        state.selectedAccountId == account.id
+                                        ? KChipVariant.selected
+                                        : KChipVariant.standard,
+                                    leadingIcon: ExcludeSemantics(
+                                      child: Icon(
+                                        account.kind == AccountKind.cash
+                                            ? LucideIcons300.banknote
+                                            : LucideIcons300.smartphone,
+                                        size: KSpace.lg,
+                                      ),
+                                    ),
+                                    onPressed: state.isSaving
+                                        ? null
+                                        : () => controller.selectAccount(
+                                            account.id,
+                                          ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: KSpace.md),
+
+                            // 6. Description field
+                            KTextField(
+                              label: 'Description',
+                              hintText: 'Add a note (optional)',
+                              controller: _noteController,
+                              focusNode: _noteFocusNode,
+                              enabled: !state.isSaving,
+                              maxLines: 1,
+                              maxLength: kMaxTransactionNoteLength,
+                              textInputAction: TextInputAction.done,
+                              onChanged: controller.setNote,
+                              onSubmitted: (_) {
+                                _noteFocusNode.unfocus();
+                              },
+                            ),
+                            const SizedBox(height: KSpace.md),
+
+                            // 7. Category row (States A, B, C)
+                            _buildCategoryRow(
+                              state: state,
+                              controller: controller,
+                              activeCategories: activeCategories,
+                            ),
+
+                            // On compact/high-scale sheets, keep the keypad inside
+                            // the scroll view so Save stays pinned at the bottom.
+                            if (scrollKeypadWithForm) keypadWidget,
+                          ],
                         ),
                       ],
                     ),
                   ),
                 ),
+
+                // Error banner (keeps entered input intact, guideline U4)
+                if (state.errorMessage != null) ...[
+                  const SizedBox(height: KSpace.sm),
+                  Semantics(
+                    liveRegion: true,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const ExcludeSemantics(
+                          child: Icon(
+                            LucideIcons300.circleAlert,
+                            size: KSpace.lg,
+                            color: KColors.destructive,
+                          ),
+                        ),
+                        const SizedBox(width: KSpace.xs),
+                        Expanded(
+                          child: Text(
+                            state.errorMessage!,
+                            style: KText.secondary.copyWith(
+                              color: KColors.destructive,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: KSpace.md),
+
+                // 8. Save button (always pinned and visible above keyboard)
+                KButton(
+                  label: state.isSaving ? 'Saving...' : 'Save',
+                  variant: KButtonVariant.primary,
+                  fullWidth: true,
+                  onPressed: state.canSave
+                      ? () => unawaited(_handleSave())
+                      : null,
+                  disabledReason: state.canSave
+                      ? null
+                      : state.saveDisabledReason,
+                ),
+
+                // 9. Custom amount keypad (collapses when description keyboard opens)
+                if (!scrollKeypadWithForm) keypadWidget,
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildCategoryRow({
+    required AddTransactionState state,
+    required AddTransactionController controller,
+    required List<Category> activeCategories,
+  }) {
+    final suggestion = state.suggestion;
+    final selected = state.selectedCategory;
+    final selectedExistingId = selected is ExistingCategorySelected
+        ? selected.categoryId
+        : null;
+    final selectedPending = selected is PendingNewCategorySelected
+        ? selected
+        : null;
+
+    Category? suggestedExistingCat;
+    if (suggestion is ExistingCategorySuggestion) {
+      suggestedExistingCat = activeCategories
+          .where((c) => c.id == suggestion.categoryId)
+          .firstOrNull;
+    }
+    final suggestedNew = suggestion is NewCategorySuggestion
+        ? suggestion
+        : null;
+    final suggestedNewName = state.effectiveSuggestedNewName;
+    final hasVisibleSuggestion =
+        suggestedExistingCat != null || suggestedNew != null;
+
+    // State A: zero saved categories for this kind and no suggestion.
+    final isStateA =
+        activeCategories.isEmpty &&
+        !hasVisibleSuggestion &&
+        selectedPending == null;
+
+    final chips = <Widget>[];
+    final shownIds = <String>{};
+
+    // State C: suggestion chip always goes first with icon + text cue.
+    if (suggestedExistingCat != null) {
+      final isSelected = selectedExistingId == suggestedExistingCat.id;
+      shownIds.add(suggestedExistingCat.id);
+      chips.add(
+        KChip(
+          label: suggestedExistingCat.name,
+          variant: KChipVariant.suggested,
+          selected: isSelected,
+          onPressed: state.isSaving
+              ? null
+              : () => controller.toggleExistingCategory(suggestedExistingCat!),
+        ),
+      );
+    } else if (suggestedNew != null && suggestedNewName != null) {
+      final isSelected =
+          selectedPending != null &&
+          selectedPending.name.toLowerCase() == suggestedNewName.toLowerCase();
+      chips.add(
+        KChip(
+          label: suggestedNewName,
+          variant: KChipVariant.suggested,
+          selected: isSelected,
+          onPressed: state.isSaving
+              ? null
+              : () => controller.toggleSuggestedNewCategory(suggestedNew),
+          onLongPress: state.isSaving
+              ? null
+              : () =>
+                    unawaited(_openEditSuggestedNameSheet(state, suggestedNew)),
+        ),
+      );
+      chips.add(
+        Semantics(
+          button: true,
+          enabled: !state.isSaving,
+          label: 'Edit suggested category name',
+          excludeSemantics: true,
+          child: KInteractiveSurface(
+            onTap: state.isSaving
+                ? null
+                : () => unawaited(
+                    _openEditSuggestedNameSheet(state, suggestedNew),
+                  ),
+            minWidth: KSize.touchMin,
+            minHeight: KSize.touchMin,
+            borderRadius: BorderRadius.circular(KRadius.pill),
+            builder: (context, interactive) {
+              final bg = interactive.pressed
+                  ? KColors.silver
+                  : KColors.surfaceMuted;
+              return Container(
+                width: KSize.touchMin,
+                height: KSize.touchMin,
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(KRadius.pill),
+                  border: interactive.focused
+                      ? Border.all(color: KColors.ink, width: KStroke.focus)
+                      : null,
+                ),
+                alignment: Alignment.center,
+                child: const ExcludeSemantics(
+                  child: Icon(
+                    LucideIcons300.pencil,
+                    size: KSpace.lg,
+                    color: KColors.ink,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    }
+
+    // If user entered a custom pending new category distinct from any suggestion.
+    if (selectedPending != null &&
+        (suggestedNewName == null ||
+            selectedPending.name.toLowerCase() !=
+                suggestedNewName.toLowerCase())) {
+      chips.add(
+        KChip(
+          label: selectedPending.name,
+          variant: KChipVariant.selected,
+          leadingIcon: const ExcludeSemantics(
+            child: Icon(LucideIcons300.tag, size: KSpace.lg),
+          ),
+          onPressed: state.isSaving ? null : controller.clearCategorySelection,
+        ),
+      );
+    }
+
+    // State B chips: up to 5 recent/frequent non-archived categories of current kind.
+    for (final cat in activeCategories) {
+      if (shownIds.length >=
+          _maxQuickCategoryChips + (suggestedExistingCat != null ? 1 : 0)) {
+        break;
+      }
+      if (!shownIds.add(cat.id)) continue;
+      final isSelected = selectedExistingId == cat.id;
+      chips.add(
+        KChip(
+          label: cat.name,
+          variant: isSelected ? KChipVariant.selected : KChipVariant.standard,
+          leadingIcon: ExcludeSemantics(
+            child: Icon(iconForCategoryKey(cat.iconKey), size: KSpace.lg),
+          ),
+          onPressed: state.isSaving
+              ? null
+              : () => controller.toggleExistingCategory(cat),
+        ),
+      );
+    }
+
+    // Ensure a selected category picked from "All" stays visible as a chip.
+    if (selectedExistingId != null && !shownIds.contains(selectedExistingId)) {
+      final selectedCat = activeCategories
+          .where((c) => c.id == selectedExistingId)
+          .firstOrNull;
+      if (selectedCat != null) {
+        chips.add(
+          KChip(
+            label: selectedCat.name,
+            variant: KChipVariant.selected,
+            leadingIcon: ExcludeSemantics(
+              child: Icon(
+                iconForCategoryKey(selectedCat.iconKey),
+                size: KSpace.lg,
+              ),
+            ),
+            onPressed: state.isSaving
+                ? null
+                : () => controller.toggleExistingCategory(selectedCat),
+          ),
+        );
+      }
+    }
+
+    if (activeCategories.isNotEmpty) {
+      chips.add(
+        KChip(
+          label: 'All',
+          onPressed: state.isSaving
+              ? null
+              : () =>
+                    unawaited(_openAllCategoriesSheet(state, activeCategories)),
+        ),
+      );
+    }
+
+    chips.add(
+      KChip(
+        label: '+ New',
+        onPressed: state.isSaving
+            ? null
+            : () => unawaited(_openNewCategorySheet(state)),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: KSpace.sm,
+          runSpacing: KSpace.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Category',
+              style: KText.secondary.copyWith(color: KColors.textSecondary),
+            ),
+            if (isStateA || selected is NoCategorySelected)
+              Text(
+                'Needs category',
+                style: KText.caption.copyWith(color: KColors.textSecondary),
+              ),
+          ],
+        ),
+        if (state.categoryNotice != null) ...[
+          const SizedBox(height: KSpace.xs),
+          Semantics(
+            liveRegion: true,
+            child: Row(
+              children: [
+                const ExcludeSemantics(
+                  child: Icon(
+                    LucideIcons300.info,
+                    size: KSpace.lg,
+                    color: KColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: KSpace.xs),
+                Expanded(
+                  child: Text(
+                    state.categoryNotice!,
+                    style: KText.caption.copyWith(color: KColors.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: KSpace.xs),
+        Wrap(
+          spacing: KSpace.sm,
+          runSpacing: KSpace.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: chips,
+        ),
+      ],
     );
   }
 

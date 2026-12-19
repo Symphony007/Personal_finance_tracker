@@ -109,15 +109,39 @@ class ActivityScreen extends ConsumerWidget {
         ? '$sourceAccount -> ${accountsById[tx.toAccountId]?.name ?? 'Account'}'
         : sourceAccount;
 
-    final categoryText = switch (tx.type) {
-      TransactionType.transfer => 'Transfer',
-      _ =>
-        tx.categoryId == null
-            ? 'Needs category'
-            : (categoriesById[tx.categoryId!]?.name ?? 'Needs category'),
-    };
+    final category = tx.categoryId == null
+        ? null
+        : categoriesById[tx.categoryId!];
+    final isTransfer = tx.type == TransactionType.transfer;
+    final needsCategory = !isTransfer && category == null;
     final dateText = formatRelativeDateChip(tx.occurredOn, today);
-    final subtitle = '$accountText · $categoryText · $dateText';
+
+    // Reserve trailingBadge for Voided/Refund when present; otherwise show a
+    // single "Needs category" badge and never duplicate it inside subtitle.
+    final String? badge;
+    final String subtitle;
+    if (tx.isVoided) {
+      badge = 'Voided';
+      subtitle = needsCategory
+          ? '$accountText · Needs category · $dateText'
+          : (category != null
+                ? '$accountText · ${category.name} · $dateText'
+                : '$accountText · Transfer · $dateText');
+    } else if (tx.type == TransactionType.refund) {
+      badge = 'Refund';
+      subtitle = needsCategory
+          ? '$accountText · Needs category · $dateText'
+          : '$accountText · ${category!.name} · $dateText';
+    } else if (needsCategory) {
+      badge = 'Needs category';
+      subtitle = '$accountText · $dateText';
+    } else if (isTransfer) {
+      badge = null;
+      subtitle = '$accountText · Transfer · $dateText';
+    } else {
+      badge = null;
+      subtitle = '$accountText · ${category!.name} · $dateText';
+    }
 
     final (amountText, tone) = switch (tx.type) {
       TransactionType.expense => (
@@ -135,16 +159,16 @@ class ActivityScreen extends ConsumerWidget {
       TransactionType.transfer => (tx.amount.format(), KAmountTone.transfer),
     };
 
-    final iconData = switch (tx.type) {
-      TransactionType.expense => LucideIcons300.arrowUpRight,
-      TransactionType.income => LucideIcons300.arrowDownLeft,
-      TransactionType.transfer => LucideIcons300.arrowLeftRight,
-      TransactionType.refund => LucideIcons300.rotateCcw,
-    };
-
-    final badge = tx.isVoided
-        ? 'Voided'
-        : (tx.type == TransactionType.refund ? 'Refund' : null);
+    final iconData = category != null
+        ? iconForCategoryKey(category.iconKey)
+        : (needsCategory
+              ? LucideIcons300.circleHelp
+              : switch (tx.type) {
+                  TransactionType.expense => LucideIcons300.arrowUpRight,
+                  TransactionType.income => LucideIcons300.arrowDownLeft,
+                  TransactionType.transfer => LucideIcons300.arrowLeftRight,
+                  TransactionType.refund => LucideIcons300.rotateCcw,
+                });
 
     return KListRow(
       title: title,

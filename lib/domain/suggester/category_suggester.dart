@@ -7,9 +7,32 @@ import 'package:koshya/domain/suggester/suggester_config.dart';
 import 'package:koshya/domain/suggester/text_normalizer.dart';
 import 'package:koshya/domain/suggester/vocabulary.dart';
 
-/// Pure, deterministic, offline category suggester following HLD 7.3.
-class CategorySuggester {
-  const CategorySuggester(
+/// Pluggable contract for suggesting transaction categories from descriptions.
+///
+/// The current implementation is [KeywordCategorySuggester]; a future provider
+/// (for example an opt-in AI categorizer approved by the owner) can implement
+/// this interface without changing the Add transaction sheet or controllers.
+abstract interface class CategorySuggester {
+  /// Suggests an existing category, a new reusable category name, or [NoSuggestion].
+  CategorySuggestion suggest({
+    required String description,
+    required CategoryKind kind,
+    required List<Category> categories,
+    required List<KeywordHint> hints,
+  });
+
+  /// Checks whether a user-entered category [name] matches an existing
+  /// non-archived category of [kind] (normalised keys, aliases, near-matches).
+  Category? findExistingMatch({
+    required String name,
+    required CategoryKind kind,
+    required List<Category> categories,
+  });
+}
+
+/// Pure, deterministic, offline keyword-based [CategorySuggester] following HLD 7.3.
+class KeywordCategorySuggester implements CategorySuggester {
+  const KeywordCategorySuggester(
     this.vocabulary, {
     this.config = const SuggesterConfig(),
   });
@@ -17,8 +40,7 @@ class CategorySuggester {
   final Vocabulary vocabulary;
   final SuggesterConfig config;
 
-  /// Suggests an existing category, a new reusable category name from
-  /// [vocabulary], or [NoSuggestion].
+  @override
   CategorySuggestion suggest({
     required String description,
     required CategoryKind kind,
@@ -86,6 +108,84 @@ class CategorySuggester {
     return const NoSuggestion(
       reason: 'No learned hint, saved category, or vocabulary keyword matched',
     );
+  }
+
+  @override
+  Category? findExistingMatch({
+    required String name,
+    required CategoryKind kind,
+    required List<Category> categories,
+  }) {
+    final nameKey = normalizeCategoryNameKey(name);
+    if (nameKey.isEmpty) return null;
+
+    final eligible = <({Category category, Set<String> tokens})>[];
+    for (final c in categories) {
+      if (c.isArchived || c.kind != kind) continue;
+      if (c.nameKey == nameKey) return c;
+      eligible.add((
+        category: c,
+        tokens: extractTokenSetFromNameKey(
+          c.nameKey,
+          minTokenLength: config.minTokenLength,
+        ),
+      ));
+    }
+    if (eligible.isEmpty) return null;
+
+    final candidateTokens = extractTokenSetFromNameKey(
+      nameKey,
+      minTokenLength: config.minTokenLength,
+    );
+    final compactCandidate = nameKey.replaceAll(' ', '');
+
+    // Direct alias lookup via vocabulary entries of matching kind.
+    for (final entry in vocabulary.entries) {
+      if (entry.kind != kind) continue;
+      final matchesEntry =
+          entry.nameKey == nameKey ||
+          entry.aliasKeys.contains(nameKey) ||
+          isNearWordMatch(
+            compactCandidate,
+            entry.compactNameKey,
+            minLength: config.minLongWordEditLength,
+            maxDistance: config.maxEditDistanceForLongWords,
+          ) ||
+          entry.compactAliasKeys.any(
+            (alias) => isNearWordMatch(
+              compactCandidate,
+              alias,
+              minLength: config.minLongWordEditLength,
+              maxDistance: config.maxEditDistanceForLongWords,
+            ),
+          );
+      if (matchesEntry) {
+        final near = _findNearDuplicateExisting(
+          proposed: entry,
+          tokenizedCategories: eligible,
+        );
+        if (near != null) return near;
+      }
+    }
+
+    // Direct long-word edit distance or token match against existing categories.
+    for (final existing in eligible) {
+      final compactExisting = existing.category.nameKey.replaceAll(' ', '');
+      if (isNearWordMatch(
+        compactExisting,
+        compactCandidate,
+        minLength: config.minLongWordEditLength,
+        maxDistance: config.maxEditDistanceForLongWords,
+      )) {
+        return existing.category;
+      }
+      if (candidateTokens.isNotEmpty &&
+          existing.tokens.isNotEmpty &&
+          _tokensNearMatch(existing.tokens, candidateTokens)) {
+        return existing.category;
+      }
+    }
+    return null;
   }
 
   ExistingCategorySuggestion? _matchLearnedHints({
