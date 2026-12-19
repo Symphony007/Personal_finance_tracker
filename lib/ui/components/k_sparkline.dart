@@ -52,7 +52,8 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
     final media = MediaQuery.of(context);
     final reduceMotion = media.disableAnimations;
     final ambientActive =
-        KEffectsScope.effectiveOf(context).ambient && TickerMode.of(context);
+        KEffectsScope.effectiveOf(context).ambient &&
+        TickerMode.valuesOf(context).enabled;
 
     if (!_initialized) {
       _initialized = true;
@@ -97,7 +98,8 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final showPing =
-        KEffectsScope.effectiveOf(context).ambient && TickerMode.of(context);
+        KEffectsScope.effectiveOf(context).ambient &&
+        TickerMode.valuesOf(context).enabled;
 
     return Semantics(
       label: widget.semanticLabel ?? 'Spending trend',

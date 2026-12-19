@@ -119,7 +119,9 @@ class _KCountUpState extends State<KCountUp>
   @override
   Widget build(BuildContext context) {
     final finalFormatted = _format(widget.value.paise);
-    final baseStyle = (widget.style ?? KText.hero).copyWith(color: widget.color);
+    final baseStyle = (widget.style ?? KText.hero).copyWith(
+      color: widget.color,
+    );
     final systemScale = MediaQuery.textScalerOf(context).scale(1.0);
     final clampedScale = systemScale.clamp(1.0, widget.maxScale);
 

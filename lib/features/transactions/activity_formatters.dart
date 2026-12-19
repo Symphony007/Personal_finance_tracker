@@ -169,7 +169,9 @@ List<ActivityDateGroup> buildActivityDateGroups(
     if (tx.occurredOn == currentDate) {
       currentItems.add(tx);
     } else {
-      groups.add(ActivityDateGroup(date: currentDate, transactions: currentItems));
+      groups.add(
+        ActivityDateGroup(date: currentDate, transactions: currentItems),
+      );
       currentDate = tx.occurredOn;
       currentItems = <Transaction>[tx];
     }

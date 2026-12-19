@@ -740,7 +740,9 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Add transaction'));
       await tester.pumpAndSettle();
 
-      final segY = tester.getTopLeft(find.byType(KSegmentedControl<AddTransactionKind>)).dy;
+      final segY = tester
+          .getTopLeft(find.byType(KSegmentedControl<AddTransactionKind>))
+          .dy;
       final heroY = tester.getTopLeft(find.byType(KAmountText)).dy;
       final keypadY = tester.getTopLeft(find.byType(KAmountKeypad)).dy;
       final chipsY = tester.getTopLeft(find.text('Today')).dy;
@@ -757,48 +759,51 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('falls back to compact order on 320x640 at 2.0x with Save pinned', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(320, 640);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'falls back to compact order on 320x640 at 2.0x with Save pinned',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      final repos = await createInMemoryRepositories(clock: fixedClock);
-      await repos.accounts.ensureDefaults();
+        final repos = await createInMemoryRepositories(clock: fixedClock);
+        await repos.accounts.ensureDefaults();
 
-      await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(
-            size: Size(320, 640),
-            textScaler: TextScaler.linear(2.0),
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 640),
+              textScaler: TextScaler.linear(2.0),
+            ),
+            child: await _buildApp(repos: repos, clock: fixedClock),
           ),
-          child: await _buildApp(repos: repos, clock: fixedClock),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.bySemanticsLabel('Add transaction'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel('Add transaction'));
+        await tester.pumpAndSettle();
 
-      final segY = tester.getTopLeft(find.byType(KSegmentedControl<AddTransactionKind>)).dy;
-      final heroY = tester.getTopLeft(find.byType(KAmountText)).dy;
-      final chipsY = tester.getTopLeft(find.text('Today')).dy;
-      final descY = tester.getTopLeft(find.byType(KTextField)).dy;
-      final catY = tester.getTopLeft(find.text('Category')).dy;
-      final keypadY = tester.getTopLeft(find.byType(KAmountKeypad)).dy;
-      final saveRect = tester.getRect(find.widgetWithText(KButton, 'Save'));
+        final segY = tester
+            .getTopLeft(find.byType(KSegmentedControl<AddTransactionKind>))
+            .dy;
+        final heroY = tester.getTopLeft(find.byType(KAmountText)).dy;
+        final chipsY = tester.getTopLeft(find.text('Today')).dy;
+        final descY = tester.getTopLeft(find.byType(KTextField)).dy;
+        final catY = tester.getTopLeft(find.text('Category')).dy;
+        final keypadY = tester.getTopLeft(find.byType(KAmountKeypad)).dy;
+        final saveRect = tester.getRect(find.widgetWithText(KButton, 'Save'));
 
-      expect(segY, lessThan(heroY));
-      expect(heroY, lessThan(chipsY));
-      expect(chipsY, lessThan(descY));
-      expect(descY, lessThan(catY));
-      expect(catY, lessThan(keypadY));
-      // Save stays pinned inside the viewport bottom.
-      expect(saveRect.bottom, lessThanOrEqualTo(640));
-      expect(tester.takeException(), isNull);
-    });
+        expect(segY, lessThan(heroY));
+        expect(heroY, lessThan(chipsY));
+        expect(chipsY, lessThan(descY));
+        expect(descY, lessThan(catY));
+        expect(catY, lessThan(keypadY));
+        // Save stays pinned inside the viewport bottom.
+        expect(saveRect.bottom, lessThanOrEqualTo(640));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('Responsive size x scale x keyboard matrix (18 cases)', () {

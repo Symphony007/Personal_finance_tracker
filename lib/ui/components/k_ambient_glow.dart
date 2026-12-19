@@ -36,7 +36,8 @@ class _KAmbientGlowState extends State<KAmbientGlow>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final shouldAnimate =
-        KEffectsScope.effectiveOf(context).ambient && TickerMode.of(context);
+        KEffectsScope.effectiveOf(context).ambient &&
+        TickerMode.valuesOf(context).enabled;
     if (shouldAnimate) {
       if (!_controller.isAnimating) {
         _controller.repeat(reverse: true);
@@ -137,9 +138,7 @@ class _GlowBlob extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [color, color.withValues(alpha: 0)],
-          ),
+          gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
         ),
       ),
     );

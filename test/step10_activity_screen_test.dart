@@ -614,7 +614,10 @@ void main() {
               findsNothing,
             );
             // Transfer shows swap icon inline with the amount (tile + inline icon).
-            expect(find.byIcon(LucideIcons300.arrowLeftRight), findsNWidgets(2));
+            expect(
+              find.byIcon(LucideIcons300.arrowLeftRight),
+              findsNWidgets(2),
+            );
 
             // Verify row is NOT marked as a button (not tappable yet).
             final rowFinder = find.byKey(

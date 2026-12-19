@@ -80,9 +80,8 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
             const SizedBox(height: KSpace.md),
             KCard(
               child: MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(textScaler: TextScaler.linear(_previewScale)),
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(_previewScale)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -165,8 +164,7 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
                     label: 'Change month',
                     variant: KButtonVariant.secondary,
                     fullWidth: true,
-                    onPressed: () =>
-                        setState(() => _showMonthB = !_showMonthB),
+                    onPressed: () => setState(() => _showMonthB = !_showMonthB),
                   ),
                 ],
               ),
@@ -248,8 +246,7 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
                     label: 'Replay',
                     variant: KButtonVariant.secondary,
                     fullWidth: true,
-                    onPressed: () =>
-                        setState(() => _sparklineRun++),
+                    onPressed: () => setState(() => _sparklineRun++),
                   ),
                 ],
               ),

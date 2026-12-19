@@ -6,10 +6,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Used instead of [String.hashCode] so the same `category.id` always maps to
 /// the same hue across restarts, Dart versions, and platforms.
-int stableCategoryHueIndex(
-  String value, {
-  int? paletteLength,
-}) {
+int stableCategoryHueIndex(String value, {int? paletteLength}) {
   final mod = paletteLength ?? KColors.categoryHues.length;
   var hash = 0x811c9dc5;
   for (var i = 0; i < value.length; i++) {
