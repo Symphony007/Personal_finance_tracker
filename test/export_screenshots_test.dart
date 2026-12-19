@@ -13,6 +13,7 @@ import 'package:koshya/data/memory/demo_data.dart';
 import 'package:koshya/data/memory/in_memory_appearance_repository.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/appearance.dart';
+import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/suggester/suggester.dart';
 import 'package:koshya/features/transactions/category_picker_sheets.dart';
@@ -24,6 +25,11 @@ import 'test_helpers.dart';
 
 const bool _exportEnabled = bool.fromEnvironment('EXPORT_SCREENSHOTS');
 const String _outDir = 'docs/design_reference/flutter_screens';
+
+final Clock _pinnedClock = FixedClock(
+  utcNow: DateTime.utc(2026, 11, 14, 12, 0),
+  today: LocalDate(2026, 11, 14),
+);
 
 Future<void> _loadBundledFonts() async {
   Future<ByteData> readFont(String path) async {
@@ -87,7 +93,7 @@ void main() {
   });
 
   testWidgets(
-    'Export dark and light PNG screenshots at 393x852 @ 2.75x',
+    'Export dark and light PNG screenshots matching render/png filenames at 393x852 @ 2.75x',
     skip: !_exportEnabled,
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(393, 852);
@@ -104,7 +110,7 @@ void main() {
       final suggester = KeywordCategorySuggester(vocab);
 
       for (final mode in [KAppearanceMode.dark, KAppearanceMode.light]) {
-        final suffix = mode.storageKey;
+        final s = mode.storageKey;
 
         Future<void> pumpApp(KoshyaRepositories repos, GlobalKey key) async {
           await tester.pumpWidget(
@@ -115,6 +121,7 @@ void main() {
                   kEffectsProvider.overrideWith(
                     StaticAmbientEffectsController.new,
                   ),
+                  clockProvider.overrideWithValue(_pinnedClock),
                   initialAppearanceProvider.overrideWithValue(mode),
                   appearanceRepositoryProvider.overrideWithValue(
                     InMemoryAppearanceRepository(initial: mode),
@@ -140,12 +147,14 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        // Lived-in: Activity, More, TabBar, Add State B, Add State C, Category Picker
-        final livedIn = await buildLivedInRepositories();
-        final livedKey = GlobalKey();
-        await pumpApp(livedIn, livedKey);
+        // Figma reference dataset: Activity, More, Add B, Add C, Add Amount, Category Picker
+        final figma = await buildFigmaReferenceRepositories(
+          clock: _pinnedClock,
+        );
+        final figmaKey = GlobalKey();
+        await pumpApp(figma, figmaKey);
 
-        // Activity
+        // 04_activity
         await tester.tap(
           find.descendant(
             of: find.byType(KFloatingTabBar),
@@ -153,9 +162,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _savePng(tester, livedKey, 'activity_$suffix.png');
+        await _savePng(tester, figmaKey, '${s}_04_activity.png');
 
-        // TabBar standalone crop capture via RepaintBoundary around full view
+        // 06_more
         await tester.tap(
           find.descendant(
             of: find.byType(KFloatingTabBar),
@@ -163,9 +172,52 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _savePng(tester, livedKey, 'more_$suffix.png');
+        await _savePng(tester, figmaKey, '${s}_06_more.png');
 
-        // Standalone TabBar shot on themed canvas + ambient glow
+        // 07_add_sheet_B (saved categories, no note)
+        await tester.tap(find.bySemanticsLabel('Add transaction'));
+        await tester.pumpAndSettle();
+        await _savePng(tester, figmaKey, '${s}_07_add_sheet_B.png');
+
+        // 07_add_sheet_C ("Paid someone" -> Needs category dashed chip + helper)
+        await tester.enterText(find.byType(TextField), 'Paid someone');
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump(const Duration(milliseconds: 220));
+        await tester.pumpAndSettle();
+        await _savePng(tester, figmaKey, '${s}_07_add_sheet_C.png');
+
+        // 08_add_sheet_amount ("450" entered, active Save)
+        for (final digit in ['4', '5', '0']) {
+          await tester.tap(
+            find.descendant(
+              of: find.byType(KAmountKeypad),
+              matching: find.text(digit),
+            ),
+          );
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+        await _savePng(tester, figmaKey, '${s}_08_add_sheet_amount.png');
+
+        // Category picker sheet (opened cleanly over the real More screen)
+        final cats = await tester.runAsync(
+          () => figma.categories.watchCategories().first,
+        );
+        Navigator.of(tester.element(find.byType(KFloatingTabBar))).pop();
+        await tester.pumpAndSettle();
+        final hostContext = tester.element(find.byType(KFloatingTabBar));
+        showAllCategoriesPickerSheet(
+          hostContext,
+          categories: cats ?? const [],
+          selectedCategoryId: cats?.firstOrNull?.id,
+          kind: CategoryKind.expense,
+        );
+        await tester.pumpAndSettle();
+        await _savePng(tester, figmaKey, 'category_picker_$s.png');
+        Navigator.of(hostContext, rootNavigator: true).pop();
+        await tester.pumpAndSettle();
+
+        // Standalone TabBar capture
         final tabKey = GlobalKey();
         await tester.pumpWidget(
           RepaintBoundary(
@@ -195,69 +247,28 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _savePng(tester, tabKey, 'tab_bar_$suffix.png');
+        await _savePng(tester, tabKey, 'tab_bar_$s.png');
 
-        // Add sheet State B (lived-in categories, no description)
-        await pumpApp(livedIn, livedKey);
-        await tester.tap(find.bySemanticsLabel('Add transaction'));
-        await tester.pumpAndSettle();
-        await _savePng(tester, livedKey, 'add_state_b_$suffix.png');
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await figma.dispose();
 
-        // Add sheet State C (vague/matched description triggers suggestion)
-        await tester.enterText(find.byType(TextField), 'Dinner with friends');
-        await tester.pump(const Duration(milliseconds: 220));
-        await tester.pumpAndSettle();
-        await _savePng(tester, livedKey, 'add_state_c_$suffix.png');
-
-        // Category picker sheet
-        final allChip = find.widgetWithText(KChip, 'All');
-        if (allChip.evaluate().isNotEmpty) {
-          await tester.ensureVisible(allChip);
-          await tester.tap(allChip);
-          await tester.pumpAndSettle();
-          await _savePng(tester, livedKey, 'category_picker_$suffix.png');
-        } else {
-          final catKey = GlobalKey();
-          final cats = await livedIn.categories.watchCategories().first;
-          await tester.pumpWidget(
-            RepaintBoundary(
-              key: catKey,
-              child: MaterialApp(
-                debugShowCheckedModeBanner: false,
-                theme: mode == KAppearanceMode.dark
-                    ? KoshyaTheme.dark
-                    : KoshyaTheme.light,
-                home: Builder(
-                  builder: (ctx) => Scaffold(
-                    body: Center(
-                      child: KButton(
-                        label: 'Open',
-                        onPressed: () => showAllCategoriesPickerSheet(
-                          ctx,
-                          categories: cats,
-                          selectedCategoryId: cats.first.id,
-                          kind: CategoryKind.expense,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-          await tester.tap(find.text('Open'));
-          await tester.pumpAndSettle();
-          await _savePng(tester, catKey, 'category_picker_$suffix.png');
-        }
-        await livedIn.dispose();
-
-        // Add sheet State A (fresh install, zero categories)
-        final fresh = await buildFreshInstallRepositories();
+        // 07_add_sheet_A (fresh install, zero categories)
+        final fresh = await buildFreshInstallRepositories(clock: _pinnedClock);
         final freshKey = GlobalKey();
         await pumpApp(fresh, freshKey);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(KFloatingTabBar),
+            matching: find.bySemanticsLabel('More'),
+          ),
+        );
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Add transaction'));
         await tester.pumpAndSettle();
-        await _savePng(tester, freshKey, 'add_state_a_$suffix.png');
+        await _savePng(tester, freshKey, '${s}_07_add_sheet_A.png');
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
         await fresh.dispose();
       }
     },

@@ -431,7 +431,7 @@ void main() {
           expect(find.text('Add transaction'), findsOneWidget);
 
           await _tapKeypadAmount(tester, testCase.input);
-          expect(find.text('− ₹'), findsOneWidget);
+          expect(find.text('−₹'), findsOneWidget);
           expect(find.text(testCase.display.substring(1)), findsOneWidget);
           expect(
             tester
@@ -611,7 +611,7 @@ void main() {
         await tester.tap(find.text('Keep editing'));
         await tester.pumpAndSettle();
         expect(find.text('Discard this entry?'), findsNothing);
-        expect(find.text('− ₹'), findsOneWidget);
+        expect(find.text('−₹'), findsOneWidget);
         expect(find.text('99'), findsOneWidget);
 
         // System back also prompts Discard confirmation.
@@ -661,7 +661,7 @@ void main() {
 
         // Sheet remains open with entered input intact.
         expect(find.text('Add transaction'), findsOneWidget);
-        expect(find.text('− ₹'), findsOneWidget);
+        expect(find.text('−₹'), findsOneWidget);
         expect(find.text('250'), findsOneWidget);
         expect(find.text('Coffee'), findsOneWidget);
         expect(

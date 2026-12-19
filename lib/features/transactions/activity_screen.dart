@@ -908,8 +908,7 @@ class _ActivityTransactionRow extends StatelessWidget {
     return Semantics(
       label: semanticLabel,
       excludeSemantics: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Stack(
         children: [
           Container(
             constraints: const BoxConstraints(minHeight: KSize.txRowMin),
@@ -972,12 +971,15 @@ class _ActivityTransactionRow extends StatelessWidget {
             ),
           ),
           if (entry.showDivider)
-            Divider(
-              height: KStroke.thin,
-              thickness: KStroke.thin,
-              indent: KSpace.xl + KGlassMetrics.hairlineInsetLeft,
-              endIndent: KSpace.xl,
-              color: p.hairline,
+            Positioned(
+              left: KSpace.xl + KGlassMetrics.hairlineInsetLeft,
+              right: KSpace.xl,
+              bottom: 0,
+              child: Divider(
+                height: KStroke.thin,
+                thickness: KStroke.thin,
+                color: p.hairline,
+              ),
             ),
         ],
       ),

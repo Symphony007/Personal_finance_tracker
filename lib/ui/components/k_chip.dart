@@ -253,7 +253,7 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
                     );
                     if (widget.dashed && !_isSelected && !state.focused) {
                       return CustomPaint(
-                        painter: _DashedPillPainter(color: p.silver),
+                        foregroundPainter: _DashedPillPainter(color: p.silver),
                         child: pill,
                       );
                     }

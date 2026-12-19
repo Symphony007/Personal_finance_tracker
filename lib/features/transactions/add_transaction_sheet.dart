@@ -538,8 +538,8 @@ class _AddTransactionSheetBodyState
         ? state.formattedAmount.substring(1)
         : state.formattedAmount;
     final heroPrefix = state.kind == AddTransactionKind.spent
-        ? '\u2212 \u20B9'
-        : '+ \u20B9';
+        ? '\u2212\u20B9'
+        : '+\u20B9';
     final heroSemantic = state.validPositiveAmount == null
         ? '0 rupees'
         : (state.kind == AddTransactionKind.spent
