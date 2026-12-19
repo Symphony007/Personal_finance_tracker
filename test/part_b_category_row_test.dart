@@ -332,9 +332,12 @@ void main() {
         // 1. Open sheet with empty categories -> State A.
         await tester.tap(find.bySemanticsLabel('Add transaction'));
         await tester.pumpAndSettle();
-        expect(find.text('Needs category'), findsOneWidget);
-        expect(find.text('+ New'), findsOneWidget);
-        expect(find.text('All'), findsNothing);
+        expect(
+          find.text('Categories appear as you add expenses'),
+          findsOneWidget,
+        );
+        expect(find.text('New'), findsOneWidget);
+        expect(find.text('All categories'), findsNothing);
 
         // 2. Type "dinner with friends" -> wait 150 ms debounce -> State C new suggestion.
         await tester.enterText(find.byType(TextField), 'dinner with friends');
@@ -502,15 +505,15 @@ void main() {
         await tester.tap(find.bySemanticsLabel('Add transaction'));
         await tester.pumpAndSettle();
 
-        // State B: All & + New are shown; 5 quick chips (alphabetical tie-break -> 6th 'Travel' tucked into All).
-        expect(find.text('All'), findsOneWidget);
-        expect(find.text('+ New'), findsOneWidget);
+        // State B: All categories & New are shown; 5 quick chips (alphabetical tie-break -> 6th 'Travel' tucked into All categories).
+        expect(find.text('All categories'), findsOneWidget);
+        expect(find.text('New'), findsOneWidget);
         expect(find.text('Bills'), findsOneWidget);
         expect(find.text('Food'), findsOneWidget);
         expect(find.text('Travel'), findsNothing);
 
-        // Tap + New and enter alias "Food & Dining" -> reuses existing "Food"!
-        final newChip = find.text('+ New');
+        // Tap New and enter alias "Food & Dining" -> reuses existing "Food"!
+        final newChip = find.text('New');
         await tester.ensureVisible(newChip);
         await tester.pumpAndSettle();
         await tester.tap(newChip);
@@ -528,8 +531,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text("Using existing 'Food'"), findsOneWidget);
 
-        // Tap All, search "Travel", select Travel.
-        final allChip1 = find.text('All');
+        // Tap All categories, search "Travel", select Travel.
+        final allChip1 = find.text('All categories');
         await tester.ensureVisible(allChip1);
         await tester.pumpAndSettle();
         await tester.tap(allChip1);
@@ -546,15 +549,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Travel'), findsOneWidget);
 
-        // Open All again and select "None (Needs category)".
-        final allChip2 = find.text('All');
+        // Open All categories again and select "None (Needs category)".
+        final allChip2 = find.text('All categories');
         await tester.ensureVisible(allChip2);
         await tester.pumpAndSettle();
         await tester.tap(allChip2);
         await tester.pumpAndSettle();
         await tester.tap(find.text('None (Needs category)'));
         await tester.pumpAndSettle();
-        expect(find.text('Needs category'), findsOneWidget);
+        expect(find.text('CATEGORY'), findsOneWidget);
       },
     );
 

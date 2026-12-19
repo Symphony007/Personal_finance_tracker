@@ -366,22 +366,22 @@ void main() {
             expect(finder, findsOneWidget);
             final rect = tester.getRect(finder);
             expect(rect.width, greaterThanOrEqualTo(48));
-            expect(rect.height, greaterThanOrEqualTo(52));
+            expect(rect.height, greaterThanOrEqualTo(48));
             rects[label] = rect;
           }
 
-          // Check >= 8 dp horizontal and vertical gaps between adjacent keys.
+          // Check horizontal (12 dp) and vertical (4 dp) gaps per rendered spec.
           expect(
             rects['two']!.left - rects['one']!.right,
-            greaterThanOrEqualTo(8),
+            greaterThanOrEqualTo(12),
           );
           expect(
             rects['three']!.left - rects['two']!.right,
-            greaterThanOrEqualTo(8),
+            greaterThanOrEqualTo(12),
           );
           expect(
             rects['four']!.top - rects['one']!.bottom,
-            greaterThanOrEqualTo(8),
+            greaterThanOrEqualTo(4),
           );
 
           await tester.tap(find.bySemanticsLabel('seven'));
@@ -420,15 +420,25 @@ void main() {
           await tester.tap(find.bySemanticsLabel('Add transaction'));
           await tester.pumpAndSettle();
 
-          // Initially Save is disabled with reason "Enter an amount".
-          expect(find.text('Enter an amount'), findsOneWidget);
+          // Initially Save is disabled with semantic reason "Enter an amount".
+          final saveBtn = tester.widget<KButton>(
+            find.widgetWithText(KButton, 'Save'),
+          );
+          expect(saveBtn.disabledReason, 'Enter an amount');
+          expect(saveBtn.onPressed, isNull);
           await tester.tap(find.text('Save'));
           await tester.pump();
           expect(find.text('Add transaction'), findsOneWidget);
 
           await _tapKeypadAmount(tester, testCase.input);
-          expect(find.text(testCase.display), findsOneWidget);
-          expect(find.text('Enter an amount'), findsNothing);
+          expect(find.text('− ₹'), findsOneWidget);
+          expect(find.text(testCase.display.substring(1)), findsOneWidget);
+          expect(
+            tester
+                .widget<KButton>(find.widgetWithText(KButton, 'Save'))
+                .disabledReason,
+            isNull,
+          );
 
           await tester.ensureVisible(find.text('Save'));
           await tester.tap(find.text('Save'));
@@ -601,7 +611,8 @@ void main() {
         await tester.tap(find.text('Keep editing'));
         await tester.pumpAndSettle();
         expect(find.text('Discard this entry?'), findsNothing);
-        expect(find.text('₹99'), findsOneWidget);
+        expect(find.text('− ₹'), findsOneWidget);
+        expect(find.text('99'), findsOneWidget);
 
         // System back also prompts Discard confirmation.
         await tester.binding.handlePopRoute();
@@ -650,7 +661,8 @@ void main() {
 
         // Sheet remains open with entered input intact.
         expect(find.text('Add transaction'), findsOneWidget);
-        expect(find.text('₹250'), findsOneWidget);
+        expect(find.text('− ₹'), findsOneWidget);
+        expect(find.text('250'), findsOneWidget);
         expect(find.text('Coffee'), findsOneWidget);
         expect(
           find.text('Could not save transaction. Your entry is still here.'),
@@ -752,7 +764,7 @@ void main() {
       final keypadY = tester.getTopLeft(find.byType(KAmountKeypad)).dy;
       final chipsY = tester.getTopLeft(find.text('Today')).dy;
       final descY = tester.getTopLeft(find.byType(KTextField)).dy;
-      final catY = tester.getTopLeft(find.text('Category')).dy;
+      final catY = tester.getTopLeft(find.text('CATEGORY')).dy;
       final saveY = tester.getTopLeft(find.widgetWithText(KButton, 'Save')).dy;
 
       expect(segY, lessThan(heroY));
@@ -795,7 +807,7 @@ void main() {
         final heroY = tester.getTopLeft(find.byType(KAmountText)).dy;
         final chipsY = tester.getTopLeft(find.text('Today')).dy;
         final descY = tester.getTopLeft(find.byType(KTextField)).dy;
-        final catY = tester.getTopLeft(find.text('Category')).dy;
+        final catY = tester.getTopLeft(find.text('CATEGORY')).dy;
         final keypadY = tester.getTopLeft(find.byType(KAmountKeypad)).dy;
         final saveRect = tester.getRect(find.widgetWithText(KButton, 'Save'));
 

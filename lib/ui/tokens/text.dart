@@ -21,6 +21,16 @@ abstract final class KText {
     fontFeatures: _tabular,
   );
 
+  /// Add sheet hero amount (`48px / 72px w600 ls=-1.2` tabular in spec).
+  static const addHero = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 48,
+    height: 1.5,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -1.2,
+    fontFeatures: _tabular,
+  );
+
   /// Debug-only Showpiece comparison token (owner visual evaluation only;
   /// production screens use [hero] until decided).
   static const serifHeroComparison = TextStyle(
@@ -51,7 +61,7 @@ abstract final class KText {
   static const sectionTitle = TextStyle(
     fontFamily: 'Geist',
     fontSize: 20,
-    height: 26 / 20,
+    height: 1.5,
     fontWeight: FontWeight.w600,
   );
   static const rowTitle = TextStyle(

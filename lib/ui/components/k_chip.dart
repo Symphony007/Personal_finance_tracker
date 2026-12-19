@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 /// Variants for [KChip] per Koshya design system section 7.
 enum KChipVariant { standard, selected, suggested }
 
-/// Pill chip with a 40 dp visual pill centred inside a 48x48 dp tap target.
+/// Pill chip with a 44 dp visual pill centred inside a 48x48 dp tap target.
 ///
 /// Animates fill/text colour (`fastIn` / `fastOut`), press scale (`0.97` on
 /// touch-down), sparkle fade-in (`0.96 -> 1.0`) when suggested, and triggers
@@ -22,6 +22,7 @@ class KChip extends StatefulWidget {
     this.selected,
     this.leadingIcon,
     this.disabledReason,
+    this.dashed = false,
   });
 
   final String label;
@@ -34,6 +35,10 @@ class KChip extends StatefulWidget {
   final bool? selected;
   final Widget? leadingIcon;
   final String? disabledReason;
+
+  /// Renders a subtle dashed `silver` border with secondary text (used by the
+  /// State C `"Needs category"` chip in the Add sheet).
+  final bool dashed;
 
   @override
   State<KChip> createState() => _KChipState();
@@ -102,6 +107,13 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
     KPalette p,
     KInteractiveVisualState state,
   ) {
+    if (widget.dashed && !_isSelected) {
+      return (
+        bg: state.pressed ? p.silver : p.surfaceMuted,
+        fg: p.textSecondary,
+        border: state.focused ? p.ink : KColors.transparent,
+      );
+    }
     if (state.disabled) {
       return (bg: p.silver, fg: p.textSecondary, border: KColors.transparent);
     }
@@ -195,23 +207,25 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
                             );
                     }
 
-                    return Container(
+                    final pill = Container(
                       constraints: const BoxConstraints(
-                        minHeight: KSize.iconCircle,
+                        minHeight: KGlassMetrics.chipVisualHeight,
                       ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: KSpace.lg,
-                        vertical: KSpace.sm,
+                        vertical: KSpace.xs,
                       ),
                       decoration: BoxDecoration(
                         color: animatedBg ?? palette.bg,
                         borderRadius: BorderRadius.circular(KRadius.pill),
-                        border: Border.all(
-                          color: palette.border,
-                          width: state.focused
-                              ? KStroke.focus
-                              : KStroke.hairline,
-                        ),
+                        border: widget.dashed && !_isSelected && !state.focused
+                            ? null
+                            : Border.all(
+                                color: palette.border,
+                                width: state.focused
+                                    ? KStroke.focus
+                                    : KStroke.hairline,
+                              ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -221,7 +235,7 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
                               data: IconThemeData(color: fg, size: KSpace.lg),
                               child: icon,
                             ),
-                            const SizedBox(width: KSpace.xs),
+                            const SizedBox(width: KGlassMetrics.chipIconGap),
                           ],
                           Flexible(
                             child: Text(
@@ -231,12 +245,19 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
                                   : 1,
                               softWrap: _displayLabel.contains(RegExp(r'\s')),
                               overflow: TextOverflow.clip,
-                              style: KText.secondary.copyWith(color: fg),
+                              style: KText.chip.copyWith(color: fg),
                             ),
                           ),
                         ],
                       ),
                     );
+                    if (widget.dashed && !_isSelected && !state.focused) {
+                      return CustomPaint(
+                        painter: _DashedPillPainter(color: p.silver),
+                        child: pill,
+                      );
+                    }
+                    return pill;
                   },
                 );
               },
@@ -265,4 +286,44 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
       ],
     );
   }
+}
+
+class _DashedPillPainter extends CustomPainter {
+  const _DashedPillPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = KStroke.thin * 2; // 1 px border per spec
+    final rect =
+        Offset(stroke / 2, stroke / 2) &
+        Size(size.width - stroke, size.height - stroke);
+    final rrect = RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(size.height / 2),
+    );
+    final path = Path()..addRRect(rrect);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+    const dashLen = 5.0;
+    const gapLen = 4.0;
+    for (final metric in path.computeMetrics()) {
+      var dist = 0.0;
+      while (dist < metric.length) {
+        final next = dist + dashLen;
+        canvas.drawPath(
+          metric.extractPath(dist, next.clamp(0.0, metric.length)),
+          paint,
+        );
+        dist = next + gapLen;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedPillPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

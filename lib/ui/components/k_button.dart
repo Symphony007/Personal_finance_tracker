@@ -19,6 +19,7 @@ class KButton extends StatelessWidget {
     this.variant = KButtonVariant.primary,
     this.leadingIcon,
     this.disabledReason,
+    this.showDisabledReasonText = true,
     this.fullWidth = false,
   });
 
@@ -27,6 +28,7 @@ class KButton extends StatelessWidget {
   final KButtonVariant variant;
   final Widget? leadingIcon;
   final String? disabledReason;
+  final bool showDisabledReasonText;
   final bool fullWidth;
 
   static const double _pressScale = 0.98;
@@ -137,7 +139,7 @@ class KButton extends StatelessWidget {
                               softWrap: label.contains(RegExp(r'\s')),
                               overflow: TextOverflow.clip,
                               textAlign: TextAlign.center,
-                              style: KText.rowTitle.copyWith(color: fg),
+                              style: KText.button.copyWith(color: fg),
                             ),
                           ),
                         ],
@@ -157,7 +159,7 @@ class KButton extends StatelessWidget {
                               minHeight: KSize.button,
                             ),
                             padding: const EdgeInsets.symmetric(
-                              horizontal: KSpace.xl,
+                              horizontal: KSpace.xxl,
                               vertical: KSpace.md,
                             ),
                             alignment: Alignment.center,
@@ -173,7 +175,7 @@ class KButton extends StatelessWidget {
                           minHeight: KSize.button,
                         ),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: KSpace.xl,
+                          horizontal: KSpace.xxl,
                           vertical: KSpace.md,
                         ),
                         decoration: BoxDecoration(
@@ -198,7 +200,10 @@ class KButton extends StatelessWidget {
       ),
     );
 
-    if (!isDisabled || disabledReason == null || disabledReason!.isEmpty) {
+    if (!isDisabled ||
+        !showDisabledReasonText ||
+        disabledReason == null ||
+        disabledReason!.isEmpty) {
       return button;
     }
 

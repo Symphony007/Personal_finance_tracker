@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 enum KAmountTone { spent, received, transfer }
 
 /// Typography size variant for [KAmountText].
-enum KAmountStyle { row, section, hero }
+enum KAmountStyle { row, section, hero, addHero }
 
 /// Displays an already-formatted money string with tabular figures.
 ///
@@ -25,6 +25,7 @@ class KAmountText extends StatelessWidget {
     this.semanticLabel,
     this.animateChanges = true,
     this.colorOverride,
+    this.prefix,
   });
 
   final String amount;
@@ -35,6 +36,10 @@ class KAmountText extends StatelessWidget {
   final String? semanticLabel;
   final bool animateChanges;
   final Color? colorOverride;
+
+  /// Optional leading sign/currency span (for example `'− ₹'` or `'+ ₹'`)
+  /// separated by [KSpace.xs] for the Add sheet hero layout.
+  final String? prefix;
 
   Color _color(KPalette p) {
     if (colorOverride != null) return colorOverride!;
@@ -53,6 +58,7 @@ class KAmountText extends StatelessWidget {
         fontFeatures: KText.rowAmount.fontFeatures,
       ),
       KAmountStyle.hero => KText.hero,
+      KAmountStyle.addHero => KText.addHero,
     };
     return base.copyWith(color: _color(p));
   }
@@ -66,18 +72,41 @@ class KAmountText extends StatelessWidget {
         ? KMotion.reduceMotion
         : KMotion.fastOut;
 
-    Widget text = Text(
+    final resolvedStyle = _textStyle(p);
+    final rawText = Text(
       amount,
-      key: ValueKey<String>(amount),
+      key: ValueKey<String>(prefix == null ? amount : '$prefix$amount'),
       maxLines: 1,
       softWrap: false,
       overflow: TextOverflow.visible,
       textAlign: textAlign,
-      semanticsLabel: semanticLabel,
-      style: _textStyle(p),
+      semanticsLabel: prefix == null ? semanticLabel : null,
+      style: resolvedStyle,
     );
 
-    if (style == KAmountStyle.hero) {
+    Widget text = prefix == null
+        ? rawText
+        : Semantics(
+            label: semanticLabel ?? '$prefix $amount',
+            excludeSemantics: true,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  prefix!,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.visible,
+                  style: resolvedStyle,
+                ),
+                const SizedBox(width: KSpace.xs),
+                rawText,
+              ],
+            ),
+          );
+
+    if (style == KAmountStyle.hero || style == KAmountStyle.addHero) {
       final currentScale = MediaQuery.textScalerOf(context).scale(1.0);
       final cappedScale = math.min(currentScale, KText.heroMaxScale);
       text = MediaQuery(

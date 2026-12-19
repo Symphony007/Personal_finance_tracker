@@ -36,4 +36,8 @@ abstract final class KGlassMetrics {
   static const double bottomHomePad = 34.0; // pb-[34px]
   static const double headerGap = 10.0; // py-2.5
   static const double activeDotSize = 6.0;
+  static const double chipIconGap = 6.0; // gap-1.5
+  static const double keypadGapX = 12.0; // gap-x-3
+  static const double keypadGapY = 4.0; // gap-y-1
+  static const double handleBarHeight = 32.0; // h-8
 }

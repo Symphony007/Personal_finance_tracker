@@ -4,11 +4,12 @@ import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 3 × 4 custom amount keypad matching Koshya design system section 7.
+/// 3 × 4 custom amount keypad matching `dark_07_add_sheet_*` render spec.
 ///
-/// Key height is 52 dp ([KSize.keypadKey]), radius 16 ([KRadius.input]),
-/// text size 22 ([KText.keypadKey]), gaps 8 dp ([KSpace.sm]), targets >= 48 dp,
-/// one semantic label per key, no haptics, and reduce-motion honoured.
+/// Keys are borderless transparent (`surfaceMuted` on press), height 48 dp
+/// ([KSize.touchMin]), radius 16 ([KRadius.input]), text size 24
+/// ([KText.keypadKey]), gaps 12 dp horizontal / 4 dp vertical, one semantic
+/// label per key, no haptics, and reduce-motion honoured.
 class KAmountKeypad extends StatelessWidget {
   const KAmountKeypad({
     super.key,
@@ -58,11 +59,11 @@ class KAmountKeypad extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var r = 0; r < _rows.length; r++) ...[
-          if (r > 0) const SizedBox(height: KSpace.sm),
+          if (r > 0) const SizedBox(height: KGlassMetrics.keypadGapY),
           Row(
             children: [
               for (var c = 0; c < _rows[r].length; c++) ...[
-                if (c > 0) const SizedBox(width: KSpace.sm),
+                if (c > 0) const SizedBox(width: KGlassMetrics.keypadGapX),
                 Expanded(
                   child: _KeypadButton(
                     spec: _rows[r][c],
@@ -124,12 +125,12 @@ class _KeypadButton extends StatelessWidget {
         onTap: enabled ? onTap : null,
         pressScale: KAmountKeypad._pressScale,
         minWidth: KSize.touchMin,
-        minHeight: KSize.keypadKey,
+        minHeight: KSize.touchMin,
         borderRadius: BorderRadius.circular(KRadius.input),
         builder: (context, state) {
           final bg = state.disabled
-              ? p.surfaceMuted
-              : (state.pressed ? p.silver : p.surfaceMuted);
+              ? KColors.transparent
+              : (state.pressed ? p.surfaceMuted : KColors.transparent);
           final fg = state.disabled ? p.textSecondary : p.ink;
           final duration = state.reduceMotion
               ? KMotion.reduceMotion
@@ -146,7 +147,7 @@ class _KeypadButton extends StatelessWidget {
               return Container(
                 constraints: const BoxConstraints(
                   minWidth: KSize.touchMin,
-                  minHeight: KSize.keypadKey,
+                  minHeight: KSize.touchMin,
                 ),
                 decoration: BoxDecoration(
                   color: animatedBg ?? bg,
