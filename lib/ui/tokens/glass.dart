@@ -20,4 +20,20 @@ abstract final class KGlassMetrics {
   static const double tabIconSize = 22.0; // size={22}
   static const double tabBarBottom = 30.0; // bottom-[30px]
   static const double tabBarAddIconSize = 24.0; // size={24} sw={2}
+
+  /// Exact rendered-spec layout constants (outside 4-pt spacing scale).
+  static const double screenTopPad = 54.0; // pt-[54px]
+  static const double segmentedVisualHeight = 44.0; // h-11
+  static const double segmentedThumbHeight = 36.0; // h-9
+  static const double chipVisualHeight = 44.0; // h-11
+  static const double searchIconSize = 18.0; // size={18}
+  static const double tileIconSize = 20.0; // size={20}
+  static const double transferIconSize = 14.0; // size={size - 2}
+  static const double hairlineInsetLeft = 58.0; // .hairline-in left:58px
+  static const double sheetHeightFraction = 0.88; // height="88%"
+  static const double sheetPickerHeightFraction = 0.70; // height="70%"
+  static const double addHeroHeight = 72.0; // h-[72px]
+  static const double bottomHomePad = 34.0; // pb-[34px]
+  static const double headerGap = 10.0; // py-2.5
+  static const double activeDotSize = 6.0;
 }

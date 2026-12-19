@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/app/providers.dart';
@@ -14,10 +15,18 @@ import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Real Activity screen with lazy grouped list, SQL-backed search, filters,
-/// and pagination.
+/// Activity screen matching `dark_04_activity` / `light_04_activity` render
+/// ground truth.
 ///
-/// Rows are intentionally non-tappable until Step 5 adds the detail screen.
+/// Deviations recorded in `PORT_MAP.md`:
+/// - Period (`This month` / `Last month`) and `Category` filters sit behind a
+///   trailing filter icon button inside the search bar (opening a [KGlass]
+///   sheet) with an active indicator dot.
+/// - Sticky date headers keep opaque-ish `canvasSticky` (`92%` canvas, no blur)
+///   for WCAG AA contrast and zero scrolling blur cost.
+/// - Uncategorised rows show exactly one `"Needs category"` pill (no duplicate
+///   subtitle text).
+/// - Rows are non-tappable until Step 5 adds the transaction detail screen.
 class ActivityScreen extends ConsumerStatefulWidget {
   const ActivityScreen({super.key});
 
@@ -73,51 +82,42 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     );
   }
 
-  Future<void> _openCategoryFilterSheet({
-    required CategoryFilter currentFilter,
+  Future<void> _openFiltersSheet({
+    required ActivityFilterState filterState,
     required List<Category> categories,
+    required Map<String, Category> categoriesById,
   }) async {
     _searchFocusNode.unfocus();
-    final selectedId = currentFilter is SpecificCategoryFilter
-        ? currentFilter.categoryId
-        : null;
-    final choice = await showAllCategoriesPickerSheet(
-      context,
-      categories: categories,
-      selectedCategoryId: selectedId,
-      kind: null,
-      includeAllCategoriesOption: true,
-      allCategoriesSelected: currentFilter is AllCategoriesFilter,
-      noneLabel: 'Needs category',
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      backgroundColor: KColors.transparent,
+      barrierColor: context.kColors.scrim,
+      elevation: 0,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(KRadius.sheet),
+        ),
+      ),
+      sheetAnimationStyle: AnimationStyle(
+        duration: reduceMotion ? KMotion.reduceMotion : KMotion.sheetIn,
+        reverseDuration: reduceMotion ? KMotion.reduceMotion : KMotion.sheetOut,
+        curve: reduceMotion ? Curves.linear : KMotion.apple,
+        reverseCurve: reduceMotion ? Curves.linear : KMotion.exit,
+      ),
+      builder: (_) => _ActivityFiltersSheet(
+        categories: categories,
+        categoriesById: categoriesById,
+      ),
     );
-    if (choice == null || !mounted) return;
-    final controller = ref.read(activityControllerProvider.notifier);
-    switch (choice) {
-      case PickerAllCategoriesChoice():
-        controller.setCategoryFilter(const AllCategoriesFilter());
-      case PickerNoneChoice():
-        controller.setCategoryFilter(const NeedsCategoryFilter());
-      case PickerCategoryChoice(:final category):
-        controller.setCategoryFilter(SpecificCategoryFilter(category.id));
-    }
   }
 
   void _clearAllFilters() {
     _lastLoadMoreRequestedForLimit = null;
     _searchFocusNode.unfocus();
     ref.read(activityControllerProvider.notifier).clearFilters();
-  }
-
-  String _categoryChipLabel(
-    CategoryFilter filter,
-    Map<String, Category> categoriesById,
-  ) {
-    return switch (filter) {
-      AllCategoriesFilter() => 'Category',
-      NeedsCategoryFilter() => 'Needs category',
-      SpecificCategoryFilter(:final categoryId) =>
-        categoriesById[categoryId]?.name ?? 'Category',
-    };
   }
 
   @override
@@ -148,84 +148,159 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
       for (final category in categories) category.id: category,
     };
 
-    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    final media = MediaQuery.of(context);
+    final topInset = media.padding.top;
+    final bottomInset = media.viewPadding.bottom;
+    final topPad = math.max(KGlassMetrics.screenTopPad, topInset + KSpace.md);
     final hasActiveFilters = filterState.hasActiveFilters;
+    final hasSheetFilter =
+        filterState.period != ActivityPeriod.allTime ||
+        filterState.categoryFilter is! AllCategoriesFilter;
 
+    // 2 dp transparent top/bottom touch padding around 44 dp segmented track
+    // keeps exact spec y=182..226 while exposing a real 48 dp hit target.
     final slivers = <Widget>[
       SliverPadding(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           KSpace.xl,
+          topPad,
           KSpace.xl,
-          KSpace.xl,
-          KSpace.md,
+          KSpace.sm - 2,
         ),
         sliver: SliverToBoxAdapter(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Activity',
-                style: KText.title.copyWith(color: context.kColors.ink),
+              SizedBox(
+                height: KSize.input,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Activity',
+                      style: KText.title.copyWith(color: context.kColors.ink),
+                    ),
+                  ),
+                ),
               ),
-              const SizedBox(height: KSpace.lg),
+              const SizedBox(height: KSpace.sm),
               KTextField(
-                label: 'Search',
-                hintText: 'Description, category or amount',
+                label: 'Search transactions',
+                hintText: 'Search transactions',
+                hideLabel: true,
+                compactHeight: true,
                 controller: _searchController,
                 focusNode: _searchFocusNode,
                 textInputAction: TextInputAction.search,
                 prefixIcon: const ExcludeSemantics(
                   child: Icon(LucideIcons300.search),
                 ),
-                suffixIcon: SizedBox(
-                  width: KSize.touchMin,
-                  height: KSize.touchMin,
-                  child: filterState.searchInput.isNotEmpty
-                      ? Semantics(
-                          button: true,
-                          label: 'Clear search',
-                          excludeSemantics: true,
-                          child: KInteractiveSurface(
-                            onTap: () {
-                              _searchController.clear();
-                              controller.clearSearch();
-                            },
-                            minWidth: KSize.touchMin,
-                            minHeight: KSize.touchMin,
-                            borderRadius: BorderRadius.circular(KRadius.pill),
-                            builder: (context, state) {
-                              final bg = state.pressed
-                                  ? context.kColors.silver
-                                  : KColors.transparent;
-                              return Container(
-                                decoration: BoxDecoration(
-                                  color: bg,
-                                  borderRadius: BorderRadius.circular(
-                                    KRadius.pill,
-                                  ),
-                                  border: state.focused
-                                      ? Border.all(
-                                          color: context.kColors.ink,
-                                          width: KStroke.focus,
-                                        )
-                                      : null,
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (filterState.searchInput.isNotEmpty)
+                      Semantics(
+                        button: true,
+                        label: 'Clear search',
+                        excludeSemantics: true,
+                        child: KInteractiveSurface(
+                          onTap: () {
+                            _searchController.clear();
+                            controller.clearSearch();
+                          },
+                          minWidth: KSize.touchMin,
+                          minHeight: KSize.touchMin,
+                          borderRadius: BorderRadius.circular(KRadius.pill),
+                          builder: (context, state) {
+                            return Container(
+                              width: KSize.touchMin,
+                              height: KSize.touchMin,
+                              decoration: BoxDecoration(
+                                color: state.pressed
+                                    ? context.kColors.silver
+                                    : KColors.transparent,
+                                borderRadius: BorderRadius.circular(
+                                  KRadius.pill,
                                 ),
-                                alignment: Alignment.center,
-                                child: Icon(
-                                  LucideIcons300.x,
-                                  size: KSpace.lg,
-                                  color: context.kColors.ink,
-                                ),
-                              );
-                            },
+                              ),
+                              alignment: Alignment.center,
+                              child: Icon(
+                                LucideIcons300.x,
+                                size: KSpace.lg,
+                                color: context.kColors.ink,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    Semantics(
+                      button: true,
+                      label: hasSheetFilter ? 'Filters active' : 'Filters',
+                      excludeSemantics: true,
+                      child: KInteractiveSurface(
+                        onTap: () => unawaited(
+                          _openFiltersSheet(
+                            filterState: filterState,
+                            categories: categories,
+                            categoriesById: categoriesById,
                           ),
-                        )
-                      : null,
+                        ),
+                        minWidth: KSize.touchMin,
+                        minHeight: KSize.touchMin,
+                        borderRadius: BorderRadius.circular(KRadius.pill),
+                        builder: (context, state) {
+                          return Container(
+                            width: KSize.touchMin,
+                            height: KSize.touchMin,
+                            decoration: BoxDecoration(
+                              color: state.pressed
+                                  ? context.kColors.silver
+                                  : KColors.transparent,
+                              borderRadius: BorderRadius.circular(KRadius.pill),
+                              border: state.focused
+                                  ? Border.all(
+                                      color: context.kColors.ink,
+                                      width: KStroke.focus,
+                                    )
+                                  : null,
+                            ),
+                            alignment: Alignment.center,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Icon(
+                                  LucideIcons300.slidersHorizontal,
+                                  size: KGlassMetrics.searchIconSize,
+                                  color: hasSheetFilter
+                                      ? context.kColors.ink
+                                      : context.kColors.textSecondary,
+                                ),
+                                if (hasSheetFilter)
+                                  Positioned(
+                                    right: -2,
+                                    top: -2,
+                                    child: Container(
+                                      width: KGlassMetrics.activeDotSize,
+                                      height: KGlassMetrics.activeDotSize,
+                                      decoration: BoxDecoration(
+                                        color: context.kColors.ink,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
                 onChanged: controller.setSearch,
                 onSubmitted: (_) => _searchFocusNode.unfocus(),
               ),
-              const SizedBox(height: KSpace.sm),
+              const SizedBox(height: KSpace.md - 2),
               KSegmentedControl<ActivityKindFilter>(
                 options: const [
                   KSegmentOption(value: ActivityKindFilter.all, label: 'All'),
@@ -237,131 +312,18 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                     value: ActivityKindFilter.received,
                     label: 'Received',
                   ),
+                  KSegmentOption(
+                    value: ActivityKindFilter.transfer,
+                    label: 'Transfers',
+                  ),
                 ],
                 selectedValue: filterState.kind,
                 onChanged: controller.setKind,
               ),
-              const SizedBox(height: KSpace.sm),
             ],
           ),
         ),
       ),
-      SliverToBoxAdapter(
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
-          child: Row(
-            children: [
-              KChip(
-                label: ActivityPeriod.thisMonth.label,
-                variant: filterState.period == ActivityPeriod.thisMonth
-                    ? KChipVariant.selected
-                    : KChipVariant.standard,
-                leadingIcon: ExcludeSemantics(
-                  child: Icon(
-                    filterState.period == ActivityPeriod.thisMonth
-                        ? LucideIcons300.check
-                        : LucideIcons300.calendar,
-                    size: KSpace.lg,
-                  ),
-                ),
-                onPressed: () =>
-                    controller.togglePeriod(ActivityPeriod.thisMonth),
-              ),
-              const SizedBox(width: KSpace.sm),
-              KChip(
-                label: ActivityPeriod.lastMonth.label,
-                variant: filterState.period == ActivityPeriod.lastMonth
-                    ? KChipVariant.selected
-                    : KChipVariant.standard,
-                leadingIcon: ExcludeSemantics(
-                  child: Icon(
-                    filterState.period == ActivityPeriod.lastMonth
-                        ? LucideIcons300.check
-                        : LucideIcons300.calendar,
-                    size: KSpace.lg,
-                  ),
-                ),
-                onPressed: () =>
-                    controller.togglePeriod(ActivityPeriod.lastMonth),
-              ),
-              const SizedBox(width: KSpace.md),
-              KChip(
-                label: _categoryChipLabel(
-                  filterState.categoryFilter,
-                  categoriesById,
-                ),
-                variant: filterState.categoryFilter is! AllCategoriesFilter
-                    ? KChipVariant.selected
-                    : KChipVariant.standard,
-                leadingIcon: ExcludeSemantics(
-                  child: Icon(
-                    filterState.categoryFilter is! AllCategoriesFilter
-                        ? LucideIcons300.check
-                        : LucideIcons300.tag,
-                    size: KSpace.lg,
-                  ),
-                ),
-                onPressed: () => unawaited(
-                  _openCategoryFilterSheet(
-                    currentFilter: filterState.categoryFilter,
-                    categories: categories,
-                  ),
-                ),
-              ),
-              if (filterState.categoryFilter is! AllCategoriesFilter) ...[
-                const SizedBox(width: KSpace.xs),
-                Semantics(
-                  button: true,
-                  label: 'Clear category filter',
-                  excludeSemantics: true,
-                  child: KInteractiveSurface(
-                    onTap: () => controller.setCategoryFilter(
-                      const AllCategoriesFilter(),
-                    ),
-                    minWidth: KSize.touchMin,
-                    minHeight: KSize.touchMin,
-                    borderRadius: BorderRadius.circular(KRadius.pill),
-                    builder: (context, state) {
-                      return Container(
-                        width: KSize.touchMin,
-                        height: KSize.touchMin,
-                        decoration: BoxDecoration(
-                          color: state.pressed
-                              ? context.kColors.silver
-                              : context.kColors.surfaceMuted,
-                          borderRadius: BorderRadius.circular(KRadius.pill),
-                          border: state.focused
-                              ? Border.all(
-                                  color: context.kColors.ink,
-                                  width: KStroke.focus,
-                                )
-                              : null,
-                        ),
-                        alignment: Alignment.center,
-                        child: Icon(
-                          LucideIcons300.x,
-                          size: KSpace.lg,
-                          color: context.kColors.ink,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-              if (hasActiveFilters) ...[
-                const SizedBox(width: KSpace.sm),
-                KButton(
-                  label: 'Clear filters',
-                  variant: KButtonVariant.ghost,
-                  onPressed: _clearAllFilters,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-      const SliverToBoxAdapter(child: SizedBox(height: KSpace.md)),
     ];
 
     slivers.addAll(
@@ -376,12 +338,10 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
           const SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: KSpace.xl),
             sliver: SliverToBoxAdapter(
-              child: KCard(
-                child: KEmptyState(
-                  icon: Icon(LucideIcons300.circleAlert),
-                  title: 'Could not load activity',
-                  message: 'Your transactions could not be read right now.',
-                ),
+              child: KEmptyState(
+                icon: Icon(LucideIcons300.circleAlert),
+                title: 'Could not load activity',
+                message: 'Your transactions could not be read right now.',
               ),
             ),
           ),
@@ -394,24 +354,23 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
                 sliver: SliverToBoxAdapter(
-                  child: KCard(
-                    child: showNoResults
-                        ? KEmptyState(
-                            icon: const Icon(LucideIcons300.searchX),
-                            title: 'No matching transactions',
-                            message: 'Try another search term or clear your active filters.',
-                            actionLabel: 'Clear filters',
-                            onAction: _clearAllFilters,
-                          )
-                        : KEmptyState(
-                            icon: const Icon(LucideIcons300.receiptText),
-                            title: 'Nothing to review yet',
-                            message: 'Add your first spent or received entry to see it grouped by date here.',
-                            actionLabel: 'Add transaction',
-                            onAction: () =>
-                                unawaited(showAddTransactionSheet(context)),
-                          ),
-                  ),
+                  child: showNoResults
+                      ? KEmptyState(
+                          icon: const Icon(LucideIcons300.search),
+                          title: 'Nothing here',
+                          message:
+                              'No transactions match this search or filter.',
+                          actionLabel: 'Clear filters',
+                          onAction: _clearAllFilters,
+                        )
+                      : KEmptyState(
+                          icon: const Icon(LucideIcons300.receiptText),
+                          title: 'Nothing to review yet',
+                          message: 'Add your first spent or received entry to see it grouped by date here.',
+                          actionLabel: 'Add transaction',
+                          onAction: () =>
+                              unawaited(showAddTransactionSheet(context)),
+                        ),
                 ),
               ),
             ];
@@ -428,41 +387,30 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                     pinned: true,
                     delegate: _ActivityDateHeaderDelegate(
                       label: formatActivityDateHeader(groups[g].date, today),
-                      topPadding: g == 0 ? KSpace.xs : KSpace.lg,
                       textScaler: textScaler,
                       textDirection: textDirection,
                     ),
                   ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
-                    sliver: DecoratedSliver(
-                      decoration: BoxDecoration(
-                        color: context.kColors.surface,
-                        borderRadius: BorderRadius.circular(KRadius.card),
-                        boxShadow: kCardShadows(context.kColors),
-                      ),
-                      sliver: SliverList.builder(
-                        itemCount: groups[g].transactions.length,
-                        itemBuilder: (context, rowIndex) {
-                          final tx = groups[g].transactions[rowIndex];
-                          final count = groups[g].transactions.length;
-                          final entry = ActivityTransactionRowEntry(
-                            transaction: tx,
-                            isFirstInGroup: rowIndex == 0,
-                            isLastInGroup: rowIndex == count - 1,
-                            showDivider: rowIndex < count - 1,
-                          );
-                          return _ActivityTransactionRow(
-                            key: ValueKey<String>('activity_tx_${tx.id}'),
-                            entry: entry,
-                            accountsById: accountsById,
-                            categoriesById: categoriesById,
-                            showAccount: showAccount,
-                            today: today,
-                          );
-                        },
-                      ),
-                    ),
+                  SliverList.builder(
+                    itemCount: groups[g].transactions.length,
+                    itemBuilder: (context, rowIndex) {
+                      final tx = groups[g].transactions[rowIndex];
+                      final count = groups[g].transactions.length;
+                      final entry = ActivityTransactionRowEntry(
+                        transaction: tx,
+                        isFirstInGroup: rowIndex == 0,
+                        isLastInGroup: rowIndex == count - 1,
+                        showDivider: rowIndex < count - 1,
+                      );
+                      return _ActivityTransactionRow(
+                        key: ValueKey<String>('activity_tx_${tx.id}'),
+                        entry: entry,
+                        accountsById: accountsById,
+                        categoriesById: categoriesById,
+                        showAccount: showAccount,
+                        today: today,
+                      );
+                    },
                   ),
                 ],
               ),
@@ -488,22 +436,202 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
       ),
     );
 
-    // Extra bottom clearance so the last row scrolls cleanly above the tab bar.
     slivers.add(
       SliverToBoxAdapter(
-        child: SizedBox(height: KSize.scrollBottomPad + bottomInset),
+        child: SizedBox(
+          height: KSize.scrollBottomPad + KSpace.xl + bottomInset,
+        ),
       ),
     );
 
-    return SafeArea(
-      bottom: false,
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: CustomScrollView(
-          controller: _scrollController,
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: slivers,
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+      child: CustomScrollView(
+        controller: _scrollController,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: slivers,
+      ),
+    );
+  }
+}
+
+class _ActivityFiltersSheet extends ConsumerWidget {
+  const _ActivityFiltersSheet({
+    required this.categories,
+    required this.categoriesById,
+  });
+
+  final List<Category> categories;
+  final Map<String, Category> categoriesById;
+
+  String _categoryLabel(CategoryFilter filter) {
+    return switch (filter) {
+      AllCategoriesFilter() => 'All categories',
+      NeedsCategoryFilter() => 'Needs category',
+      SpecificCategoryFilter(:final categoryId) =>
+        categoriesById[categoryId]?.name ?? 'Category',
+    };
+  }
+
+  Future<void> _pickCategory(
+    BuildContext context,
+    WidgetRef ref,
+    CategoryFilter current,
+  ) async {
+    final selectedId = current is SpecificCategoryFilter
+        ? current.categoryId
+        : null;
+    final choice = await showAllCategoriesPickerSheet(
+      context,
+      categories: categories,
+      selectedCategoryId: selectedId,
+      kind: null,
+      includeAllCategoriesOption: true,
+      allCategoriesSelected: current is AllCategoriesFilter,
+      noneLabel: 'Needs category',
+    );
+    if (choice == null) return;
+    final controller = ref.read(activityControllerProvider.notifier);
+    switch (choice) {
+      case PickerAllCategoriesChoice():
+        controller.setCategoryFilter(const AllCategoriesFilter());
+      case PickerNoneChoice():
+        controller.setCategoryFilter(const NeedsCategoryFilter());
+      case PickerCategoryChoice(:final category):
+        controller.setCategoryFilter(SpecificCategoryFilter(category.id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.kColors;
+    final filterState = ref.watch(activityControllerProvider);
+    final controller = ref.read(activityControllerProvider.notifier);
+    final hasSheetFilter =
+        filterState.period != ActivityPeriod.allTime ||
+        filterState.categoryFilter is! AllCategoriesFilter;
+
+    return KGlass(
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(KRadius.sheet),
+      ),
+      solidFallbackColor: p.surface,
+      fillTop: p.glassSheetFillTop,
+      fillBottom: p.glassSheetFillBottom,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.xl,
+            KSpace.md,
+            KSpace.xl,
+            KGlassMetrics.bottomHomePad,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ExcludeSemantics(
+                child: Center(
+                  child: Container(
+                    width: KSize.handleWidth,
+                    height: KSize.handleHeight,
+                    decoration: BoxDecoration(
+                      color: p.silver,
+                      borderRadius: BorderRadius.circular(KRadius.pill),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: KSpace.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        'Filters',
+                        style: KText.sectionTitle.copyWith(color: p.ink),
+                      ),
+                    ),
+                  ),
+                  if (hasSheetFilter)
+                    KButton(
+                      label: 'Clear',
+                      variant: KButtonVariant.ghost,
+                      onPressed: () {
+                        controller.togglePeriod(filterState.period);
+                        controller.setCategoryFilter(
+                          const AllCategoriesFilter(),
+                        );
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: KSpace.md),
+              Text(
+                'Period',
+                style: KText.secondary.copyWith(color: p.textSecondary),
+              ),
+              const SizedBox(height: KSpace.sm),
+              Wrap(
+                spacing: KSpace.sm,
+                runSpacing: KSpace.sm,
+                children: [
+                  for (final period in ActivityPeriod.values)
+                    KChip(
+                      label: period.label,
+                      variant: filterState.period == period
+                          ? KChipVariant.selected
+                          : KChipVariant.standard,
+                      onPressed: () => period == ActivityPeriod.allTime
+                          ? (filterState.period != ActivityPeriod.allTime
+                                ? controller.togglePeriod(filterState.period)
+                                : null)
+                          : controller.togglePeriod(period),
+                    ),
+                ],
+              ),
+              const SizedBox(height: KSpace.lg),
+              Text(
+                'Category',
+                style: KText.secondary.copyWith(color: p.textSecondary),
+              ),
+              const SizedBox(height: KSpace.sm),
+              Wrap(
+                spacing: KSpace.sm,
+                runSpacing: KSpace.sm,
+                children: [
+                  KChip(
+                    label: _categoryLabel(filterState.categoryFilter),
+                    variant: filterState.categoryFilter is! AllCategoriesFilter
+                        ? KChipVariant.selected
+                        : KChipVariant.standard,
+                    leadingIcon: const ExcludeSemantics(
+                      child: Icon(LucideIcons300.tag, size: KSpace.lg),
+                    ),
+                    onPressed: () => unawaited(
+                      _pickCategory(context, ref, filterState.categoryFilter),
+                    ),
+                  ),
+                  if (filterState.categoryFilter is! AllCategoriesFilter)
+                    KChip(
+                      label: 'Reset',
+                      onPressed: () => controller.setCategoryFilter(
+                        const AllCategoriesFilter(),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: KSpace.xl),
+              KButton(
+                label: 'Done',
+                fullWidth: true,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -513,30 +641,27 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
 class _ActivityDateHeaderDelegate extends SliverPersistentHeaderDelegate {
   _ActivityDateHeaderDelegate({
     required this.label,
-    required this.topPadding,
     required this.textScaler,
     required this.textDirection,
-  }) : _extent = _measureExtent(label, topPadding, textScaler, textDirection);
+  }) : _extent = _measureExtent(label, textScaler, textDirection);
 
   final String label;
-  final double topPadding;
   final TextScaler textScaler;
   final TextDirection textDirection;
   final double _extent;
 
   static double _measureExtent(
     String label,
-    double topPadding,
     TextScaler textScaler,
     TextDirection textDirection,
   ) {
     final painter = TextPainter(
-      text: TextSpan(text: label, style: KText.caption),
+      text: TextSpan(text: label, style: KText.dateHeader),
       maxLines: 1,
       textDirection: textDirection,
       textScaler: textScaler,
     )..layout();
-    final height = topPadding + painter.height.ceilToDouble() + KSpace.sm;
+    final height = KGlassMetrics.headerGap * 2 + painter.height;
     painter.dispose();
     return height;
   }
@@ -553,16 +678,15 @@ class _ActivityDateHeaderDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    // Opaque-ish ~92% canvas fill with NO blur (design refresh v2 rule).
+    // Keep 92% opaque canvasSticky (no blur) for WCAG AA contrast and zero
+    // scrolling blur cost (documented deviation from bg-canvas/60 backdrop-blur-xl).
     return Container(
       color: context.kColors.canvasSticky,
-      padding: EdgeInsets.fromLTRB(
-        KSpace.xl + KSpace.xs,
-        topPadding,
-        KSpace.xl + KSpace.xs,
-        KSpace.sm,
+      padding: const EdgeInsets.symmetric(
+        horizontal: KSpace.xl,
+        vertical: KGlassMetrics.headerGap,
       ),
-      alignment: Alignment.bottomLeft,
+      alignment: Alignment.centerLeft,
       child: Semantics(
         header: true,
         child: Text(
@@ -570,7 +694,9 @@ class _ActivityDateHeaderDelegate extends SliverPersistentHeaderDelegate {
           maxLines: 1,
           softWrap: false,
           overflow: TextOverflow.ellipsis,
-          style: KText.caption.copyWith(color: context.kColors.textSecondary),
+          style: KText.dateHeader.copyWith(
+            color: context.kColors.textSecondary,
+          ),
         ),
       ),
     );
@@ -579,7 +705,6 @@ class _ActivityDateHeaderDelegate extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(covariant _ActivityDateHeaderDelegate oldDelegate) {
     return label != oldDelegate.label ||
-        topPadding != oldDelegate.topPadding ||
         textScaler != oldDelegate.textScaler ||
         textDirection != oldDelegate.textDirection;
   }
@@ -590,19 +715,16 @@ class _ActivitySkeletonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const KCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          KSkeletonRow(showDivider: true),
-          KSkeletonRow(showDivider: true),
-          KSkeletonRow(showDivider: true),
-          KSkeletonRow(showDivider: true),
-          KSkeletonRow(showDivider: true),
-          KSkeletonRow(),
-        ],
-      ),
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KSkeletonRow(showDivider: true),
+        KSkeletonRow(showDivider: true),
+        KSkeletonRow(showDivider: true),
+        KSkeletonRow(showDivider: true),
+        KSkeletonRow(showDivider: true),
+        KSkeletonRow(),
+      ],
     );
   }
 }
@@ -627,6 +749,7 @@ class _ActivityTransactionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final tx = entry.transaction;
     final typeLabel = switch (tx.type) {
       TransactionType.expense => 'Spent',
@@ -640,47 +763,35 @@ class _ActivityTransactionRow extends StatelessWidget {
     final sourceAccount = accountsById[tx.accountId]?.name ?? 'Account';
     final accountLabel =
         tx.type == TransactionType.transfer && tx.toAccountId != null
-        ? '$sourceAccount to ${accountsById[tx.toAccountId]?.name ?? 'Account'}'
+        ? '$sourceAccount \u2192 ${accountsById[tx.toAccountId]?.name ?? 'Account'}'
         : sourceAccount;
 
     final category = tx.categoryId == null
         ? null
         : categoriesById[tx.categoryId!];
     final isTransfer = tx.type == TransactionType.transfer;
+    final isRefund = tx.type == TransactionType.refund;
     final needsCategory = !isTransfer && category == null;
 
-    // Show each badge exactly once: reserve trailingBadge for Voided, Refund,
-    // or Transfer when applicable; otherwise use trailingBadge for "Needs
-    // category" and never duplicate it inside subtitle.
-    final String? badge;
+    // One "Needs category" pill only (never duplicated in subtitle text).
+    final String? statusPill = tx.isVoided
+        ? 'Voided'
+        : (needsCategory ? 'Needs category' : null);
+
     final subtitleParts = <String>[];
-    if (tx.isVoided) {
-      badge = 'Voided';
-      if (needsCategory) {
-        subtitleParts.add('Needs category');
-      } else if (category != null) {
-        subtitleParts.add(category.name);
-      }
-    } else if (tx.type == TransactionType.refund) {
-      badge = 'Refund';
-      if (needsCategory) {
-        subtitleParts.add('Needs category');
-      } else if (category != null) {
-        subtitleParts.add(category.name);
-      }
-    } else if (isTransfer) {
-      badge = 'Transfer';
-    } else if (needsCategory) {
-      badge = 'Needs category';
-    } else {
-      badge = null;
-      subtitleParts.add(category!.name);
+    if (isTransfer) {
+      subtitleParts.add('Transfer');
+    } else if (isRefund) {
+      subtitleParts.add('Refund');
+      if (category != null) subtitleParts.add(category.name);
+    } else if (category != null) {
+      subtitleParts.add(category.name);
     }
 
     if (showAccount) {
       subtitleParts.add(accountLabel);
     }
-    final subtitle = subtitleParts.join(' · ');
+    final subtitle = subtitleParts.join(' \u00B7 ');
 
     final (amountText, tone) = switch (tx.type) {
       TransactionType.expense => (
@@ -698,22 +809,13 @@ class _ActivityTransactionRow extends StatelessWidget {
       TransactionType.transfer => (tx.amount.format(), KAmountTone.transfer),
     };
 
-    final iconData = category != null
-        ? iconForCategoryKey(category.iconKey)
-        : (needsCategory
-              ? LucideIcons300.circleHelp
-              : switch (tx.type) {
-                  TransactionType.expense => LucideIcons300.arrowUpRight,
-                  TransactionType.income => LucideIcons300.arrowDownLeft,
-                  TransactionType.transfer => LucideIcons300.arrowLeftRight,
-                  TransactionType.refund => LucideIcons300.rotateCcw,
-                });
-
-    final badgeColor = switch (tone) {
-      KAmountTone.spent => context.kColors.ink,
-      KAmountTone.received => context.kColors.received,
-      KAmountTone.transfer => context.kColors.textSecondary,
-    };
+    final iconData = isTransfer
+        ? LucideIcons300.arrowLeftRight
+        : (isRefund
+              ? LucideIcons300.repeat
+              : (category != null
+                    ? iconForCategoryKey(category.iconKey)
+                    : LucideIcons300.tag));
 
     final semanticLabel = buildActivityRowSemanticLabel(
       tx: tx,
@@ -726,19 +828,44 @@ class _ActivityTransactionRow extends StatelessWidget {
 
     final textScaler = MediaQuery.textScalerOf(context);
 
-    Widget buildBadge(String text) => Text(
-      text,
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.visible,
-      style: KText.caption.copyWith(color: badgeColor),
+    final iconTile = KCategoryTile(
+      categoryId: isTransfer ? null : category?.id,
+      size: KSize.txTile,
+      icon: Icon(iconData, size: KGlassMetrics.tileIconSize),
     );
 
-    final iconTile = KCategoryTile(
-      categoryId: category?.id,
-      size: KSize.txTile,
-      icon: Icon(iconData),
+    Widget buildNeedsPill(String label) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: KSpace.sm, vertical: 2.0),
+      decoration: BoxDecoration(
+        color: p.surfaceMuted,
+        borderRadius: BorderRadius.circular(KRadius.pill),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.visible,
+        style: KText.caption.copyWith(color: p.ink),
+      ),
     );
+
+    final subtitleRow = (subtitle.isEmpty && statusPill == null)
+        ? null
+        : Wrap(
+            spacing: KSpace.sm,
+            runSpacing: KSpace.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (subtitle.isNotEmpty)
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: KText.secondary.copyWith(color: p.textSecondary),
+                ),
+              if (statusPill != null) buildNeedsPill(statusPill),
+            ],
+          );
 
     final titleColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -746,21 +873,11 @@ class _ActivityTransactionRow extends StatelessWidget {
       children: [
         Text(
           title,
-          maxLines: 2,
+          maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: KText.rowTitle.copyWith(color: context.kColors.ink),
+          style: KText.rowTitle.copyWith(color: p.ink),
         ),
-        if (subtitle.isNotEmpty) ...[
-          const SizedBox(height: KSpace.xs),
-          Text(
-            subtitle,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: KText.secondary.copyWith(
-              color: context.kColors.textSecondary,
-            ),
-          ),
-        ],
+        if (subtitleRow != null) ...[const SizedBox(height: 2.0), subtitleRow],
       ],
     );
 
@@ -778,8 +895,8 @@ class _ActivityTransactionRow extends StatelessWidget {
           ExcludeSemantics(
             child: Icon(
               LucideIcons300.arrowLeftRight,
-              size: KSpace.lg,
-              color: context.kColors.textSecondary,
+              size: KGlassMetrics.transferIconSize,
+              color: p.textSecondary,
             ),
           ),
           const SizedBox(width: KSpace.xs),
@@ -797,7 +914,7 @@ class _ActivityTransactionRow extends StatelessWidget {
           Container(
             constraints: const BoxConstraints(minHeight: KSize.txRowMin),
             padding: const EdgeInsets.symmetric(
-              horizontal: KSpace.lg,
+              horizontal: KSpace.xl,
               vertical: KSpace.md,
             ),
             child: LayoutBuilder(
@@ -811,28 +928,15 @@ class _ActivityTransactionRow extends StatelessWidget {
                 )..layout();
                 final amountWidth =
                     amountPainter.width +
-                    (isTransfer ? KSpace.lg + KSpace.xs : 0.0);
+                    (isTransfer
+                        ? KGlassMetrics.transferIconSize + KSpace.xs
+                        : 0.0);
                 amountPainter.dispose();
 
-                var badgeWidth = 0.0;
-                if (badge != null) {
-                  final badgePainter = TextPainter(
-                    text: TextSpan(text: badge, style: KText.caption),
-                    maxLines: 1,
-                    textDirection: textDirection,
-                    textScaler: textScaler,
-                  )..layout();
-                  badgeWidth = badgePainter.width;
-                  badgePainter.dispose();
-                }
-
-                final trailingWidth = amountWidth > badgeWidth
-                    ? amountWidth
-                    : badgeWidth;
                 final availableForTextAndAmount =
                     constraints.maxWidth - KSize.txTile - KSpace.md;
                 final stackAmountBelow =
-                    availableForTextAndAmount - trailingWidth - KSpace.md <
+                    availableForTextAndAmount - amountWidth - KSpace.md <
                     _minInlineTitleWidth;
 
                 if (stackAmountBelow) {
@@ -849,16 +953,7 @@ class _ActivityTransactionRow extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: KSpace.sm),
-                      Wrap(
-                        spacing: KSpace.sm,
-                        runSpacing: KSpace.xs,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        alignment: WrapAlignment.spaceBetween,
-                        children: [
-                          buildAmountDisplay(textAlign: TextAlign.left),
-                          if (badge != null) buildBadge(badge),
-                        ],
-                      ),
+                      buildAmountDisplay(textAlign: TextAlign.left),
                     ],
                   );
                 }
@@ -870,17 +965,7 @@ class _ActivityTransactionRow extends StatelessWidget {
                     const SizedBox(width: KSpace.md),
                     Expanded(child: titleColumn),
                     const SizedBox(width: KSpace.md),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        buildAmountDisplay(),
-                        if (badge != null) ...[
-                          const SizedBox(height: KSpace.xs),
-                          buildBadge(badge),
-                        ],
-                      ],
-                    ),
+                    buildAmountDisplay(),
                   ],
                 );
               },
@@ -890,9 +975,9 @@ class _ActivityTransactionRow extends StatelessWidget {
             Divider(
               height: KStroke.thin,
               thickness: KStroke.thin,
-              indent: KSpace.lg + KSize.txTile + KSpace.md,
-              endIndent: 0,
-              color: context.kColors.hairline,
+              indent: KSpace.xl + KGlassMetrics.hairlineInsetLeft,
+              endIndent: KSpace.xl,
+              color: p.hairline,
             ),
         ],
       ),

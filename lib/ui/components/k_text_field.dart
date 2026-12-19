@@ -29,6 +29,8 @@ class KTextField extends StatefulWidget {
     this.maxLength,
     this.prefixIcon,
     this.suffixIcon,
+    this.hideLabel = false,
+    this.compactHeight = false,
   });
 
   final String label;
@@ -48,6 +50,8 @@ class KTextField extends StatefulWidget {
   final int? maxLength;
   final Widget? prefixIcon;
   final Widget? suffixIcon;
+  final bool hideLabel;
+  final bool compactHeight;
 
   @override
   State<KTextField> createState() => _KTextFieldState();
@@ -141,55 +145,65 @@ class _KTextFieldState extends State<KTextField> {
 
     final labelColor = widget.enabled && _isFocused ? p.ink : p.textSecondary;
 
+    final minHeight = widget.compactHeight ? KSize.button : KSize.input;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(widget.label, style: KText.secondary.copyWith(color: labelColor)),
-        const SizedBox(height: KSpace.xs),
-        Semantics(
-          textField: true,
-          enabled: widget.enabled,
-          label: widget.label,
-          hint: !widget.enabled
-              ? widget.disabledReason
-              : (hasError ? _activeError : widget.helperText),
-          child: TweenAnimationBuilder<Color?>(
-            tween: ColorTween(end: borderColor),
-            duration: duration,
-            curve: curve,
-            builder: (context, animatedBorder, child) {
-              return Container(
-                constraints: const BoxConstraints(minHeight: KSize.input),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KSpace.lg,
-                  vertical: KSpace.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: fillColor,
-                  borderRadius: BorderRadius.circular(KRadius.input),
-                  border: Border.all(
-                    color: animatedBorder ?? borderColor,
-                    width: KStroke.focus,
+        if (!widget.hideLabel) ...[
+          Text(
+            widget.label,
+            style: KText.secondary.copyWith(color: labelColor),
+          ),
+          const SizedBox(height: KSpace.xs),
+        ],
+        TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: borderColor),
+          duration: duration,
+          curve: curve,
+          builder: (context, animatedBorder, child) {
+            return Container(
+              constraints: BoxConstraints(minHeight: minHeight),
+              padding: EdgeInsets.symmetric(
+                horizontal: KSpace.lg,
+                vertical: widget.compactHeight ? 0 : KSpace.sm,
+              ),
+              decoration: BoxDecoration(
+                color: fillColor,
+                borderRadius: BorderRadius.circular(KRadius.input),
+                border: animatedBorder != null && animatedBorder.a > 0
+                    ? Border.all(color: animatedBorder, width: KStroke.focus)
+                    : null,
+              ),
+              alignment: Alignment.centerLeft,
+              child: child,
+            );
+          },
+          child: Row(
+            children: [
+              if (widget.prefixIcon != null) ...[
+                IconTheme(
+                  data: IconThemeData(
+                    color: widget.hideLabel
+                        ? p.textSecondary
+                        : (widget.enabled ? p.ink : p.textSecondary),
+                    size: widget.compactHeight
+                        ? KGlassMetrics.searchIconSize
+                        : KSpace.xl,
                   ),
+                  child: widget.prefixIcon!,
                 ),
-                alignment: Alignment.centerLeft,
-                child: child,
-              );
-            },
-            child: Row(
-              children: [
-                if (widget.prefixIcon != null) ...[
-                  IconTheme(
-                    data: IconThemeData(
-                      color: widget.enabled ? p.ink : p.textSecondary,
-                      size: KSpace.xl,
-                    ),
-                    child: widget.prefixIcon!,
-                  ),
-                  const SizedBox(width: KSpace.sm),
-                ],
-                Expanded(
+                const SizedBox(width: KSpace.sm),
+              ],
+              Expanded(
+                child: Semantics(
+                  textField: true,
+                  enabled: widget.enabled,
+                  label: widget.label,
+                  hint: !widget.enabled
+                      ? widget.disabledReason
+                      : (hasError ? _activeError : widget.helperText),
                   child: TextField(
                     controller: _controller,
                     focusNode: _focusNode,
@@ -203,14 +217,17 @@ class _KTextFieldState extends State<KTextField> {
                         ? const TextInputType.numberWithOptions(decimal: true)
                         : TextInputType.text,
                     textInputAction: widget.textInputAction,
-                    style: KText.body.copyWith(
-                      color: widget.enabled ? p.ink : p.textSecondary,
-                    ),
+                    style: (widget.compactHeight ? KText.input : KText.body)
+                        .copyWith(
+                          color: widget.enabled ? p.ink : p.textSecondary,
+                        ),
                     decoration: InputDecoration(
                       isDense: true,
                       filled: false,
                       hintText: widget.hintText,
-                      hintStyle: KText.body.copyWith(color: p.textSecondary),
+                      hintStyle:
+                          (widget.compactHeight ? KText.input : KText.body)
+                              .copyWith(color: p.textSecondary),
                       contentPadding: EdgeInsets.zero,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
@@ -223,18 +240,15 @@ class _KTextFieldState extends State<KTextField> {
                     onSubmitted: _handleSubmitted,
                   ),
                 ),
-                if (widget.suffixIcon != null) ...[
-                  const SizedBox(width: KSpace.sm),
-                  IconTheme(
-                    data: IconThemeData(
-                      color: p.textSecondary,
-                      size: KSpace.xl,
-                    ),
-                    child: widget.suffixIcon!,
-                  ),
-                ],
+              ),
+              if (widget.suffixIcon != null) ...[
+                const SizedBox(width: KSpace.sm),
+                IconTheme(
+                  data: IconThemeData(color: p.textSecondary, size: KSpace.xl),
+                  child: widget.suffixIcon!,
+                ),
               ],
-            ),
+            ],
           ),
         ),
         if (!widget.enabled &&

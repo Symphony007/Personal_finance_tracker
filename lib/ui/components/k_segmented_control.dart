@@ -120,7 +120,7 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
 
     for (final option in widget.options) {
       final painter = TextPainter(
-        text: TextSpan(text: option.label, style: KText.body),
+        text: TextSpan(text: option.label, style: KText.segment),
         maxLines: 1,
         textDirection: textDirection,
         textScaler: textScaler,
@@ -132,23 +132,39 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
       painter.dispose();
     }
 
-    const horizontalChrome = KSpace.md * 2 + KStroke.focus * 2;
+    const horizontalChrome = KSpace.sm * 2;
     final minWidths = [
       for (final w in measuredWidths)
         math.max(KSize.touchMin, w + horizontalChrome),
     ];
-    final totalGap = count > 1 ? KSpace.xs * (count - 1) : 0.0;
-    final totalMinWidth =
-        minWidths.fold<double>(0.0, (sum, w) => sum + w) + totalGap;
-    final rowHeight = math.max(KSize.touchMin, maxTextHeight + KSpace.sm * 2);
+    final maxMinWidth = minWidths.reduce(math.max);
+    final totalMinWidth = minWidths.fold<double>(0.0, (sum, w) => sum + w);
+    final equalWidth = count > 0 ? maxWidth / count : 0.0;
+    final useEqualWidths = equalWidth >= maxMinWidth;
+    final visualRowHeight = math.max(
+      KGlassMetrics.segmentedThumbHeight,
+      maxTextHeight + KSpace.sm,
+    );
     final stacked = totalMinWidth > maxWidth;
 
     if (stacked) {
+      final stackedHeight = math.max(KSize.touchMin, maxTextHeight + KSpace.md);
       return _SegmentLayout(
         stacked: true,
-        rowHeight: rowHeight,
+        rowHeight: stackedHeight,
         segmentWidths: List<double>.filled(count, maxWidth),
         segmentLefts: List<double>.filled(count, 0.0),
+      );
+    }
+
+    if (useEqualWidths) {
+      final widths = List<double>.filled(count, equalWidth);
+      final lefts = [for (var i = 0; i < count; i++) i * equalWidth];
+      return _SegmentLayout(
+        stacked: false,
+        rowHeight: visualRowHeight,
+        segmentWidths: widths,
+        segmentLefts: lefts,
       );
     }
 
@@ -159,12 +175,12 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
     var cursor = 0.0;
     for (var i = 0; i < count; i++) {
       lefts.add(cursor);
-      cursor += widths[i] + KSpace.xs;
+      cursor += widths[i];
     }
 
     return _SegmentLayout(
       stacked: false,
-      rowHeight: rowHeight,
+      rowHeight: visualRowHeight,
       segmentWidths: widths,
       segmentLefts: lefts,
     );
@@ -221,18 +237,35 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
                 ),
               );
 
-              return Container(
-                constraints: const BoxConstraints(minHeight: KSize.touchMin),
-                padding: const EdgeInsets.all(KSpace.xs),
-                decoration: BoxDecoration(
-                  color: isDisabled ? p.silver : p.surfaceMuted,
-                  borderRadius: BorderRadius.circular(trackRadius),
-                ),
+              final visualTrackHeight = layout.stacked
+                  ? (layout.rowHeight * count +
+                        KSpace.xs * (count - 1) +
+                        KSpace.xs * 2)
+                  : layout.rowHeight + KSpace.xs * 2;
+              final outerHeight = layout.stacked
+                  ? visualTrackHeight
+                  : math.max(KSize.touchMin, visualTrackHeight);
+              final trackInsetY = (outerHeight - visualTrackHeight) / 2;
+
+              return SizedBox(
+                height: outerHeight,
                 child: Stack(
                   children: [
                     Positioned(
-                      top: 0,
                       left: 0,
+                      right: 0,
+                      top: trackInsetY,
+                      height: visualTrackHeight,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: isDisabled ? p.silver : p.surfaceMuted,
+                          borderRadius: BorderRadius.circular(trackRadius),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: trackInsetY + KSpace.xs,
+                      left: KSpace.xs,
                       child: AnimatedBuilder(
                         animation: _slideController,
                         builder: (context, child) {
@@ -281,57 +314,64 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
                         child: pillWidget,
                       ),
                     ),
-                    if (layout.stacked)
-                      Column(
-                        key: const ValueKey('k_segmented_stacked'),
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < count; i++) ...[
-                            if (i > 0) const SizedBox(height: KSpace.xs),
-                            SizedBox(
-                              width: innerWidth,
-                              height: layout.rowHeight,
-                              child: _SegmentItem<T>(
-                                option: widget.options[i],
-                                selected:
-                                    widget.options[i].value ==
-                                    widget.selectedValue,
-                                enabled: !isDisabled,
-                                rowHeight: layout.rowHeight,
-                                disabledReason: widget.disabledReason,
-                                onTap: isDisabled
-                                    ? null
-                                    : () => _select(widget.options[i].value),
-                              ),
+                    Positioned.fill(
+                      left: KSpace.xs,
+                      right: KSpace.xs,
+                      top: layout.stacked ? KSpace.xs : 0,
+                      bottom: layout.stacked ? KSpace.xs : 0,
+                      child: layout.stacked
+                          ? Column(
+                              key: const ValueKey('k_segmented_stacked'),
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (var i = 0; i < count; i++) ...[
+                                  if (i > 0) const SizedBox(height: KSpace.xs),
+                                  SizedBox(
+                                    width: innerWidth,
+                                    height: layout.rowHeight,
+                                    child: _SegmentItem<T>(
+                                      option: widget.options[i],
+                                      selected:
+                                          widget.options[i].value ==
+                                          widget.selectedValue,
+                                      enabled: !isDisabled,
+                                      rowHeight: layout.rowHeight,
+                                      disabledReason: widget.disabledReason,
+                                      onTap: isDisabled
+                                          ? null
+                                          : () => _select(
+                                              widget.options[i].value,
+                                            ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            )
+                          : Row(
+                              key: const ValueKey('k_segmented_row'),
+                              children: [
+                                for (var i = 0; i < count; i++)
+                                  SizedBox(
+                                    width: layout.segmentWidths[i],
+                                    height: outerHeight,
+                                    child: _SegmentItem<T>(
+                                      option: widget.options[i],
+                                      selected:
+                                          widget.options[i].value ==
+                                          widget.selectedValue,
+                                      enabled: !isDisabled,
+                                      rowHeight: layout.rowHeight,
+                                      disabledReason: widget.disabledReason,
+                                      onTap: isDisabled
+                                          ? null
+                                          : () => _select(
+                                              widget.options[i].value,
+                                            ),
+                                    ),
+                                  ),
+                              ],
                             ),
-                          ],
-                        ],
-                      )
-                    else
-                      Row(
-                        key: const ValueKey('k_segmented_row'),
-                        children: [
-                          for (var i = 0; i < count; i++) ...[
-                            if (i > 0) const SizedBox(width: KSpace.xs),
-                            SizedBox(
-                              width: layout.segmentWidths[i],
-                              height: layout.rowHeight,
-                              child: _SegmentItem<T>(
-                                option: widget.options[i],
-                                selected:
-                                    widget.options[i].value ==
-                                    widget.selectedValue,
-                                enabled: !isDisabled,
-                                rowHeight: layout.rowHeight,
-                                disabledReason: widget.disabledReason,
-                                onTap: isDisabled
-                                    ? null
-                                    : () => _select(widget.options[i].value),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                    ),
                   ],
                 ),
               );
@@ -403,7 +443,7 @@ class _SegmentItem<T> extends StatelessWidget {
       child: KInteractiveSurface(
         onTap: onTap,
         minWidth: KSize.touchMin,
-        minHeight: rowHeight,
+        minHeight: math.max(KSize.touchMin, rowHeight),
         borderRadius: BorderRadius.circular(KRadius.pill),
         builder: (context, state) {
           final Color fg;
@@ -438,24 +478,25 @@ class _SegmentItem<T> extends StatelessWidget {
             curve: state.curve,
             builder: (context, animatedTint, _) {
               return Container(
-                constraints: BoxConstraints(minHeight: rowHeight),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KSpace.md,
-                  vertical: KSpace.sm,
-                ),
+                height: rowHeight,
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.xs),
                 decoration: BoxDecoration(
                   color: animatedTint ?? pressTint,
                   borderRadius: BorderRadius.circular(KRadius.pill),
-                  border: Border.all(
-                    color: border,
-                    width: state.focused ? KStroke.focus : KStroke.hairline,
-                  ),
+                  border: border.a > 0
+                      ? Border.all(
+                          color: border,
+                          width: state.focused
+                              ? KStroke.focus
+                              : KStroke.hairline,
+                        )
+                      : null,
                 ),
                 alignment: Alignment.center,
                 child: AnimatedDefaultTextStyle(
                   duration: fadeDuration,
                   curve: fadeCurve,
-                  style: KText.body.copyWith(color: fg),
+                  style: KText.segment.copyWith(color: fg),
                   child: Text(
                     option.label,
                     maxLines: 1,

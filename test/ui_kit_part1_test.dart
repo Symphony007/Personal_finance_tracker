@@ -534,7 +534,7 @@ void main() {
               // Single-line rendered text fits within single line height.
               final size = tester.getSize(find.text(label));
               final singleLinePainter = TextPainter(
-                text: TextSpan(text: label, style: KText.body),
+                text: TextSpan(text: label, style: KText.segment),
                 maxLines: 1,
                 textDirection: TextDirection.ltr,
                 textScaler: TextScaler.linear(scale),
@@ -550,28 +550,29 @@ void main() {
               final defaultStyle = DefaultTextStyle.of(
                 tester.element(find.text(label)),
               ).style;
-              expect(defaultStyle.fontSize, KText.body.fontSize);
-              expect(defaultStyle.fontWeight, KText.body.fontWeight);
+              expect(defaultStyle.fontSize, KText.segment.fontSize);
+              expect(defaultStyle.fontWeight, KText.segment.fontWeight);
               if (label == 'Received') {
                 receivedSelectedStyle = defaultStyle;
               }
             }
-            expect(receivedSelectedStyle?.fontSize, KText.body.fontSize);
-            expect(receivedSelectedStyle?.fontWeight, KText.body.fontWeight);
+            expect(receivedSelectedStyle?.fontSize, KText.segment.fontSize);
+            expect(receivedSelectedStyle?.fontWeight, KText.segment.fontWeight);
 
             // Stacked fallback appears only when horizontal fit is impossible.
             final innerWidth = width - KSpace.xl * 2 - KSpace.xs * 2;
-            var needed = KSpace.xs * 2;
+            var needed = 0.0;
             for (final label in ['Spent', 'Received', 'Transfer']) {
               final p = TextPainter(
-                text: TextSpan(text: label, style: KText.body),
+                text: TextSpan(text: label, style: KText.segment),
                 maxLines: 1,
                 textDirection: TextDirection.ltr,
                 textScaler: TextScaler.linear(scale),
               )..layout();
-              final segMin =
-                  (p.width.ceilToDouble() + KSpace.md * 2 + KStroke.focus * 2)
-                      .clamp(KSize.touchMin, double.infinity);
+              final segMin = (p.width.ceilToDouble() + KSpace.sm * 2).clamp(
+                KSize.touchMin,
+                double.infinity,
+              );
               needed += segMin;
               p.dispose();
             }

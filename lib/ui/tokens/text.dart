@@ -57,22 +57,52 @@ abstract final class KText {
   static const rowTitle = TextStyle(
     fontFamily: 'Geist',
     fontSize: 16,
-    height: 22 / 16,
+    height: 20 / 16,
     fontWeight: FontWeight.w500,
   );
   static const rowAmount = TextStyle(
     fontFamily: 'Geist',
     fontSize: 16,
-    height: 22 / 16,
+    height: 1.5,
     fontWeight: FontWeight.w600,
     fontFeatures: _tabular,
   );
   static const keypadKey = TextStyle(
     fontFamily: 'Geist',
-    fontSize: 22,
-    height: 28 / 22,
+    fontSize: 24,
+    height: 1.5,
     fontWeight: FontWeight.w500,
     fontFeatures: _tabular,
+  );
+  static const input = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 16,
+    height: 1.5,
+    fontWeight: FontWeight.w400,
+  );
+  static const button = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 16,
+    height: 1.5,
+    fontWeight: FontWeight.w500,
+  );
+  static const chip = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 15,
+    height: 1.5,
+    fontWeight: FontWeight.w500,
+  );
+  static const segment = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 14,
+    height: 1.5,
+    fontWeight: FontWeight.w500,
+  );
+  static const dateHeader = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 13,
+    height: 1.5,
+    fontWeight: FontWeight.w500,
   );
   static const body = TextStyle(
     fontFamily: 'Geist',
@@ -82,7 +112,7 @@ abstract final class KText {
   static const secondary = TextStyle(
     fontFamily: 'Geist',
     fontSize: 13,
-    height: 18 / 13,
+    height: 1.5,
   );
   static const caption = TextStyle(
     fontFamily: 'Geist',

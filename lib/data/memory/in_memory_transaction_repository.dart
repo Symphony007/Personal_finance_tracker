@@ -194,6 +194,8 @@ class InMemoryTransactionRepository implements TransactionRepository {
             if (tx.type != TransactionType.expense) return false;
           case ActivityKindFilter.received:
             if (tx.type != TransactionType.income) return false;
+          case ActivityKindFilter.transfer:
+            if (tx.type != TransactionType.transfer) return false;
         }
         if (query.dateRange != null &&
             !query.dateRange!.contains(tx.occurredOn)) {

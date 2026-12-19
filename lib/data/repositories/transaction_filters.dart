@@ -45,9 +45,10 @@ final class SpecificCategoryFilter extends CategoryFilter {
 
 /// Kind filter for the Activity feed.
 ///
-/// `spent` matches `expense` rows, `received` matches `income` rows, and `all`
-/// includes expenses, income, transfers, and refunds without merging totals.
-enum ActivityKindFilter { all, spent, received }
+/// `spent` matches `expense` rows, `received` matches `income` rows,
+/// `transfer` matches `transfer` rows, and `all` includes expenses, income,
+/// transfers, and refunds without merging totals.
+enum ActivityKindFilter { all, spent, received, transfer }
 
 /// Inclusive calendar date range (`start <= end`) with no time zone.
 class DateRange {

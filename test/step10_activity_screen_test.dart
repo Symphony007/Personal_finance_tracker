@@ -400,7 +400,7 @@ void main() {
           await tester.pump(KMotion.fastIn);
           await tester.pumpAndSettle();
 
-          expect(find.text('No matching transactions'), findsOneWidget);
+          expect(find.text('Nothing here'), findsOneWidget);
           await tester.tap(find.text('Clear filters').last);
           await tester.pumpAndSettle();
           expect(find.text('Metro card'), findsOneWidget);
@@ -515,19 +515,33 @@ void main() {
             expect(find.text('Salary credit'), findsNothing);
             expect(find.text('dinner with friends'), findsOneWidget);
 
-            // Open Category filter picker and select Needs category.
-            await tester.ensureVisible(find.widgetWithText(KChip, 'Category'));
-            await tester.tap(find.widgetWithText(KChip, 'Category'));
+            // Open Filters sheet, pick Category -> Needs category.
+            await tester.tap(find.bySemanticsLabel('Filters'));
             await tester.pumpAndSettle();
-            expect(find.text('All categories'), findsOneWidget);
+            await tester.tap(find.widgetWithText(KChip, 'All categories'));
+            await tester.pumpAndSettle();
+            expect(find.text('All categories'), findsWidgets);
             await tester.tap(find.widgetWithText(KListRow, 'Needs category'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.widgetWithText(KButton, 'Done'));
             await tester.pumpAndSettle();
             expect(find.text('Cash snacks'), findsOneWidget);
             expect(find.text('dinner with friends'), findsNothing);
+            expect(find.bySemanticsLabel('Filters active'), findsOneWidget);
 
-            // Clear all filters.
-            await tester.ensureVisible(find.text('Clear filters'));
-            await tester.tap(find.text('Clear filters'));
+            // Clear sheet filters and return kind segment to All.
+            await tester.tap(find.bySemanticsLabel('Filters active'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.widgetWithText(KButton, 'Clear'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.widgetWithText(KButton, 'Done'));
+            await tester.pumpAndSettle();
+            await tester.tap(
+              find.descendant(
+                of: find.byType(KSegmentedControl<ActivityKindFilter>),
+                matching: find.text('All'),
+              ),
+            );
             await tester.pumpAndSettle();
             expect(find.text('Salary credit'), findsOneWidget);
             expect(find.text('dinner with friends'), findsOneWidget);
@@ -557,6 +571,7 @@ void main() {
               type: TransactionType.expense,
               amount: Money.fromRupees(400),
               occurredOn: fixedClock.today(),
+              occurredTime: LocalTime(10, 0),
               accountId: upi.id,
               note: 'Order paid',
             ),
@@ -567,6 +582,7 @@ void main() {
               type: TransactionType.refund,
               amount: Money.fromRupees(100),
               occurredOn: fixedClock.today(),
+              occurredTime: LocalTime(11, 0),
               accountId: upi.id,
               categoryId:
                   (expense as SaveTransactionSuccess).resolvedCategory!.id,
@@ -579,6 +595,7 @@ void main() {
               type: TransactionType.transfer,
               amount: Money.fromRupees(2000),
               occurredOn: fixedClock.today(),
+              occurredTime: LocalTime(12, 0),
               accountId: upi.id,
               toAccountId: cash.id,
               note: 'ATM move',
@@ -598,11 +615,15 @@ void main() {
             );
             await tester.pumpAndSettle();
 
-            expect(find.text('Refund'), findsOneWidget);
-            expect(find.text('Transfer'), findsOneWidget);
+            expect(find.text('Transfer · UPI → Cash'), findsOneWidget);
             expect(find.text('₹2,000'), findsOneWidget);
-            expect(find.text('−₹400'), findsOneWidget);
+            expect(find.text('Refund · Shopping · UPI'), findsOneWidget);
             expect(find.text('+₹100'), findsOneWidget);
+            // Transfer shows swap icon inline with the amount (tile + inline icon).
+            expect(
+              find.byIcon(LucideIcons300.arrowLeftRight),
+              findsNWidgets(2),
+            );
             // Sticky date header uses SliverPersistentHeader with pinned: true
             // and NO BackdropFilter blur.
             expect(
@@ -618,11 +639,32 @@ void main() {
               ),
               findsNothing,
             );
-            // Transfer shows swap icon inline with the amount (tile + inline icon).
-            expect(
-              find.byIcon(LucideIcons300.arrowLeftRight),
-              findsNWidgets(2),
+            // Switching to Transfers shows only the transfer row.
+            await tester.tap(
+              find.descendant(
+                of: find.byType(KSegmentedControl<ActivityKindFilter>),
+                matching: find.text('Transfers'),
+              ),
             );
+            await tester.pumpAndSettle();
+            expect(find.text('ATM move'), findsOneWidget);
+            expect(find.text('Order paid'), findsNothing);
+            expect(find.text('Order refund'), findsNothing);
+            await tester.tap(
+              find.descendant(
+                of: find.byType(KSegmentedControl<ActivityKindFilter>),
+                matching: find.text('All'),
+              ),
+            );
+            await tester.pumpAndSettle();
+            // Scroll to reveal the third row above the 300 dp keyboard.
+            await tester.scrollUntilVisible(
+              find.text('Order paid'),
+              120,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await tester.pumpAndSettle();
+            expect(find.text('−₹400'), findsOneWidget);
 
             // Verify row is NOT marked as a button (not tappable yet).
             final rowFinder = find.byKey(
@@ -631,7 +673,13 @@ void main() {
             final rowData = tester.getSemantics(rowFinder).getSemanticsData();
             expect(rowData.flagsCollection.isButton, isFalse);
 
-            // Focus search field and confirm list row stays visible & tapping dismisses focus.
+            // Scroll back to the top so the search field is visible, focus it,
+            // confirm a list row stays visible, and confirm tapping dismisses focus.
+            await tester.drag(
+              find.byType(CustomScrollView),
+              const Offset(0, 400),
+            );
+            await tester.pumpAndSettle();
             await tester.tap(find.byType(TextField));
             await tester.pumpAndSettle();
             final searchField = tester.widget<TextField>(
@@ -639,9 +687,9 @@ void main() {
             );
             expect(searchField.focusNode!.hasFocus, isTrue);
 
-            await tester.ensureVisible(find.text('Order paid'));
+            await tester.ensureVisible(find.text('ATM move'));
             await tester.pumpAndSettle();
-            await tester.tapAt(tester.getCenter(find.text('Order paid')));
+            await tester.tapAt(tester.getCenter(find.text('ATM move')));
             await tester.pumpAndSettle();
             expect(searchField.focusNode!.hasFocus, isFalse);
           } finally {

@@ -243,6 +243,8 @@ class DriftTransactionRepository implements TransactionRepository {
           pred = pred & t.type.equals(TransactionType.expense.name);
         case ActivityKindFilter.received:
           pred = pred & t.type.equals(TransactionType.income.name);
+        case ActivityKindFilter.transfer:
+          pred = pred & t.type.equals(TransactionType.transfer.name);
       }
       if (query.dateRange != null) {
         pred =
