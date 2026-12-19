@@ -40,6 +40,9 @@ abstract final class KMotion {
   static const standard = Cubic(0.2, 0, 0, 1);
   static const apple = Cubic(0.32, 0.72, 0, 1);
 
+  /// Source CSS `.a-screen/.a-sheet/.a-bar` easing (`cubic-bezier(.2,.8,.2,1)`).
+  static const snap = Cubic(0.2, 0.8, 0.2, 1);
+
   /// Overshoot curve permitted for micro pops (`<= 300 ms`) only.
   static const pop = Cubic(0.34, 1.56, 0.64, 1);
 

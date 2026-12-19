@@ -1,20 +1,25 @@
 import 'dart:ui';
 
+import 'package:koshya/ui/components/k_surfaces.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Shared frosted-glass surface for approved floating chrome and sheets.
+/// Glass surface preset matching `.glass` and `.tabbar-glass` in `src/index.css`.
+enum KGlassVariant { standard, tabBar }
+
+/// Shared frosted-glass surface with blur + saturation colour matrix, hairline
+/// border, inset top/bottom highlights, and drop shadows.
 ///
-/// Renders a single [BackdropFilter] inside [ClipRRect] and [RepaintBoundary],
-/// reading theme-aware defaults from `context.kColors`. Falls back to a solid
-/// fill (zero [BackdropFilter]) when `KEffects.glass` is off or
-/// `MediaQuery.highContrast` is enabled.
+/// Uses a single [BackdropFilter] per surface inside [ClipRRect] and
+/// [RepaintBoundary]. Falls back to a solid fill (zero [BackdropFilter]) when
+/// `KEffects.glass` is off or `MediaQuery.highContrast` is enabled.
 class KGlass extends StatelessWidget {
   const KGlass({
     super.key,
     required this.child,
     required this.borderRadius,
+    this.variant = KGlassVariant.standard,
     this.padding,
     this.solidFallbackColor,
     this.fillTop,
@@ -25,6 +30,7 @@ class KGlass extends StatelessWidget {
 
   final Widget child;
   final BorderRadius borderRadius;
+  final KGlassVariant variant;
   final EdgeInsetsGeometry? padding;
   final Color? solidFallbackColor;
   final Color? fillTop;
@@ -40,18 +46,51 @@ class KGlass extends StatelessWidget {
     final effectiveBottom = fillBottom ?? p.glassFillBottom;
     final effectiveBorder = borderColor ?? p.glassBorder;
     final effectiveFallback = solidFallbackColor ?? p.surfaceFloating;
+    final isTabBar = variant == KGlassVariant.tabBar;
+    final sigma = isTabBar
+        ? KGlassMetrics.tabBarSigma
+        : KGlassMetrics.standardSigma;
+    final saturation = isTabBar
+        ? KGlassMetrics.tabBarSaturation
+        : KGlassMetrics.standardSaturation;
+    final borderWidth = isTabBar ? KStroke.thin : KStroke.hairline;
 
     final innerContent = padding == null
         ? child
         : Padding(padding: padding!, child: child);
 
+    final shadows = !showShadow
+        ? null
+        : isTabBar
+        ? <BoxShadow>[
+            BoxShadow(
+              color: p.tabBarShadowPrimary,
+              offset: const Offset(0, 18),
+              blurRadius: 40,
+              spreadRadius: -12,
+            ),
+            if (p.tabBarShadowSecondary.a > 0)
+              BoxShadow(
+                color: p.tabBarShadowSecondary,
+                offset: const Offset(0, 2),
+                blurRadius: 6,
+              ),
+          ]
+        : <BoxShadow>[
+            BoxShadow(
+              color: p.glassShadow,
+              offset: const Offset(0, 12),
+              blurRadius: 36,
+            ),
+          ];
+
     final Widget surface = useBlur
         ? ClipRRect(
             borderRadius: borderRadius,
             child: BackdropFilter(
-              filter: ImageFilter.blur(
-                sigmaX: KSize.glassBlur,
-                sigmaY: KSize.glassBlur,
+              filter: ImageFilter.compose(
+                outer: ColorFilter.matrix(cssSaturationColorMatrix(saturation)),
+                inner: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
               ),
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -63,10 +102,16 @@ class KGlass extends StatelessWidget {
                   borderRadius: borderRadius,
                   border: Border.all(
                     color: effectiveBorder,
-                    width: KStroke.hairline,
+                    width: borderWidth,
                   ),
                 ),
-                child: innerContent,
+                child: KInsetHighlight(
+                  borderRadius: borderRadius,
+                  topColor: isTabBar ? p.tabBarInsetTop : p.glassInsetTop,
+                  bottomColor: isTabBar ? p.tabBarInsetBottom : null,
+                  innerGlowColor: isTabBar ? p.tabBarInsetGlow : null,
+                  child: innerContent,
+                ),
               ),
             ),
           )
@@ -83,15 +128,7 @@ class KGlass extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: borderRadius,
-          boxShadow: showShadow
-              ? [
-                  BoxShadow(
-                    color: p.glassShadow,
-                    offset: const Offset(0, KSpace.sm),
-                    blurRadius: KSpace.xxl,
-                  ),
-                ]
-              : null,
+          boxShadow: shadows,
         ),
         child: surface,
       ),

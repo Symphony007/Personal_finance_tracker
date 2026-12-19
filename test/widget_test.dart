@@ -12,6 +12,9 @@ void main() {
     (WidgetTester tester) async {
       await tester.pumpWidget(
         ProviderScope(
+          overrides: [
+            kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
+          ],
           child: KoshyaApp(
             devTools: [
               KoshyaDevTool(
