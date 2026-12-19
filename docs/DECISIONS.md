@@ -107,3 +107,8 @@ This file records owner-confirmed decisions, rule clarifications, and permanent 
   - Categorised rows show `iconForCategoryKey(category.iconKey)` and `category.name`. Uncategorised rows show exactly one `"Needs category"` badge: as `trailingBadge` on normal rows, or once inside the subtitle on voided/refund rows where `trailingBadge` already carries `"Voided"` / `"Refund"`.
 - **Discard prompt & pending selection (`add_transaction_logic.dart`):**
   - `hasUnsavedChanges` also turns `true` when the user manually selects or creates a pending category (not just amount or note), so closing does not silently lose a manual category choice.
+
+## 2026-12-19 — Pluggable Category Suggester (Part C)
+
+- Category suggestion is pluggable. The keyword suggester is a placeholder; an AI categorizer may replace or supplement it later (needs owner approval: network permission, cost, privacy).
+- Verified via `test/part_c_suggester_boundary_test.dart` that `lib/features/transactions/` references only the `CategorySuggester` interface and never `KeywordCategorySuggester` or `vocabulary.json`; `lib/app/providers.dart` is the single wiring point.
