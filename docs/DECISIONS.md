@@ -202,3 +202,19 @@ Supersedes the light-first Part 1–2 direction. Ported directly from `docs/desi
   - `KSize.txRowMin = 68` added for Activity rows; `riseIn` `blur(4px) -> 0` omitted; `DeleteSheet` rejected in favour of immediate soft-delete + `6 s` Undo toast.
   - Hero font (`Instrument Serif 64` vs `Geist 48/56`) remains **undecided** pending owner visual check.
 - **Mandatory `PORT_MAP.md` rule:** Any future Figma-derived screen or component must add or update its row in `docs/design_reference/PORT_MAP.md` (`ported 1:1`, `ported with deviation`, or `not ported`).
+
+## 2026-12-19 — Design Refresh v4 (Rendered Ground Truth Parity)
+
+Ground truth generated locally (Option B approved) from `docs/design_reference/figma_make_original/` into `docs/design_reference/render/` (`README.md`, 28 `png/*.png`, 28 `spec/*.json`, `393×852 @ 2.75x`, dark & light) via `docs/design_reference/tools/capture_render.cjs` outside the repository (`%TEMP%\koshya_render\project`). Zero `node_modules` committed; `png/` and `spec/` are never regenerated.
+
+- **Owner v4 overrides:**
+  - **Placeholder-only text fields** are approved for Activity search (`"Search transactions"`), Add sheet description (`"What was this for?"`), and Category picker search (`"Search categories"`), provided each keeps a `Semantics` label and meets `>= 4.5:1` placeholder contrast (`#98989F` dark on `#2C2C2E`, `#62666D` light on `#E8E8ED`); visible labels above those fields are removed.
+  - **Activity `Filters` sheet:** Period (`This month` / `Last month`) and `Category` filters sit behind a trailing filter icon button in the search bar (with active indicator dot) opening a `KGlass` sheet.
+  - **4-way Activity kind filter:** Added `ActivityKindFilter.transfer` (`All / Spent / Received / Transfers`) in both in-memory and Drift repositories (no schema change).
+- **Corrections from rendered ground truth:**
+  - **Flat `Card` layout:** TSX `Card` (`src/ui.tsx:171`) is a transparent `<div>` with zero fill, border, or shadow; both `Activity` and `More` now render flat directly on the canvas + ambient glow separated by `0.5 px` hairlines.
+  - **Tab bar:** `bottom: 30 dp` (`max(30, bottomInset + 16)`), `Activity` uses `list` icon (not `arrowUpDown`), Add button `plus` icon `24 dp`, `13/19.5 w600` label.
+  - **Add sheet & keypad:** Exact `88%` height, `32 dp` handle bar, `44×44` visual close circle inside `48×48` hit target, two-span signed hero (`−₹0` dimmed `silver`, `−₹450` `ink`, `48/72 w600 ls=-1.2 tnum`), borderless transparent keypad (`48 dp` height, `12 dp` X-gap, `4 dp` Y-gap), edge-to-edge scrolling category chips, dashed `1 px` `silver` `"Needs category"` chip (`foregroundPainter`) + helper in State C, pinned `Save` (`y=765`, `bottom=34`, `Semantics.hint` keeps `"Enter an amount"`).
+  - **Category picker:** `70%` height, `"All categories"` title (`20/30 w600`), placeholder-only search, `56 dp` rows with `40 dp` `silver/60` icon circles and check icons.
+  - **Conformance verification:** Added `test/conformance_report_test.dart` (`RUN_CONFORMANCE=true`, pinned `2026-11-14`, bundled fonts) and `buildFigmaReferenceRepositories()` preset in `lib/data/memory/demo_data.dart` (`main_preview.dart`). All 12 compared dark/light screens in `docs/design_reference/CONFORMANCE_REPORT.md` achieved `0` unexplained mismatches.
+- **Unchanged hard constraints:** `Transfer` mode in Add sheet remains deferred to Phase 4; zero seeded categories / no `"Other"`; D11 `Cash`/`UPI` defaults; immediate soft-delete + `6 s` Undo toast (no `DeleteSheet`); contrast-safe light `textSecondary` (`#62666D`), light `received` (`#14724A`), and disabled `Save` text; `>= 48 dp` hit targets; `lib/main_preview.dart` stays free of `drift`/`sqlite3`/`dart:io`/native plugins.
