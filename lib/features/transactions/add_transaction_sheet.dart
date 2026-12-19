@@ -383,9 +383,10 @@ class _AddTransactionSheetBodyState
     final baseAvailableHeight = maxSheetHeight - verticalPadding;
     final availableSheetHeight = baseAvailableHeight - keyboardInset;
     final textScale = media.textScaler.scale(1.0);
-    // Keep keypad placement stable on compact/high-scale sheets so tapping
-    // Description never moves the keypad out of the scroll view mid-collapse.
-    final scrollKeypadWithForm =
+    // On short + large-text sheets (e.g. 320x640 at 2.0x), fall back to the
+    // compact order (form fields before keypad, keypad inside scroll view) so
+    // the chips/description/category stay reachable above Save without overflow.
+    final useCompactOrder =
         baseAvailableHeight < 560 ||
         (textScale > 1.5 && baseAvailableHeight < 660);
     // On very short viewports (e.g. 320x640 with keyboard open), let the title
@@ -475,7 +476,9 @@ class _AddTransactionSheetBodyState
                 child: FadeTransition(
                   opacity: _keypadFactor,
                   child: Padding(
-                    padding: const EdgeInsets.only(top: KSpace.md),
+                    padding: useCompactOrder
+                        ? const EdgeInsets.only(top: KSpace.md)
+                        : const EdgeInsets.only(bottom: KSpace.md),
                     child: child,
                   ),
                 ),
@@ -582,7 +585,12 @@ class _AddTransactionSheetBodyState
                               ),
                               const SizedBox(height: KSpace.md),
 
-                              // 5. Date and account chips
+                              // 5 (Figma order). Custom amount keypad between
+                              // hero amount and chips; collapses when description
+                              // takes focus or the system keyboard opens.
+                              if (!useCompactOrder) keypadWidget,
+
+                              // 6. Date and account chips
                               Wrap(
                                 spacing: KSpace.sm,
                                 runSpacing: KSpace.sm,
@@ -651,9 +659,10 @@ class _AddTransactionSheetBodyState
                                 activeCategories: activeCategories,
                               ),
 
-                              // On compact/high-scale sheets, keep the keypad inside
-                              // the scroll view so Save stays pinned at the bottom.
-                              if (scrollKeypadWithForm) keypadWidget,
+                              // Compact fallback order (e.g. 320x640 at 2.0x):
+                              // keypad sits below the category row inside the
+                              // scroll view so Save stays pinned at the bottom.
+                              if (useCompactOrder) keypadWidget,
                             ],
                           ),
                         ],
@@ -691,7 +700,7 @@ class _AddTransactionSheetBodyState
                   ],
                   const SizedBox(height: KSpace.md),
 
-                  // 8. Save button (always pinned and visible above keyboard)
+                  // 9. Save button (always pinned and visible above keyboard)
                   KButton(
                     label: state.isSaving ? 'Saving...' : 'Save',
                     variant: KButtonVariant.primary,
@@ -703,9 +712,6 @@ class _AddTransactionSheetBodyState
                         ? null
                         : state.saveDisabledReason,
                   ),
-
-                  // 9. Custom amount keypad (collapses when description keyboard opens)
-                  if (!scrollKeypadWithForm) keypadWidget,
                 ],
               ),
             ),

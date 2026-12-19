@@ -714,78 +714,180 @@ void main() {
     });
   });
 
-  group('Responsive width x scale matrix (320/360/393 dp x 1.0/1.3/2.0)', () {
-    for (final width in [320.0, 360.0, 393.0]) {
+  group('Add sheet Figma order and compact fallback', () {
+    testWidgets('uses Figma order on 393x852 at 1.0x with Save pinned', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final repos = await createInMemoryRepositories(clock: fixedClock);
+      await repos.accounts.ensureDefaults();
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(393, 852),
+            textScaler: TextScaler.linear(1.0),
+          ),
+          child: await _buildApp(repos: repos, clock: fixedClock),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsLabel('Add transaction'));
+      await tester.pumpAndSettle();
+
+      final segY = tester.getTopLeft(find.byType(KSegmentedControl<AddTransactionKind>)).dy;
+      final heroY = tester.getTopLeft(find.byType(KAmountText)).dy;
+      final keypadY = tester.getTopLeft(find.byType(KAmountKeypad)).dy;
+      final chipsY = tester.getTopLeft(find.text('Today')).dy;
+      final descY = tester.getTopLeft(find.byType(KTextField)).dy;
+      final catY = tester.getTopLeft(find.text('Category')).dy;
+      final saveY = tester.getTopLeft(find.widgetWithText(KButton, 'Save')).dy;
+
+      expect(segY, lessThan(heroY));
+      expect(heroY, lessThan(keypadY));
+      expect(keypadY, lessThan(chipsY));
+      expect(chipsY, lessThan(descY));
+      expect(descY, lessThan(catY));
+      expect(catY, lessThan(saveY));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('falls back to compact order on 320x640 at 2.0x with Save pinned', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final repos = await createInMemoryRepositories(clock: fixedClock);
+      await repos.accounts.ensureDefaults();
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 640),
+            textScaler: TextScaler.linear(2.0),
+          ),
+          child: await _buildApp(repos: repos, clock: fixedClock),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsLabel('Add transaction'));
+      await tester.pumpAndSettle();
+
+      final segY = tester.getTopLeft(find.byType(KSegmentedControl<AddTransactionKind>)).dy;
+      final heroY = tester.getTopLeft(find.byType(KAmountText)).dy;
+      final chipsY = tester.getTopLeft(find.text('Today')).dy;
+      final descY = tester.getTopLeft(find.byType(KTextField)).dy;
+      final catY = tester.getTopLeft(find.text('Category')).dy;
+      final keypadY = tester.getTopLeft(find.byType(KAmountKeypad)).dy;
+      final saveRect = tester.getRect(find.widgetWithText(KButton, 'Save'));
+
+      expect(segY, lessThan(heroY));
+      expect(heroY, lessThan(chipsY));
+      expect(chipsY, lessThan(descY));
+      expect(descY, lessThan(catY));
+      expect(catY, lessThan(keypadY));
+      // Save stays pinned inside the viewport bottom.
+      expect(saveRect.bottom, lessThanOrEqualTo(640));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Responsive size x scale x keyboard matrix (18 cases)', () {
+    const sizes = <Size>[Size(320, 640), Size(360, 800), Size(393, 852)];
+    for (final size in sizes) {
       for (final scale in [1.0, 1.3, 2.0]) {
-        testWidgets(
-          'Add sheet has no overflow or mid-word wrap at ${width.toInt()} dp and ${scale}x',
-          (WidgetTester tester) async {
-            tester.view.physicalSize = Size(width, 852);
-            tester.view.devicePixelRatio = 1.0;
-            addTearDown(tester.view.resetPhysicalSize);
-            addTearDown(tester.view.resetDevicePixelRatio);
+        for (final keyboardOpen in [false, true]) {
+          final label = keyboardOpen ? 'keyboard open' : 'keyboard closed';
+          testWidgets(
+            'Add sheet has no overflow or mid-word wrap at '
+            '${size.width.toInt()}x${size.height.toInt()}, ${scale}x, $label',
+            (WidgetTester tester) async {
+              tester.view.physicalSize = size;
+              tester.view.devicePixelRatio = 1.0;
+              addTearDown(tester.view.resetPhysicalSize);
+              addTearDown(tester.view.resetDevicePixelRatio);
 
-            final repos = await createInMemoryRepositories(clock: fixedClock);
-            await repos.accounts.ensureDefaults();
+              final repos = await createInMemoryRepositories(clock: fixedClock);
+              await repos.accounts.ensureDefaults();
 
-            await tester.pumpWidget(
-              MediaQuery(
-                data: MediaQueryData(
-                  size: Size(width, 852),
-                  textScaler: TextScaler.linear(scale),
+              await tester.pumpWidget(
+                MediaQuery(
+                  data: MediaQueryData(
+                    size: size,
+                    textScaler: TextScaler.linear(scale),
+                    viewInsets: keyboardOpen
+                        ? const EdgeInsets.only(bottom: 260)
+                        : EdgeInsets.zero,
+                  ),
+                  child: ProviderScope(
+                    overrides: [
+                      clockProvider.overrideWithValue(fixedClock),
+                      accountRepositoryProvider.overrideWithValue(
+                        repos.accounts,
+                      ),
+                      categoryRepositoryProvider.overrideWithValue(
+                        repos.categories,
+                      ),
+                      transactionRepositoryProvider.overrideWithValue(
+                        repos.transactions,
+                      ),
+                      keywordHintRepositoryProvider.overrideWithValue(
+                        repos.keywordHints,
+                      ),
+                    ],
+                    child: const KoshyaApp(),
+                  ),
                 ),
-                child: ProviderScope(
-                  overrides: [
-                    clockProvider.overrideWithValue(fixedClock),
-                    accountRepositoryProvider.overrideWithValue(repos.accounts),
-                    categoryRepositoryProvider.overrideWithValue(
-                      repos.categories,
-                    ),
-                    transactionRepositoryProvider.overrideWithValue(
-                      repos.transactions,
-                    ),
-                    keywordHintRepositoryProvider.overrideWithValue(
-                      repos.keywordHints,
-                    ),
-                  ],
-                  child: const KoshyaApp(),
-                ),
-              ),
-            );
-            await tester.pumpAndSettle();
-
-            await tester.tap(find.bySemanticsLabel('Add transaction'));
-            await tester.pumpAndSettle();
-            expect(tester.takeException(), isNull);
-
-            // Check single-word labels never break mid-word onto multiple lines.
-            for (final singleWord in [
-              'Spent',
-              'Received',
-              'Today',
-              'Cash',
-              'UPI',
-              'Save',
-            ]) {
-              final finder = find.text(singleWord);
-              if (finder.evaluate().isEmpty) continue;
-              final rp = tester.renderObject<RenderParagraph>(finder.first);
-              final lines = rp.text.toPlainText().split('\n');
-              expect(lines, hasLength(1));
-              final textPainter = TextPainter(
-                text: rp.text,
-                textDirection: ui.TextDirection.ltr,
-                textScaler: rp.textScaler,
-              )..layout(maxWidth: rp.constraints.maxWidth);
-              expect(
-                textPainter.computeLineMetrics().length,
-                lessThanOrEqualTo(1),
-                reason:
-                    '"$singleWord" wrapped mid-word at ${width.toInt()} dp and ${scale}x',
               );
-            }
-          },
-        );
+              await tester.pumpAndSettle();
+
+              await tester.tap(find.bySemanticsLabel('Add transaction'));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+              if (keyboardOpen) {
+                expect(find.byType(KAmountKeypad), findsNothing);
+              }
+
+              // Check single-word labels never break mid-word onto multiple lines.
+              for (final singleWord in [
+                'Spent',
+                'Received',
+                'Today',
+                'Cash',
+                'UPI',
+                'Save',
+              ]) {
+                final finder = find.text(singleWord);
+                if (finder.evaluate().isEmpty) continue;
+                final rp = tester.renderObject<RenderParagraph>(finder.first);
+                final lines = rp.text.toPlainText().split('\n');
+                expect(lines, hasLength(1));
+                final textPainter = TextPainter(
+                  text: rp.text,
+                  textDirection: ui.TextDirection.ltr,
+                  textScaler: rp.textScaler,
+                )..layout(maxWidth: rp.constraints.maxWidth);
+                expect(
+                  textPainter.computeLineMetrics().length,
+                  lessThanOrEqualTo(1),
+                  reason:
+                      '"$singleWord" wrapped mid-word at '
+                      '${size.width.toInt()}x${size.height.toInt()}, '
+                      '${scale}x, $label',
+                );
+              }
+            },
+          );
+        }
       }
     }
   });
