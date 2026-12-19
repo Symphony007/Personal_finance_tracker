@@ -1,13 +1,27 @@
 import 'package:flutter/widgets.dart';
 
-/// Motion duration and easing curve tokens for Koshya.
+/// Motion duration and easing curve tokens for Koshya (tiered M1, v2).
 abstract final class KMotion {
+  // Tier ceilings (guideline M1, amended 2026-12-19).
+  static const microCeiling = Duration(milliseconds: 300);
+  static const transitionCeiling = Duration(milliseconds: 500);
+  static const showpieceCeiling = Duration(milliseconds: 900);
+
+  // Micro-interaction tier (<= 300 ms).
   static const fastIn = Duration(milliseconds: 150);
   static const fastOut = Duration(milliseconds: 100);
   static const baseIn = Duration(milliseconds: 220);
   static const baseOut = Duration(milliseconds: 160);
-  static const sheetIn = Duration(milliseconds: 280);
-  static const sheetOut = Duration(milliseconds: 200);
+
+  // Screen, tab, and sheet transition tier (<= 500 ms).
+  static const screenIn = Duration(milliseconds: 400);
+  static const screenOut = Duration(milliseconds: 280);
+  static const sheetIn = Duration(milliseconds: 420);
+  static const sheetOut = Duration(milliseconds: 280);
+
+  // One-time Home showpiece tier (<= 900 ms).
+  static const showpiece = Duration(milliseconds: 900);
+
   static const reduceMotion = Duration(milliseconds: 100);
 
   /// Auto-dismiss display lifetimes for [KToast] (not animation durations).
@@ -17,13 +31,29 @@ abstract final class KMotion {
   static const enter = Cubic(0.05, 0.7, 0.1, 1);
   static const exit = Cubic(0.3, 0, 0.8, 0.15);
   static const standard = Cubic(0.2, 0, 0, 1);
+  static const apple = Cubic(0.32, 0.72, 0, 1);
 
-  /// Entry/exit duration pairs for rule validation.
-  static const pairs = <({String name, Duration enter, Duration exit})>[
-    (name: 'fast', enter: fastIn, exit: fastOut),
-    (name: 'base', enter: baseIn, exit: baseOut),
-    (name: 'sheet', enter: sheetIn, exit: sheetOut),
-  ];
+  /// Overshoot curve permitted for micro pops (`<= 300 ms`) only.
+  static const pop = Cubic(0.34, 1.56, 0.64, 1);
+
+  /// Entry/exit duration pairs with their tier ceilings for rule validation.
+  static const pairs =
+      <({String name, Duration enter, Duration exit, Duration ceiling})>[
+        (name: 'fast', enter: fastIn, exit: fastOut, ceiling: microCeiling),
+        (name: 'base', enter: baseIn, exit: baseOut, ceiling: microCeiling),
+        (
+          name: 'screen',
+          enter: screenIn,
+          exit: screenOut,
+          ceiling: transitionCeiling,
+        ),
+        (
+          name: 'sheet',
+          enter: sheetIn,
+          exit: sheetOut,
+          ceiling: transitionCeiling,
+        ),
+      ];
 
   /// All duration tokens for ceiling validation.
   static const durations = <Duration>[
@@ -31,8 +61,11 @@ abstract final class KMotion {
     fastOut,
     baseIn,
     baseOut,
+    screenIn,
+    screenOut,
     sheetIn,
     sheetOut,
+    showpiece,
     reduceMotion,
   ];
 }

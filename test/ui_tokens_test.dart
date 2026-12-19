@@ -24,29 +24,51 @@ void main() {
   });
 
   group('Motion tokens', () {
-    test('no duration exceeds 300 ms', () {
-      for (final duration in KMotion.durations) {
-        expect(duration, greaterThan(Duration.zero));
+    test(
+      'no duration exceeds the showpiece ceiling and micro stays <= 300 ms',
+      () {
+        for (final duration in KMotion.durations) {
+          expect(duration, greaterThan(Duration.zero));
+          expect(
+            duration.inMilliseconds,
+            lessThanOrEqualTo(KMotion.showpieceCeiling.inMilliseconds),
+            reason: '$duration exceeds 900 ms showpiece ceiling (M1)',
+          );
+        }
         expect(
-          duration.inMilliseconds,
-          lessThanOrEqualTo(300),
-          reason: '$duration exceeds 300 ms ceiling (M1)',
+          KMotion.fastIn.inMilliseconds,
+          lessThanOrEqualTo(KMotion.microCeiling.inMilliseconds),
         );
-      }
-    });
+        expect(
+          KMotion.baseIn.inMilliseconds,
+          lessThanOrEqualTo(KMotion.microCeiling.inMilliseconds),
+        );
+        expect(KMotion.reduceMotion.inMilliseconds, lessThanOrEqualTo(100));
+      },
+    );
 
-    test('every exit duration is 60% to 75% of its entry duration', () {
-      for (final pair in KMotion.pairs) {
-        final ratio = pair.exit.inMilliseconds / pair.enter.inMilliseconds;
-        expect(
-          ratio,
-          inInclusiveRange(0.60, 0.75),
-          reason:
-              '${pair.name}: exit (${pair.exit.inMilliseconds}ms) / '
-              'enter (${pair.enter.inMilliseconds}ms) = $ratio',
-        );
-      }
-    });
+    test(
+      'every KMotion pair satisfies its tier ceiling and 60% to 75% exit rule',
+      () {
+        for (final pair in KMotion.pairs) {
+          expect(
+            pair.enter.inMilliseconds,
+            lessThanOrEqualTo(pair.ceiling.inMilliseconds),
+            reason:
+                '${pair.name}: enter (${pair.enter.inMilliseconds}ms) exceeds '
+                'tier ceiling (${pair.ceiling.inMilliseconds}ms)',
+          );
+          final ratio = pair.exit.inMilliseconds / pair.enter.inMilliseconds;
+          expect(
+            ratio,
+            inInclusiveRange(0.60, 0.75),
+            reason:
+                '${pair.name}: exit (${pair.exit.inMilliseconds}ms) / '
+                'enter (${pair.enter.inMilliseconds}ms) = $ratio',
+          );
+        }
+      },
+    );
   });
 
   group('Typography tokens', () {

@@ -41,6 +41,12 @@ void main() {
         minRatio: 4.5,
       ),
       (
+        label: 'ink on surfaceMuted',
+        fg: KColors.ink,
+        bg: KColors.surfaceMuted,
+        minRatio: 4.5,
+      ),
+      (
         label: 'onInk on ink',
         fg: KColors.onInk,
         bg: KColors.ink,
@@ -59,6 +65,12 @@ void main() {
         minRatio: 4.5,
       ),
       (
+        label: 'textSecondary on surfaceMuted',
+        fg: KColors.textSecondary,
+        bg: KColors.surfaceMuted,
+        minRatio: 4.5,
+      ),
+      (
         label: 'received on surface',
         fg: KColors.received,
         bg: KColors.surface,
@@ -74,6 +86,12 @@ void main() {
         label: 'destructive on surface',
         fg: KColors.destructive,
         bg: KColors.surface,
+        minRatio: 4.5,
+      ),
+      (
+        label: 'destructive on canvas',
+        fg: KColors.destructive,
+        bg: KColors.canvas,
         minRatio: 4.5,
       ),
       (
@@ -103,6 +121,57 @@ void main() {
         reason:
             '${pair.label} failed WCAG contrast: ${ratio.toStringAsFixed(2)}:1 < ${pair.minRatio}:1',
       );
+    }
+
+    // Worst-case KGlass checks over pure black, mid-grey #808080, and white.
+    final worstBackdrops = <String, Color>{
+      'black': const Color(0xFF000000),
+      'mid-grey': const Color(0xFF808080),
+      'white': const Color(0xFFFFFFFF),
+      'canvas': KColors.canvas,
+    };
+    final glassStops = <String, Color>{
+      'glassFillTop': KColors.glassFillTop,
+      'glassFillBottom': KColors.glassFillBottom,
+      'surfaceFloating': KColors.surfaceFloating,
+    };
+    final glassFgs = <String, Color>{
+      'ink': KColors.ink,
+      'textSecondary': KColors.textSecondary,
+      'received': KColors.received,
+      'destructive': KColors.destructive,
+    };
+
+    for (final stop in glassStops.entries) {
+      for (final backdrop in worstBackdrops.entries) {
+        final effectiveBg = Color.alphaBlend(stop.value, backdrop.value);
+        for (final fg in glassFgs.entries) {
+          final ratio = _contrastRatio(fg.value, effectiveBg);
+          // ignore: avoid_print
+          print(
+            '${fg.key} on ${stop.key} over ${backdrop.key}: '
+            '${ratio.toStringAsFixed(2)}:1 (min 4.5:1)',
+          );
+          expect(
+            ratio,
+            greaterThanOrEqualTo(4.5),
+            reason:
+                '${fg.key} on ${stop.key} over ${backdrop.key} failed '
+                'WCAG contrast: ${ratio.toStringAsFixed(2)}:1 < 4.5:1',
+          );
+        }
+
+        // Also check ink on active navBead pill atop glass surface.
+        final beadBg = Color.alphaBlend(KColors.navBead, effectiveBg);
+        final inkBeadRatio = _contrastRatio(KColors.ink, beadBg);
+        expect(
+          inkBeadRatio,
+          greaterThanOrEqualTo(4.5),
+          reason:
+              'ink on navBead atop ${stop.key} over ${backdrop.key}: '
+              '${inkBeadRatio.toStringAsFixed(2)}:1 < 4.5:1',
+        );
+      }
     }
   });
 }
