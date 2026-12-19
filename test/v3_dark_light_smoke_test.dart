@@ -135,7 +135,7 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.text('Pick'));
           await tester.pumpAndSettle();
-          expect(find.text('Choose category'), findsOneWidget);
+          expect(find.text('All categories'), findsOneWidget);
           expect(tester.takeException(), isNull);
         },
       );

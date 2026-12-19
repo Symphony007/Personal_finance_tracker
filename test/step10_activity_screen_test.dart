@@ -521,7 +521,12 @@ void main() {
             await tester.tap(find.widgetWithText(KChip, 'All categories'));
             await tester.pumpAndSettle();
             expect(find.text('All categories'), findsWidgets);
-            await tester.tap(find.widgetWithText(KListRow, 'Needs category'));
+            await tester.tap(
+              find.descendant(
+                of: find.byType(BottomSheet).last,
+                matching: find.text('Needs category'),
+              ),
+            );
             await tester.pumpAndSettle();
             await tester.tap(find.widgetWithText(KButton, 'Done'));
             await tester.pumpAndSettle();
