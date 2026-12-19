@@ -16,7 +16,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Preview data preset toggle for `main_preview.dart`.
-enum DemoState { freshInstall, livedIn }
+enum DemoState { freshInstall, livedIn, heavy }
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,6 +36,8 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
   DemoState _demoState = DemoState.freshInstall;
   KoshyaRepositories? _freshRepos;
   KoshyaRepositories? _livedInRepos;
+  KoshyaRepositories? _heavyRepos;
+  bool _buildingHeavy = false;
 
   @override
   void initState() {
@@ -57,14 +59,31 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
     });
   }
 
+  Future<void> _selectDemoState(DemoState next) async {
+    setState(() => _demoState = next);
+    if (next == DemoState.heavy && _heavyRepos == null && !_buildingHeavy) {
+      _buildingHeavy = true;
+      final heavy = await buildHeavyRepositories();
+      _buildingHeavy = false;
+      if (!mounted) {
+        await heavy.dispose();
+        return;
+      }
+      setState(() => _heavyRepos = heavy);
+    }
+  }
+
   @override
   void dispose() {
     final fresh = _freshRepos;
     final livedIn = _livedInRepos;
+    final heavy = _heavyRepos;
     _freshRepos = null;
     _livedInRepos = null;
+    _heavyRepos = null;
     if (fresh != null) unawaited(fresh.dispose());
     if (livedIn != null) unawaited(livedIn.dispose());
+    if (heavy != null) unawaited(heavy.dispose());
     super.dispose();
   }
 
@@ -73,6 +92,7 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
     final activeRepos = switch (_demoState) {
       DemoState.freshInstall => _freshRepos,
       DemoState.livedIn => _livedInRepos,
+      DemoState.heavy => _heavyRepos,
     };
 
     if (activeRepos == null) {
@@ -106,7 +126,7 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
       ],
       child: _KoshyaPreviewShell(
         demoState: _demoState,
-        onDemoStateChanged: (next) => setState(() => _demoState = next),
+        onDemoStateChanged: (next) => unawaited(_selectDemoState(next)),
       ),
     );
   }
@@ -162,6 +182,7 @@ class _KoshyaPreviewShell extends ConsumerWidget {
                 label: 'Fresh install',
               ),
               KSegmentOption(value: DemoState.livedIn, label: 'Lived-in'),
+              KSegmentOption(value: DemoState.heavy, label: 'Heavy (5,000)'),
             ],
             selectedValue: demoState,
             onChanged: onDemoStateChanged,
@@ -205,6 +226,13 @@ class _KoshyaPreviewShell extends ConsumerWidget {
                   ? KChipVariant.selected
                   : KChipVariant.standard,
               onPressed: () => onDemoStateChanged(DemoState.livedIn),
+            ),
+            KChip(
+              label: 'Heavy (5,000)',
+              variant: demoState == DemoState.heavy
+                  ? KChipVariant.selected
+                  : KChipVariant.standard,
+              onPressed: () => onDemoStateChanged(DemoState.heavy),
             ),
           ],
         ),

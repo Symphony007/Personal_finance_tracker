@@ -418,3 +418,273 @@ Future<KoshyaRepositories> buildLivedInRepositories({
 
   return repos;
 }
+
+/// Builds a deterministic "Heavy (5,000)" dataset spanning ~12 months relative
+/// to [clock] (`today`), with a realistic mix of Spent, Received, Transfer,
+/// Refund, voided, and "Needs category" entries for scrolling/filter tests.
+Future<KoshyaRepositories> buildHeavyRepositories({
+  Clock? clock,
+  int count = 5000,
+  int seed = 20261219,
+}) async {
+  final activeClock = clock ?? const SystemClock();
+  final rng = Random(seed);
+  final repos = await createInMemoryRepositories(
+    clock: activeClock,
+    idGenerator: RandomUuidGenerator(random: rng),
+  );
+
+  final accounts = await repos.accounts.ensureDefaults();
+  final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
+  final upi = accounts.firstWhere((a) => a.kind == AccountKind.upi);
+  final today = activeClock.today();
+
+  Future<Transaction> save(
+    TransactionDraft draft, {
+    String? newCategoryName,
+    String? iconKey,
+  }) async {
+    final result = await repos.transactions.saveTransaction(
+      draft,
+      newCategory: newCategoryName == null
+          ? null
+          : NewCategoryInput(name: newCategoryName, iconKey: iconKey),
+    );
+    return switch (result) {
+      SaveTransactionSuccess(:final transaction) => transaction,
+      SaveTransactionFailure(:final message) => throw StateError(
+        'Heavy demo data seed failed: $message',
+      ),
+    };
+  }
+
+  const expenseCategories = <({String name, String icon, List<String> notes})>[
+    (
+      name: 'Food & Dining',
+      icon: 'utensils',
+      notes: [
+        'Swiggy lunch order',
+        'Dinner with friends',
+        'South Indian tiffin',
+        'Zomato dinner bowl',
+        'Bakery veg puff',
+      ],
+    ),
+    (
+      name: 'Groceries',
+      icon: 'shopping-basket',
+      notes: [
+        'DMart groceries',
+        'Zepto vegetables',
+        'BigBasket pantry',
+        'Local kirana store',
+        'Fresh fruit and dairy',
+      ],
+    ),
+    (
+      name: 'Coffee & Chai',
+      icon: 'coffee',
+      notes: [
+        'Morning cutting chai',
+        'Evening masala chai',
+        'Filter coffee',
+        'Cold brew stop',
+      ],
+    ),
+    (
+      name: 'Transport',
+      icon: 'train',
+      notes: [
+        'Metro card topup',
+        'Rapido auto commute',
+        'Auto ride home',
+        'BMTC bus pass',
+        'Uber to office',
+      ],
+    ),
+    (
+      name: 'Bills & Recharge',
+      icon: 'receipt',
+      notes: [
+        'Broadband fiber bill',
+        'Prepaid mobile recharge',
+        'Electricity BESCOM bill',
+        'Water utility bill',
+      ],
+    ),
+    (
+      name: 'Health & Care',
+      icon: 'heart-pulse',
+      notes: [
+        'Pharmacy medicines',
+        'Clinic consultation',
+        'Dental checkup',
+        'Personal care essentials',
+      ],
+    ),
+    (
+      name: 'Shopping',
+      icon: 'shopping-bag',
+      notes: [
+        'Amazon household item',
+        'Flipkart cables',
+        'Myntra essentials',
+        'Bookstore purchase',
+      ],
+    ),
+    (
+      name: 'Entertainment',
+      icon: 'film',
+      notes: [
+        'Movie tickets',
+        'Streaming subscription',
+        'Weekend bowling',
+        'Concert pass',
+      ],
+    ),
+  ];
+
+  const incomeCategories = <({String name, String icon, List<String> notes})>[
+    (
+      name: 'Salary',
+      icon: 'briefcase',
+      notes: ['Monthly salary credit', 'Performance bonus'],
+    ),
+    (
+      name: 'Freelance',
+      icon: 'laptop',
+      notes: ['Design consultation invoice', 'Website audit fee'],
+    ),
+    (
+      name: 'Interest',
+      icon: 'percent',
+      notes: ['Savings interest credit', 'FD quarterly payout'],
+    ),
+  ];
+
+  // Track resolved category IDs once created via saveTransaction so subsequent
+  // rows reuse IDs directly without scanning by key every time.
+  final expenseCategoryIds = <String, String>{};
+  final incomeCategoryIds = <String, String>{};
+  final refundableExpenses = <Transaction>[];
+
+  for (var i = 0; i < count; i++) {
+    final daysAgo = i < 12 ? (i ~/ 4) : (i * 364) ~/ count;
+    final occurredOn = today.addDays(-daysAgo);
+    final hasTime = i % 9 != 0;
+    final occurredTime = hasTime
+        ? LocalTime(7 + (rng.nextInt(15)), rng.nextInt(60))
+        : null;
+    final useCash = rng.nextInt(5) == 0;
+    final account = useCash ? cash : upi;
+
+    final bucket = i % 100;
+    if (bucket < 5 && refundableExpenses.isNotEmpty) {
+      // Transfer between UPI and Cash.
+      final fromUpi = i % 2 == 0;
+      await save(
+        TransactionDraft(
+          type: TransactionType.transfer,
+          amount: Money.fromRupees(500 + (rng.nextInt(10) * 500)),
+          occurredOn: occurredOn,
+          occurredTime: occurredTime,
+          accountId: fromUpi ? upi.id : cash.id,
+          toAccountId: fromUpi ? cash.id : upi.id,
+          note: fromUpi ? 'ATM cash withdrawal' : 'Cash deposit to bank',
+        ),
+      );
+    } else if (bucket < 10) {
+      // Income entry.
+      final spec = incomeCategories[rng.nextInt(incomeCategories.length)];
+      final existingId = incomeCategoryIds[spec.name];
+      final note = spec.notes[rng.nextInt(spec.notes.length)];
+      final rupees = spec.name == 'Salary'
+          ? 68500
+          : (spec.name == 'Freelance'
+                ? 8000 + rng.nextInt(18) * 1000
+                : 120 + rng.nextInt(900));
+      final saved = await save(
+        TransactionDraft(
+          type: TransactionType.income,
+          amount: Money.fromRupees(rupees, i % 7 == 0 ? 50 : 0),
+          occurredOn: occurredOn,
+          occurredTime: occurredTime,
+          accountId: upi.id,
+          categoryId: existingId,
+          note: note,
+        ),
+        newCategoryName: existingId == null ? spec.name : null,
+        iconKey: existingId == null ? spec.icon : null,
+      );
+      if (existingId == null && saved.categoryId != null) {
+        incomeCategoryIds[spec.name] = saved.categoryId!;
+      }
+    } else if (bucket < 13 && refundableExpenses.isNotEmpty) {
+      // Refund linked to an earlier confirmed expense (never exceeds amount).
+      final target = refundableExpenses.removeLast();
+      final refundPaise = target.amount.paise > 200
+          ? target.amount.paise ~/ 2
+          : target.amount.paise;
+      await save(
+        TransactionDraft(
+          type: TransactionType.refund,
+          amount: Money.fromPaise(refundPaise),
+          occurredOn: occurredOn >= target.occurredOn
+              ? occurredOn
+              : target.occurredOn,
+          occurredTime: occurredTime,
+          accountId: target.accountId,
+          categoryId: target.categoryId,
+          refundOfId: target.id,
+          note: 'Refund for ${target.note}',
+        ),
+      );
+    } else {
+      // Expense entry: ~6% left uncategorised ("Needs category").
+      final uncategorised = i % 17 == 0;
+      final spec = expenseCategories[rng.nextInt(expenseCategories.length)];
+      final existingId = uncategorised ? null : expenseCategoryIds[spec.name];
+      final note = uncategorised
+          ? 'Misc merchant #${i + 1}'
+          : spec.notes[rng.nextInt(spec.notes.length)];
+      final rupees = switch (spec.name) {
+        'Coffee & Chai' => 15 + rng.nextInt(140),
+        'Transport' => 20 + rng.nextInt(380),
+        'Bills & Recharge' => 299 + rng.nextInt(2400),
+        'Groceries' => 120 + rng.nextInt(2800),
+        _ => 45 + rng.nextInt(1800),
+      };
+      final paise = i % 6 == 0 ? 50 : (i % 11 == 0 ? 75 : 0);
+      final amount = i == 0
+          ? Money.fromRupees(450)
+          : (i == 1
+                ? Money.fromRupees(450, 50)
+                : Money.fromRupees(rupees, paise));
+      final saved = await save(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: amount,
+          occurredOn: occurredOn,
+          occurredTime: occurredTime,
+          accountId: account.id,
+          categoryId: existingId,
+          note: note,
+        ),
+        newCategoryName: !uncategorised && existingId == null
+            ? spec.name
+            : null,
+        iconKey: !uncategorised && existingId == null ? spec.icon : null,
+      );
+      if (!uncategorised && existingId == null && saved.categoryId != null) {
+        expenseCategoryIds[spec.name] = saved.categoryId!;
+      }
+      if (i % 40 == 0 && refundableExpenses.length < 40) {
+        refundableExpenses.add(saved);
+      } else if (i % 97 == 0) {
+        await repos.transactions.markVoided(saved.id);
+      }
+    }
+  }
+
+  return repos;
+}
