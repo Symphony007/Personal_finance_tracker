@@ -46,7 +46,7 @@ Future<String?> showCategoryNameSheet(
     isScrollControlled: true,
     useRootNavigator: true,
     backgroundColor: KColors.transparent,
-    barrierColor: KColors.scrim,
+    barrierColor: context.kColors.scrim,
     elevation: 0,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(KRadius.sheet)),
@@ -131,9 +131,9 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
       borderRadius: const BorderRadius.vertical(
         top: Radius.circular(KRadius.sheet),
       ),
-      solidFallbackColor: KColors.surface,
-      fillTop: KColors.glassSheetFillTop,
-      fillBottom: KColors.glassSheetFillBottom,
+      solidFallbackColor: context.kColors.surface,
+      fillTop: context.kColors.glassSheetFillTop,
+      fillBottom: context.kColors.glassSheetFillBottom,
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -153,7 +153,7 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
                 header: true,
                 child: Text(
                   widget.title,
-                  style: KText.sectionTitle.copyWith(color: KColors.ink),
+                  style: KText.sectionTitle.copyWith(color: context.kColors.ink),
                 ),
               ),
               const SizedBox(height: KSpace.md),
@@ -180,11 +180,11 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
                   liveRegion: true,
                   child: Row(
                     children: [
-                      const ExcludeSemantics(
+                      ExcludeSemantics(
                         child: Icon(
                           LucideIcons300.info,
                           size: KSpace.lg,
-                          color: KColors.textSecondary,
+                          color: context.kColors.textSecondary,
                         ),
                       ),
                       const SizedBox(width: KSpace.xs),
@@ -192,7 +192,7 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
                         child: Text(
                           "Using existing '${duplicate.name}'",
                           style: KText.secondary.copyWith(
-                            color: KColors.textSecondary,
+                            color: context.kColors.textSecondary,
                           ),
                         ),
                       ),
@@ -240,7 +240,7 @@ Future<AllCategoryPickerChoice?> showAllCategoriesPickerSheet(
     isScrollControlled: true,
     useRootNavigator: true,
     backgroundColor: KColors.transparent,
-    barrierColor: KColors.scrim,
+    barrierColor: context.kColors.scrim,
     elevation: 0,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(KRadius.sheet)),
@@ -319,9 +319,9 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(KRadius.sheet),
         ),
-        solidFallbackColor: KColors.surface,
-        fillTop: KColors.glassSheetFillTop,
-        fillBottom: KColors.glassSheetFillBottom,
+        solidFallbackColor: context.kColors.surface,
+        fillTop: context.kColors.glassSheetFillTop,
+        fillBottom: context.kColors.glassSheetFillBottom,
         child: SafeArea(
           top: false,
           child: Padding(
@@ -341,7 +341,7 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                   header: true,
                   child: Text(
                     'Choose category',
-                    style: KText.sectionTitle.copyWith(color: KColors.ink),
+                    style: KText.sectionTitle.copyWith(color: context.kColors.ink),
                   ),
                 ),
                 const SizedBox(height: KSpace.md),
@@ -409,7 +409,7 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                           child: Text(
                             'No matching categories found.',
                             style: KText.secondary.copyWith(
-                              color: KColors.textSecondary,
+                              color: context.kColors.textSecondary,
                             ),
                             textAlign: TextAlign.center,
                           ),
@@ -437,7 +437,7 @@ class _PickerDragHandle extends StatelessWidget {
           width: KSize.handleWidth,
           height: KSize.handleHeight,
           decoration: BoxDecoration(
-            color: KColors.silver,
+            color: context.kColors.silver,
             borderRadius: BorderRadius.circular(KRadius.pill),
           ),
         ),

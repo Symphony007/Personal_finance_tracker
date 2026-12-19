@@ -124,13 +124,14 @@ class _KTextFieldState extends State<KTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final hasError =
         widget.enabled && _activeError != null && _activeError!.isNotEmpty;
-    final fillColor = widget.enabled ? KColors.surfaceMuted : KColors.silver;
+    final fillColor = widget.enabled ? p.surfaceMuted : p.silver;
     final borderColor = hasError
-        ? KColors.destructive
-        : (_isFocused && widget.enabled ? KColors.ink : KColors.transparent);
+        ? p.destructive
+        : (_isFocused && widget.enabled ? p.ink : KColors.transparent);
     final duration = reduceMotion
         ? KMotion.reduceMotion
         : (_isFocused || hasError ? KMotion.fastIn : KMotion.fastOut);
@@ -138,9 +139,7 @@ class _KTextFieldState extends State<KTextField> {
         ? Curves.linear
         : (_isFocused || hasError ? KMotion.enter : KMotion.exit);
 
-    final labelColor = widget.enabled && _isFocused
-        ? KColors.ink
-        : KColors.textSecondary;
+    final labelColor = widget.enabled && _isFocused ? p.ink : p.textSecondary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -183,9 +182,7 @@ class _KTextFieldState extends State<KTextField> {
                 if (widget.prefixIcon != null) ...[
                   IconTheme(
                     data: IconThemeData(
-                      color: widget.enabled
-                          ? KColors.ink
-                          : KColors.textSecondary,
+                      color: widget.enabled ? p.ink : p.textSecondary,
                       size: KSpace.xl,
                     ),
                     child: widget.prefixIcon!,
@@ -201,23 +198,19 @@ class _KTextFieldState extends State<KTextField> {
                     inputFormatters: widget.maxLength == null
                         ? null
                         : [LengthLimitingTextInputFormatter(widget.maxLength!)],
-                    cursorColor: KColors.ink,
+                    cursorColor: p.ink,
                     keyboardType: widget.numeric
                         ? const TextInputType.numberWithOptions(decimal: true)
                         : TextInputType.text,
                     textInputAction: widget.textInputAction,
                     style: KText.body.copyWith(
-                      color: widget.enabled
-                          ? KColors.ink
-                          : KColors.textSecondary,
+                      color: widget.enabled ? p.ink : p.textSecondary,
                     ),
                     decoration: InputDecoration(
                       isDense: true,
                       filled: false,
                       hintText: widget.hintText,
-                      hintStyle: KText.body.copyWith(
-                        color: KColors.textSecondary,
-                      ),
+                      hintStyle: KText.body.copyWith(color: p.textSecondary),
                       contentPadding: EdgeInsets.zero,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
@@ -234,9 +227,7 @@ class _KTextFieldState extends State<KTextField> {
                   const SizedBox(width: KSpace.sm),
                   IconTheme(
                     data: IconThemeData(
-                      color: widget.enabled
-                          ? KColors.textSecondary
-                          : KColors.textSecondary,
+                      color: p.textSecondary,
                       size: KSpace.xl,
                     ),
                     child: widget.suffixIcon!,
@@ -252,7 +243,7 @@ class _KTextFieldState extends State<KTextField> {
           const SizedBox(height: KSpace.xs),
           Text(
             widget.disabledReason!,
-            style: KText.caption.copyWith(color: KColors.textSecondary),
+            style: KText.caption.copyWith(color: p.textSecondary),
           ),
         ] else if (hasError) ...[
           const SizedBox(height: KSpace.xs),
@@ -261,13 +252,13 @@ class _KTextFieldState extends State<KTextField> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const ExcludeSemantics(
+                ExcludeSemantics(
                   child: Padding(
-                    padding: EdgeInsets.only(top: KStroke.hairline),
+                    padding: const EdgeInsets.only(top: KStroke.hairline),
                     child: Icon(
                       LucideIcons300.circleAlert,
                       size: KSpace.lg,
-                      color: KColors.destructive,
+                      color: p.destructive,
                     ),
                   ),
                 ),
@@ -275,7 +266,7 @@ class _KTextFieldState extends State<KTextField> {
                 Expanded(
                   child: Text(
                     _activeError!,
-                    style: KText.secondary.copyWith(color: KColors.destructive),
+                    style: KText.secondary.copyWith(color: p.destructive),
                   ),
                 ),
               ],
@@ -286,7 +277,7 @@ class _KTextFieldState extends State<KTextField> {
           const SizedBox(height: KSpace.xs),
           Text(
             widget.helperText!,
-            style: KText.secondary.copyWith(color: KColors.textSecondary),
+            style: KText.secondary.copyWith(color: p.textSecondary),
           ),
         ],
       ],

@@ -155,9 +155,9 @@ class DatabaseErrorApp extends StatelessWidget {
     return MaterialApp(
       title: 'Koshya',
       debugShowCheckedModeBanner: false,
-      theme: KoshyaTheme.light,
+      theme: KoshyaTheme.dark,
       home: Scaffold(
-        backgroundColor: KColors.canvas,
+        backgroundColor: KColors.dark.canvas,
         body: SafeArea(
           child: Center(
             child: Padding(

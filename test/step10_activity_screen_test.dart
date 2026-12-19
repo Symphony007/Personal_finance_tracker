@@ -51,9 +51,9 @@ Widget _buildActivityHost({
         ? const KoshyaApp()
         : MaterialApp(
             theme: KoshyaTheme.light,
-            home: const Scaffold(
-              backgroundColor: KColors.canvas,
-              body: ActivityScreen(),
+            home: Scaffold(
+              backgroundColor: KColors.dark.canvas,
+              body: const ActivityScreen(),
             ),
           ),
   );

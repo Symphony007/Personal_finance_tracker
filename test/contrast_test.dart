@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koshya/ui/tokens/colors.dart';
+import 'package:material_ui/material_ui.dart';
 
 double _linearize(double channel) {
   return channel <= 0.04045
@@ -25,188 +25,201 @@ double _contrastRatio(Color a, Color b) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-void main() {
-  test('KColors token pairs meet WCAG contrast requirements', () {
-    const pairs = <({String label, Color fg, Color bg, double minRatio})>[
-      (
-        label: 'ink on canvas',
-        fg: KColors.ink,
-        bg: KColors.canvas,
-        minRatio: 4.5,
-      ),
-      (
-        label: 'ink on surface',
-        fg: KColors.ink,
-        bg: KColors.surface,
-        minRatio: 4.5,
-      ),
-      (
-        label: 'ink on surfaceMuted',
-        fg: KColors.ink,
-        bg: KColors.surfaceMuted,
-        minRatio: 4.5,
-      ),
-      (
-        label: 'onInk on ink',
-        fg: KColors.onInk,
-        bg: KColors.ink,
-        minRatio: 4.5,
-      ),
-      (
-        label: 'textSecondary on canvas',
-        fg: KColors.textSecondary,
-        bg: KColors.canvas,
-        minRatio: 4.5,
-      ),
-      (
-        label: 'textSecondary on surface',
-        fg: KColors.textSecondary,
-        bg: KColors.surface,
-        minRatio: 4.5,
-      ),
-      (
-        label: 'textSecondary on surfaceMuted',
-        fg: KColors.textSecondary,
-        bg: KColors.surfaceMuted,
-        minRatio: 4.5,
-      ),
-      (
-        label: 'received on surface',
-        fg: KColors.received,
-        bg: KColors.surface,
-        minRatio: 4.5,
-      ),
-      (
-        label: 'received on canvas',
-        fg: KColors.received,
-        bg: KColors.canvas,
-        minRatio: 4.5,
-      ),
-      (
-        label: 'destructive on surface',
-        fg: KColors.destructive,
-        bg: KColors.surface,
-        minRatio: 4.5,
-      ),
-      (
-        label: 'destructive on canvas',
-        fg: KColors.destructive,
-        bg: KColors.canvas,
-        minRatio: 4.5,
-      ),
-      (
-        label: 'borderStrong on canvas',
-        fg: KColors.borderStrong,
-        bg: KColors.canvas,
-        minRatio: 3.0,
-      ),
-      (
-        label: 'onInk on destructive',
-        fg: KColors.onInk,
-        bg: KColors.destructive,
-        minRatio: 4.5,
-      ),
-    ];
+void _verifyPalette(
+  String themeName,
+  KPalette p,
+  Map<String, Color> glassBackdrops,
+) {
+  final pairs = <({String label, Color fg, Color bg, double minRatio})>[
+    (label: 'ink on canvas', fg: p.ink, bg: p.canvas, minRatio: 4.5),
+    (label: 'ink on surface', fg: p.ink, bg: p.surface, minRatio: 4.5),
+    (
+      label: 'ink on surfaceMuted',
+      fg: p.ink,
+      bg: p.surfaceMuted,
+      minRatio: 4.5,
+    ),
+    (label: 'onInk on ink', fg: p.onInk, bg: p.ink, minRatio: 4.5),
+    (
+      label: 'textSecondary on canvas',
+      fg: p.textSecondary,
+      bg: p.canvas,
+      minRatio: 4.5,
+    ),
+    (
+      label: 'textSecondary on surface',
+      fg: p.textSecondary,
+      bg: p.surface,
+      minRatio: 4.5,
+    ),
+    (
+      label: 'textSecondary on surfaceMuted',
+      fg: p.textSecondary,
+      bg: p.surfaceMuted,
+      minRatio: 4.5,
+    ),
+    (label: 'received on surface', fg: p.received, bg: p.surface, minRatio: 4.5),
+    (label: 'received on canvas', fg: p.received, bg: p.canvas, minRatio: 4.5),
+    (
+      label: 'destructive on surface',
+      fg: p.destructive,
+      bg: p.surface,
+      minRatio: 4.5,
+    ),
+    (
+      label: 'destructive on canvas',
+      fg: p.destructive,
+      bg: p.canvas,
+      minRatio: 4.5,
+    ),
+    (
+      label: 'borderStrong on canvas',
+      fg: p.borderStrong,
+      bg: p.canvas,
+      minRatio: 3.0,
+    ),
+    (label: 'onInk on destructive', fg: p.onInk, bg: p.destructive, minRatio: 4.5),
+    (
+      label: 'textSecondary on canvasSticky over ink',
+      fg: p.textSecondary,
+      bg: Color.alphaBlend(p.canvasSticky, p.ink),
+      minRatio: 4.5,
+    ),
+  ];
 
-    for (final pair in pairs) {
-      final ratio = _contrastRatio(pair.fg, pair.bg);
-      // Printed for phase verification logs.
+  for (final pair in pairs) {
+    final ratio = _contrastRatio(pair.fg, pair.bg);
+    // Printed for phase verification logs.
+    // ignore: avoid_print
+    print(
+      '[$themeName] ${pair.label}: ${ratio.toStringAsFixed(2)}:1 (min ${pair.minRatio}:1)',
+    );
+    expect(
+      ratio,
+      greaterThanOrEqualTo(pair.minRatio),
+      reason:
+          '[$themeName] ${pair.label} failed WCAG contrast: '
+          '${ratio.toStringAsFixed(2)}:1 < ${pair.minRatio}:1',
+    );
+  }
+
+  // Floating chrome (tab bar & Add button): ink >= 4.5:1 and ink on navBead >= 4.5:1.
+  final chromeStops = <String, Color>{
+    'glassFillTop': p.glassFillTop,
+    'glassFillBottom': p.glassFillBottom,
+    'surfaceFloating': p.surfaceFloating,
+  };
+  for (final stop in chromeStops.entries) {
+    for (final backdrop in glassBackdrops.entries) {
+      final effectiveBg = Color.alphaBlend(stop.value, backdrop.value);
+      final inkRatio = _contrastRatio(p.ink, effectiveBg);
       // ignore: avoid_print
       print(
-        '${pair.label}: ${ratio.toStringAsFixed(2)}:1 (min ${pair.minRatio}:1)',
+        '[$themeName] ink on ${stop.key} over ${backdrop.key}: '
+        '${inkRatio.toStringAsFixed(2)}:1 (min 4.5:1)',
       );
+      expect(
+        inkRatio,
+        greaterThanOrEqualTo(4.5),
+        reason:
+            '[$themeName] ink on ${stop.key} over ${backdrop.key}: '
+            '${inkRatio.toStringAsFixed(2)}:1 < 4.5:1',
+      );
+
+      final beadBg = Color.alphaBlend(p.navBead, effectiveBg);
+      final inkBeadRatio = _contrastRatio(p.ink, beadBg);
+      // ignore: avoid_print
+      print(
+        '[$themeName] ink on navBead atop ${stop.key} over ${backdrop.key}: '
+        '${inkBeadRatio.toStringAsFixed(2)}:1 (min 4.5:1)',
+      );
+      expect(
+        inkBeadRatio,
+        greaterThanOrEqualTo(4.5),
+        reason:
+            '[$themeName] ink on navBead atop ${stop.key} over ${backdrop.key}: '
+            '${inkBeadRatio.toStringAsFixed(2)}:1 < 4.5:1',
+      );
+    }
+  }
+
+  // Modal sheets: all body/label/semantic tones >= 4.5:1.
+  final sheetStops = <String, Color>{
+    'glassSheetFillTop': p.glassSheetFillTop,
+    'glassSheetFillBottom': p.glassSheetFillBottom,
+  };
+  final sheetFgs = <String, Color>{
+    'ink': p.ink,
+    'textSecondary': p.textSecondary,
+    'received': p.received,
+    'destructive': p.destructive,
+  };
+  for (final stop in sheetStops.entries) {
+    expect(
+      stop.value.a,
+      greaterThanOrEqualTo(0.88),
+      reason: '[$themeName] ${stop.key} opacity must stay >= 88%',
+    );
+    for (final backdrop in glassBackdrops.entries) {
+      final effectiveBg = Color.alphaBlend(stop.value, backdrop.value);
+      for (final fg in sheetFgs.entries) {
+        final ratio = _contrastRatio(fg.value, effectiveBg);
+        // ignore: avoid_print
+        print(
+          '[$themeName] ${fg.key} on ${stop.key} over ${backdrop.key}: '
+          '${ratio.toStringAsFixed(2)}:1 (min 4.5:1)',
+        );
+        expect(
+          ratio,
+          greaterThanOrEqualTo(4.5),
+          reason:
+              '[$themeName] ${fg.key} on ${stop.key} over ${backdrop.key}: '
+              '${ratio.toStringAsFixed(2)}:1 < 4.5:1',
+        );
+      }
+    }
+  }
+
+  // Category hue palette: each icon on its 15% tint >= 3.0:1 over surface & canvas.
+  expect(p.categoryHues, hasLength(12));
+  for (var i = 0; i < p.categoryHues.length; i++) {
+    final hue = p.categoryHues[i];
+    final tint = hue.withValues(alpha: KPalette.categoryTileFillAlpha);
+    for (final base in [('surface', p.surface), ('canvas', p.canvas)]) {
+      final effectiveBg = Color.alphaBlend(tint, base.$2);
+      final ratio = _contrastRatio(hue, effectiveBg);
       expect(
         ratio,
-        greaterThanOrEqualTo(pair.minRatio),
+        greaterThanOrEqualTo(3.0),
         reason:
-            '${pair.label} failed WCAG contrast: ${ratio.toStringAsFixed(2)}:1 < ${pair.minRatio}:1',
+            '[$themeName] categoryHues[$i] on 15% tint over ${base.$1}: '
+            '${ratio.toStringAsFixed(2)}:1 < 3.0:1',
       );
     }
+    expect(hue, isNot(p.received));
+    expect(hue, isNot(p.destructive));
+  }
+}
 
-    // Realistic light-theme worst-case backdrop set (no pure black behind
-    // floating chrome or sheets in the light theme).
-    final worstBackdrops = <String, Color>{
+void main() {
+  test('Light KPalette meets WCAG contrast requirements', () {
+    _verifyPalette('LIGHT', KColors.light, <String, Color>{
       'mid-grey': const Color(0xFF808080),
       'white': const Color(0xFFFFFFFF),
-      'canvas': KColors.canvas,
-    };
+      'canvas': KColors.light.canvas,
+    });
+  });
 
-    // Floating chrome (tab bar & Add button): ink text >= 4.5:1, icons >= 3:1
-    // (checked at 4.5:1 for both), plus ink on active navBead pill >= 4.5:1.
-    final chromeStops = <String, Color>{
-      'glassFillTop': KColors.glassFillTop,
-      'glassFillBottom': KColors.glassFillBottom,
-      'surfaceFloating': KColors.surfaceFloating,
-    };
-    for (final stop in chromeStops.entries) {
-      for (final backdrop in worstBackdrops.entries) {
-        final effectiveBg = Color.alphaBlend(stop.value, backdrop.value);
-        final inkRatio = _contrastRatio(KColors.ink, effectiveBg);
-        // ignore: avoid_print
-        print(
-          'ink on ${stop.key} over ${backdrop.key}: '
-          '${inkRatio.toStringAsFixed(2)}:1 (min 4.5:1)',
-        );
-        expect(
-          inkRatio,
-          greaterThanOrEqualTo(4.5),
-          reason:
-              'ink on ${stop.key} over ${backdrop.key} failed '
-              'WCAG contrast: ${inkRatio.toStringAsFixed(2)}:1 < 4.5:1',
-        );
-
-        final beadBg = Color.alphaBlend(KColors.navBead, effectiveBg);
-        final inkBeadRatio = _contrastRatio(KColors.ink, beadBg);
-        // ignore: avoid_print
-        print(
-          'ink on navBead atop ${stop.key} over ${backdrop.key}: '
-          '${inkBeadRatio.toStringAsFixed(2)}:1 (min 4.5:1)',
-        );
-        expect(
-          inkBeadRatio,
-          greaterThanOrEqualTo(4.5),
-          reason:
-              'ink on navBead atop ${stop.key} over ${backdrop.key}: '
-              '${inkBeadRatio.toStringAsFixed(2)}:1 < 4.5:1',
-        );
-      }
-    }
-
-    // Modal sheets (>= 88% white): all body/label/semantic tones >= 4.5:1.
-    final sheetStops = <String, Color>{
-      'glassSheetFillTop': KColors.glassSheetFillTop,
-      'glassSheetFillBottom': KColors.glassSheetFillBottom,
-    };
-    final sheetFgs = <String, Color>{
-      'ink': KColors.ink,
-      'textSecondary': KColors.textSecondary,
-      'received': KColors.received,
-      'destructive': KColors.destructive,
-    };
-    for (final stop in sheetStops.entries) {
-      expect(
-        stop.value.a,
-        greaterThanOrEqualTo(0.88),
-        reason: '${stop.key} opacity must stay >= 88%',
-      );
-      for (final backdrop in worstBackdrops.entries) {
-        final effectiveBg = Color.alphaBlend(stop.value, backdrop.value);
-        for (final fg in sheetFgs.entries) {
-          final ratio = _contrastRatio(fg.value, effectiveBg);
-          // ignore: avoid_print
-          print(
-            '${fg.key} on ${stop.key} over ${backdrop.key}: '
-            '${ratio.toStringAsFixed(2)}:1 (min 4.5:1)',
-          );
-          expect(
-            ratio,
-            greaterThanOrEqualTo(4.5),
-            reason:
-                '${fg.key} on ${stop.key} over ${backdrop.key} failed '
-                'WCAG contrast: ${ratio.toStringAsFixed(2)}:1 < 4.5:1',
-          );
-        }
-      }
-    }
+  test('Dark KPalette meets WCAG contrast requirements', () {
+    final brightestAmbient = Color.alphaBlend(
+      KColors.dark.ambient1,
+      KColors.dark.canvas,
+    );
+    _verifyPalette('DARK', KColors.dark, <String, Color>{
+      'black': const Color(0xFF000000),
+      'surface2': KColors.dark.surfaceMuted,
+      'silver': KColors.dark.silver,
+      'ambient1': brightestAmbient,
+    });
   });
 }

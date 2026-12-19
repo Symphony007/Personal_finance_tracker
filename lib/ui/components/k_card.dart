@@ -26,13 +26,14 @@ class KCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     if (onTap == null && enabled) {
       return Container(
         padding: padding,
         decoration: BoxDecoration(
-          color: KColors.surface,
+          color: p.surface,
           borderRadius: BorderRadius.circular(KRadius.card),
-          border: Border.all(color: KColors.hairline, width: KStroke.hairline),
+          border: Border.all(color: p.hairline, width: KStroke.hairline),
         ),
         child: child,
       );
@@ -51,9 +52,9 @@ class KCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(KRadius.card),
         builder: (context, state) {
           final targetBg = state.disabled
-              ? KColors.surfaceMuted
-              : (state.pressed ? KColors.surfaceMuted : KColors.surface);
-          final targetBorder = state.focused ? KColors.ink : KColors.hairline;
+              ? p.surfaceMuted
+              : (state.pressed ? p.surfaceMuted : p.surface);
+          final targetBorder = state.focused ? p.ink : p.hairline;
 
           return TweenAnimationBuilder<Color?>(
             tween: ColorTween(end: targetBg),
@@ -91,7 +92,7 @@ class KCard extends StatelessWidget {
         const SizedBox(height: KSpace.xs),
         Text(
           disabledReason!,
-          style: KText.caption.copyWith(color: KColors.textSecondary),
+          style: KText.caption.copyWith(color: p.textSecondary),
         ),
       ],
     );

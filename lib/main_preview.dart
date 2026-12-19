@@ -101,10 +101,10 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
       return MaterialApp(
         title: 'Koshya Preview',
         debugShowCheckedModeBanner: false,
-        theme: KoshyaTheme.light,
-        home: const Scaffold(
-          backgroundColor: KColors.canvas,
-          body: Center(
+        theme: KoshyaTheme.dark,
+        home: Scaffold(
+          backgroundColor: KColors.dark.canvas,
+          body: const Center(
             child: KSkeletonBox(
               width: KSize.scrollBottomPad,
               height: KSize.button,
@@ -202,7 +202,7 @@ class _KoshyaPreviewShell extends ConsumerWidget {
           const SizedBox(height: KSpace.xs),
           Text(
             'Preview store: $txCount transactions · $catCount categories · $accCount accounts',
-            style: KText.caption.copyWith(color: KColors.textSecondary),
+            style: KText.caption.copyWith(color: context.kColors.textSecondary),
             textAlign: TextAlign.center,
           ),
         ],
@@ -250,7 +250,7 @@ class _KoshyaPreviewShell extends ConsumerWidget {
         ),
         Text(
           '$txCount tx · $catCount cat · $accCount acc',
-          style: KText.caption.copyWith(color: KColors.textSecondary),
+          style: KText.caption.copyWith(color: context.kColors.textSecondary),
         ),
       ],
     );
@@ -264,10 +264,10 @@ class _KoshyaPreviewShell extends ConsumerWidget {
     return MaterialApp(
       title: 'Koshya Preview',
       debugShowCheckedModeBanner: false,
-      theme: KoshyaTheme.light,
+      theme: KoshyaTheme.dark,
       home: usePhoneFrame
           ? Scaffold(
-              backgroundColor: KColors.canvas,
+              backgroundColor: KColors.dark.canvas,
               resizeToAvoidBottomInset: false,
               body: SafeArea(
                 child: Padding(
@@ -284,12 +284,12 @@ class _KoshyaPreviewShell extends ConsumerWidget {
                               width: _frameWidth,
                               height: _frameHeight,
                               decoration: BoxDecoration(
-                                color: KColors.canvas,
+                                color: KColors.dark.canvas,
                                 borderRadius: BorderRadius.circular(
                                   KRadius.sheet,
                                 ),
                                 border: Border.all(
-                                  color: KColors.borderStrong,
+                                  color: KColors.dark.borderStrong,
                                   width: KStroke.hairline,
                                 ),
                               ),
@@ -315,7 +315,7 @@ class _KoshyaPreviewShell extends ConsumerWidget {
               ),
             )
           : Scaffold(
-              backgroundColor: KColors.canvas,
+              backgroundColor: KColors.dark.canvas,
               // Let inner screens manage keyboard insets once (no double shrink).
               resizeToAvoidBottomInset: false,
               body: Column(

@@ -164,7 +164,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Activity', style: KText.title.copyWith(color: KColors.ink)),
+              Text('Activity', style: KText.title.copyWith(color: context.kColors.ink)),
               const SizedBox(height: KSpace.lg),
               KTextField(
                 label: 'Search',
@@ -193,7 +193,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                             borderRadius: BorderRadius.circular(KRadius.pill),
                             builder: (context, state) {
                               final bg = state.pressed
-                                  ? KColors.silver
+                                  ? context.kColors.silver
                                   : KColors.transparent;
                               return Container(
                                 decoration: BoxDecoration(
@@ -203,16 +203,16 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                                   ),
                                   border: state.focused
                                       ? Border.all(
-                                          color: KColors.ink,
+                                          color: context.kColors.ink,
                                           width: KStroke.focus,
                                         )
                                       : null,
                                 ),
                                 alignment: Alignment.center,
-                                child: const Icon(
+                                child: Icon(
                                   LucideIcons300.x,
                                   size: KSpace.lg,
-                                  color: KColors.ink,
+                                  color: context.kColors.ink,
                                 ),
                               );
                             },
@@ -326,21 +326,21 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                         height: KSize.touchMin,
                         decoration: BoxDecoration(
                           color: state.pressed
-                              ? KColors.silver
-                              : KColors.surfaceMuted,
+                              ? context.kColors.silver
+                              : context.kColors.surfaceMuted,
                           borderRadius: BorderRadius.circular(KRadius.pill),
                           border: state.focused
                               ? Border.all(
-                                  color: KColors.ink,
+                                  color: context.kColors.ink,
                                   width: KStroke.focus,
                                 )
                               : null,
                         ),
                         alignment: Alignment.center,
-                        child: const Icon(
+                        child: Icon(
                           LucideIcons300.x,
                           size: KSpace.lg,
-                          color: KColors.ink,
+                          color: context.kColors.ink,
                         ),
                       );
                     },
@@ -435,10 +435,10 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
                     sliver: DecoratedSliver(
                       decoration: BoxDecoration(
-                        color: KColors.surface,
+                        color: context.kColors.surface,
                         borderRadius: BorderRadius.circular(KRadius.card),
                         border: Border.all(
-                          color: KColors.hairline,
+                          color: context.kColors.hairline,
                           width: KStroke.hairline,
                         ),
                       ),
@@ -523,15 +523,15 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
               children: [
                 Container(
                   height: KSize.fadeHeight,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [KColors.transparent, KColors.canvas],
+                      colors: [KColors.transparent, context.kColors.canvas],
                     ),
                   ),
                 ),
-                Expanded(child: Container(color: KColors.canvas)),
+                Expanded(child: Container(color: context.kColors.canvas)),
               ],
             ),
           ),
@@ -586,7 +586,7 @@ class _ActivityDateHeaderDelegate extends SliverPersistentHeaderDelegate {
   ) {
     // Opaque-ish ~92% canvas fill with NO blur (design refresh v2 rule).
     return Container(
-      color: KColors.canvasSticky,
+      color: context.kColors.canvasSticky,
       padding: EdgeInsets.fromLTRB(
         KSpace.xl + KSpace.xs,
         topPadding,
@@ -601,7 +601,7 @@ class _ActivityDateHeaderDelegate extends SliverPersistentHeaderDelegate {
           maxLines: 1,
           softWrap: false,
           overflow: TextOverflow.ellipsis,
-          style: KText.caption.copyWith(color: KColors.textSecondary),
+          style: KText.caption.copyWith(color: context.kColors.textSecondary),
         ),
       ),
     );
@@ -739,9 +739,9 @@ class _ActivityTransactionRow extends StatelessWidget {
                 });
 
     final badgeColor = switch (tone) {
-      KAmountTone.spent => KColors.ink,
-      KAmountTone.received => KColors.received,
-      KAmountTone.transfer => KColors.textSecondary,
+      KAmountTone.spent => context.kColors.ink,
+      KAmountTone.received => context.kColors.received,
+      KAmountTone.transfer => context.kColors.textSecondary,
     };
 
     final semanticLabel = buildActivityRowSemanticLabel(
@@ -776,7 +776,7 @@ class _ActivityTransactionRow extends StatelessWidget {
           title,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: KText.rowTitle.copyWith(color: KColors.ink),
+          style: KText.rowTitle.copyWith(color: context.kColors.ink),
         ),
         if (subtitle.isNotEmpty) ...[
           const SizedBox(height: KSpace.xs),
@@ -784,7 +784,7 @@ class _ActivityTransactionRow extends StatelessWidget {
             subtitle,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: KText.secondary.copyWith(color: KColors.textSecondary),
+            style: KText.secondary.copyWith(color: context.kColors.textSecondary),
           ),
         ],
       ],
@@ -801,11 +801,11 @@ class _ActivityTransactionRow extends StatelessWidget {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const ExcludeSemantics(
+          ExcludeSemantics(
             child: Icon(
               LucideIcons300.arrowLeftRight,
               size: KSpace.lg,
-              color: KColors.textSecondary,
+              color: context.kColors.textSecondary,
             ),
           ),
           const SizedBox(width: KSpace.xs),

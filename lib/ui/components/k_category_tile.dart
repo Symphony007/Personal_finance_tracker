@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 /// Used instead of [String.hashCode] so the same `category.id` always maps to
 /// the same hue across restarts, Dart versions, and platforms.
 int stableCategoryHueIndex(String value, {int? paletteLength}) {
-  final mod = paletteLength ?? KColors.categoryHues.length;
+  final mod = paletteLength ?? KColors.dark.categoryHues.length;
   var hash = 0x811c9dc5;
   for (var i = 0; i < value.length; i++) {
     hash ^= value.codeUnitAt(i);
@@ -16,17 +16,22 @@ int stableCategoryHueIndex(String value, {int? paletteLength}) {
   return hash % mod;
 }
 
-/// Returns the deterministic category hue for [categoryId].
-Color categoryHueForId(String categoryId) {
-  return KColors.categoryHues[stableCategoryHueIndex(categoryId)];
+/// Returns the deterministic category hue for [categoryId] in [palette].
+Color categoryHueForId(String categoryId, {KPalette? palette}) {
+  final p = palette ?? KColors.light;
+  return p.categoryHues[stableCategoryHueIndex(
+    categoryId,
+    paletteLength: p.categoryHues.length,
+  )];
 }
 
-/// 40 dp rounded-square category icon tile with a concentric radius (`S8`).
+/// Rounded-square category icon tile with a concentric radius (`S8`).
 ///
 /// When [categoryId] is non-null (and not [disabled]), renders a 15% tinted
-/// background of the category's hashed hue with the icon in the full hue.
-/// When [categoryId] is null (`"Needs category"`, transfers, or plain rows),
-/// renders a neutral `surfaceMuted` tile with an `ink` icon.
+/// background of the category's hashed hue from the active [KPalette] with the
+/// icon in the full hue. When [categoryId] is null (`"Needs category"`,
+/// transfers, or plain rows), renders a neutral `surfaceMuted` tile with an
+/// `ink` icon.
 class KCategoryTile extends StatelessWidget {
   const KCategoryTile({
     super.key,
@@ -41,18 +46,19 @@ class KCategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final Color background;
     final Color iconColor;
     if (disabled) {
-      background = KColors.silver;
-      iconColor = KColors.textSecondary;
+      background = p.silver;
+      iconColor = p.textSecondary;
     } else if (categoryId != null && categoryId!.isNotEmpty) {
-      final hue = categoryHueForId(categoryId!);
-      background = hue.withValues(alpha: KColors.categoryTileFillAlpha);
+      final hue = categoryHueForId(categoryId!, palette: p);
+      background = hue.withValues(alpha: KPalette.categoryTileFillAlpha);
       iconColor = hue;
     } else {
-      background = KColors.surfaceMuted;
-      iconColor = KColors.ink;
+      background = p.surfaceMuted;
+      iconColor = p.ink;
     }
 
     return Container(

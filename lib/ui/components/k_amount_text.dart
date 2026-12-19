@@ -34,16 +34,16 @@ class KAmountText extends StatelessWidget {
   final String? semanticLabel;
   final bool animateChanges;
 
-  Color _color() {
-    if (!enabled) return KColors.textSecondary;
+  Color _color(KPalette p) {
+    if (!enabled) return p.textSecondary;
     return switch (tone) {
-      KAmountTone.spent => KColors.ink,
-      KAmountTone.received => KColors.received,
-      KAmountTone.transfer => KColors.textSecondary,
+      KAmountTone.spent => p.ink,
+      KAmountTone.received => p.received,
+      KAmountTone.transfer => p.textSecondary,
     };
   }
 
-  TextStyle _textStyle() {
+  TextStyle _textStyle(KPalette p) {
     final base = switch (style) {
       KAmountStyle.row => KText.rowAmount,
       KAmountStyle.section => KText.sectionTitle.copyWith(
@@ -51,11 +51,12 @@ class KAmountText extends StatelessWidget {
       ),
       KAmountStyle.hero => KText.hero,
     };
-    return base.copyWith(color: _color());
+    return base.copyWith(color: _color(p));
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final fadeDuration = reduceMotion ? KMotion.reduceMotion : KMotion.fastIn;
     final reverseDuration = reduceMotion
@@ -70,7 +71,7 @@ class KAmountText extends StatelessWidget {
       overflow: TextOverflow.visible,
       textAlign: textAlign,
       semanticsLabel: semanticLabel,
-      style: _textStyle(),
+      style: _textStyle(p),
     );
 
     if (style == KAmountStyle.hero) {

@@ -18,6 +18,7 @@ class KTabPageScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     final fadeBottom = bottomInset + KSize.tabBarOffset + KSize.tabBar;
 
@@ -33,7 +34,7 @@ class KTabPageScaffold extends StatelessWidget {
               KSize.scrollBottomPad + bottomInset,
             ),
             children: [
-              Text(title, style: KText.title.copyWith(color: KColors.ink)),
+              Text(title, style: KText.title.copyWith(color: p.ink)),
               const SizedBox(height: KSpace.xl),
               ...children,
             ],
@@ -49,15 +50,15 @@ class KTabPageScaffold extends StatelessWidget {
               children: [
                 Container(
                   height: KSize.fadeHeight,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [KColors.transparent, KColors.canvas],
+                      colors: [p.canvas.withValues(alpha: 0), p.canvas],
                     ),
                   ),
                 ),
-                Expanded(child: Container(color: KColors.canvas)),
+                Expanded(child: Container(color: p.canvas)),
               ],
             ),
           ),

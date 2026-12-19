@@ -215,7 +215,7 @@ class _ScaleControlBar extends StatelessWidget {
           Expanded(
             child: Text(
               'Text scale',
-              style: KText.rowTitle.copyWith(color: KColors.ink),
+              style: KText.rowTitle.copyWith(color: context.kColors.ink),
             ),
           ),
           _ScalePill(
@@ -266,14 +266,14 @@ class _ScalePill extends StatelessWidget {
               vertical: KSpace.md,
             ),
             decoration: BoxDecoration(
-              color: selected ? KColors.ink : KColors.surfaceMuted,
+              color: selected ? context.kColors.ink : context.kColors.surfaceMuted,
               borderRadius: BorderRadius.circular(KRadius.pill),
             ),
             alignment: Alignment.center,
             child: Text(
               label,
               style: KText.secondary.copyWith(
-                color: selected ? KColors.onInk : KColors.ink,
+                color: selected ? context.kColors.onInk : context.kColors.ink,
               ),
             ),
           ),
@@ -294,11 +294,11 @@ class _SectionHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: KText.sectionTitle.copyWith(color: KColors.ink)),
+        Text(title, style: KText.sectionTitle.copyWith(color: context.kColors.ink)),
         const SizedBox(height: KSpace.xs),
         Text(
           subtitle,
-          style: KText.secondary.copyWith(color: KColors.textSecondary),
+          style: KText.secondary.copyWith(color: context.kColors.textSecondary),
         ),
       ],
     );
@@ -315,9 +315,9 @@ class _TokenCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(KSpace.lg),
       decoration: BoxDecoration(
-        color: KColors.surface,
+        color: context.kColors.surface,
         borderRadius: BorderRadius.circular(KRadius.card),
-        border: Border.all(color: KColors.hairline, width: KStroke.hairline),
+        border: Border.all(color: context.kColors.hairline, width: KStroke.hairline),
       ),
       child: child,
     );
@@ -327,99 +327,43 @@ class _TokenCard extends StatelessWidget {
 class _ColourSection extends StatelessWidget {
   const _ColourSection();
 
-  static const _items = <({String name, Color color, String hex, String role})>[
-    (
-      name: 'canvas',
-      color: KColors.canvas,
-      hex: '#F3F3F1',
-      role: 'Screen background',
-    ),
-    (
-      name: 'surface',
-      color: KColors.surface,
-      hex: '#FFFFFF',
-      role: 'Cards, list groups, sheets',
-    ),
-    (
-      name: 'surfaceFloating',
-      color: KColors.surfaceFloating,
-      hex: '#EBFFFFFF (92%)',
-      role: 'Floating tab bar only',
-    ),
-    (
-      name: 'surfaceMuted',
-      color: KColors.surfaceMuted,
-      hex: '#E9E9E7',
-      role: 'Inputs, unselected chips, tracks',
-    ),
-    (
-      name: 'silver',
-      color: KColors.silver,
-      hex: '#C9CCD1',
-      role: 'Bars, dividers, disabled fills',
-    ),
-    (
-      name: 'borderStrong',
-      color: KColors.borderStrong,
-      hex: '#888C93',
-      role: 'Control boundaries',
-    ),
-    (
-      name: 'hairline',
-      color: KColors.hairline,
-      hex: 'rgba(11,11,12,0.08)',
-      role: '1 px borders and separators',
-    ),
-    (
-      name: 'ink',
-      color: KColors.ink,
-      hex: '#0B0B0C',
-      role: 'Primary text, primary buttons',
-    ),
-    (
-      name: 'onInk',
-      color: KColors.onInk,
-      hex: '#FFFFFF',
-      role: 'Text and icons on ink',
-    ),
-    (
-      name: 'textSecondary',
-      color: KColors.textSecondary,
-      hex: '#62666D',
-      role: 'Secondary text, inactive icons',
-    ),
-    (
-      name: 'received',
-      color: KColors.received,
-      hex: '#14724A',
-      role: 'Money received and refunds only',
-    ),
-    (
-      name: 'destructive',
-      color: KColors.destructive,
-      hex: '#C23B2E',
-      role: 'Delete actions only',
-    ),
-    (
-      name: 'scrim',
-      color: KColors.scrim,
-      hex: 'rgba(11,11,12,0.40)',
-      role: 'Backdrop behind sheets',
-    ),
-    (
-      name: 'shadow',
-      color: KColors.shadow,
-      hex: 'rgba(11,11,12,0.10)',
-      role: 'Floating bar and sheet shadow',
-    ),
+  String _hex(Color c) {
+    final argb = c.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase();
+    return c.a >= 0.999 ? '#${argb.substring(2)}' : '#$argb';
+  }
+
+  List<({String name, Color color, String hex, String role})> _items(
+    KPalette p,
+  ) => [
+    (name: 'canvas', color: p.canvas, hex: _hex(p.canvas), role: 'Screen background'),
+    (name: 'canvasSticky', color: p.canvasSticky, hex: _hex(p.canvasSticky), role: 'Sticky Activity date headers'),
+    (name: 'surface', color: p.surface, hex: _hex(p.surface), role: 'Cards, list groups, sheet fallback'),
+    (name: 'surfaceFloating', color: p.surfaceFloating, hex: _hex(p.surfaceFloating), role: 'Floating chrome solid fallback'),
+    (name: 'surfaceMuted', color: p.surfaceMuted, hex: _hex(p.surfaceMuted), role: 'Inputs, unselected chips, tracks'),
+    (name: 'silver', color: p.silver, hex: _hex(p.silver), role: 'Bars, dividers, disabled fills'),
+    (name: 'borderStrong', color: p.borderStrong, hex: _hex(p.borderStrong), role: 'Control boundaries (>= 3:1)'),
+    (name: 'hairline', color: p.hairline, hex: _hex(p.hairline), role: '1 px borders and separators'),
+    (name: 'ink', color: p.ink, hex: _hex(p.ink), role: 'Primary text, primary buttons'),
+    (name: 'onInk', color: p.onInk, hex: _hex(p.onInk), role: 'Text and icons on ink'),
+    (name: 'textSecondary', color: p.textSecondary, hex: _hex(p.textSecondary), role: 'Secondary text, inactive icons'),
+    (name: 'received', color: p.received, hex: _hex(p.received), role: 'Money received and refunds only'),
+    (name: 'destructive', color: p.destructive, hex: _hex(p.destructive), role: 'Delete actions only'),
+    (name: 'scrim', color: p.scrim, hex: _hex(p.scrim), role: 'Backdrop behind sheets'),
+    (name: 'shadow', color: p.shadow, hex: _hex(p.shadow), role: 'Floating bar and sheet shadow'),
+    (name: 'thumb', color: p.thumb, hex: _hex(p.thumb), role: 'Segmented control thumb'),
+    (name: 'navBead', color: p.navBead, hex: _hex(p.navBead), role: 'Active tab bar bead'),
+    (name: 'glassFillTop', color: p.glassFillTop, hex: _hex(p.glassFillTop), role: 'Glass chrome top stop'),
+    (name: 'glassFillBottom', color: p.glassFillBottom, hex: _hex(p.glassFillBottom), role: 'Glass chrome bottom stop'),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
+    final items = _items(p);
     return _TokenCard(
       child: Column(
         children: [
-          for (var i = 0; i < _items.length; i++) ...[
+          for (var i = 0; i < items.length; i++) ...[
             if (i > 0) ...[
               const SizedBox(height: KSpace.md),
               const Divider(),
@@ -431,10 +375,10 @@ class _ColourSection extends StatelessWidget {
                   width: KSize.iconCircle,
                   height: KSize.iconCircle,
                   decoration: BoxDecoration(
-                    color: _items[i].color,
+                    color: items[i].color,
                     borderRadius: BorderRadius.circular(KRadius.pill),
                     border: Border.all(
-                      color: KColors.borderStrong,
+                      color: context.kColors.borderStrong,
                       width: KStroke.hairline,
                     ),
                   ),
@@ -445,14 +389,14 @@ class _ColourSection extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _items[i].name,
-                        style: KText.rowTitle.copyWith(color: KColors.ink),
+                        items[i].name,
+                        style: KText.rowTitle.copyWith(color: context.kColors.ink),
                       ),
                       const SizedBox(height: KSpace.xs),
                       Text(
-                        '${_items[i].hex} · ${_items[i].role}',
+                        '${items[i].hex} · ${items[i].role}',
                         style: KText.secondary.copyWith(
-                          color: KColors.textSecondary,
+                          color: context.kColors.textSecondary,
                         ),
                       ),
                     ],
@@ -550,7 +494,7 @@ class _TypographySection extends StatelessWidget {
             ],
             Text(
               _styles[i].name,
-              style: KText.caption.copyWith(color: KColors.textSecondary),
+              style: KText.caption.copyWith(color: context.kColors.textSecondary),
             ),
             const SizedBox(height: KSpace.xs),
             if (_styles[i].isHero)
@@ -558,13 +502,13 @@ class _TypographySection extends StatelessWidget {
                 data: MediaQuery.of(context).copyWith(textScaler: heroScaler),
                 child: Text(
                   _styles[i].sample,
-                  style: _styles[i].style.copyWith(color: KColors.ink),
+                  style: _styles[i].style.copyWith(color: context.kColors.ink),
                 ),
               )
             else
               Text(
                 _styles[i].sample,
-                style: _styles[i].style.copyWith(color: KColors.ink),
+                style: _styles[i].style.copyWith(color: context.kColors.ink),
               ),
           ],
         ],
@@ -606,7 +550,7 @@ class _SpacingAndSizeSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('KSpace', style: KText.rowTitle.copyWith(color: KColors.ink)),
+          Text('KSpace', style: KText.rowTitle.copyWith(color: context.kColors.ink)),
           const SizedBox(height: KSpace.md),
           for (final item in _spacingItems) ...[
             Row(
@@ -616,7 +560,7 @@ class _SpacingAndSizeSection extends StatelessWidget {
                   child: Text(
                     '${item.name} (${item.value.toInt()})',
                     style: KText.secondary.copyWith(
-                      color: KColors.textSecondary,
+                      color: context.kColors.textSecondary,
                     ),
                   ),
                 ),
@@ -625,7 +569,7 @@ class _SpacingAndSizeSection extends StatelessWidget {
                   width: item.value,
                   height: KSize.barTrack,
                   decoration: BoxDecoration(
-                    color: KColors.ink,
+                    color: context.kColors.ink,
                     borderRadius: BorderRadius.circular(KRadius.pill),
                   ),
                 ),
@@ -635,7 +579,7 @@ class _SpacingAndSizeSection extends StatelessWidget {
           ],
           const Divider(),
           const SizedBox(height: KSpace.md),
-          Text('KSize', style: KText.rowTitle.copyWith(color: KColors.ink)),
+          Text('KSize', style: KText.rowTitle.copyWith(color: context.kColors.ink)),
           const SizedBox(height: KSpace.md),
           for (final item in _sizeItems) ...[
             Row(
@@ -644,13 +588,13 @@ class _SpacingAndSizeSection extends StatelessWidget {
                 Expanded(
                   child: Text(
                     item.name,
-                    style: KText.body.copyWith(color: KColors.ink),
+                    style: KText.body.copyWith(color: context.kColors.ink),
                   ),
                 ),
                 const SizedBox(width: KSpace.sm),
                 Text(
                   '${item.value.toInt()} dp',
-                  style: KText.rowAmount.copyWith(color: KColors.textSecondary),
+                  style: KText.rowAmount.copyWith(color: context.kColors.textSecondary),
                 ),
               ],
             ),
@@ -687,10 +631,10 @@ class _RadiusSection extends StatelessWidget {
                   width: KSize.listRowMin,
                   height: KSize.listRowMin,
                   decoration: BoxDecoration(
-                    color: KColors.surfaceMuted,
+                    color: context.kColors.surfaceMuted,
                     borderRadius: BorderRadius.circular(item.radius),
                     border: Border.all(
-                      color: KColors.borderStrong,
+                      color: context.kColors.borderStrong,
                       width: KStroke.hairline,
                     ),
                   ),
@@ -698,7 +642,7 @@ class _RadiusSection extends StatelessWidget {
                 const SizedBox(height: KSpace.sm),
                 Text(
                   item.name,
-                  style: KText.caption.copyWith(color: KColors.textSecondary),
+                  style: KText.caption.copyWith(color: context.kColors.textSecondary),
                 ),
               ],
             ),
@@ -736,7 +680,7 @@ class _MotionSection extends StatelessWidget {
                 Expanded(
                   child: Text(
                     pair.name,
-                    style: KText.rowTitle.copyWith(color: KColors.ink),
+                    style: KText.rowTitle.copyWith(color: context.kColors.ink),
                   ),
                 ),
                 const SizedBox(width: KSpace.sm),
@@ -745,7 +689,7 @@ class _MotionSection extends StatelessWidget {
                     '${pair.enter.inMilliseconds} ms in / ${pair.exit.inMilliseconds} ms out',
                     textAlign: TextAlign.end,
                     style: KText.secondary.copyWith(
-                      color: KColors.textSecondary,
+                      color: context.kColors.textSecondary,
                     ),
                   ),
                 ),
@@ -758,7 +702,7 @@ class _MotionSection extends StatelessWidget {
           Text(
             'reduceMotion: ${KMotion.reduceMotion.inMilliseconds} ms fade · '
             'system reduce motion: ${reduceMotion ? 'on' : 'off'}',
-            style: KText.secondary.copyWith(color: KColors.textSecondary),
+            style: KText.secondary.copyWith(color: context.kColors.textSecondary),
           ),
           const SizedBox(height: KSpace.lg),
           Row(
@@ -782,7 +726,7 @@ class _MotionSection extends StatelessWidget {
                     width: KSize.touchMin,
                     height: KSize.touchMin,
                     decoration: BoxDecoration(
-                      color: KColors.ink,
+                      color: context.kColors.ink,
                       borderRadius: BorderRadius.circular(KRadius.input),
                     ),
                   ),
@@ -813,10 +757,10 @@ class _ButtonsAndChipsSection extends StatelessWidget {
         children: [
           Text(
             lastAction,
-            style: KText.secondary.copyWith(color: KColors.textSecondary),
+            style: KText.secondary.copyWith(color: context.kColors.textSecondary),
           ),
           const SizedBox(height: KSpace.lg),
-          Text('Buttons', style: KText.rowTitle.copyWith(color: KColors.ink)),
+          Text('Buttons', style: KText.rowTitle.copyWith(color: context.kColors.ink)),
           const SizedBox(height: KSpace.sm),
           Wrap(
             spacing: KSpace.sm,
@@ -856,7 +800,7 @@ class _ButtonsAndChipsSection extends StatelessWidget {
           const SizedBox(height: KSpace.xl),
           const Divider(),
           const SizedBox(height: KSpace.lg),
-          Text('Chips', style: KText.rowTitle.copyWith(color: KColors.ink)),
+          Text('Chips', style: KText.rowTitle.copyWith(color: context.kColors.ink)),
           const SizedBox(height: KSpace.sm),
           Wrap(
             spacing: KSpace.sm,
@@ -911,7 +855,7 @@ class _ContainersAndRowsSection extends StatelessWidget {
             children: [
               Text(
                 'Segmented control',
-                style: KText.rowTitle.copyWith(color: KColors.ink),
+                style: KText.rowTitle.copyWith(color: context.kColors.ink),
               ),
               const SizedBox(height: KSpace.sm),
               KSegmentedControl<String>(
@@ -978,12 +922,12 @@ class _ContainersAndRowsSection extends StatelessWidget {
             children: [
               Text(
                 'Interactive KCard',
-                style: KText.rowTitle.copyWith(color: KColors.ink),
+                style: KText.rowTitle.copyWith(color: context.kColors.ink),
               ),
               const SizedBox(height: KSpace.xs),
               Text(
                 'Tap to test press scale and focus ring',
-                style: KText.secondary.copyWith(color: KColors.textSecondary),
+                style: KText.secondary.copyWith(color: context.kColors.textSecondary),
               ),
             ],
           ),
@@ -1043,7 +987,7 @@ class _MotionCheckSection extends StatelessWidget {
           const SizedBox(height: KSpace.lg),
           Text(
             '1. Segmented pill slide & haptic',
-            style: KText.rowTitle.copyWith(color: KColors.ink),
+            style: KText.rowTitle.copyWith(color: context.kColors.ink),
           ),
           const SizedBox(height: KSpace.sm),
           KSegmentedControl<String>(
@@ -1060,7 +1004,7 @@ class _MotionCheckSection extends StatelessWidget {
           const SizedBox(height: KSpace.lg),
           Text(
             '2. Chip cycle (standard → selected → suggested)',
-            style: KText.rowTitle.copyWith(color: KColors.ink),
+            style: KText.rowTitle.copyWith(color: context.kColors.ink),
           ),
           const SizedBox(height: KSpace.sm),
           KChip(label: 'Coffee', variant: chipVariant, onPressed: onCycleChip),
@@ -1069,7 +1013,7 @@ class _MotionCheckSection extends StatelessWidget {
           const SizedBox(height: KSpace.lg),
           Text(
             '3. Button touch-down tone & enable/disable cross-fade',
-            style: KText.rowTitle.copyWith(color: KColors.ink),
+            style: KText.rowTitle.copyWith(color: context.kColors.ink),
           ),
           const SizedBox(height: KSpace.sm),
           Wrap(
@@ -1093,7 +1037,7 @@ class _MotionCheckSection extends StatelessWidget {
           const SizedBox(height: KSpace.lg),
           Text(
             '4. Row & card fill tint (no ripple)',
-            style: KText.rowTitle.copyWith(color: KColors.ink),
+            style: KText.rowTitle.copyWith(color: context.kColors.ink),
           ),
           const SizedBox(height: KSpace.sm),
           KCard(
@@ -1112,13 +1056,13 @@ class _MotionCheckSection extends StatelessWidget {
           const SizedBox(height: KSpace.lg),
           Text(
             '5. Width & scale layout check (320 / 360 / 393 dp)',
-            style: KText.rowTitle.copyWith(color: KColors.ink),
+            style: KText.rowTitle.copyWith(color: context.kColors.ink),
           ),
           const SizedBox(height: KSpace.sm),
           for (final preset in _SegmentedViewportPreset.values) ...[
             Text(
               preset.label,
-              style: KText.caption.copyWith(color: KColors.textSecondary),
+              style: KText.caption.copyWith(color: context.kColors.textSecondary),
             ),
             const SizedBox(height: KSpace.xs),
             Align(
@@ -1180,7 +1124,7 @@ class _Step3bSection extends StatelessWidget {
             children: [
               Text(
                 'Text fields',
-                style: KText.rowTitle.copyWith(color: KColors.ink),
+                style: KText.rowTitle.copyWith(color: context.kColors.ink),
               ),
               const SizedBox(height: KSpace.md),
               KTextField(
@@ -1215,7 +1159,7 @@ class _Step3bSection extends StatelessWidget {
             children: [
               Text(
                 'Amount text (cross-fade <= 150 ms, hero capped 130%)',
-                style: KText.rowTitle.copyWith(color: KColors.ink),
+                style: KText.rowTitle.copyWith(color: context.kColors.ink),
               ),
               const SizedBox(height: KSpace.md),
               KAmountText(
@@ -1253,7 +1197,7 @@ class _Step3bSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Toast', style: KText.rowTitle.copyWith(color: KColors.ink)),
+              Text('Toast', style: KText.rowTitle.copyWith(color: context.kColors.ink)),
               const SizedBox(height: KSpace.md),
               KToastBanner(
                 message: 'Transaction deleted',
@@ -1298,7 +1242,7 @@ class _Step3bSection extends StatelessWidget {
             children: [
               Text(
                 'Amount keypad',
-                style: KText.rowTitle.copyWith(color: KColors.ink),
+                style: KText.rowTitle.copyWith(color: context.kColors.ink),
               ),
               const SizedBox(height: KSpace.md),
               KAmountKeypad(

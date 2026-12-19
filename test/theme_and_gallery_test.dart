@@ -5,21 +5,25 @@ import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  test('KoshyaTheme.light overrides Material 3 defaults with tokens', () {
-    final theme = KoshyaTheme.light;
-
-    expect(theme.useMaterial3, isTrue);
-    expect(theme.scaffoldBackgroundColor, KColors.canvas);
-    expect(theme.colorScheme.primary, KColors.ink);
-    expect(theme.colorScheme.onPrimary, KColors.onInk);
-    expect(theme.colorScheme.surface, KColors.surface);
-    expect(theme.colorScheme.error, KColors.destructive);
-    expect(theme.colorScheme.surfaceTint, KColors.transparent);
-    expect(theme.cardTheme.elevation, 0);
-    expect(theme.cardTheme.surfaceTintColor, KColors.transparent);
-    expect(theme.bottomSheetTheme.backgroundColor, KColors.surface);
-    expect(theme.textTheme.displayLarge?.fontSize, KText.hero.fontSize);
-    expect(theme.textTheme.bodyMedium?.fontSize, KText.body.fontSize);
+  test('KoshyaTheme.light and .dark override Material 3 defaults with tokens', () {
+    for (final (theme, p) in [
+      (KoshyaTheme.light, KColors.light),
+      (KoshyaTheme.dark, KColors.dark),
+    ]) {
+      expect(theme.useMaterial3, isTrue);
+      expect(theme.scaffoldBackgroundColor, p.canvas);
+      expect(theme.colorScheme.primary, p.ink);
+      expect(theme.colorScheme.onPrimary, p.onInk);
+      expect(theme.colorScheme.surface, p.surface);
+      expect(theme.colorScheme.error, p.destructive);
+      expect(theme.colorScheme.surfaceTint, KColors.transparent);
+      expect(theme.cardTheme.elevation, 0);
+      expect(theme.cardTheme.surfaceTintColor, KColors.transparent);
+      expect(theme.bottomSheetTheme.backgroundColor, p.surface);
+      expect(theme.textTheme.displayLarge?.fontSize, KText.hero.fontSize);
+      expect(theme.textTheme.bodyMedium?.fontSize, KText.body.fontSize);
+      expect(theme.extension<KPalette>(), p);
+    }
   });
 
   testWidgets('DesignSystemGalleryScreen renders all token sections at 100%', (

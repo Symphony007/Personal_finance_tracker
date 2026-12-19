@@ -15,13 +15,13 @@ class KSparkline extends StatefulWidget {
     super.key,
     required this.values,
     this.height = KSize.listRowMin,
-    this.color = KColors.ink,
+    this.color,
     this.semanticLabel,
   });
 
   final List<int> values;
   final double height;
-  final Color color;
+  final Color? color;
   final String? semanticLabel;
 
   @override
@@ -97,6 +97,7 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final showPing =
         KEffectsScope.effectiveOf(context).ambient &&
         TickerMode.valuesOf(context).enabled;
@@ -114,7 +115,7 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
               return CustomPaint(
                 painter: _SparklinePainter(
                   values: widget.values,
-                  color: widget.color,
+                  color: widget.color ?? p.ink,
                   progress: KMotion.enter.transform(_drawController.value),
                   pingValue: showPing ? _pingController.value : 0,
                   showPing: showPing,
@@ -185,8 +186,8 @@ class _SparklinePainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          color.withValues(alpha: KColors.categoryTileFillAlpha),
-          KColors.transparent,
+          color.withValues(alpha: KPalette.categoryTileFillAlpha),
+          color.withValues(alpha: 0),
         ],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
     canvas.drawPath(fillPath, fillPaint);

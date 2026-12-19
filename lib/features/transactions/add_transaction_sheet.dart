@@ -41,7 +41,7 @@ Future<void> showAddTransactionSheet(
     isScrollControlled: true,
     useRootNavigator: true,
     backgroundColor: KColors.transparent,
-    barrierColor: KColors.scrim,
+    barrierColor: context.kColors.scrim,
     elevation: 0,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(KRadius.sheet)),
@@ -324,7 +324,7 @@ class _AddTransactionSheetBodyState
       isScrollControlled: true,
       useRootNavigator: true,
       backgroundColor: KColors.transparent,
-      barrierColor: KColors.scrim,
+      barrierColor: context.kColors.scrim,
       elevation: 0,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -402,7 +402,7 @@ class _AddTransactionSheetBodyState
             header: true,
             child: Text(
               'Add transaction',
-              style: KText.sectionTitle.copyWith(color: KColors.ink),
+              style: KText.sectionTitle.copyWith(color: context.kColors.ink),
             ),
           ),
         ),
@@ -420,8 +420,8 @@ class _AddTransactionSheetBodyState
               borderRadius: BorderRadius.circular(KRadius.pill),
               builder: (context, interactive) {
                 final bg = interactive.pressed
-                    ? KColors.silver
-                    : KColors.surfaceMuted;
+                    ? context.kColors.silver
+                    : context.kColors.surfaceMuted;
                 return TweenAnimationBuilder<Color?>(
                   tween: ColorTween(end: bg),
                   duration: interactive.duration,
@@ -435,17 +435,17 @@ class _AddTransactionSheetBodyState
                         borderRadius: BorderRadius.circular(KRadius.pill),
                         border: interactive.focused
                             ? Border.all(
-                                color: KColors.ink,
+                                color: context.kColors.ink,
                                 width: KStroke.focus,
                               )
                             : null,
                       ),
                       alignment: Alignment.center,
-                      child: const ExcludeSemantics(
+                      child: ExcludeSemantics(
                         child: Icon(
                           LucideIcons300.x,
                           size: KSpace.xl,
-                          color: KColors.ink,
+                          color: context.kColors.ink,
                         ),
                       ),
                     );
@@ -506,9 +506,9 @@ class _AddTransactionSheetBodyState
           borderRadius: const BorderRadius.vertical(
             top: Radius.circular(KRadius.sheet),
           ),
-          solidFallbackColor: KColors.surface,
-          fillTop: KColors.glassSheetFillTop,
-          fillBottom: KColors.glassSheetFillBottom,
+          solidFallbackColor: context.kColors.surface,
+          fillTop: context.kColors.glassSheetFillTop,
+          fillBottom: context.kColors.glassSheetFillBottom,
           showShadow: true,
           child: SafeArea(
             top: false,
@@ -678,11 +678,11 @@ class _AddTransactionSheetBodyState
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const ExcludeSemantics(
+                          ExcludeSemantics(
                             child: Icon(
                               LucideIcons300.circleAlert,
                               size: KSpace.lg,
-                              color: KColors.destructive,
+                              color: context.kColors.destructive,
                             ),
                           ),
                           const SizedBox(width: KSpace.xs),
@@ -690,7 +690,7 @@ class _AddTransactionSheetBodyState
                             child: Text(
                               state.errorMessage!,
                               style: KText.secondary.copyWith(
-                                color: KColors.destructive,
+                                color: context.kColors.destructive,
                               ),
                             ),
                           ),
@@ -806,8 +806,8 @@ class _AddTransactionSheetBodyState
             borderRadius: BorderRadius.circular(KRadius.pill),
             builder: (context, interactive) {
               final bg = interactive.pressed
-                  ? KColors.silver
-                  : KColors.surfaceMuted;
+                  ? context.kColors.silver
+                  : context.kColors.surfaceMuted;
               return Container(
                 width: KSize.touchMin,
                 height: KSize.touchMin,
@@ -815,15 +815,15 @@ class _AddTransactionSheetBodyState
                   color: bg,
                   borderRadius: BorderRadius.circular(KRadius.pill),
                   border: interactive.focused
-                      ? Border.all(color: KColors.ink, width: KStroke.focus)
+                      ? Border.all(color: context.kColors.ink, width: KStroke.focus)
                       : null,
                 ),
                 alignment: Alignment.center,
-                child: const ExcludeSemantics(
+                child: ExcludeSemantics(
                   child: Icon(
                     LucideIcons300.pencil,
                     size: KSpace.lg,
-                    color: KColors.ink,
+                    color: context.kColors.ink,
                   ),
                 ),
               );
@@ -927,12 +927,12 @@ class _AddTransactionSheetBodyState
           children: [
             Text(
               'Category',
-              style: KText.secondary.copyWith(color: KColors.textSecondary),
+              style: KText.secondary.copyWith(color: context.kColors.textSecondary),
             ),
             if (isStateA || selected is NoCategorySelected)
               Text(
                 'Needs category',
-                style: KText.caption.copyWith(color: KColors.textSecondary),
+                style: KText.caption.copyWith(color: context.kColors.textSecondary),
               ),
           ],
         ),
@@ -942,18 +942,18 @@ class _AddTransactionSheetBodyState
             liveRegion: true,
             child: Row(
               children: [
-                const ExcludeSemantics(
+                ExcludeSemantics(
                   child: Icon(
                     LucideIcons300.info,
                     size: KSpace.lg,
-                    color: KColors.textSecondary,
+                    color: context.kColors.textSecondary,
                   ),
                 ),
                 const SizedBox(width: KSpace.xs),
                 Expanded(
                   child: Text(
                     state.categoryNotice!,
-                    style: KText.caption.copyWith(color: KColors.textSecondary),
+                    style: KText.caption.copyWith(color: context.kColors.textSecondary),
                   ),
                 ),
               ],
@@ -996,9 +996,9 @@ class _DiscardEntrySheet extends StatelessWidget {
       borderRadius: const BorderRadius.vertical(
         top: Radius.circular(KRadius.sheet),
       ),
-      solidFallbackColor: KColors.surface,
-      fillTop: KColors.glassSheetFillTop,
-      fillBottom: KColors.glassSheetFillBottom,
+      solidFallbackColor: context.kColors.surface,
+      fillTop: context.kColors.glassSheetFillTop,
+      fillBottom: context.kColors.glassSheetFillBottom,
       child: SafeArea(
         top: false,
         child: Padding(
@@ -1018,13 +1018,13 @@ class _DiscardEntrySheet extends StatelessWidget {
                 header: true,
                 child: Text(
                   'Discard this entry?',
-                  style: KText.sectionTitle.copyWith(color: KColors.ink),
+                  style: KText.sectionTitle.copyWith(color: context.kColors.ink),
                 ),
               ),
               const SizedBox(height: KSpace.sm),
               Text(
                 'The amount or note you entered will not be saved.',
-                style: KText.secondary.copyWith(color: KColors.textSecondary),
+                style: KText.secondary.copyWith(color: context.kColors.textSecondary),
               ),
               const SizedBox(height: KSpace.xl),
               KButton(
@@ -1059,7 +1059,7 @@ class _SheetDragHandle extends StatelessWidget {
           width: KSize.handleWidth,
           height: KSize.handleHeight,
           decoration: BoxDecoration(
-            color: KColors.silver,
+            color: context.kColors.silver,
             borderRadius: BorderRadius.circular(KRadius.pill),
           ),
         ),

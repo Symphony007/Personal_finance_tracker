@@ -47,10 +47,11 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final activeMonthAmount = _showMonthB ? _monthB : _monthA;
 
     return Scaffold(
-      backgroundColor: KColors.canvas,
+      backgroundColor: p.canvas,
       appBar: AppBar(title: const Text('Showpiece')),
       body: SafeArea(
         child: ListView(
@@ -59,13 +60,13 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
             // (a) Hero typography comparison
             Text(
               'Hero amount comparison',
-              style: KText.sectionTitle.copyWith(color: KColors.ink),
+              style: KText.sectionTitle.copyWith(color: context.kColors.ink),
             ),
             const SizedBox(height: KSpace.xs),
             Text(
               'Compare Instrument Serif 64 (rupee falls back to Geist) against '
               'Geist 48/56. Scaled with FittedBox so amounts never truncate.',
-              style: KText.secondary.copyWith(color: KColors.textSecondary),
+              style: KText.secondary.copyWith(color: context.kColors.textSecondary),
             ),
             const SizedBox(height: KSpace.md),
             KSegmentedControl<double>(
@@ -94,7 +95,7 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
                       Text(
                         'Instrument Serif 64',
                         style: KText.caption.copyWith(
-                          color: KColors.textSecondary,
+                          color: context.kColors.textSecondary,
                         ),
                       ),
                       const SizedBox(height: KSpace.xs),
@@ -107,7 +108,7 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
                           softWrap: false,
                           overflow: TextOverflow.visible,
                           style: KText.serifHeroComparison.copyWith(
-                            color: KColors.ink,
+                            color: context.kColors.ink,
                           ),
                         ),
                       ),
@@ -115,7 +116,7 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
                       Text(
                         'Geist 48/56',
                         style: KText.caption.copyWith(
-                          color: KColors.textSecondary,
+                          color: context.kColors.textSecondary,
                         ),
                       ),
                       const SizedBox(height: KSpace.xs),
@@ -127,7 +128,7 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
                           maxLines: 1,
                           softWrap: false,
                           overflow: TextOverflow.visible,
-                          style: KText.hero.copyWith(color: KColors.ink),
+                          style: KText.hero.copyWith(color: context.kColors.ink),
                         ),
                       ),
                     ],
@@ -140,13 +141,13 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
             // (b) KCountUp demo
             Text(
               'KCountUp (Home totals only)',
-              style: KText.sectionTitle.copyWith(color: KColors.ink),
+              style: KText.sectionTitle.copyWith(color: context.kColors.ink),
             ),
             const SizedBox(height: KSpace.xs),
             Text(
               'Interpolates integer paise in 900 ms via Money. Semantics '
               'announces the final amount immediately.',
-              style: KText.secondary.copyWith(color: KColors.textSecondary),
+              style: KText.secondary.copyWith(color: context.kColors.textSecondary),
             ),
             const SizedBox(height: KSpace.md),
             KCard(
@@ -155,7 +156,7 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
                 children: [
                   Text(
                     _showMonthB ? 'December' : 'November',
-                    style: KText.caption.copyWith(color: KColors.textSecondary),
+                    style: KText.caption.copyWith(color: context.kColors.textSecondary),
                   ),
                   const SizedBox(height: KSpace.xs),
                   KCountUp(value: activeMonthAmount),
@@ -174,13 +175,13 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
             // (c) KAmbientGlow behind KGlass card
             Text(
               'KAmbientGlow + KGlass',
-              style: KText.sectionTitle.copyWith(color: KColors.ink),
+              style: KText.sectionTitle.copyWith(color: context.kColors.ink),
             ),
             const SizedBox(height: KSpace.xs),
             Text(
               'Pre-rendered radial blobs drifting with transform only. '
               'Respects Effects toggle, TickerMode, and reduce-motion.',
-              style: KText.secondary.copyWith(color: KColors.textSecondary),
+              style: KText.secondary.copyWith(color: context.kColors.textSecondary),
             ),
             const SizedBox(height: KSpace.md),
             ClipRRect(
@@ -197,7 +198,7 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
                         Text(
                           'Spent this month',
                           style: KText.secondary.copyWith(
-                            color: KColors.textSecondary,
+                            color: context.kColors.textSecondary,
                           ),
                         ),
                         const SizedBox(height: KSpace.xs),
@@ -209,7 +210,7 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.visible,
-                            style: KText.hero.copyWith(color: KColors.ink),
+                            style: KText.hero.copyWith(color: context.kColors.ink),
                           ),
                         ),
                       ],
@@ -223,13 +224,13 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
             // (d) KSparkline demo
             Text(
               'KSparkline',
-              style: KText.sectionTitle.copyWith(color: KColors.ink),
+              style: KText.sectionTitle.copyWith(color: context.kColors.ink),
             ),
             const SizedBox(height: KSpace.xs),
             Text(
               'One-time path draw (900 ms), static vertical fill, and live '
               'endpoint ping disabled under reduce-motion or ambient OFF.',
-              style: KText.secondary.copyWith(color: KColors.textSecondary),
+              style: KText.secondary.copyWith(color: context.kColors.textSecondary),
             ),
             const SizedBox(height: KSpace.md),
             KCard(

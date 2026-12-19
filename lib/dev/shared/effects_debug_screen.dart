@@ -11,6 +11,7 @@ class EffectsDebugScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.kColors;
     final configured = ref.watch(kEffectsProvider);
     final controller = ref.read(kEffectsProvider.notifier);
     final media = MediaQuery.of(context);
@@ -25,7 +26,7 @@ class EffectsDebugScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: KColors.canvas,
+      backgroundColor: p.canvas,
       appBar: AppBar(title: const Text('Effects')),
       body: SafeArea(
         child: ListView(
@@ -41,12 +42,12 @@ class EffectsDebugScreen extends ConsumerWidget {
                     SwitchListTile(
                       title: Text(
                         'Frosted glass',
-                        style: KText.rowTitle.copyWith(color: KColors.ink),
+                        style: KText.rowTitle.copyWith(color: p.ink),
                       ),
                       subtitle: Text(
                         'KGlass BackdropFilter on tab bar, Add button, and sheets.',
                         style: KText.secondary.copyWith(
-                          color: KColors.textSecondary,
+                          color: p.textSecondary,
                         ),
                       ),
                       value: configured.glass,
@@ -56,12 +57,12 @@ class EffectsDebugScreen extends ConsumerWidget {
                     SwitchListTile(
                       title: Text(
                         'Ambient glow & live dot',
-                        style: KText.rowTitle.copyWith(color: KColors.ink),
+                        style: KText.rowTitle.copyWith(color: p.ink),
                       ),
                       subtitle: Text(
                         'Slow transform/opacity loops on non-scrolling canvases.',
                         style: KText.secondary.copyWith(
-                          color: KColors.textSecondary,
+                          color: p.textSecondary,
                         ),
                       ),
                       value: configured.ambient,
@@ -71,12 +72,12 @@ class EffectsDebugScreen extends ConsumerWidget {
                     SwitchListTile(
                       title: Text(
                         'Home hero count-up',
-                        style: KText.rowTitle.copyWith(color: KColors.ink),
+                        style: KText.rowTitle.copyWith(color: p.ink),
                       ),
                       subtitle: Text(
                         'Integer-paise count-up on Home totals only (<= 900 ms).',
                         style: KText.secondary.copyWith(
-                          color: KColors.textSecondary,
+                          color: p.textSecondary,
                         ),
                       ),
                       value: configured.countUp,
@@ -93,29 +94,29 @@ class EffectsDebugScreen extends ConsumerWidget {
                 children: [
                   Text(
                     'Current state',
-                    style: KText.sectionTitle.copyWith(color: KColors.ink),
+                    style: KText.sectionTitle.copyWith(color: p.ink),
                   ),
                   const SizedBox(height: KSpace.sm),
                   Text(
                     'glass: ${status(configured.glass, effective.glass, 'highContrast')}',
-                    style: KText.body.copyWith(color: KColors.ink),
+                    style: KText.body.copyWith(color: p.ink),
                   ),
                   const SizedBox(height: KSpace.xs),
                   Text(
                     'ambient: ${status(configured.ambient, effective.ambient, 'reduceMotion')}',
-                    style: KText.body.copyWith(color: KColors.ink),
+                    style: KText.body.copyWith(color: p.ink),
                   ),
                   const SizedBox(height: KSpace.xs),
                   Text(
                     'countUp: ${status(configured.countUp, effective.countUp, 'reduceMotion')}',
-                    style: KText.body.copyWith(color: KColors.ink),
+                    style: KText.body.copyWith(color: p.ink),
                   ),
                   const SizedBox(height: KSpace.sm),
                   Text(
                     'OS highContrast: ${media.highContrast ? 'ON' : 'OFF'} · '
                     'disableAnimations: ${media.disableAnimations ? 'ON' : 'OFF'}',
                     style: KText.secondary.copyWith(
-                      color: KColors.textSecondary,
+                      color: p.textSecondary,
                     ),
                   ),
                 ],

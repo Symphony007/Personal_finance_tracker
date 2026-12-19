@@ -31,18 +31,19 @@ class KButton extends StatelessWidget {
   static const double _pressScale = 0.98;
 
   ({Color bg, Color fg, Color border}) _paletteFor(
+    KPalette p,
     KInteractiveVisualState state,
   ) {
     if (state.disabled) {
       return switch (variant) {
         KButtonVariant.ghost => (
           bg: KColors.transparent,
-          fg: KColors.textSecondary,
+          fg: p.textSecondary,
           border: KColors.transparent,
         ),
         _ => (
-          bg: KColors.silver,
-          fg: KColors.textSecondary,
+          bg: p.silver,
+          fg: p.textSecondary,
           border: KColors.transparent,
         ),
       };
@@ -50,34 +51,33 @@ class KButton extends StatelessWidget {
 
     return switch (variant) {
       KButtonVariant.primary => (
-        bg: state.pressed
-            ? Color.lerp(KColors.ink, KColors.surface, 0.24)!
-            : KColors.ink,
-        fg: KColors.onInk,
-        border: state.focused ? KColors.borderStrong : KColors.transparent,
+        bg: state.pressed ? Color.lerp(p.ink, p.surface, 0.24)! : p.ink,
+        fg: p.onInk,
+        border: state.focused ? p.borderStrong : KColors.transparent,
       ),
       KButtonVariant.secondary => (
-        bg: state.pressed ? KColors.silver : KColors.surfaceMuted,
-        fg: KColors.ink,
-        border: state.focused ? KColors.ink : KColors.transparent,
+        bg: state.pressed ? p.silver : p.surfaceMuted,
+        fg: p.ink,
+        border: state.focused ? p.ink : KColors.transparent,
       ),
       KButtonVariant.ghost => (
-        bg: state.pressed ? KColors.surfaceMuted : KColors.transparent,
-        fg: KColors.ink,
-        border: state.focused ? KColors.ink : KColors.transparent,
+        bg: state.pressed ? p.surfaceMuted : KColors.transparent,
+        fg: p.ink,
+        border: state.focused ? p.ink : KColors.transparent,
       ),
       KButtonVariant.destructive => (
         bg: state.pressed
-            ? Color.lerp(KColors.destructive, KColors.ink, 0.22)!
-            : KColors.destructive,
-        fg: KColors.onInk,
-        border: state.focused ? KColors.ink : KColors.transparent,
+            ? Color.lerp(p.destructive, p.ink, 0.22)!
+            : p.destructive,
+        fg: p.onInk,
+        border: state.focused ? p.ink : KColors.transparent,
       ),
     };
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final isDisabled = onPressed == null;
     final button = Semantics(
       button: true,
@@ -92,7 +92,7 @@ class KButton extends StatelessWidget {
         minHeight: KSize.button,
         borderRadius: BorderRadius.circular(KRadius.pill),
         builder: (context, state) {
-          final palette = _paletteFor(state);
+          final palette = _paletteFor(p, state);
           final colorDuration = state.reduceMotion
               ? KMotion.reduceMotion
               : (state.disabled
@@ -190,7 +190,7 @@ class KButton extends StatelessWidget {
         const SizedBox(height: KSpace.xs),
         Text(
           disabledReason!,
-          style: KText.caption.copyWith(color: KColors.textSecondary),
+          style: KText.caption.copyWith(color: p.textSecondary),
         ),
       ],
     );

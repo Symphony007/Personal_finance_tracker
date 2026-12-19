@@ -99,31 +99,30 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
   }
 
   ({Color bg, Color fg, Color border}) _colorsFor(
+    KPalette p,
     KInteractiveVisualState state,
   ) {
     if (state.disabled) {
       return (
-        bg: KColors.silver,
-        fg: KColors.textSecondary,
+        bg: p.silver,
+        fg: p.textSecondary,
         border: KColors.transparent,
       );
     }
     if (_isSelected) {
       return (
-        bg: state.pressed
-            ? Color.lerp(KColors.ink, KColors.surface, 0.24)!
-            : KColors.ink,
-        fg: KColors.onInk,
-        border: state.focused ? KColors.borderStrong : KColors.transparent,
+        bg: state.pressed ? Color.lerp(p.ink, p.surface, 0.24)! : p.ink,
+        fg: p.onInk,
+        border: state.focused ? p.borderStrong : KColors.transparent,
       );
     }
     return (
-      bg: state.pressed ? KColors.silver : KColors.surfaceMuted,
-      fg: KColors.ink,
+      bg: state.pressed ? p.silver : p.surfaceMuted,
+      fg: p.ink,
       border: state.focused
-          ? KColors.ink
+          ? p.ink
           : (widget.variant == KChipVariant.suggested
-                ? KColors.borderStrong
+                ? p.borderStrong
                 : KColors.transparent),
     );
   }
@@ -137,6 +136,7 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final isDisabled = widget.onPressed == null;
     final chip = Semantics(
       button: true,
@@ -153,7 +153,7 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
         minHeight: KSize.touchMin,
         borderRadius: BorderRadius.circular(KRadius.pill),
         builder: (context, state) {
-          final palette = _colorsFor(state);
+          final palette = _colorsFor(p, state);
           final colorDuration = state.reduceMotion
               ? KMotion.reduceMotion
               : (_isSelected || state.pressed
@@ -264,7 +264,7 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
         const SizedBox(height: KSpace.xs),
         Text(
           widget.disabledReason!,
-          style: KText.caption.copyWith(color: KColors.textSecondary),
+          style: KText.caption.copyWith(color: p.textSecondary),
         ),
       ],
     );

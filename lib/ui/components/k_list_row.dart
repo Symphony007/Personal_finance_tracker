@@ -39,12 +39,12 @@ class KListRow extends StatelessWidget {
   final String? disabledReason;
   final String? semanticLabel;
 
-  Color _amountColor(bool isDisabled) {
-    if (isDisabled) return KColors.textSecondary;
+  Color _amountColor(KPalette p, bool isDisabled) {
+    if (isDisabled) return p.textSecondary;
     return switch (amountTone) {
-      KAmountTone.spent => KColors.ink,
-      KAmountTone.received => KColors.received,
-      KAmountTone.transfer => KColors.textSecondary,
+      KAmountTone.spent => p.ink,
+      KAmountTone.received => p.received,
+      KAmountTone.transfer => p.textSecondary,
     };
   }
 
@@ -65,15 +65,16 @@ class KListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final isDisabled = !enabled;
     final hasTap = enabled && onTap != null;
     final effectiveLabel = semanticLabel ?? _defaultSemanticLabel(isDisabled);
 
     Widget content(KInteractiveVisualState state) {
       final targetBg = state.disabled
-          ? KColors.surfaceMuted
-          : (state.pressed ? KColors.surfaceMuted : KColors.transparent);
-      final titleColor = state.disabled ? KColors.textSecondary : KColors.ink;
+          ? p.surfaceMuted
+          : (state.pressed ? p.surfaceMuted : KColors.transparent);
+      final titleColor = state.disabled ? p.textSecondary : p.ink;
 
       return TweenAnimationBuilder<Color?>(
         tween: ColorTween(end: targetBg),
@@ -89,7 +90,7 @@ class KListRow extends StatelessWidget {
             decoration: BoxDecoration(
               color: animatedBg ?? targetBg,
               border: state.focused
-                  ? Border.all(color: KColors.ink, width: KStroke.focus)
+                  ? Border.all(color: p.ink, width: KStroke.focus)
                   : null,
             ),
             child: Row(
@@ -119,7 +120,7 @@ class KListRow extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: KText.secondary.copyWith(
-                            color: KColors.textSecondary,
+                            color: p.textSecondary,
                           ),
                         ),
                       ],
@@ -130,7 +131,7 @@ class KListRow extends StatelessWidget {
                         Text(
                           disabledReason!,
                           style: KText.caption.copyWith(
-                            color: KColors.textSecondary,
+                            color: p.textSecondary,
                           ),
                         ),
                       ],
@@ -156,7 +157,7 @@ class KListRow extends StatelessWidget {
                         Text(
                           trailingBadge!,
                           style: KText.caption.copyWith(
-                            color: _amountColor(state.disabled),
+                            color: _amountColor(p, state.disabled),
                           ),
                         ),
                       ],

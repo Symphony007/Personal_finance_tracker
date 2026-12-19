@@ -55,6 +55,7 @@ class _KAmbientGlowState extends State<KAmbientGlow>
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final ambientActive = KEffectsScope.effectiveOf(context).ambient;
 
     return Stack(
@@ -82,8 +83,8 @@ class _KAmbientGlowState extends State<KAmbientGlow>
                             left: -KSpace.xxl,
                             child: Transform.translate(
                               offset: Offset(dx1, dy1),
-                              child: const _GlowBlob(
-                                color: KColors.ambient1,
+                              child: _GlowBlob(
+                                color: p.ambient1,
                                 size: KSize.scrollBottomPad + KSpace.xxl * 2,
                               ),
                             ),
@@ -93,8 +94,8 @@ class _KAmbientGlowState extends State<KAmbientGlow>
                             right: -KSpace.xxl,
                             child: Transform.translate(
                               offset: Offset(dx2, dy2),
-                              child: const _GlowBlob(
-                                color: KColors.ambient2,
+                              child: _GlowBlob(
+                                color: p.ambient2,
                                 size: KSize.scrollBottomPad + KSpace.xxl * 2,
                               ),
                             ),
@@ -104,8 +105,8 @@ class _KAmbientGlowState extends State<KAmbientGlow>
                             right: KSpace.xl,
                             child: Transform.translate(
                               offset: Offset(dx3, dy3),
-                              child: const _GlowBlob(
-                                color: KColors.ambient3,
+                              child: _GlowBlob(
+                                color: p.ambient3,
                                 size: KSize.scrollBottomPad + KSpace.xxl,
                               ),
                             ),

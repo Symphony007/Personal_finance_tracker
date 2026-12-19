@@ -42,13 +42,15 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: KoshyaTheme.light,
-          home: const Scaffold(
+          home: Scaffold(
             body: KEffectsScope(
-              config: KEffectsConfig(glass: false),
+              config: const KEffectsConfig(glass: false),
               child: KGlass(
-                borderRadius: BorderRadius.all(Radius.circular(KRadius.pill)),
-                solidFallbackColor: KColors.surface,
-                child: Text('Solid content'),
+                borderRadius: const BorderRadius.all(
+                  Radius.circular(KRadius.pill),
+                ),
+                solidFallbackColor: KColors.light.surface,
+                child: const Text('Solid content'),
               ),
             ),
           ),

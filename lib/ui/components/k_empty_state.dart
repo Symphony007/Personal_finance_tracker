@@ -24,6 +24,7 @@ class KEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     return Padding(
       padding: const EdgeInsets.all(KSpace.xxl),
       child: Column(
@@ -33,26 +34,26 @@ class KEmptyState extends StatelessWidget {
             width: KSize.input,
             height: KSize.input,
             decoration: BoxDecoration(
-              color: KColors.surfaceMuted,
+              color: p.surfaceMuted,
               borderRadius: BorderRadius.circular(KRadius.pill),
             ),
             alignment: Alignment.center,
             child: IconTheme(
-              data: const IconThemeData(color: KColors.ink, size: KSpace.xl),
-              child: icon ?? const Icon(LucideIcons300.tag, color: KColors.ink),
+              data: IconThemeData(color: p.ink, size: KSpace.xl),
+              child: icon ?? Icon(LucideIcons300.tag, color: p.ink),
             ),
           ),
           const SizedBox(height: KSpace.lg),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: KText.rowTitle.copyWith(color: KColors.ink),
+            style: KText.rowTitle.copyWith(color: p.ink),
           ),
           const SizedBox(height: KSpace.sm),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: KText.secondary.copyWith(color: KColors.textSecondary),
+            style: KText.secondary.copyWith(color: p.textSecondary),
           ),
           if (actionLabel != null) ...[
             const SizedBox(height: KSpace.xl),

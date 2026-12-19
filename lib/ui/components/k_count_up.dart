@@ -15,7 +15,7 @@ class KCountUp extends StatefulWidget {
     super.key,
     required this.value,
     this.style,
-    this.color = KColors.ink,
+    this.color,
     this.includeRupeeSymbol = true,
     this.signed = false,
     this.duration = KMotion.showpiece,
@@ -26,7 +26,7 @@ class KCountUp extends StatefulWidget {
 
   final Money value;
   final TextStyle? style;
-  final Color color;
+  final Color? color;
   final bool includeRupeeSymbol;
   final bool signed;
   final Duration duration;
@@ -118,9 +118,10 @@ class _KCountUpState extends State<KCountUp>
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final finalFormatted = _format(widget.value.paise);
     final baseStyle = (widget.style ?? KText.hero).copyWith(
-      color: widget.color,
+      color: widget.color ?? p.ink,
     );
     final systemScale = MediaQuery.textScalerOf(context).scale(1.0);
     final clampedScale = systemScale.clamp(1.0, widget.maxScale);

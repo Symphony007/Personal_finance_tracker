@@ -337,6 +337,7 @@ class _DatabaseCheckScreenState extends ConsumerState<DatabaseCheckScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final pal = context.kColors;
     final status = ref.watch(databaseStatusProvider);
     final accounts = ref.watch(accountsStreamProvider).value ?? const [];
     final categories = ref.watch(categoriesStreamProvider).value ?? const [];
@@ -364,21 +365,21 @@ class _DatabaseCheckScreenState extends ConsumerState<DatabaseCheckScreen> {
                     const SizedBox(height: KSpace.xs),
                     Text(
                       'watchRecent(20): $_lastWatchRecentMs ms',
-                      style: KText.secondary.copyWith(color: KColors.ink),
+                      style: KText.secondary.copyWith(color: pal.ink),
                     ),
                   ],
                   const SizedBox(height: KSpace.xs),
                   Text(
                     'Cipher: ${status?.activeCipher ?? kKoshyaCipherName}',
                     style: KText.secondary.copyWith(
-                      color: KColors.textSecondary,
+                      color: pal.textSecondary,
                     ),
                   ),
                   const SizedBox(height: KSpace.xs),
                   Text(
                     'File: $fileName',
                     style: KText.secondary.copyWith(
-                      color: KColors.textSecondary,
+                      color: pal.textSecondary,
                     ),
                   ),
                   const SizedBox(height: KSpace.xs),
@@ -391,7 +392,7 @@ class _DatabaseCheckScreenState extends ConsumerState<DatabaseCheckScreen> {
                         '${categories.length} categories · '
                         '${accounts.length} accounts',
                         style: KText.secondary.copyWith(
-                          color: KColors.textSecondary,
+                          color: pal.textSecondary,
                         ),
                       );
                     },
@@ -400,7 +401,7 @@ class _DatabaseCheckScreenState extends ConsumerState<DatabaseCheckScreen> {
                     const SizedBox(height: KSpace.sm),
                     Text(
                       _statusMessage!,
-                      style: KText.secondary.copyWith(color: KColors.ink),
+                      style: KText.secondary.copyWith(color: pal.ink),
                     ),
                   ],
                   const SizedBox(height: KSpace.md),

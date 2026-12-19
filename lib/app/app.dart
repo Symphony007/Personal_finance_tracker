@@ -39,17 +39,19 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: KColors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
         systemNavigationBarColor: KColors.transparent,
         systemNavigationBarDividerColor: KColors.transparent,
-        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarIconBrightness: Brightness.light,
         systemNavigationBarContrastEnforced: false,
       ),
       child: MaterialApp.router(
         title: 'Koshya',
         debugShowCheckedModeBanner: false,
         theme: KoshyaTheme.light,
+        darkTheme: KoshyaTheme.dark,
+        themeMode: ThemeMode.dark,
         routerConfig: _router,
         builder: (appContext, child) {
           final wrapped =

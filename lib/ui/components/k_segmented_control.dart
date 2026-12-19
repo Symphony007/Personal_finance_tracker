@@ -172,6 +172,7 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final isDisabled = widget.onChanged == null;
     final count = widget.options.length;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -181,7 +182,7 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
             constraints: const BoxConstraints(minHeight: KSize.touchMin),
             padding: const EdgeInsets.all(KSpace.xs),
             decoration: BoxDecoration(
-              color: isDisabled ? KColors.silver : KColors.surfaceMuted,
+              color: isDisabled ? p.silver : p.surfaceMuted,
               borderRadius: BorderRadius.circular(KRadius.pill),
             ),
           )
@@ -192,9 +193,7 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
                 constraints.maxWidth - KSpace.xs * 2,
               );
               final layout = _computeLayout(context, innerWidth);
-              final pillColor = isDisabled
-                  ? KColors.surfaceMuted
-                  : KColors.surface;
+              final pillColor = isDisabled ? p.surfaceMuted : p.thumb;
               final maxPillWidth = layout.segmentWidths.reduce(math.max);
               final trackRadius = layout.stacked ? KRadius.sheet : KRadius.pill;
 
@@ -207,7 +206,7 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
                   color: pillColor,
                   borderRadius: BorderRadius.circular(KRadius.pill),
                   border: Border.all(
-                    color: KColors.hairline,
+                    color: p.hairline,
                     width: KStroke.hairline,
                   ),
                 ),
@@ -217,7 +216,7 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
                 constraints: const BoxConstraints(minHeight: KSize.touchMin),
                 padding: const EdgeInsets.all(KSpace.xs),
                 decoration: BoxDecoration(
-                  color: isDisabled ? KColors.silver : KColors.surfaceMuted,
+                  color: isDisabled ? p.silver : p.surfaceMuted,
                   borderRadius: BorderRadius.circular(trackRadius),
                 ),
                 child: Stack(
@@ -344,7 +343,7 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
         const SizedBox(height: KSpace.xs),
         Text(
           widget.disabledReason!,
-          style: KText.caption.copyWith(color: KColors.textSecondary),
+          style: KText.caption.copyWith(color: p.textSecondary),
         ),
       ],
     );
@@ -384,6 +383,7 @@ class _SegmentItem<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     return Semantics(
       button: true,
       selected: selected,
@@ -401,18 +401,18 @@ class _SegmentItem<T> extends StatelessWidget {
           final Color border;
           final Color pressTint;
           if (state.disabled) {
-            fg = KColors.textSecondary;
+            fg = p.textSecondary;
             border = KColors.transparent;
             pressTint = KColors.transparent;
           } else if (selected) {
-            fg = KColors.ink;
-            border = state.focused ? KColors.ink : KColors.transparent;
+            fg = p.ink;
+            border = state.focused ? p.ink : KColors.transparent;
             pressTint = KColors.transparent;
           } else {
-            fg = KColors.textSecondary;
-            border = state.focused ? KColors.ink : KColors.transparent;
+            fg = p.textSecondary;
+            border = state.focused ? p.ink : KColors.transparent;
             pressTint = state.pressed
-                ? KColors.surface.withValues(alpha: 0.45)
+                ? p.surface.withValues(alpha: 0.45)
                 : KColors.transparent;
           }
 

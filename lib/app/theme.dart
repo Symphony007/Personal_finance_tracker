@@ -1,63 +1,67 @@
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Application theme derived exclusively from Koshya design tokens.
+/// Application Light and Dark themes derived exclusively from [KPalette] tokens.
 abstract final class KoshyaTheme {
-  static final ColorScheme _lightColorScheme = const ColorScheme(
-    brightness: Brightness.light,
-    primary: KColors.ink,
-    onPrimary: KColors.onInk,
-    primaryContainer: KColors.surfaceMuted,
-    onPrimaryContainer: KColors.ink,
-    secondary: KColors.textSecondary,
-    onSecondary: KColors.onInk,
-    secondaryContainer: KColors.surfaceMuted,
-    onSecondaryContainer: KColors.ink,
-    tertiary: KColors.received,
-    onTertiary: KColors.onInk,
-    tertiaryContainer: KColors.surfaceMuted,
-    onTertiaryContainer: KColors.received,
-    error: KColors.destructive,
-    onError: KColors.onInk,
-    errorContainer: KColors.surfaceMuted,
-    onErrorContainer: KColors.destructive,
-    surface: KColors.surface,
-    onSurface: KColors.ink,
-    surfaceContainerLowest: KColors.surface,
-    surfaceContainerLow: KColors.canvas,
-    surfaceContainer: KColors.surface,
-    surfaceContainerHigh: KColors.surfaceMuted,
-    surfaceContainerHighest: KColors.surfaceMuted,
-    onSurfaceVariant: KColors.textSecondary,
-    outline: KColors.borderStrong,
-    outlineVariant: KColors.hairline,
-    shadow: KColors.shadow,
-    scrim: KColors.scrim,
-    inverseSurface: KColors.ink,
-    onInverseSurface: KColors.onInk,
-    inversePrimary: KColors.surface,
-    surfaceTint: KColors.transparent,
-  );
+  static ThemeData get light => _build(Brightness.light, KColors.light);
 
-  static final TextTheme _textTheme = TextTheme(
-    displayLarge: KText.hero.copyWith(color: KColors.ink),
-    displayMedium: KText.serifDisplay.copyWith(color: KColors.ink),
-    displaySmall: KText.serifMonth.copyWith(color: KColors.ink),
-    headlineLarge: KText.title.copyWith(color: KColors.ink),
-    headlineMedium: KText.title.copyWith(color: KColors.ink),
-    headlineSmall: KText.sectionTitle.copyWith(color: KColors.ink),
-    titleLarge: KText.sectionTitle.copyWith(color: KColors.ink),
-    titleMedium: KText.rowTitle.copyWith(color: KColors.ink),
-    titleSmall: KText.secondary.copyWith(color: KColors.textSecondary),
-    bodyLarge: KText.rowTitle.copyWith(color: KColors.ink),
-    bodyMedium: KText.body.copyWith(color: KColors.ink),
-    bodySmall: KText.secondary.copyWith(color: KColors.textSecondary),
-    labelLarge: KText.rowAmount.copyWith(color: KColors.ink),
-    labelMedium: KText.caption.copyWith(color: KColors.ink),
-    labelSmall: KText.caption.copyWith(color: KColors.textSecondary),
-  );
+  static ThemeData get dark => _build(Brightness.dark, KColors.dark);
 
-  static ThemeData get light {
+  static ThemeData _build(Brightness brightness, KPalette p) {
+    final colorScheme = ColorScheme(
+      brightness: brightness,
+      primary: p.ink,
+      onPrimary: p.onInk,
+      primaryContainer: p.surfaceMuted,
+      onPrimaryContainer: p.ink,
+      secondary: p.textSecondary,
+      onSecondary: p.onInk,
+      secondaryContainer: p.surfaceMuted,
+      onSecondaryContainer: p.ink,
+      tertiary: p.received,
+      onTertiary: p.onInk,
+      tertiaryContainer: p.surfaceMuted,
+      onTertiaryContainer: p.received,
+      error: p.destructive,
+      onError: p.onInk,
+      errorContainer: p.surfaceMuted,
+      onErrorContainer: p.destructive,
+      surface: p.surface,
+      onSurface: p.ink,
+      surfaceContainerLowest: p.surface,
+      surfaceContainerLow: p.canvas,
+      surfaceContainer: p.surface,
+      surfaceContainerHigh: p.surfaceMuted,
+      surfaceContainerHighest: p.surfaceMuted,
+      onSurfaceVariant: p.textSecondary,
+      outline: p.borderStrong,
+      outlineVariant: p.hairline,
+      shadow: p.shadow,
+      scrim: p.scrim,
+      inverseSurface: p.ink,
+      onInverseSurface: p.onInk,
+      inversePrimary: p.surface,
+      surfaceTint: KColors.transparent,
+    );
+
+    final textTheme = TextTheme(
+      displayLarge: KText.hero.copyWith(color: p.ink),
+      displayMedium: KText.serifDisplay.copyWith(color: p.ink),
+      displaySmall: KText.serifMonth.copyWith(color: p.ink),
+      headlineLarge: KText.title.copyWith(color: p.ink),
+      headlineMedium: KText.title.copyWith(color: p.ink),
+      headlineSmall: KText.sectionTitle.copyWith(color: p.ink),
+      titleLarge: KText.sectionTitle.copyWith(color: p.ink),
+      titleMedium: KText.rowTitle.copyWith(color: p.ink),
+      titleSmall: KText.secondary.copyWith(color: p.textSecondary),
+      bodyLarge: KText.rowTitle.copyWith(color: p.ink),
+      bodyMedium: KText.body.copyWith(color: p.ink),
+      bodySmall: KText.secondary.copyWith(color: p.textSecondary),
+      labelLarge: KText.rowAmount.copyWith(color: p.ink),
+      labelMedium: KText.caption.copyWith(color: p.ink),
+      labelSmall: KText.caption.copyWith(color: p.textSecondary),
+    );
+
     final pillShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(KRadius.pill),
     );
@@ -67,65 +71,61 @@ abstract final class KoshyaTheme {
     );
     final focusedInputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(KRadius.input),
-      borderSide: const BorderSide(color: KColors.ink, width: KStroke.focus),
+      borderSide: BorderSide(color: p.ink, width: KStroke.focus),
     );
     final errorInputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(KRadius.input),
-      borderSide: const BorderSide(
-        color: KColors.destructive,
-        width: KStroke.focus,
-      ),
+      borderSide: BorderSide(color: p.destructive, width: KStroke.focus),
     );
 
     return ThemeData(
       useMaterial3: true,
-      colorScheme: _lightColorScheme,
-      scaffoldBackgroundColor: KColors.canvas,
-      canvasColor: KColors.canvas,
-      cardColor: KColors.surface,
-      dividerColor: KColors.hairline,
+      brightness: brightness,
+      colorScheme: colorScheme,
+      extensions: <ThemeExtension<dynamic>>[p],
+      scaffoldBackgroundColor: p.canvas,
+      canvasColor: p.canvas,
+      cardColor: p.surface,
+      dividerColor: p.hairline,
       fontFamily: KText.body.fontFamily,
-      textTheme: _textTheme,
-      primaryTextTheme: _textTheme,
+      textTheme: textTheme,
+      primaryTextTheme: textTheme,
       splashFactory: InkRipple.splashFactory,
-      splashColor: KColors.ink.withValues(alpha: 0.06),
-      highlightColor: KColors.ink.withValues(alpha: 0.04),
-      hoverColor: KColors.ink.withValues(alpha: 0.04),
-      focusColor: KColors.ink.withValues(alpha: 0.08),
-      iconTheme: const IconThemeData(color: KColors.ink, size: KSpace.xl),
+      splashColor: p.ink.withValues(alpha: 0.06),
+      highlightColor: p.ink.withValues(alpha: 0.04),
+      hoverColor: p.ink.withValues(alpha: 0.04),
+      focusColor: p.ink.withValues(alpha: 0.08),
+      iconTheme: IconThemeData(color: p.ink, size: KSpace.xl),
       appBarTheme: AppBarTheme(
-        backgroundColor: KColors.canvas,
-        foregroundColor: KColors.ink,
+        backgroundColor: p.canvas,
+        foregroundColor: p.ink,
         surfaceTintColor: KColors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: KText.sectionTitle.copyWith(color: KColors.ink),
+        titleTextStyle: KText.sectionTitle.copyWith(color: p.ink),
       ),
       cardTheme: CardThemeData(
-        color: KColors.surface,
+        color: p.surface,
         surfaceTintColor: KColors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KRadius.card),
-          side: const BorderSide(
-            color: KColors.hairline,
-            width: KStroke.hairline,
-          ),
+          side: BorderSide(color: p.hairline, width: KStroke.hairline),
         ),
       ),
-      dividerTheme: const DividerThemeData(
-        color: KColors.hairline,
+      dividerTheme: DividerThemeData(
+        color: p.hairline,
         thickness: KStroke.hairline,
         space: KStroke.hairline,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: KColors.ink,
-          foregroundColor: KColors.onInk,
-          disabledBackgroundColor: KColors.silver,
-          disabledForegroundColor: KColors.textSecondary,
+          backgroundColor: p.ink,
+          foregroundColor: p.onInk,
+          disabledBackgroundColor: p.silver,
+          disabledForegroundColor: p.textSecondary,
           minimumSize: const Size(KSize.touchMin, KSize.button),
           padding: const EdgeInsets.symmetric(
             horizontal: KSpace.xl,
@@ -138,25 +138,22 @@ abstract final class KoshyaTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: KColors.ink,
-          disabledForegroundColor: KColors.textSecondary,
+          foregroundColor: p.ink,
+          disabledForegroundColor: p.textSecondary,
           minimumSize: const Size(KSize.touchMin, KSize.button),
           padding: const EdgeInsets.symmetric(
             horizontal: KSpace.xl,
             vertical: KSpace.md,
           ),
-          side: const BorderSide(
-            color: KColors.borderStrong,
-            width: KStroke.hairline,
-          ),
+          side: BorderSide(color: p.borderStrong, width: KStroke.hairline),
           shape: pillShape,
           textStyle: KText.rowTitle,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: KColors.ink,
-          disabledForegroundColor: KColors.textSecondary,
+          foregroundColor: p.ink,
+          disabledForegroundColor: p.textSecondary,
           minimumSize: const Size(KSize.touchMin, KSize.touchMin),
           padding: const EdgeInsets.symmetric(
             horizontal: KSpace.lg,
@@ -169,19 +166,15 @@ abstract final class KoshyaTheme {
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return KColors.ink;
-            }
-            return KColors.surfaceMuted;
+            if (states.contains(WidgetState.selected)) return p.ink;
+            return p.surfaceMuted;
           }),
           foregroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return KColors.onInk;
-            }
-            return KColors.ink;
+            if (states.contains(WidgetState.selected)) return p.onInk;
+            return p.ink;
           }),
           side: WidgetStateProperty.all(
-            const BorderSide(color: KColors.hairline, width: KStroke.hairline),
+            BorderSide(color: p.hairline, width: KStroke.hairline),
           ),
           minimumSize: WidgetStateProperty.all(
             const Size(KSize.touchMin, KSize.touchMin),
@@ -192,7 +185,7 @@ abstract final class KoshyaTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: KColors.surfaceMuted,
+        fillColor: p.surfaceMuted,
         border: inputBorder,
         enabledBorder: inputBorder,
         focusedBorder: focusedInputBorder,
@@ -202,48 +195,45 @@ abstract final class KoshyaTheme {
           horizontal: KSpace.lg,
           vertical: KSpace.lg,
         ),
-        labelStyle: KText.secondary.copyWith(color: KColors.textSecondary),
-        hintStyle: KText.body.copyWith(color: KColors.textSecondary),
-        errorStyle: KText.secondary.copyWith(color: KColors.destructive),
+        labelStyle: KText.secondary.copyWith(color: p.textSecondary),
+        hintStyle: KText.body.copyWith(color: p.textSecondary),
+        errorStyle: KText.secondary.copyWith(color: p.destructive),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: KColors.surface,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: p.surface,
         surfaceTintColor: KColors.transparent,
-        modalBackgroundColor: KColors.surface,
-        modalBarrierColor: KColors.scrim,
+        modalBackgroundColor: p.surface,
+        modalBarrierColor: p.scrim,
         elevation: 0,
-        shape: RoundedRectangleBorder(
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(KRadius.sheet),
           ),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: KColors.surface,
+        backgroundColor: p.surface,
         surfaceTintColor: KColors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KRadius.card),
-          side: const BorderSide(
-            color: KColors.hairline,
-            width: KStroke.hairline,
-          ),
+          side: BorderSide(color: p.hairline, width: KStroke.hairline),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: KColors.ink,
-        contentTextStyle: KText.body.copyWith(color: KColors.onInk),
-        actionTextColor: KColors.onInk,
+        backgroundColor: p.ink,
+        contentTextStyle: KText.body.copyWith(color: p.onInk),
+        actionTextColor: p.onInk,
         behavior: SnackBarBehavior.floating,
         elevation: 0,
         shape: pillShape,
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: KColors.surfaceMuted,
-        selectedColor: KColors.ink,
-        disabledColor: KColors.silver,
-        labelStyle: KText.secondary.copyWith(color: KColors.ink),
-        secondaryLabelStyle: KText.secondary.copyWith(color: KColors.onInk),
+        backgroundColor: p.surfaceMuted,
+        selectedColor: p.ink,
+        disabledColor: p.silver,
+        labelStyle: KText.secondary.copyWith(color: p.ink),
+        secondaryLabelStyle: KText.secondary.copyWith(color: p.onInk),
         side: BorderSide.none,
         shape: pillShape,
         padding: const EdgeInsets.symmetric(
@@ -253,67 +243,61 @@ abstract final class KoshyaTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return KColors.onInk;
-          }
-          return KColors.ink;
+          if (states.contains(WidgetState.selected)) return p.onInk;
+          return p.ink;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return KColors.ink;
-          }
-          return KColors.surfaceMuted;
+          if (states.contains(WidgetState.selected)) return p.ink;
+          return p.surfaceMuted;
         }),
         trackOutlineColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return KColors.transparent;
-          }
-          return KColors.borderStrong;
+          if (states.contains(WidgetState.selected)) return KColors.transparent;
+          return p.borderStrong;
         }),
       ),
       datePickerTheme: DatePickerThemeData(
-        backgroundColor: KColors.surface,
+        backgroundColor: p.surface,
         surfaceTintColor: KColors.transparent,
-        headerBackgroundColor: KColors.surface,
-        headerForegroundColor: KColors.ink,
-        headerHeadlineStyle: KText.title.copyWith(color: KColors.ink),
-        headerHelpStyle: KText.secondary.copyWith(color: KColors.textSecondary),
-        weekdayStyle: KText.caption.copyWith(color: KColors.textSecondary),
-        dayStyle: KText.body.copyWith(color: KColors.ink),
-        yearStyle: KText.body.copyWith(color: KColors.ink),
-        dividerColor: KColors.hairline,
+        headerBackgroundColor: p.surface,
+        headerForegroundColor: p.ink,
+        headerHeadlineStyle: KText.title.copyWith(color: p.ink),
+        headerHelpStyle: KText.secondary.copyWith(color: p.textSecondary),
+        weekdayStyle: KText.caption.copyWith(color: p.textSecondary),
+        dayStyle: KText.body.copyWith(color: p.ink),
+        yearStyle: KText.body.copyWith(color: p.ink),
+        dividerColor: p.hairline,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KRadius.card),
         ),
         dayForegroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return KColors.onInk;
-          if (states.contains(WidgetState.disabled)) return KColors.silver;
-          return KColors.ink;
+          if (states.contains(WidgetState.selected)) return p.onInk;
+          if (states.contains(WidgetState.disabled)) return p.silver;
+          return p.ink;
         }),
         dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return KColors.ink;
+          if (states.contains(WidgetState.selected)) return p.ink;
           return KColors.transparent;
         }),
         todayForegroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return KColors.onInk;
-          return KColors.ink;
+          if (states.contains(WidgetState.selected)) return p.onInk;
+          return p.ink;
         }),
         todayBackgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return KColors.ink;
+          if (states.contains(WidgetState.selected)) return p.ink;
           return KColors.transparent;
         }),
-        todayBorder: const BorderSide(color: KColors.borderStrong),
+        todayBorder: BorderSide(color: p.borderStrong),
         yearForegroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return KColors.onInk;
-          if (states.contains(WidgetState.disabled)) return KColors.silver;
-          return KColors.ink;
+          if (states.contains(WidgetState.selected)) return p.onInk;
+          if (states.contains(WidgetState.disabled)) return p.silver;
+          return p.ink;
         }),
         yearBackgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return KColors.ink;
+          if (states.contains(WidgetState.selected)) return p.ink;
           return KColors.transparent;
         }),
-        cancelButtonStyle: TextButton.styleFrom(foregroundColor: KColors.ink),
-        confirmButtonStyle: TextButton.styleFrom(foregroundColor: KColors.ink),
+        cancelButtonStyle: TextButton.styleFrom(foregroundColor: p.ink),
+        confirmButtonStyle: TextButton.styleFrom(foregroundColor: p.ink),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {

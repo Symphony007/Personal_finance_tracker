@@ -79,7 +79,7 @@ class _SuggesterPlaygroundScreenState
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Scaffold(
-      backgroundColor: KColors.canvas,
+      backgroundColor: context.kColors.canvas,
       resizeToAvoidBottomInset: false,
       appBar: AppBar(title: const Text('Suggester playground')),
       body: SafeArea(
@@ -201,8 +201,8 @@ class _SuggesterPlaygroundScreenState
                 height: KSize.iconCircle,
                 decoration: BoxDecoration(
                   color: suggestion.isClear
-                      ? KColors.ink
-                      : KColors.surfaceMuted,
+                      ? context.kColors.ink
+                      : context.kColors.surfaceMuted,
                   borderRadius: BorderRadius.circular(KRadius.pill),
                 ),
                 alignment: Alignment.center,
@@ -211,7 +211,7 @@ class _SuggesterPlaygroundScreenState
                       ? iconForCategoryKey(resolvedIconKey)
                       : LucideIcons300.circleHelp,
                   size: KSpace.xl,
-                  color: suggestion.isClear ? KColors.onInk : KColors.ink,
+                  color: suggestion.isClear ? context.kColors.onInk : context.kColors.ink,
                 ),
               ),
               const SizedBox(width: KSpace.md),
@@ -228,28 +228,28 @@ class _SuggesterPlaygroundScreenState
                           typeLabel,
                           style: KText.caption.copyWith(
                             color: suggestion.isClear
-                                ? KColors.ink
-                                : KColors.textSecondary,
+                                ? context.kColors.ink
+                                : context.kColors.textSecondary,
                           ),
                         ),
                         if (suggestion.isClear) ...[
-                          const ExcludeSemantics(
+                          ExcludeSemantics(
                             child: Icon(
                               LucideIcons300.sparkles,
                               size: KSpace.md,
-                              color: KColors.ink,
+                              color: context.kColors.ink,
                             ),
                           ),
                           Text(
                             'Clear',
-                            style: KText.caption.copyWith(color: KColors.ink),
+                            style: KText.caption.copyWith(color: context.kColors.ink),
                           ),
                         ],
                       ],
                     ),
                     Text(
                       resolvedName,
-                      style: KText.sectionTitle.copyWith(color: KColors.ink),
+                      style: KText.sectionTitle.copyWith(color: context.kColors.ink),
                     ),
                   ],
                 ),
@@ -292,35 +292,35 @@ class _SuggesterPlaygroundScreenState
         children: [
           Text(
             'Saved ${_kind.name} categories (${sameKindCategories.length})',
-            style: KText.rowTitle.copyWith(color: KColors.ink),
+            style: KText.rowTitle.copyWith(color: context.kColors.ink),
           ),
           const SizedBox(height: KSpace.sm),
           if (sameKindCategories.isEmpty)
             Text(
               'None yet — category table starts empty until a saved transaction uses one.',
-              style: KText.secondary.copyWith(color: KColors.textSecondary),
+              style: KText.secondary.copyWith(color: context.kColors.textSecondary),
             )
           else
             Text(
               sameKindCategories.map((c) => c.name).join(' · '),
-              style: KText.secondary.copyWith(color: KColors.textSecondary),
+              style: KText.secondary.copyWith(color: context.kColors.textSecondary),
             ),
           if (tokens.isNotEmpty) ...[
             const SizedBox(height: KSpace.md),
             Text(
               'Matching learned hints (${_hints.length})',
-              style: KText.rowTitle.copyWith(color: KColors.ink),
+              style: KText.rowTitle.copyWith(color: context.kColors.ink),
             ),
             const SizedBox(height: KSpace.xs),
             if (_hints.isEmpty)
               Text(
                 'No learned hints for these tokens yet.',
-                style: KText.secondary.copyWith(color: KColors.textSecondary),
+                style: KText.secondary.copyWith(color: context.kColors.textSecondary),
               )
             else
               Text(
                 _hints.map((h) => '${h.token} -> ${h.hits} hits').join(' · '),
-                style: KText.secondary.copyWith(color: KColors.textSecondary),
+                style: KText.secondary.copyWith(color: context.kColors.textSecondary),
               ),
           ],
         ],
@@ -343,9 +343,9 @@ class _MetricLine extends StatelessWidget {
       children: [
         Text(
           label,
-          style: KText.caption.copyWith(color: KColors.textSecondary),
+          style: KText.caption.copyWith(color: context.kColors.textSecondary),
         ),
-        Text(value, style: KText.secondary.copyWith(color: KColors.ink)),
+        Text(value, style: KText.secondary.copyWith(color: context.kColors.ink)),
       ],
     );
   }

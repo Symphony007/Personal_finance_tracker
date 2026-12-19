@@ -408,10 +408,11 @@ class _ExpandingTabItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final iconWidget = Icon(
       icon,
       size: KSpace.xl,
-      color: selected ? KColors.ink : KColors.textSecondary,
+      color: selected ? p.ink : p.textSecondary,
     );
 
     final animatedIcon = selected && !reduceMotion
@@ -439,14 +440,14 @@ class _ExpandingTabItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(KRadius.pill),
         builder: (context, state) {
           final bg = selected
-              ? (state.pressed ? KColors.silver : KColors.navBead)
-              : (state.pressed ? KColors.surfaceMuted : KColors.transparent);
+              ? (state.pressed ? p.silver : p.navBead)
+              : (state.pressed ? p.surfaceMuted : KColors.transparent);
           return Container(
             decoration: BoxDecoration(
               color: bg,
               borderRadius: BorderRadius.circular(KRadius.pill),
               border: state.focused
-                  ? Border.all(color: KColors.ink, width: KStroke.focus)
+                  ? Border.all(color: p.ink, width: KStroke.focus)
                   : null,
             ),
             alignment: Alignment.center,
@@ -472,7 +473,7 @@ class _ExpandingTabItem extends StatelessWidget {
                             overflow: TextOverflow.clip,
                             style: KText.caption.copyWith(
                               fontWeight: FontWeight.w600,
-                              color: KColors.ink,
+                              color: p.ink,
                             ),
                           ),
                         ),
@@ -512,6 +513,7 @@ class _FallbackTabItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     return Semantics(
       button: true,
       selected: selected,
@@ -525,9 +527,9 @@ class _FallbackTabItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(KRadius.pill),
         builder: (context, state) {
           final bg = selected
-              ? (state.pressed ? KColors.silver : KColors.navBead)
-              : (state.pressed ? KColors.surfaceMuted : KColors.transparent);
-          final fg = selected ? KColors.ink : KColors.textSecondary;
+              ? (state.pressed ? p.silver : p.navBead)
+              : (state.pressed ? p.surfaceMuted : KColors.transparent);
+          final fg = selected ? p.ink : p.textSecondary;
 
           return Container(
             constraints: const BoxConstraints(
@@ -542,7 +544,7 @@ class _FallbackTabItem extends StatelessWidget {
               color: bg,
               borderRadius: BorderRadius.circular(KRadius.pill),
               border: state.focused
-                  ? Border.all(color: KColors.ink, width: KStroke.focus)
+                  ? Border.all(color: p.ink, width: KStroke.focus)
                   : null,
             ),
             child: Column(
@@ -587,6 +589,7 @@ class _AddActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     return Focus(
       focusNode: focusNode,
       child: Semantics(
@@ -597,10 +600,10 @@ class _AddActionButton extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(KRadius.pill),
             boxShadow: showShadow
-                ? const [
+                ? [
                     BoxShadow(
-                      color: KColors.glassShadow,
-                      offset: Offset(0, KSpace.sm),
+                      color: p.glassShadow,
+                      offset: const Offset(0, KSpace.sm),
                       blurRadius: KSpace.xxl,
                     ),
                   ]
@@ -614,8 +617,8 @@ class _AddActionButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(KRadius.pill),
             builder: (context, state) {
               final bg = state.pressed
-                  ? Color.lerp(KColors.ink, KColors.surface, 0.24)!
-                  : KColors.ink;
+                  ? Color.lerp(p.ink, p.surface, 0.24)!
+                  : p.ink;
               return TweenAnimationBuilder<Color?>(
                 tween: ColorTween(end: bg),
                 duration: state.duration,
@@ -629,16 +632,16 @@ class _AddActionButton extends StatelessWidget {
                       borderRadius: BorderRadius.circular(KRadius.pill),
                       border: state.focused
                           ? Border.all(
-                              color: KColors.borderStrong,
+                              color: p.borderStrong,
                               width: KStroke.focus,
                             )
                           : null,
                     ),
                     alignment: Alignment.center,
-                    child: const Icon(
+                    child: Icon(
                       LucideIcons400.plus,
                       size: KSpace.xxl,
-                      color: KColors.onInk,
+                      color: p.onInk,
                     ),
                   );
                 },

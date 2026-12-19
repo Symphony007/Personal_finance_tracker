@@ -18,12 +18,13 @@ class KSkeletonBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     return ExcludeSemantics(
       child: Container(
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: KColors.surfaceMuted,
+          color: p.surfaceMuted,
           borderRadius: BorderRadius.circular(borderRadius),
         ),
       ),

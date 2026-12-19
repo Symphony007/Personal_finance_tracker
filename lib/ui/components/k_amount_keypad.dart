@@ -114,6 +114,7 @@ class _KeypadButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -127,9 +128,9 @@ class _KeypadButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(KRadius.input),
         builder: (context, state) {
           final bg = state.disabled
-              ? KColors.surfaceMuted
-              : (state.pressed ? KColors.silver : KColors.surfaceMuted);
-          final fg = state.disabled ? KColors.textSecondary : KColors.ink;
+              ? p.surfaceMuted
+              : (state.pressed ? p.silver : p.surfaceMuted);
+          final fg = state.disabled ? p.textSecondary : p.ink;
           final duration = state.reduceMotion
               ? KMotion.reduceMotion
               : (state.pressed ? KMotion.fastIn : KMotion.fastOut);
@@ -151,7 +152,7 @@ class _KeypadButton extends StatelessWidget {
                   color: animatedBg ?? bg,
                   borderRadius: BorderRadius.circular(KRadius.input),
                   border: state.focused
-                      ? Border.all(color: KColors.ink, width: KStroke.focus)
+                      ? Border.all(color: p.ink, width: KStroke.focus)
                       : null,
                 ),
                 alignment: Alignment.center,

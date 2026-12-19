@@ -4,42 +4,42 @@ import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Shared frosted-glass surface for approved floating chrome only.
+/// Shared frosted-glass surface for approved floating chrome and sheets.
 ///
-/// Renders a single [BackdropFilter] (`sigma = KSize.glassBlur` = 20) inside
-/// [ClipRRect] and [RepaintBoundary], topped with a vertical white gradient
-/// (default `KColors.glassFillTop` 78% -> `KColors.glassFillBottom` 60% for
-/// floating chrome; sheets pass `KColors.glassSheetFillTop` 90.2% ->
-/// `KColors.glassSheetFillBottom` 88.2%), hairline highlight border, and one
-/// soft shadow.
-///
-/// Automatically falls back to a solid fill (with zero [BackdropFilter]) when
-/// `KEffects.glass` is off or `MediaQuery.highContrast` is enabled.
+/// Renders a single [BackdropFilter] inside [ClipRRect] and [RepaintBoundary],
+/// reading theme-aware defaults from `context.kColors`. Falls back to a solid
+/// fill (zero [BackdropFilter]) when `KEffects.glass` is off or
+/// `MediaQuery.highContrast` is enabled.
 class KGlass extends StatelessWidget {
   const KGlass({
     super.key,
     required this.child,
     required this.borderRadius,
     this.padding,
-    this.solidFallbackColor = KColors.surfaceFloating,
-    this.fillTop = KColors.glassFillTop,
-    this.fillBottom = KColors.glassFillBottom,
-    this.borderColor = KColors.glassBorder,
+    this.solidFallbackColor,
+    this.fillTop,
+    this.fillBottom,
+    this.borderColor,
     this.showShadow = true,
   });
 
   final Widget child;
   final BorderRadius borderRadius;
   final EdgeInsetsGeometry? padding;
-  final Color solidFallbackColor;
-  final Color fillTop;
-  final Color fillBottom;
-  final Color borderColor;
+  final Color? solidFallbackColor;
+  final Color? fillTop;
+  final Color? fillBottom;
+  final Color? borderColor;
   final bool showShadow;
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final useBlur = KEffectsScope.effectiveOf(context).glass;
+    final effectiveTop = fillTop ?? p.glassFillTop;
+    final effectiveBottom = fillBottom ?? p.glassFillBottom;
+    final effectiveBorder = borderColor ?? p.glassBorder;
+    final effectiveFallback = solidFallbackColor ?? p.surfaceFloating;
 
     final innerContent = padding == null
         ? child
@@ -58,11 +58,11 @@ class KGlass extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [fillTop, fillBottom],
+                    colors: [effectiveTop, effectiveBottom],
                   ),
                   borderRadius: borderRadius,
                   border: Border.all(
-                    color: borderColor,
+                    color: effectiveBorder,
                     width: KStroke.hairline,
                   ),
                 ),
@@ -72,12 +72,9 @@ class KGlass extends StatelessWidget {
           )
         : DecoratedBox(
             decoration: BoxDecoration(
-              color: solidFallbackColor,
+              color: effectiveFallback,
               borderRadius: borderRadius,
-              border: Border.all(
-                color: KColors.hairline,
-                width: KStroke.hairline,
-              ),
+              border: Border.all(color: p.hairline, width: KStroke.hairline),
             ),
             child: innerContent,
           );
@@ -87,10 +84,10 @@ class KGlass extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: borderRadius,
           boxShadow: showShadow
-              ? const [
+              ? [
                   BoxShadow(
-                    color: KColors.glassShadow,
-                    offset: Offset(0, KSpace.sm),
+                    color: p.glassShadow,
+                    offset: const Offset(0, KSpace.sm),
                     blurRadius: KSpace.xxl,
                   ),
                 ]

@@ -23,6 +23,7 @@ class KToastBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final hasUndo =
         undoLabel != null && undoLabel!.isNotEmpty && onUndo != null;
 
@@ -40,12 +41,12 @@ class KToastBanner extends StatelessWidget {
             bottom: KSpace.xs,
           ),
           decoration: BoxDecoration(
-            color: KColors.ink,
+            color: p.ink,
             borderRadius: BorderRadius.circular(KRadius.pill),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
-                color: KColors.shadow,
-                offset: Offset(0, KSpace.sm),
+                color: p.shadow,
+                offset: const Offset(0, KSpace.sm),
                 blurRadius: KSpace.xxl,
               ),
             ],
@@ -57,7 +58,7 @@ class KToastBanner extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
                   child: Text(
                     message,
-                    style: KText.body.copyWith(color: KColors.onInk),
+                    style: KText.body.copyWith(color: p.onInk),
                   ),
                 ),
               ),
@@ -74,7 +75,7 @@ class KToastBanner extends StatelessWidget {
                     borderRadius: BorderRadius.circular(KRadius.pill),
                     builder: (context, state) {
                       final bg = state.pressed
-                          ? KColors.surface.withValues(alpha: 0.18)
+                          ? p.surface.withValues(alpha: 0.18)
                           : KColors.transparent;
                       return Container(
                         constraints: const BoxConstraints(
@@ -90,7 +91,7 @@ class KToastBanner extends StatelessWidget {
                           borderRadius: BorderRadius.circular(KRadius.pill),
                           border: state.focused
                               ? Border.all(
-                                  color: KColors.onInk,
+                                  color: p.onInk,
                                   width: KStroke.focus,
                                 )
                               : null,
@@ -103,7 +104,7 @@ class KToastBanner extends StatelessWidget {
                               : 1,
                           softWrap: undoLabel!.contains(RegExp(r'\s')),
                           overflow: TextOverflow.clip,
-                          style: KText.rowTitle.copyWith(color: KColors.onInk),
+                          style: KText.rowTitle.copyWith(color: p.onInk),
                         ),
                       );
                     },
