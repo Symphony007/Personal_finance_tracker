@@ -91,11 +91,11 @@ abstract final class KText {
     fontWeight: FontWeight.w500,
   );
 
-  /// Active tab bar pill label (`text-[13px] font-semibold` in `src/ui.tsx` line 499).
+  /// Active tab bar pill label (`text-[13px] font-semibold` lh 19.5 in spec).
   static const tabLabel = TextStyle(
     fontFamily: 'Geist',
     fontSize: 13,
-    height: 16 / 13,
+    height: 1.5,
     fontWeight: FontWeight.w600,
   );
 

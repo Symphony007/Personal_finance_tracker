@@ -107,14 +107,14 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
     if (active) {
       return switch (tab) {
         KoshyaTab.home => LucideIcons400.house,
-        KoshyaTab.activity => LucideIcons400.arrowUpDown,
+        KoshyaTab.activity => LucideIcons400.list,
         KoshyaTab.insights => LucideIcons400.chartColumn,
         KoshyaTab.more => LucideIcons400.ellipsis,
       };
     }
     return switch (tab) {
       KoshyaTab.home => LucideIcons300.house,
-      KoshyaTab.activity => LucideIcons300.arrowUpDown,
+      KoshyaTab.activity => LucideIcons300.list,
       KoshyaTab.insights => LucideIcons300.chartColumn,
       KoshyaTab.more => LucideIcons300.ellipsis,
     };
@@ -198,7 +198,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
       padding: EdgeInsets.only(
         left: KSpace.xl,
         right: KSpace.xl,
-        bottom: bottomInset + KSize.tabBarOffset,
+        bottom: math.max(KGlassMetrics.tabBarBottom, bottomInset + KSpace.md),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -311,7 +311,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
       padding: EdgeInsets.only(
         left: KSpace.md,
         right: KSpace.md,
-        bottom: bottomInset + KSize.tabBarOffset,
+        bottom: math.max(KGlassMetrics.tabBarBottom, bottomInset + KSpace.md),
       ),
       child: KGlass(
         variant: KGlassVariant.tabBar,
@@ -668,7 +668,7 @@ class _AddActionButton extends StatelessWidget {
                   curve: state.reduceMotion ? Curves.linear : KMotion.apple,
                   child: Icon(
                     LucideIcons400.plus,
-                    size: KSpace.xxl,
+                    size: KGlassMetrics.tabBarAddIconSize,
                     color: p.onInk,
                   ),
                 ),
