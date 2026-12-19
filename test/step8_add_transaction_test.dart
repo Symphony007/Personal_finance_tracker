@@ -16,6 +16,8 @@ import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/ui/components/components.dart';
+import 'package:koshya/ui/effects/k_effects.dart';
+import 'test_helpers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
@@ -100,6 +102,7 @@ Future<Widget> _buildApp({
 }) async {
   return ProviderScope(
     overrides: [
+      kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
       if (clock != null) clockProvider.overrideWithValue(clock),
       if (idGenerator != null)
         idGeneratorProvider.overrideWithValue(idGenerator),
@@ -835,6 +838,7 @@ void main() {
                   ),
                   child: ProviderScope(
                     overrides: [
+      kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
                       clockProvider.overrideWithValue(fixedClock),
                       accountRepositoryProvider.overrideWithValue(
                         repos.accounts,

@@ -11,12 +11,15 @@ import 'package:koshya/app/shell.dart';
 import 'package:koshya/data/memory/in_memory_repositories.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
+import 'package:koshya/ui/effects/k_effects.dart';
+import 'test_helpers.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<Widget> _buildTestApp() async {
   final repos = await createInMemoryRepositories();
   return ProviderScope(
     overrides: [
+      kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
       accountRepositoryProvider.overrideWithValue(repos.accounts),
       categoryRepositoryProvider.overrideWithValue(repos.categories),
       transactionRepositoryProvider.overrideWithValue(repos.transactions),

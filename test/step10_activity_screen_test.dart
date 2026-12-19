@@ -20,6 +20,8 @@ import 'package:koshya/features/transactions/activity_formatters.dart';
 import 'package:koshya/features/transactions/activity_screen.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
+import 'package:koshya/ui/effects/k_effects.dart';
+import 'test_helpers.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -41,6 +43,7 @@ Widget _buildActivityHost({
 }) {
   return ProviderScope(
     overrides: [
+      kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
       clockProvider.overrideWithValue(clock),
       accountRepositoryProvider.overrideWithValue(repos.accounts),
       categoryRepositoryProvider.overrideWithValue(repos.categories),

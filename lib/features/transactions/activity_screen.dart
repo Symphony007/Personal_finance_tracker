@@ -149,7 +149,6 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     };
 
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
-    final fadeBottom = bottomInset + KSize.tabBarOffset + KSize.tabBar;
     final hasActiveFilters = filterState.hasActiveFilters;
 
     final slivers = <Widget>[
@@ -499,44 +498,17 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
       ),
     );
 
-    return Stack(
-      children: [
-        SafeArea(
-          bottom: false,
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-            child: CustomScrollView(
-              controller: _scrollController,
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: slivers,
-            ),
-          ),
+    return SafeArea(
+      bottom: false,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: CustomScrollView(
+          controller: _scrollController,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: slivers,
         ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: fadeBottom + KSize.fadeHeight,
-          child: IgnorePointer(
-            child: Column(
-              children: [
-                Container(
-                  height: KSize.fadeHeight,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [KColors.transparent, context.kColors.canvas],
-                    ),
-                  ),
-                ),
-                Expanded(child: Container(color: context.kColors.canvas)),
-              ],
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

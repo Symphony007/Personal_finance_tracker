@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koshya/app/navigation_state.dart';
@@ -6,12 +8,14 @@ import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Root navigation shell with sequential fade-through tab switching, floating
-/// tab bar, and back-to-Home handling.
+/// Root navigation shell with app-wide [KAmbientGlow] (paused during scroll
+/// and while any popup/sheet route is open), sequential fade-through tab
+/// switching, floating glass tab bar, and back-to-Home handling.
 class KoshyaShell extends ConsumerStatefulWidget {
-  const KoshyaShell({super.key, required this.child});
+  const KoshyaShell({super.key, required this.child, this.popupRouteCount});
 
   final Widget child;
+  final ValueNotifier<int>? popupRouteCount;
 
   @override
   ConsumerState<KoshyaShell> createState() => _KoshyaShellState();
@@ -19,9 +23,58 @@ class KoshyaShell extends ConsumerStatefulWidget {
 
 class _KoshyaShellState extends ConsumerState<KoshyaShell> {
   final FocusNode _addButtonFocusNode = FocusNode();
+  Timer? _scrollResumeTimer;
+  bool _isScrolling = false;
+  bool _sheetOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sheetOpen = (widget.popupRouteCount?.value ?? 0) > 0;
+    widget.popupRouteCount?.addListener(_handlePopupCountChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant KoshyaShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.popupRouteCount != widget.popupRouteCount) {
+      oldWidget.popupRouteCount?.removeListener(_handlePopupCountChange);
+      _sheetOpen = (widget.popupRouteCount?.value ?? 0) > 0;
+      widget.popupRouteCount?.addListener(_handlePopupCountChange);
+    }
+  }
+
+  void _handlePopupCountChange() {
+    if (!mounted) return;
+    final open = (widget.popupRouteCount?.value ?? 0) > 0;
+    if (open != _sheetOpen) {
+      setState(() => _sheetOpen = open);
+    }
+  }
+
+  bool _handleScrollNotification(ScrollNotification notification) {
+    if (notification is ScrollStartNotification ||
+        notification is ScrollUpdateNotification) {
+      _scrollResumeTimer?.cancel();
+      _scrollResumeTimer = null;
+      if (!_isScrolling) {
+        setState(() => _isScrolling = true);
+      }
+    } else if (notification is ScrollEndNotification) {
+      _scrollResumeTimer?.cancel();
+      _scrollResumeTimer = Timer(KMotion.ambientResumeDelay, () {
+        if (mounted && _isScrolling) {
+          setState(() => _isScrolling = false);
+        }
+      });
+    }
+    return false;
+  }
 
   @override
   void dispose() {
+    _scrollResumeTimer?.cancel();
+    widget.popupRouteCount?.removeListener(_handlePopupCountChange);
     _addButtonFocusNode.dispose();
     super.dispose();
   }
@@ -44,26 +97,35 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
         }
       },
       child: Scaffold(
-        body: Stack(
-          children: [
-            Positioned.fill(
-              child: _TabFadeThrough(tabKey: selectedTab, child: widget.child),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: KFloatingTabBar(
-                selectedTab: selectedTab,
-                onSelectTab: _selectTab,
-                addButtonFocusNode: _addButtonFocusNode,
-                onAddPressed: () => showAddTransactionSheet(
-                  context,
-                  returnFocusTo: _addButtonFocusNode,
+        body: KAmbientGlow(
+          paused: _isScrolling || _sheetOpen,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _handleScrollNotification,
+                  child: _TabFadeThrough(
+                    tabKey: selectedTab,
+                    child: widget.child,
+                  ),
                 ),
               ),
-            ),
-          ],
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: KFloatingTabBar(
+                  selectedTab: selectedTab,
+                  onSelectTab: _selectTab,
+                  addButtonFocusNode: _addButtonFocusNode,
+                  onAddPressed: () => showAddTransactionSheet(
+                    context,
+                    returnFocusTo: _addButtonFocusNode,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

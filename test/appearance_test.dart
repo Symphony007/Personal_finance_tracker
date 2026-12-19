@@ -10,6 +10,8 @@ import 'package:koshya/data/memory/in_memory_repositories.dart';
 import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
+import 'package:koshya/ui/effects/k_effects.dart';
+import 'test_helpers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
@@ -65,6 +67,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+        kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
           appearanceRepositoryProvider.overrideWithValue(appearanceRepo),
           initialAppearanceProvider.overrideWithValue(KAppearanceMode.dark),
           accountRepositoryProvider.overrideWithValue(repos.accounts),

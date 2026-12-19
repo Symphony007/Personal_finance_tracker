@@ -6,16 +6,20 @@ import 'package:material_ui/material_ui.dart';
 /// Individual costly effects can be toggled at runtime (debug-only
 /// `More -> Effects`) and also honour automatic OS accessibility fallbacks:
 /// - `highContrast` forces [glass] off (solid fallback).
-/// - `disableAnimations` (reduce motion) forces [ambient] and [countUp] off.
+/// - `disableAnimations` (reduce motion) forces [ambient], [ambientDrift], and
+///   [countUp] off.
+/// - Turning off only [ambientDrift] keeps the static ambient glow visible.
 class KEffectsConfig {
   const KEffectsConfig({
     this.glass = true,
     this.ambient = true,
+    this.ambientDrift = true,
     this.countUp = true,
   });
 
   final bool glass;
   final bool ambient;
+  final bool ambientDrift;
   final bool countUp;
 
   /// Resolves effective runtime states after applying mandatory OS fallbacks.
@@ -23,17 +27,25 @@ class KEffectsConfig {
     required bool highContrast,
     required bool disableAnimations,
   }) {
+    final effectiveAmbient = ambient && !disableAnimations;
     return KEffectsConfig(
       glass: glass && !highContrast,
-      ambient: ambient && !disableAnimations,
+      ambient: effectiveAmbient,
+      ambientDrift: effectiveAmbient && ambientDrift,
       countUp: countUp && !disableAnimations,
     );
   }
 
-  KEffectsConfig copyWith({bool? glass, bool? ambient, bool? countUp}) {
+  KEffectsConfig copyWith({
+    bool? glass,
+    bool? ambient,
+    bool? ambientDrift,
+    bool? countUp,
+  }) {
     return KEffectsConfig(
       glass: glass ?? this.glass,
       ambient: ambient ?? this.ambient,
+      ambientDrift: ambientDrift ?? this.ambientDrift,
       countUp: countUp ?? this.countUp,
     );
   }
@@ -44,28 +56,25 @@ class KEffectsConfig {
       (other is KEffectsConfig &&
           other.glass == glass &&
           other.ambient == ambient &&
+          other.ambientDrift == ambientDrift &&
           other.countUp == countUp);
 
   @override
-  int get hashCode => Object.hash(glass, ambient, countUp);
+  int get hashCode => Object.hash(glass, ambient, ambientDrift, countUp);
 }
 
-/// Inherited bridge so pure UI-kit widgets (like `KGlass`) can read live
-/// [KEffectsConfig] without importing Riverpod or requiring a `ProviderScope`.
+/// Inherited bridge so pure UI-kit widgets (like `KGlass` and `KAmbientGlow`)
+/// can read live [KEffectsConfig] without importing Riverpod.
 class KEffectsScope extends InheritedWidget {
   const KEffectsScope({super.key, required this.config, required super.child});
 
   final KEffectsConfig config;
 
-  /// Returns the configured [KEffectsConfig], defaulting to all-ON when no
-  /// [KEffectsScope] ancestor is mounted (e.g. isolated widget tests).
   static KEffectsConfig of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<KEffectsScope>();
     return scope?.config ?? const KEffectsConfig();
   }
 
-  /// Returns the effective [KEffectsConfig] after applying OS `highContrast`
-  /// and `disableAnimations` fallbacks.
   static KEffectsConfig effectiveOf(BuildContext context) {
     final configured = of(context);
     final media = MediaQuery.maybeOf(context);
@@ -88,6 +97,9 @@ class KEffectsController extends Notifier<KEffectsConfig> {
   void setGlass(bool value) => state = state.copyWith(glass: value);
 
   void setAmbient(bool value) => state = state.copyWith(ambient: value);
+
+  void setAmbientDrift(bool value) =>
+      state = state.copyWith(ambientDrift: value);
 
   void setCountUp(bool value) => state = state.copyWith(countUp: value);
 

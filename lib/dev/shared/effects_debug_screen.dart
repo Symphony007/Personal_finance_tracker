@@ -60,13 +60,31 @@ class EffectsDebugScreen extends ConsumerWidget {
                         style: KText.rowTitle.copyWith(color: p.ink),
                       ),
                       subtitle: Text(
-                        'Slow transform/opacity loops on non-scrolling canvases.',
+                        'App-wide radial glow layer behind glass surfaces.',
                         style: KText.secondary.copyWith(
                           color: p.textSecondary,
                         ),
                       ),
                       value: configured.ambient,
                       onChanged: controller.setAmbient,
+                    ),
+                    const Divider(indent: KSpace.lg, endIndent: KSpace.lg),
+                    SwitchListTile(
+                      title: Text(
+                        'Ambient glow drift',
+                        style: KText.rowTitle.copyWith(color: p.ink),
+                      ),
+                      subtitle: Text(
+                        '14 s vertical float loop (pauses on scroll and sheets). '
+                        'Static glow stays when off.',
+                        style: KText.secondary.copyWith(
+                          color: p.textSecondary,
+                        ),
+                      ),
+                      value: configured.ambientDrift,
+                      onChanged: configured.ambient
+                          ? controller.setAmbientDrift
+                          : null,
                     ),
                     const Divider(indent: KSpace.lg, endIndent: KSpace.lg),
                     SwitchListTile(
@@ -104,6 +122,11 @@ class EffectsDebugScreen extends ConsumerWidget {
                   const SizedBox(height: KSpace.xs),
                   Text(
                     'ambient: ${status(configured.ambient, effective.ambient, 'reduceMotion')}',
+                    style: KText.body.copyWith(color: p.ink),
+                  ),
+                  const SizedBox(height: KSpace.xs),
+                  Text(
+                    'ambientDrift: ${status(configured.ambientDrift, effective.ambientDrift, 'ambient/reduceMotion')}',
                     style: KText.body.copyWith(color: p.ink),
                   ),
                   const SizedBox(height: KSpace.xs),

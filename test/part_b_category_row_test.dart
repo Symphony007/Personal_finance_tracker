@@ -18,6 +18,8 @@ import 'package:koshya/domain/suggester/suggester.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
+import 'package:koshya/ui/effects/k_effects.dart';
+import 'test_helpers.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -63,6 +65,7 @@ Future<Widget> _buildApp({
 }) async {
   return ProviderScope(
     overrides: [
+      kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
       if (clock != null) clockProvider.overrideWithValue(clock),
       accountRepositoryProvider.overrideWithValue(repos.accounts),
       categoryRepositoryProvider.overrideWithValue(repos.categories),

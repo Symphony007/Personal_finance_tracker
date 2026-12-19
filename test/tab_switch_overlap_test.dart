@@ -7,6 +7,8 @@ import 'package:koshya/app/app.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/memory/in_memory_repositories.dart';
 import 'package:koshya/ui/components/components.dart';
+import 'package:koshya/ui/effects/k_effects.dart';
+import 'test_helpers.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> _loadBundledGeist() async {
@@ -81,6 +83,7 @@ void main() {
             ),
             child: ProviderScope(
               overrides: [
+      kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
                 accountRepositoryProvider.overrideWithValue(repos.accounts),
                 categoryRepositoryProvider.overrideWithValue(repos.categories),
                 transactionRepositoryProvider.overrideWithValue(
@@ -195,6 +198,7 @@ void main() {
         ),
         child: ProviderScope(
           overrides: [
+      kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
             accountRepositoryProvider.overrideWithValue(repos.accounts),
             categoryRepositoryProvider.overrideWithValue(repos.categories),
             transactionRepositoryProvider.overrideWithValue(repos.transactions),
