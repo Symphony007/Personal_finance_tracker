@@ -177,6 +177,45 @@ class _KoshyaPreviewShell extends ConsumerWidget {
     );
   }
 
+  Widget _buildCompactPhonePresetBar(BuildContext context, WidgetRef ref) {
+    final txCount = ref.watch(transactionsStreamProvider).value?.length ?? 0;
+    final catCount = ref.watch(categoriesStreamProvider).value?.length ?? 0;
+    final accCount = ref.watch(accountsStreamProvider).value?.length ?? 0;
+
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: WrapAlignment.spaceBetween,
+      spacing: KSpace.sm,
+      runSpacing: KSpace.xs,
+      children: [
+        Wrap(
+          spacing: KSpace.xs,
+          runSpacing: KSpace.xs,
+          children: [
+            KChip(
+              label: 'Fresh install',
+              variant: demoState == DemoState.freshInstall
+                  ? KChipVariant.selected
+                  : KChipVariant.standard,
+              onPressed: () => onDemoStateChanged(DemoState.freshInstall),
+            ),
+            KChip(
+              label: 'Lived-in',
+              variant: demoState == DemoState.livedIn
+                  ? KChipVariant.selected
+                  : KChipVariant.standard,
+              onPressed: () => onDemoStateChanged(DemoState.livedIn),
+            ),
+          ],
+        ),
+        Text(
+          '$txCount tx · $catCount cat · $accCount acc',
+          style: KText.caption.copyWith(color: KColors.textSecondary),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final screenWidth = MediaQuery.sizeOf(context).width;
@@ -189,6 +228,7 @@ class _KoshyaPreviewShell extends ConsumerWidget {
       home: usePhoneFrame
           ? Scaffold(
               backgroundColor: KColors.canvas,
+              resizeToAvoidBottomInset: false,
               body: SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.all(KSpace.lg),
@@ -236,18 +276,21 @@ class _KoshyaPreviewShell extends ConsumerWidget {
             )
           : Scaffold(
               backgroundColor: KColors.canvas,
+              // Let inner screens manage keyboard insets once (no double shrink).
+              resizeToAvoidBottomInset: false,
               body: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SafeArea(
                     bottom: false,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(
-                        KSpace.lg,
-                        KSpace.sm,
-                        KSpace.lg,
-                        KSpace.sm,
+                        KSpace.md,
+                        KSpace.xs,
+                        KSpace.md,
+                        KSpace.xs,
                       ),
-                      child: _buildPresetControls(context, ref),
+                      child: _buildCompactPhonePresetBar(context, ref),
                     ),
                   ),
                   Expanded(

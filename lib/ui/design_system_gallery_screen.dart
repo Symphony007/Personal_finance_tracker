@@ -43,9 +43,13 @@ class _DesignSystemGalleryScreenState extends State<DesignSystemGalleryScreen> {
         ? Curves.linear
         : (_motionExpanded ? KMotion.enter : KMotion.exit);
 
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(title: const Text('Design system')),
       body: SafeArea(
+        bottom: keyboardInset == 0,
         child: Column(
           children: [
             _ScaleControlBar(
@@ -57,11 +61,11 @@ class _DesignSystemGalleryScreenState extends State<DesignSystemGalleryScreen> {
               child: MediaQuery(
                 data: MediaQuery.of(context).copyWith(textScaler: activeScaler),
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(
+                  padding: EdgeInsets.fromLTRB(
                     KSpace.xl,
                     KSpace.lg,
                     KSpace.xl,
-                    KSpace.xxxl,
+                    KSpace.xxxl + keyboardInset,
                   ),
                   children: [
                     _SectionHeader(

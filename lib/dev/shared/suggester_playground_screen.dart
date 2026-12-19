@@ -76,12 +76,21 @@ class _SuggesterPlaygroundScreenState
 
     final tokens = normalizeDescription(_query).tokens;
 
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+
     return Scaffold(
       backgroundColor: KColors.canvas,
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(title: const Text('Suggester playground')),
       body: SafeArea(
+        bottom: keyboardInset == 0,
         child: ListView(
-          padding: const EdgeInsets.all(KSpace.xl),
+          padding: EdgeInsets.fromLTRB(
+            KSpace.xl,
+            KSpace.md,
+            KSpace.xl,
+            KSpace.xl + keyboardInset,
+          ),
           children: [
             KSegmentedControl<CategoryKind>(
               options: const [
@@ -91,7 +100,7 @@ class _SuggesterPlaygroundScreenState
               selectedValue: _kind,
               onChanged: (next) => setState(() => _kind = next),
             ),
-            const SizedBox(height: KSpace.lg),
+            const SizedBox(height: KSpace.md),
             KTextField(
               label: 'Description',
               hintText: 'Try "Dinner with friends" or "sabzi"',
@@ -102,9 +111,10 @@ class _SuggesterPlaygroundScreenState
                 unawaited(_refreshHintsFor(value));
               },
             ),
-            const SizedBox(height: KSpace.lg),
+            const SizedBox(height: KSpace.md),
             suggesterAsync.when(
               loading: () => const KCard(
+                key: Key('suggester_result_card'),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -115,6 +125,7 @@ class _SuggesterPlaygroundScreenState
                 ),
               ),
               error: (error, _) => KCard(
+                key: const Key('suggester_result_card'),
                 child: KEmptyState(
                   icon: const Icon(LucideIcons300.circleAlert),
                   title: 'Could not load vocabulary',
@@ -136,7 +147,7 @@ class _SuggesterPlaygroundScreenState
                 );
               },
             ),
-            const SizedBox(height: KSpace.lg),
+            const SizedBox(height: KSpace.md),
             _buildContextCard(
               sameKindCategories: sameKindCategories,
               tokens: tokens,
@@ -174,10 +185,12 @@ class _SuggesterPlaygroundScreenState
 
     final confidenceText = suggestion.confidence.toStringAsFixed(2);
     final clearText = suggestion.isClear
-        ? 'true (safe to preselect)'
-        : 'false (do not preselect)';
+        ? 'true (preselect)'
+        : 'false (leave unselected)';
 
     return KCard(
+      key: const Key('suggester_result_card'),
+      padding: const EdgeInsets.all(KSpace.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -187,7 +200,9 @@ class _SuggesterPlaygroundScreenState
                 width: KSize.iconCircle,
                 height: KSize.iconCircle,
                 decoration: BoxDecoration(
-                  color: KColors.surfaceMuted,
+                  color: suggestion.isClear
+                      ? KColors.ink
+                      : KColors.surfaceMuted,
                   borderRadius: BorderRadius.circular(KRadius.pill),
                 ),
                 alignment: Alignment.center,
@@ -196,7 +211,7 @@ class _SuggesterPlaygroundScreenState
                       ? iconForCategoryKey(resolvedIconKey)
                       : LucideIcons300.circleHelp,
                   size: KSpace.xl,
-                  color: KColors.ink,
+                  color: suggestion.isClear ? KColors.onInk : KColors.ink,
                 ),
               ),
               const SizedBox(width: KSpace.md),
@@ -204,13 +219,34 @@ class _SuggesterPlaygroundScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      typeLabel,
-                      style: KText.caption.copyWith(
-                        color: KColors.textSecondary,
-                      ),
+                    Wrap(
+                      spacing: KSpace.xs,
+                      runSpacing: KSpace.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          typeLabel,
+                          style: KText.caption.copyWith(
+                            color: suggestion.isClear
+                                ? KColors.ink
+                                : KColors.textSecondary,
+                          ),
+                        ),
+                        if (suggestion.isClear) ...[
+                          const ExcludeSemantics(
+                            child: Icon(
+                              LucideIcons300.sparkles,
+                              size: KSpace.md,
+                              color: KColors.ink,
+                            ),
+                          ),
+                          Text(
+                            'Clear',
+                            style: KText.caption.copyWith(color: KColors.ink),
+                          ),
+                        ],
+                      ],
                     ),
-                    const SizedBox(height: KSpace.xs),
                     Text(
                       resolvedName,
                       style: KText.sectionTitle.copyWith(color: KColors.ink),
@@ -218,26 +254,25 @@ class _SuggesterPlaygroundScreenState
                   ],
                 ),
               ),
-              if (suggestion.isClear)
-                KChip(
-                  label: 'Clear',
-                  variant: KChipVariant.suggested,
-                  onPressed: () {},
-                ),
             ],
           ),
-          const SizedBox(height: KSpace.lg),
-          _MetricLine(label: 'Confidence', value: confidenceText),
           const SizedBox(height: KSpace.sm),
-          _MetricLine(label: 'isClear', value: clearText),
-          const SizedBox(height: KSpace.sm),
+          Wrap(
+            spacing: KSpace.lg,
+            runSpacing: KSpace.xs,
+            children: [
+              _MetricLine(label: 'Confidence', value: confidenceText),
+              _MetricLine(label: 'isClear', value: clearText),
+            ],
+          ),
+          const SizedBox(height: KSpace.xs),
           _MetricLine(label: 'Reason', value: suggestion.reason),
-          const SizedBox(height: KSpace.sm),
+          const SizedBox(height: KSpace.xs),
           _MetricLine(
             label: 'Normalised tokens',
             value: tokens.isEmpty ? '(none)' : tokens.join(', '),
           ),
-          const SizedBox(height: KSpace.sm),
+          const SizedBox(height: KSpace.xs),
           _MetricLine(
             label: 'Active ${_kind.name} categories / token hints',
             value: '$sameKindCount / ${_hints.length}',
@@ -302,15 +337,15 @@ class _MetricLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Wrap(
+      spacing: KSpace.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
           label,
           style: KText.caption.copyWith(color: KColors.textSecondary),
         ),
-        const SizedBox(height: KSpace.xs),
-        Text(value, style: KText.body.copyWith(color: KColors.ink)),
+        Text(value, style: KText.secondary.copyWith(color: KColors.ink)),
       ],
     );
   }
