@@ -39,4 +39,25 @@ abstract final class KColors {
   static const glassBorder = Color(0xB3FFFFFF); // 70% white
   static const glassShadow = Color(0x24000000); // 14% black
   static const transparent = Color(0x00000000);
+
+  /// Fill opacity for rounded-square category icon tiles.
+  static const double categoryTileFillAlpha = 0.15;
+
+  /// 12-hue category palette (no pure green or red; those mean received /
+  /// destructive). Every hue passes `>= 3.0:1` over its 15% tint on `surface`
+  /// and `canvas`. Phase 4 category management will let users pick a hue.
+  static const List<Color> categoryHues = <Color>[
+    Color(0xFFC84E1D), // terracotta
+    Color(0xFF9B6F00), // ochre
+    Color(0xFF8A6238), // bronze
+    Color(0xFF6D7A1F), // olive
+    Color(0xFF0B7B7E), // teal
+    Color(0xFF0A7898), // cyan
+    Color(0xFF2563C9), // blue
+    Color(0xFF4F46C5), // indigo
+    Color(0xFF7340D6), // violet
+    Color(0xFF9A3586), // plum
+    Color(0xFFB83276), // rose
+    Color(0xFF5A6270), // slate
+  ];
 }

@@ -383,6 +383,7 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                       for (var i = 0; i < filtered.length; i++)
                         KListRow(
                           title: filtered[i].name,
+                          categoryId: filtered[i].id,
                           subtitle: widget.kind == null
                               ? (filtered[i].kind == CategoryKind.expense
                                     ? 'Spent'

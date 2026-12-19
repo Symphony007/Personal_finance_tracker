@@ -3,6 +3,7 @@ export 'k_amount_keypad.dart';
 export 'k_amount_text.dart';
 export 'k_button.dart';
 export 'k_card.dart';
+export 'k_category_tile.dart';
 export 'k_chip.dart';
 export 'k_empty_state.dart';
 export 'k_floating_tab_bar.dart';

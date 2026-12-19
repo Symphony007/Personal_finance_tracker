@@ -1,0 +1,75 @@
+import 'package:koshya/ui/tokens/tokens.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Computes a deterministic 32-bit FNV-1a hash of [value] and returns a stable
+/// palette index in `[0, paletteLength)`.
+///
+/// Used instead of [String.hashCode] so the same `category.id` always maps to
+/// the same hue across restarts, Dart versions, and platforms.
+int stableCategoryHueIndex(
+  String value, {
+  int? paletteLength,
+}) {
+  final mod = paletteLength ?? KColors.categoryHues.length;
+  var hash = 0x811c9dc5;
+  for (var i = 0; i < value.length; i++) {
+    hash ^= value.codeUnitAt(i);
+    hash = (hash * 0x01000193) & 0xFFFFFFFF;
+  }
+  return hash % mod;
+}
+
+/// Returns the deterministic category hue for [categoryId].
+Color categoryHueForId(String categoryId) {
+  return KColors.categoryHues[stableCategoryHueIndex(categoryId)];
+}
+
+/// 40 dp rounded-square category icon tile with a concentric radius (`S8`).
+///
+/// When [categoryId] is non-null (and not [disabled]), renders a 15% tinted
+/// background of the category's hashed hue with the icon in the full hue.
+/// When [categoryId] is null (`"Needs category"`, transfers, or plain rows),
+/// renders a neutral `surfaceMuted` tile with an `ink` icon.
+class KCategoryTile extends StatelessWidget {
+  const KCategoryTile({
+    super.key,
+    required this.icon,
+    this.categoryId,
+    this.disabled = false,
+  });
+
+  final Widget icon;
+  final String? categoryId;
+  final bool disabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color background;
+    final Color iconColor;
+    if (disabled) {
+      background = KColors.silver;
+      iconColor = KColors.textSecondary;
+    } else if (categoryId != null && categoryId!.isNotEmpty) {
+      final hue = categoryHueForId(categoryId!);
+      background = hue.withValues(alpha: KColors.categoryTileFillAlpha);
+      iconColor = hue;
+    } else {
+      background = KColors.surfaceMuted;
+      iconColor = KColors.ink;
+    }
+
+    return Container(
+      width: KSize.iconCircle,
+      height: KSize.iconCircle,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(KRadius.tile),
+      ),
+      alignment: Alignment.center,
+      child: IconTheme(
+        data: IconThemeData(color: iconColor, size: KSpace.xl),
+        child: icon,
+      ),
+    );
+  }
+}

@@ -1,4 +1,5 @@
 import 'package:koshya/ui/components/k_amount_text.dart';
+import 'package:koshya/ui/components/k_category_tile.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
@@ -16,6 +17,7 @@ class KListRow extends StatelessWidget {
     this.trailingAmount,
     this.amountTone = KAmountTone.spent,
     this.leadingIcon,
+    this.categoryId,
     this.trailingBadge,
     this.showDivider = false,
     this.onTap,
@@ -29,6 +31,7 @@ class KListRow extends StatelessWidget {
   final String? trailingAmount;
   final KAmountTone amountTone;
   final Widget? leadingIcon;
+  final String? categoryId;
   final String? trailingBadge;
   final bool showDivider;
   final VoidCallback? onTap;
@@ -92,22 +95,10 @@ class KListRow extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Container(
-                  width: KSize.iconCircle,
-                  height: KSize.iconCircle,
-                  decoration: BoxDecoration(
-                    color: state.disabled
-                        ? KColors.silver
-                        : KColors.surfaceMuted,
-                    borderRadius: BorderRadius.circular(KRadius.pill),
-                  ),
-                  alignment: Alignment.center,
-                  child: IconTheme(
-                    data: IconThemeData(color: titleColor, size: KSpace.xl),
-                    child:
-                        leadingIcon ??
-                        Icon(LucideIcons300.tag, color: titleColor),
-                  ),
+                KCategoryTile(
+                  categoryId: categoryId,
+                  disabled: state.disabled,
+                  icon: leadingIcon ?? const Icon(LucideIcons300.tag),
                 ),
                 const SizedBox(width: KSpace.md),
                 Expanded(

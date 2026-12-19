@@ -699,15 +699,9 @@ class _ActivityTransactionRow extends StatelessWidget {
       style: KText.caption.copyWith(color: badgeColor),
     );
 
-    final iconCircle = Container(
-      width: KSize.iconCircle,
-      height: KSize.iconCircle,
-      decoration: BoxDecoration(
-        color: KColors.surfaceMuted,
-        borderRadius: BorderRadius.circular(KRadius.pill),
-      ),
-      alignment: Alignment.center,
-      child: Icon(iconData, color: KColors.ink, size: KSpace.xl),
+    final iconTile = KCategoryTile(
+      categoryId: category?.id,
+      icon: Icon(iconData),
     );
 
     final titleColumn = Column(
@@ -790,7 +784,7 @@ class _ActivityTransactionRow extends StatelessWidget {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            iconCircle,
+                            iconTile,
                             const SizedBox(width: KSpace.md),
                             Expanded(child: titleColumn),
                           ],
@@ -818,7 +812,7 @@ class _ActivityTransactionRow extends StatelessWidget {
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      iconCircle,
+                      iconTile,
                       const SizedBox(width: KSpace.md),
                       Expanded(child: titleColumn),
                       const SizedBox(width: KSpace.md),
