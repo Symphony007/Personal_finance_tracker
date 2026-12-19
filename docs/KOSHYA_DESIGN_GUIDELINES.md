@@ -64,25 +64,29 @@
 Motion exists to explain change. It must be fast enough to disappear and consistent enough to be learned.
 
 **Time limits**
-- **M1 (MUST). Nothing animates longer than 300 ms.** That ceiling includes delays and staggering: the moment from the trigger to the last pixel settling is at most 300 ms. Anything the user waits on longer than that is a *progress* problem, not an animation problem.
+- **M1 (MUST). Tiered motion limits** *(amended 2026-12-19, owner approved)*:
+  - **Micro-interactions** (press feedback, chips, toggles, toasts, tab icon pop, tab label expansion): **≤ 300 ms**.
+  - **Screen, sheet and tab transitions**: **≤ 500 ms** including any delay/stagger.
+  - **One-time Home showpieces** (hero count-up, sparkline draw): **≤ 900 ms**.
+  Anything the user waits on longer than that is a *progress* problem, not an animation problem.
 - **M2 (MUST). Entry is slower than exit.** Something appearing takes longer than the same thing leaving. The exit duration is **60–75% of the entry** (for example 280 ms in, 200 ms out). Reason: arrival needs to be understood; departure only needs to get out of the way.
 - **M3 (MUST).** Duration tiers are fixed tokens (a short, a medium and a sheet-sized tier, each with an `in` and an `out` value). Screens never invent durations.
 - **M4 (SHOULD). Frequency rule:** the more often an action happens, the smaller and shorter its motion. Actions done many times a day (add a transaction, tap a chip, select a day) use the shortest tier or none. Rare moments (first launch) may use the longest tier, never more than 300 ms.
 - **M5 (MUST).** A response to touch is visible within **100 ms** of the touch. Never delay feedback to run an animation first.
 
 **Easing**
-- **M6 (MUST).** Three curve roles only: **enter = decelerate** (fast start, soft landing), **exit = accelerate** (slow start, quick departure), **standard** for things that move or change in place. Curves come from tokens.
-- **M7 (MUST).** No bounce, elastic or overshoot on anything financial or on any control. Linear easing is allowed only for opacity cross-fades and determinate progress.
+- **M6 (MUST).** Curve roles come from tokens: **enter = decelerate**, **exit = accelerate**, **standard** for in-place motion, **apple** (`cubic-bezier(0.32, 0.72, 0, 1)`) for smooth sheet/screen/tab transitions, and **pop** (`cubic-bezier(0.34, 1.56, 0.64, 1)`) for micro pops only.
+- **M7 (MUST).** No bounce, elastic or overshoot on money values or data controls. **Exception** *(amended 2026-12-19, owner approved)*: `KMotion.pop` overshoot is allowed solely for micro pops ≤ 300 ms (such as the active tab icon pop). Linear easing is allowed only for opacity cross-fades and determinate progress.
 
 **Purpose**
 - **M8 (MUST).** Every animation must be justified as exactly one of: **spatial continuity** (where did this come from, where did it go), **state change** (what just changed), or **feedback** (the app received my input). If it is none of these, delete it.
-- **M9 (MUST).** No looping, autoplay, pulsing, shaking, wiggling, attention-seeking or purely decorative animation. The only loop allowed is a progress indicator that appears after about 400 ms of real waiting.
+- **M9 (MUST).** No looping, autoplay, pulsing, shaking, wiggling, attention-seeking or purely decorative animation. **Exceptions** *(amended 2026-12-19, owner approved)*: (1) a progress indicator after ~400 ms of real waiting; (2) the slow ambient glow and Home sparkline live dot when implemented as transform/opacity-only loops inside a `RepaintBoundary`, never under scrolling lists, automatically off when reduce-motion is on, paused via `TickerMode` when the app/tab is not visible, and controllable via `KEffects.ambient`.
 - **M10 (MUST).** Local operations (reading or writing the on-device database) are instant from the user's point of view. Do not add spinners, fake delays or "loading" animations to hide them. Show a skeleton only if something truly takes longer than about 150 ms.
 
 **What may animate**
-- **M11 (MUST).** Continuous motion uses **transform and opacity only**. Do not animate layout properties (width, height, padding, margin) in anything that runs during scrolling or in lists. A small expand or collapse of a single element is allowed if it stays inside the time limits and does not cause other widgets to re-layout every frame. Never animate blur radius, shadow radius or gradients.
+- **M11 (MUST).** Continuous motion uses **transform and opacity only**. Do not animate layout properties (width, height, padding, margin) in anything that runs during scrolling or in lists. A small expand or collapse of a single element is allowed if it stays inside the time limits and does not cause other widgets to re-layout every frame. **Exception** *(amended 2026-12-19, owner approved)*: a one-time layout animation is allowed only for the floating tab bar's expanding active label (inside a `RepaintBoundary`, ≤ 300 ms). Never animate blur radius, shadow radius or gradients.
 - **M12 (SHOULD).** Keep movement small. In-content translation is at most about **24 dp**; scale changes stay between **0.96 and 1.0** (never from 0 or from zero opacity at full size). Only sheets and full-screen transitions may travel their whole distance.
-- **M13 (MUST).** Money values never count up, roll, tick or spin. A changed amount appears instantly or with a cross-fade of at most 150 ms. Animating numbers makes them harder to read and can imply a calculation that did not happen.
+- **M13 (MUST).** Money values in lists, details, sheets and exports never count up, roll, tick or spin. **Exception** *(amended 2026-12-19, owner approved)*: Home aggregate totals (`Spent`, `Received`, `Net`) may count up once on first appearance and on month change (≤ 900 ms) behind `KEffects.countUp`. Rules: interpolate **integer paise** and format through `Money` (never `double`); the final frame equals the true value exactly; `Semantics` announces the final value immediately; skipped when reduce-motion is on or the value is unchanged.
 
 **Choreography**
 - **M14 (SHOULD).** Staggering is allowed only on first appearance of a list or chart, never on scroll, never on revisit. Maximum **30 ms** between items, at most **5** staggered items, and the whole sequence still obeys M1.
@@ -115,7 +119,7 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 - **T5 (MUST).** **Amounts are never truncated or ellipsized.** Layouts give amounts priority; the description beside an amount is what shrinks, wraps or truncates.
 - **T6 (MUST).** All money and other aligned numbers use **tabular (monospaced) figures**. Currency symbol, minus sign and digit grouping follow one app-wide formatter. The chosen font must contain the ₹ sign and a true minus (U+2212); verify this in Phase 1 before the font is locked in.
 - **T7 (SHOULD).** Use at most **three weights** across the whole app (regular, medium, semibold). Hierarchy comes first from size and position, then weight, then colour.
-- **T8 (SHOULD).** Line height: about 1.1–1.25 for large display text, 1.3–1.5 for body and secondary text. Tighten letter-spacing only on large display sizes (32 and above); never track out body text.
+- **T8 (SHOULD).** Line height: about 1.1–1.25 for large display text, 1.3–1.5 for body and secondary text. Tighten letter-spacing only on large display/title sizes (**28 and above**, *amended 2026-12-19, owner approved*; e.g. `34/40` w600 with `-2.5%` tracking for tab titles); never track out body text.
 - **T9 (SHOULD).** Line length for reading text is about 45–75 characters. Do not centre-align paragraphs longer than two lines.
 - **T10 (MUST).** Use sentence case for labels, buttons and titles. Do not use ALL CAPS for anything longer than a short badge, and never for amounts or names.
 - **T11 (MUST).** No text inside images or icons. Text stays real text so it scales and is read by TalkBack.
@@ -130,9 +134,9 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 - **D2 (MUST).** Depth is communicated with **at most three levels**: the page background, raised surfaces (cards, list groups) and floating overlays (sheets, tab bar, toasts). Do not add intermediate levels.
 - **D3 (SHOULD).** Prefer a hairline border or a tonal difference to a shadow. Use shadows only on floating overlays, and keep them soft and single (one shadow, not stacked layers).
 - **D4 (MUST).** No card inside a card inside a card. Group with spacing or dividers instead of nesting surfaces more than one level deep.
-- **D5 (MUST).** Translucency and blur are effects, not defaults. A translucent surface must still be legible over any content that can appear behind it, and must be **nearly opaque on Android** unless tested on the lowest-end target device. Never place text on an uncontrolled translucent surface.
-- **D6 (MUST).** No decorative gradients, glow, neon or random glass. A gradient is allowed only when it carries meaning (for example a fade that signals scrollable content).
-- **D7 (MUST).** Overlays that take focus (sheets, dialogs) have a **scrim**, a clear dismiss path and opaque content area.
+- **D5 (MUST).** Translucency and real frosted blur are allowed **only** through the shared `KGlass` widget *(amended 2026-12-19, owner approved)* on: the floating tab bar, the detached Add button, bottom sheets, and (Phase 3) the Home hero card and quick actions. `KGlass` is never used inside scrolling list items, never nested, and never on Activity headers. It sits inside a `RepaintBoundary`, switches automatically to a solid fill when `KEffects.glass` is off or `MediaQuery.highContrast` is true, and its fill opacity must pass worst-case WCAG AA contrast (`≥ 4.5:1`) against black, white, and mid-grey (`#808080`).
+- **D6 (MUST).** No random decorative gradients, neon or unapproved glass. **Exceptions** *(amended 2026-12-19, owner approved)*: subtle vertical fill gradients inside `KGlass`, static sparkline area fills, and the switchable `KEffects.ambient` background glow on non-scrolling canvases (never behind scrolling lists, never animated blur).
+- **D7 (MUST).** Overlays that take focus (sheets, dialogs) have a **scrim**, a clear dismiss path and legible content area (`KGlass` with worst-case WCAG AA opacity or solid fallback when `highContrast` / `KEffects.glass` is off).
 
 ---
 
@@ -150,7 +154,7 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 
 ## 7. Iconography and imagery
 
-- **I1 (MUST).** One icon family with one stroke style and weight, in a small set of sizes. Never mix outline and filled icons from different sets, and never use emoji as interface icons.
+- **I1 (MUST).** One icon family with one stroke style in a small set of sizes. Never mix outline and filled icons from different sets, and never use emoji as interface icons. **Exception** *(amended 2026-12-19, owner approved)*: the floating tab bar may use a heavier stroke weight for the active tab icon (`2`) and lighter stroke weight for inactive tabs (`1.6`).
 - **I2 (MUST).** Icon-only buttons have an accessibility label. An icon that is only decoration is hidden from TalkBack.
 - **I3 (SHOULD).** Icons support text; they do not replace it for important actions. Prefer icon plus label for primary navigation. Documented exception: the centre Add button is icon-only with an accessibility label.
 - **I4 (MUST).** Provide a proper **Android adaptive app icon** (foreground and background layers) and a **monochrome layer** for Android's themed icons. The launcher icon must read clearly at small sizes.
@@ -164,7 +168,7 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 
 | Need | Use (modern) | Avoid (outdated) |
 |---|---|---|
-| Primary navigation | Bottom navigation bar with labels always visible, a clear selected indicator, 3–5 destinations | Hamburger drawers for main navigation, underline tab bars as primary navigation, shifting labels |
+| Primary navigation | Bottom navigation bar: detached `KGlass` pill with 4 tabs (active tab expands to icon + label on a `navBead` pill; inactive tabs icon-only with `Semantics` label and tooltip; falls back to always-labelled equal-width layout at text scale > 1.3 or narrow width) plus detached Add button *(amended 2026-12-19)* | Hamburger drawers for main navigation, underline tab bars as primary navigation |
 | Add-transaction entry | Modal bottom sheet with drag handle, scrim, swipe-to-dismiss, back-gesture support | Full-screen dialogs for short forms, centred pop-up dialogs for forms |
 | Buttons | Filled, tonal, outlined, text. Clear hierarchy of one primary per region | Raised/elevated buttons with heavy shadow, gradient buttons, ALL-CAPS buttons, removed legacy button classes |
 | Short choice (2–4 options) | Segmented control | Radio lists, dropdown menus |
@@ -239,7 +243,7 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 - **R2 (MUST).** Long lists are lazy (builder or sliver based). Never build a thousand rows at once.
 - **R3 (MUST).** Rebuild only what changed: use `const` constructors, keep state close to where it is used, listen to the narrowest piece of state, and keep expensive work out of `build`.
 - **R4 (MUST).** Database work and heavy calculations (totals, grouping, suggestions) never run on the UI thread in a way that can drop frames; use the database's background isolate and precomputed or indexed queries.
-- **R5 (MUST).** Avoid effects that force offscreen rendering over large areas: live blur (`BackdropFilter`), `ShaderMask`, `Opacity` or clip with save-layer on big subtrees, large shadows on scrolling items. If an effect is unavoidable, isolate it in a `RepaintBoundary` and test it on the low-end device.
+- **R5 (MUST).** Avoid effects that force offscreen rendering over large areas: live blur (`BackdropFilter`) outside the approved `KGlass` surfaces, `ShaderMask`, `Opacity` or clip with save-layer on big subtrees, large shadows on scrolling items. Every `KGlass` and `KEffects.ambient` layer is isolated in a `RepaintBoundary`, gated by `KEffects`, and tested in profile mode on the device.
 - **R6 (SHOULD).** Cold start to first usable frame in about one second on the low-end test device. No work at startup that the first screen does not need.
 - **R7 (SHOULD).** Keep the release APK small: bundle only the font weights actually used, no unused assets, no unnecessary dependencies.
 

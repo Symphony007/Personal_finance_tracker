@@ -133,3 +133,34 @@ This file records owner-confirmed decisions, rule clarifications, and permanent 
   - Reused `showAllCategoriesPickerSheet` extended with optional nullable `kind` (showing both expense and income categories with `"Spent"`/`"Received"` subtitles) and `"All categories"` option.
 - **Preview `"Heavy (5,000)"` preset (`demo_data.dart`, `main_preview.dart`):**
   - Added deterministic `buildHeavyRepositories` generating 5,000 active transactions across ~12 months relative to `Clock.today()`, built lazily only when the preset is selected so initial preview startup stays instant.
+
+## 2026-12-19 — Design Refresh v2 (Owner Approval)
+
+Owner approved adopting the Figma reference (`docs/design_reference/`) in both look and UX where it does not create a functional/accessibility/integrity defect, superseding the earlier `(a)`–`(e)` refresh proposal. Costly effects are gated behind `KEffects` (`glass`, `ambient`, `countUp`, release defaults ON) with automatic OS fallbacks (`highContrast` → solid; `disableAnimations` → static/instant).
+
+- **Hero font remains undecided:** Instrument Serif lacks the rupee glyph (`U+20B9`). Money stays `Geist` until Part 2 builds a side-by-side comparison screen.
+- **Resolution of all 24 conflicts from `docs/DESIGN_REFRESH_PLAN.md` Section 4:**
+  1. Network `@import` Google Fonts → **Rejected** (bundled `Geist` / `InstrumentSerif` TTFs only).
+  2. Durations > 300 ms / delays → **Resolved via tiered M1** (`micro ≤ 300 ms`, `screen/sheet/tab ≤ 500 ms`, `Home showpiece ≤ 900 ms`). Fake `2600 ms` splash timer still **rejected**.
+  3. Exit ratio mismatches → **Enforced** (`60–75%` of entry via `KMotion` pairs).
+  4. Infinite/ambient loops → **Allowed with guard** (`ambient` glow & live dot only as transform/opacity loops inside `RepaintBoundary`, `TickerMode`-paused, off for reduce-motion, behind `KEffects.ambient`). Skeleton stays **static**.
+  5. Spring overshoot / animated blur → **Overshoot allowed micro-only** (`KMotion.pop`, `≤ 300 ms`); animated blur radius, shadow radius, and gradients remain **banned**.
+  6. Animating layout properties → **One-time exception** for tab bar expanding active label (`RepaintBoundary`, `≤ 300 ms`); banned everywhere else.
+  7. `CountUp` numbers → **Allowed on Home totals only** (`Spent` / `Received` / `Net`, first appearance + month change, `≤ 900 ms`, integer paise via `Money`, immediate final `Semantics`, behind `KEffects.countUp`, off for reduce-motion).
+  8. Live blur (`BackdropFilter`) → **Allowed via `KGlass` only** (tab bar, detached Add button, bottom sheets, future Home hero & quick actions; `RepaintBoundary`, never in lists, never nested, never on Activity header; solid fallback on `highContrast` / switch off). Worst-case contrast raised fill opacity to `95% → 92%`.
+  9. Ambient glow / gradients → **Ambient glow allowed** behind `KEffects.ambient` on non-scrolling canvases; dark hero gradient still **deferred/unused** (matches Home JSX). Static sparkline area fill allowed.
+  10. `Instrument Serif` on hero amount → **Deferred to Part 2 comparison**; money stays `Geist` until owner judges by eye.
+  11. Off-scale type / uppercase tracked `"CATEGORY"` → **Tab titles updated to `34/40` w600 `-2.5%` tracking (`T8` amended to 28+)**; small labels stay sentence case and closed `KText` scale (`≥ 12`).
+  12. `TxRow` 1-line truncate / tab weight shift → **Kept 2-line wrap**; tab bar active icon stroke `2` vs inactive `1.6` explicitly allowed (`I1` amended).
+  13. Off-grid spacing/fake device frame → **Kept closed 4 pt tokens** (`tabBar` & `addFab` = `60`, multiple of 4; `glassBlur` = `20`), real edge-to-edge `SafeArea`.
+  14. Touch targets `< 48` / gaps `< 8` → **Non-negotiable**: every target `≥ 48×48 dp` with `≥ 8 dp` gaps (visuals may be smaller).
+  15. Tab bar hidden inactive labels + detached Add button → **Approved** (`60` dp `KGlass` pill + detached `60` dp Add button), with automatic fallback to always-labelled equal-width layout when text scale `> 1.3` or narrow width.
+  16. `DeleteSheet` confirmation → **Rejected** (immediate soft delete + `6 s` Undo toast, no confirmation dialog).
+  17. `1800 ms` plain toast → **Kept `KToast`** (`4 s` / `6 s` with Undo, TalkBack announced).
+  18. Seeded categories / `"Other"` → **Rejected** (categories start empty; no `"Other"`).
+  19. Missing dirty-discard / placeholder-as-label / JS float money / 3-date cycle → **Rejected** (keep `U5`, visible labels, integer paise `Money`, platform date picker).
+  20. Home `Net` & signed aggregate totals → **Deferred to Part 2** (keep totals unsigned when built in Phase 3; confirm `Net` wording then).
+  21. Duplicate `"Needs category"` text → **Rejected** (exactly one badge per row).
+  22. Contrast failures (`#1D8348` on `#F5F5F7` `4.39:1`, `#6E6E73` on `#E8E8ED` `4.15:1`, white-on-silver `1.51:1`, 6/14 `CAT_HUE`) → **Rejected failing hexes**; keep `KColors.received #14724A`, `KColors.textSecondary #62666D`, and `textSecondary` on disabled controls. Monochrome icons kept in Part 1.
+  23. Dark mode / fake loading / fake Export toasts / Phases 3–6 screens → **Out of scope** for Part 1; no fake delays or actions; tokens remain role-named for future dark mode.
+  24. Internal Figma `Card` discrepancy → **Resolved** via `KCard` (`KRadius.card = 24`, hairline, optional static shadow in Phase 3).

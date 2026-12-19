@@ -20,19 +20,25 @@ Source of truth: this document for values. The Figma screenshots in `docs/design
 
 | Token | Value | Use |
 |---|---|---|
-| `canvas` | `#F3F3F1` | Screen background |
-| `surface` | `#FFFFFF` | Cards, list groups, sheets, tab bar |
-| `surfaceFloating` | `#FFFFFF` at 92% | Floating tab bar only (the one translucent surface) |
-| `surfaceMuted` | `#E9E9E7` | Inputs, unselected chips, tracks, skeletons |
-| `silver` | `#C9CCD1` | Chart bars, dividers, disabled fills (decorative only) |
+| `canvas` | `#F5F5F7` | Screen background |
+| `surface` | `#FFFFFF` | Cards, list groups, solid sheet fallback |
+| `surfaceFloating` | `#FFFFFF` at 92% | Solid fallback for `KGlass` surfaces |
+| `surfaceMuted` | `#E8E8ED` | Inputs, unselected chips, tracks, skeletons |
+| `silver` | `#D2D2D7` | Chart bars, dividers, disabled fills (decorative only) |
 | `borderStrong` | `#888C93` | Outline of controls that need a visible boundary |
-| `hairline` | `rgba(11,11,12,0.08)` | 1 px borders and separators |
-| `ink` | `#0B0B0C` | Primary text, primary buttons, selected states, selected bar |
+| `hairline` | `rgba(29,29,31,0.08)` (`#141D1D1F`) | 1 px borders and separators |
+| `ink` | `#1D1D1F` | Primary text, primary buttons, selected states, selected bar |
 | `onInk` | `#FFFFFF` | Text and icons on ink |
-| `textSecondary` | `#62666D` | Secondary text, inactive icons |
-| `received` | `#14724A` | Money received and refunds only |
-| `destructive` | `#C23B2E` | Delete actions only |
-| `scrim` | `rgba(11,11,12,0.40)` | Backdrop behind sheets |
+| `textSecondary` | `#62666D` | Secondary text, inactive icons *(kept over ref `#6E6E73` to pass WCAG AA on `surfaceMuted`)* |
+| `received` | `#14724A` | Money received and refunds only *(kept over ref `#1D8348` to pass WCAG AA on `canvas`)* |
+| `destructive` | `#D70015` | Delete actions only |
+| `scrim` | `rgba(29,29,31,0.40)` (`#661D1D1F`) | Backdrop behind sheets |
+| `shadow` | `rgba(29,29,31,0.10)` (`#1A1D1D1F`) | Soft floating shadow |
+| `navBead` | `rgba(120,120,128,0.16)` (`#29787880`) | Active tab pill inside `KFloatingTabBar` |
+| `glassFillTop` | `#F2FFFFFF` (95% white) | `KGlass` top gradient stop *(raised from 78% so worst-case contrast passes `≥4.5:1` over black/grey/white)* |
+| `glassFillBottom` | `#EBFFFFFF` (92% white) | `KGlass` bottom gradient stop *(raised from 50% for worst-case contrast)* |
+| `glassBorder` | `#B3FFFFFF` (70% white) | `KGlass` inner highlight edge |
+| `glassShadow` | `#24000000` (14% black) | `KGlass` single soft drop shadow |
 
 Contrast (calculated by hand, re-check with a tool in Phase 1): ink on canvas about 18:1; `textSecondary` on canvas about 5.2:1 and on surface about 5.8:1; `received` on surface about 5.9:1 and on canvas about 5.4:1; `destructive` on surface about 5.3:1; `borderStrong` on canvas about 3:1. `silver` is never used for text or the only boundary of a control.
 
@@ -57,7 +63,7 @@ Contrast (calculated by hand, re-check with a tool in Phase 1): ink on canvas ab
 | `hero` | 48 / 56 | 600, tracking −1.5% | Main amount on Home |
 | `serifDisplay` | 40 / 44 | 400 serif | Onboarding headlines, splash |
 | `serifMonth` | 30 / 34 | 400 serif | Month title |
-| `title` | 28 / 34 | 600 | Screen titles |
+| `title` | 34 / 40 | 600, tracking −2.5% (−0.85) | Tab screen titles *(amended 2026-12-19)* |
 | `sectionTitle` | 20 / 26 | 600 | "Recent", "By category" |
 | `rowTitle` | 16 / 22 | 500 | List row title |
 | `rowAmount` | 16 / 22 | 600 | List row amount |
@@ -73,7 +79,7 @@ Respect the system font-size setting; layouts must survive 200% text scaling wit
 - **Radius:** input 16, card 24, sheet top corners 32, chips and buttons 999 (pill), icon circle 999.
 - **Borders:** 1 px `hairline`. Cards are white with a hairline and no shadow.
 - **Shadow (tab bar and sheets only):** offset 0, 8; blur 24; `rgba(11,11,12,0.10)`. In Flutter draw it with an explicit `BoxShadow`, not the default Material elevation tint.
-- **Surface treatment ("glass"):** the tab bar is `surfaceFloating` (92% opaque) with a hairline; sheets are fully opaque `surface`. Real background blur (`BackdropFilter`) is off by default on Android to protect performance and legibility.
+- **Surface treatment (`KGlass`, amended 2026-12-19):** the floating tab bar, detached Add button, bottom sheets, and (Phase 3) Home hero card/quick actions use the shared `KGlass` widget (`ClipRRect` + `BackdropFilter` sigma 20 + white gradient + hairline + soft shadow, inside `RepaintBoundary`). `KGlass` falls back to solid `surfaceFloating` / `surface` when `KEffects.glass` is off or `MediaQuery.highContrast` is true. Worst-case contrast on `KGlass` against black, mid-grey `#808080`, and white must stay `≥ 4.5:1` for `ink`, `textSecondary`, `received`, and `destructive`.
 
 **Component sizes.** Spacing uses the scale above. Fixed component dimensions are not spacing, but they are also tokens (`KSize`): every value is a multiple of 4 and defined once.
 
@@ -85,12 +91,14 @@ Respect the system font-size setting; layouts must survive 200% text scaling wit
 | `keypadKey` | 52 |
 | `listRowMin` | 64 |
 | `iconCircle` | 40 |
-| `tabBar` | 64 |
+| `tabBar` | 60 *(was 64; amended 2026-12-19)* |
+| `addFab` | 60 *(detached Add button; amended 2026-12-19)* |
 | `tabBarOffset` | 16 |
 | `handleWidth` × `handleHeight` | 40 × 4 |
 | `barTrack` | 8 |
 | `scrollBottomPad` | 120 |
 | `fadeHeight` | 32 |
+| `glassBlur` | 20 *(sigma for `KGlass`, tunable)* |
 
 ## 4. Layout
 
@@ -108,17 +116,21 @@ Respect the system font-size setting; layouts must survive 200% text scaling wit
 
 Values only. The rules (300 ms ceiling, entry slower than exit, what may animate, reduce-motion, performance) are in `KOSHYA_DESIGN_GUIDELINES.md`, section 3.
 
-| Token | Enter | Exit | Use |
+| Token | Enter | Exit | Tier / Use |
 |---|---|---|---|
-| `fast` | 150 ms | 100 ms | Press feedback, chip select, toast |
-| `base` | 220 ms | 160 ms | Screen content, toggles, tab changes |
-| `sheet` | 280 ms | 200 ms | Sheet slide up and down |
+| `fast` | 150 ms | 100 ms | Micro (≤300 ms): press feedback, chip select, toast |
+| `base` | 220 ms | 160 ms | Micro (≤300 ms): tab icon/label expansion, toggles |
+| `sheet` | 420 ms | 280 ms | Sheet (≤500 ms, 67% exit): bottom sheet slide up and down |
+| `screen` | 400 ms | 280 ms | Screen/tab (≤500 ms, 70% exit): screen & tab transitions |
+| `showpiece` | 900 ms | — | One-time Home showpiece (≤900 ms): hero count-up, sparkline draw |
 
 | Curve | Value | Use |
 |---|---|---|
 | `enter` | cubic-bezier(0.05, 0.7, 0.1, 1) | Things appearing (decelerate) |
 | `exit` | cubic-bezier(0.3, 0, 0.8, 0.15) | Things leaving (accelerate) |
 | `standard` | cubic-bezier(0.2, 0, 0, 1) | Things moving or changing in place |
+| `apple` | cubic-bezier(0.32, 0.72, 0, 1) | Smooth screen/sheet/tab transitions |
+| `pop` | cubic-bezier(0.34, 1.56, 0.64, 1) | Micro pops ≤ 300 ms only (e.g. active tab icon) |
 
 - Chart bars appear on first load only: the whole intro, including stagger, finishes within 300 ms.
 - Press state: scale 0.98 on buttons, `fast` in.
@@ -137,7 +149,7 @@ Values only. The rules (300 ms ceiling, entry slower than exit, what may animate
 | **List row** | Min height 64. Left: 40 px `surfaceMuted` circle with a category icon. Middle: title (`rowTitle`) and second line (`secondary`: "Category · Cash/UPI"). Right: amount (`rowAmount`). Hairline separator. |
 | **Card / list group** | `surface`, radius 24, hairline border, rows inside. |
 | **Bottom sheet** | Fully opaque `surface`, top radius 32, 4 × 40 drag handle, scrim behind, swipe down or tap the scrim to dismiss. Content is never see-through. |
-| **Floating tab bar** | 4 tabs plus a centre add button. Active tab: ink icon and label with a `surfaceMuted` pill; inactive: `textSecondary`. Add button: 52 px ink circle with a white plus; it is icon-only (a documented exception to guideline I3) and has the accessibility label "Add transaction". Labels 12. |
+| **Floating tab bar** | Detached `60` dp `KGlass` pill (`20` from sides, `16` above bottom inset) holding 4 tabs (active tab expands to icon + `12` w600 label on a `navBead` pill; inactive tabs icon-only with `Semantics` label and tooltip; falls back to always-labelled equal-width layout at text scale > 1.3 or narrow width) plus detached `60` dp ink circle Add button at right (`"Add transaction"` label). *(Amended 2026-12-19.)* |
 | **Toast** | Ink pill with `onInk` text, above the tab bar, announced to TalkBack. 4 s; 6 s when it carries an Undo action. |
 | **Empty state** | 56 px icon circle, `rowTitle` headline, `secondary` explanation, optional action. Each screen has its own honest copy (section 9). |
 | **Skeleton row** | Static `surfaceMuted` shapes, no pulse or shimmer. Local data loads fast, so show a skeleton only if loading exceeds about 150 ms. |
