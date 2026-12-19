@@ -9,6 +9,7 @@ import 'package:koshya/app/theme.dart';
 import 'package:koshya/data/memory/demo_data.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/dev/shared/effects_debug_screen.dart';
+import 'package:koshya/dev/shared/showpiece_screen.dart';
 import 'package:koshya/dev/shared/suggester_playground_screen.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/design_system_gallery_screen.dart';
@@ -167,6 +168,11 @@ class _KoshyaPreviewShell extends ConsumerWidget {
         label: 'Effects',
         routeSegment: 'effects',
         builder: (_) => const EffectsDebugScreen(),
+      ),
+      KoshyaDevTool(
+        label: 'Showpiece',
+        routeSegment: 'showpiece',
+        builder: (_) => const ShowpieceScreen(),
       ),
     ];
   }

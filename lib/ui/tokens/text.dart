@@ -20,6 +20,15 @@ abstract final class KText {
     letterSpacing: -0.72,
     fontFeatures: _tabular,
   );
+
+  /// Debug-only Showpiece comparison token (owner visual evaluation only;
+  /// production screens use [hero] until decided).
+  static const serifHeroComparison = TextStyle(
+    fontFamily: 'InstrumentSerif',
+    fontFamilyFallback: _serifFallback,
+    fontSize: 64,
+    height: 68 / 64,
+  );
   static const serifDisplay = TextStyle(
     fontFamily: 'InstrumentSerif',
     fontFamilyFallback: _serifFallback,

@@ -43,6 +43,11 @@ abstract final class KColors {
   static const glassShadow = Color(0x24000000); // 14% black
   static const transparent = Color(0x00000000);
 
+  /// Pre-rendered ambient radial glow blobs (reference `--amb1..3`).
+  static const ambient1 = Color(0x8096AAD2); // rgba(150, 170, 210, 0.50)
+  static const ambient2 = Color(0x73E1CDB4); // rgba(225, 205, 180, 0.45)
+  static const ambient3 = Color(0x66AAB9D7); // rgba(170, 185, 215, 0.40)
+
   /// Fill opacity for rounded-square category icon tiles.
   static const double categoryTileFillAlpha = 0.15;
 
