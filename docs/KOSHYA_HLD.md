@@ -2,8 +2,8 @@
 
 - **Version:** 1.1 (Flutter edition, for owner review)
 - **Date:** 8 December 2026
-- **Change from 1.0:** the stack moved from React Native and Expo to **Flutter and Dart** at the owner's decision (long-term goals: native Android access for SMS detection, encrypted storage, pixel-consistent custom design). Product rules, data model and design are unchanged.
-- **Inputs:** product brief, owner answers (Android only, all friends on Android, zero cost, light "paper and silver" design), Figma prototype review.
+- **Change from 1.0:** the stack moved from React Native and Expo to **Flutter and Dart** at the owner's decision (long-term goals: native Android access for SMS detection, encrypted storage, pixel-consistent custom design). Product rules and data model are unchanged. *(Updated 2026-12-23 for v5 UI: dark-first flat editorial glass design, custom `KIcon` SVG painter replacing Lucide, simultaneous `KScreenTransition` View-Transition navigation, `KPaperGrain`, `KTopFade`, and `InstrumentSerif` hero with `Geist` fallback for `₹`.)*
+- **Inputs:** product brief, owner answers (Android only, all friends on Android, zero cost, dark-first flat editorial glass design — superseded earlier light "paper and silver" direction 2026-12-19 / 2026-12-23), newest TSX prototype (`docs/design_reference/figma_export.txt`).
 - **Status tags:** **Decided** (made by the technical partner under the owner's delegation, reversible), **Confirm** (needs the owner's OK because it changes behaviour or privacy), **Future** (not in v1).
 
 ---
@@ -14,7 +14,7 @@ Koshya helps one person record money spent and money received quickly, and under
 
 **In v1:** local profile, optional app lock, manual transactions (spent, received, transfer), refunds, dynamic user-grown categories, daily spending chart with month navigation, category breakdown, accounts (Cash and UPI), encrypted database, encrypted backup and restore.
 
-**Not in v1 (Future):** Smart Transaction Detection, spending insights beyond basic summaries, cloud sync, budgets, investments, net worth, dark theme, iOS, desktop, app-store release.
+**Not in v1 (Future):** Smart Transaction Detection, spending insights beyond basic summaries, cloud sync, budgets, investments, net worth, iOS, desktop, app-store release. *(Dark theme shipped in v3–v5 as the default with Light and System options.)*
 
 ## 2. Non-negotiable constraints (from the brief)
 
@@ -31,11 +31,11 @@ Koshya helps one person record money spent and money received quickly, and under
 | ID | Decision | Why | Alternatives rejected | Status |
 |---|---|---|---|---|
 | D1 | **Flutter and Dart**, Android only | Custom design renders identically on every phone; native Android code (SMS later) lives inside the project with no special build type; 64-bit integers for money; one toolchain with a built-in health check (`flutter doctor`); iOS and desktop stay possible later | React Native with Expo (instant preview in Expo Go, but encrypted storage and SMS would need a custom build anyway); native Kotlin (strong Android fit but slower for a learner, no cross-platform path); PWA (weak offline, no path to SMS) | Decided, owner confirmed |
-| D2 | Navigation with **go_router** (tab shell); the Add sheet uses Flutter's built-in modal bottom sheet | Flutter-team package, shallow structure; no sheet library needed | Hand-written Navigator 2 (boilerplate); third-party sheet packages (extra dependency) | Decided |
+| D2 | Navigation with **go_router** (tab shell + sub-routes `/home/review`, `/activity/detail/:id`, `/more/categories` + standalone `/splash`, `/onboarding`, `/profile`); simultaneous outgoing/incoming `KScreenTransition` (tab bar stays anchored outside); modal bottom sheets via `KSheet` (`KGlass` + 1:1 vertical drag-to-dismiss) | Flutter-team package, shallow structure; matches newest TSX View Transitions without adding packages | Hand-written Navigator 2 (boilerplate); third-party sheet packages (extra dependency); sequential fade-through (replaced in v5) | Decided |
 | D3 | **Drift** (typed SQL on SQLite) with **SQLite3 Multiple Ciphers** (`sqlite3` build hook with `source: sqlite3mc`; the old `sqlcipher_flutter_libs` package is end-of-life), so the database is encrypted from its first creation; the key is a random value kept in Android Keystore via `flutter_secure_storage` | Relational data, real transactions, fast aggregates, migrations, encryption at rest. Drift's docs recommend this combination for new apps | sqflite (no typing, no built-in encryption path); Isar, Hive, ObjectBox (not relational); plain SQLite (no encryption at rest) | Decided, **Phase 1 spike must prove it**; fallback is plain SQLite plus encrypted backups |
 | D4 | **Money as integer paise**, in a small `Money` value type | Exact arithmetic; Dart integers are 64-bit on phones | `double` (inexact); decimal packages (unneeded for INR) | Decided |
 | D5 | State with **Riverpod**; Drift query streams feed the UI | Testable, works well with streams, no global mutable state | Bloc (more ceremony), setState only (does not scale) | Decided |
-| D6 | UI built from our own tokens and widgets over Flutter primitives; animations use Flutter's built-in animation system; no UI kit package | Avoids the "template" look; fewer dependencies; smooth on low-end phones | Material defaults as-is (generic look); animation packages | Decided |
+| D6 | UI built from our own tokens and widgets over Flutter primitives (`KIcon` custom SVG painter with zero icon package dependency, `KGlass` frosted glass, `KPaperGrain`, `KTopFade`, `KAmbientGlow`); animations use Flutter's built-in animation system; no UI kit package | Exact match to newest TSX design; fewer dependencies (removed `lucide_icons_flutter`); smooth on low-end phones | Material defaults as-is (generic look); animation packages; icon-font packages | Decided |
 | D7 | Charts hand-built with `CustomPainter` | A daily bar chart is simple; full control of look and accessibility | Chart packages (heavy, generic styling) | Decided |
 | D8 | **Category suggestions are deterministic** (user-learned hints plus a small built-in keyword vocabulary). No language model in v1 | Free, offline, explainable, reliable on low-end phones | On-device language model (heavy, slow, unnecessary for v1) | Decided |
 | D9 | **No accounts or login.** One local profile per phone plus optional PIN or biometric lock (`local_auth`) | A login needs a server, which breaks zero cost and privacy | Firebase or Supabase auth (free tiers can change, and data leaves the device) | Decided |
@@ -343,7 +343,7 @@ Release audit (Phase 5): inspect the built APK's permissions and confirm no netw
 - Everything works offline because nothing depends on a network.
 - Aggregates (daily totals, category totals) are computed by SQL queries with indexes on `occurred_on`, `category_id` and `(type, status, occurred_on)`.
 - Lists are lazy (`ListView.builder`) and paginated (for example 50 rows at a time); expensive widgets are `const` or cached.
-- No live blur on Android by default: the tab bar and sheets use a nearly opaque surface (see the design system). Animations are short and respect the system "reduce motion" setting.
+- Approved frosted glass (`KGlass` on tab bar, quick-action pills, modal sheets) and static `KTopFade` are isolated in `RepaintBoundary` layers with automatic fallback to solid surfaces when `KEffects.glass` is off or `MediaQuery.highContrast` is enabled. Animations respect tiered `KMotion` limits and the system "reduce motion" setting. *(Supersedes earlier "no live blur on Android by default" note, 2026-12-23.)*
 - Target: the add-transaction sheet opens in under 300 ms and saves with no visible delay on a low-end phone.
 
 **Development loop on Windows (no Android Studio, no Mac):**
@@ -433,4 +433,4 @@ Checked on 8 December 2026 with web search and Flutter's own docs:
 - `device_preview` 3.0.0 failed to compile on Flutter 3.50.2 (`PlatformDispatcher.resetInternalState` missing), so the Chrome preview uses a built-in frame widget instead. The preview remains an approximation of a phone.
 - scrcpy is free and open source, mirrors an Android phone over USB or Wi-Fi, and needs USB debugging on. Download it only from the official Genymobile repository.
 
-**Not yet verified (check at the point of use):** the minimum JDK version for the current Flutter and Android Gradle plugin; the newest `build-tools` version name to install; the licence of `device_preview`; whether Flutter's release manifest really omits INTERNET; Android restrictions for sideloaded apps that read SMS or notifications; Play Store policy details; the exact rules-file name Antigravity reads; which Lucide icon package for Flutter is maintained.
+**Not yet verified (check at the point of use):** the minimum JDK version for the current Flutter and Android Gradle plugin; the newest `build-tools` version name to install; Android restrictions for sideloaded apps that read SMS or notifications; Play Store policy details; the exact rules-file name Antigravity reads. *(Verified 2026-12-23: custom zero-dependency `KIcon` SVG painter replaced `lucide_icons_flutter` entirely; `release` APK omits `INTERNET`.)*

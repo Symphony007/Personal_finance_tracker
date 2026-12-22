@@ -64,10 +64,10 @@
 Motion exists to explain change. It must be fast enough to disappear and consistent enough to be learned.
 
 **Time limits**
-- **M1 (MUST). Tiered motion limits** *(amended 2026-12-19, owner approved)*:
-  - **Micro-interactions** (press feedback, chips, toggles, toasts, tab icon pop, tab label expansion): **≤ 300 ms**.
-  - **Screen, sheet and tab transitions**: **≤ 500 ms** including any delay/stagger.
-  - **One-time Home showpieces** (hero count-up, sparkline draw): **≤ 900 ms**.
+- **M1 (MUST). Tiered motion limits** *(updated 2026-12-23, v5)*:
+  - **Micro-interactions** (press feedback, chips, toggles, toasts, tab icon pop, tab label expansion, segmented slide, onboarding dots): **≤ 300 ms**.
+  - **Screen, sheet and tab transitions**: **≤ 500 ms** including any delay/stagger (`screen 400 / 280`, `sheet 420 / 280`).
+  - **One-time showpieces** (Home count-up, sparkline draw, logo draw, bar grows): **≤ 900 ms**.
   Anything the user waits on longer than that is a *progress* problem, not an animation problem.
 - **M2 (MUST). Entry is slower than exit.** Something appearing takes longer than the same thing leaving. The exit duration is **60–75% of the entry** (for example 280 ms in, 200 ms out). Reason: arrival needs to be understood; departure only needs to get out of the way.
 - **M3 (MUST).** Duration tiers are fixed tokens (a short, a medium and a sheet-sized tier, each with an `in` and an `out` value). Screens never invent durations.
@@ -112,7 +112,7 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 
 ## 4. Typography
 
-- **T1 (MUST).** At most **two font families**: one UI sans-serif and, optionally, one serif used only for a few designated display moments listed in the design system. All fonts are bundled (never downloaded at runtime) and open-licensed.
+- **T1 (MUST).** At most **two font families**: one UI sans-serif (`Geist`) and one serif (`InstrumentSerif`, with `Geist` fallback so `₹` always renders crisply) used for display wordmarks, onboarding/profile headlines, month title, greeting name, and the Home hero total *(amended 2026-12-23, v5)*. All fonts are bundled (never downloaded at runtime) and open-licensed.
 - **T2 (MUST).** A **closed type scale** of named styles (hero, display, title, section title, row title, body, secondary, caption). Screens use named styles only; no one-off sizes. The scale has no more than about ten styles.
 - **T3 (MUST).** Sizes are in logical pixels that **scale with the system font size**. Minimum text size **12**. Body text is 14 or larger, 15–16 preferred.
 - **T4 (MUST).** Layouts survive **200% text scaling** without clipped text, overlapping elements or unreachable controls. Test at 100%, 130% and 200%. Large display amounts may be capped at a stated maximum scale (in Koshya: only the hero amount, capped at 130%) so they fit, but body and secondary text are never capped.
@@ -134,8 +134,8 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 - **D2 (MUST).** Depth is communicated with **at most three levels**: the page background, raised surfaces (cards, list groups) and floating overlays (sheets, tab bar, toasts). Do not add intermediate levels.
 - **D3 (SHOULD).** Prefer a hairline border or a tonal difference to a shadow. Use shadows only on floating overlays, and keep them soft and single (one shadow, not stacked layers).
 - **D4 (MUST).** No card inside a card inside a card. Group with spacing or dividers instead of nesting surfaces more than one level deep.
-- **D5 (MUST).** Translucency and real frosted blur are allowed **only** through the shared `KGlass` widget *(amended 2026-12-19, v3)* on: the floating tab bar, the detached Add button, bottom sheets, and (Phase 3) the Home hero card and quick actions. `KGlass` composes blur with saturation (`blur(N/2)` sigma + Rec.709 saturation matrix) inside a single `ClipRRect` and `RepaintBoundary`, uses static inset highlights (`KInsetHighlight`), is never used inside scrolling list items, never nested, and never on Activity headers. It switches automatically to a solid fill when `KEffects.glass` is off or `MediaQuery.highContrast` is true, and its fill opacity must pass worst-case WCAG AA contrast (`≥ 4.5:1`) against its theme's backdrop set (dark: `{#000000, #2C2C2E, #48484A, ambient1}`; light: `{#808080, #FFFFFF, canvas}`).
-- **D6 (MUST).** No random decorative gradients, neon or unapproved glass. **Exceptions** *(amended 2026-12-19, v3)*: static vertical fill gradients inside `KGlass` and primary ink surfaces (`.btn-ink` / `KInkSurface`), the static `150°` hero gradient and radial spotlight (`KHeroSurface`), static sparkline area fills, and the switchable app-wide `KAmbientGlow` (`KEffects.ambient`) background layer behind the shell (transform/opacity-only drift paused on scroll and modal sheets, never animated blur/shadow/gradient).
+- **D5 (MUST).** Translucency and real frosted blur are allowed **only** through `KGlass` and the static `KTopFade` edge mask *(amended 2026-12-23, v5)* on: the floating tab bar, quick-action pills, bottom sheets, and the `58 dp` top edge fade. `KGlass` composes blur with saturation (`blur(N/2)` sigma + Rec.709 saturation matrix) inside a single `ClipRRect` and `RepaintBoundary`, never inside scrolling list items, never nested, and never on Activity date headers. Falls back to solid fills when `KEffects.glass` is off or `MediaQuery.highContrast` is true, and passes worst-case WCAG AA contrast (`≥ 4.5:1`) against its theme backdrop set.
+- **D6 (MUST).** No random decorative gradients, neon or unapproved glass. **Exceptions** *(amended 2026-12-23, v5)*: static vertical fill gradients inside `KGlass`, primary ink surfaces (`KInkSurface`), static `KTopFade`, static sparkline area fills, and the switchable app-wide `KAmbientGlow` + cached `KPaperGrain` background layer behind the shell (transform/opacity-only drift paused on scroll and modal sheets, never animated blur/shadow/gradient).
 - **D7 (MUST).** Overlays that take focus (sheets, dialogs) have a **scrim**, a clear dismiss path and legible content area (`KGlass` with worst-case WCAG AA opacity or solid fallback when `highContrast` / `KEffects.glass` is off).
 
 ---
@@ -154,7 +154,7 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 
 ## 7. Iconography and imagery
 
-- **I1 (MUST).** One icon family with one stroke style in a small set of sizes. Never mix outline and filled icons from different sets, and never use emoji as interface icons. **Exception** *(amended 2026-12-19, owner approved)*: the floating tab bar may use a heavier stroke weight for the active tab icon (`2`) and lighter stroke weight for inactive tabs (`1.6`).
+- **I1 (MUST).** One icon family (`KIcon`, zero-dependency custom SVG path painter ported verbatim from `figma_src/ui.tsx`) with rounded cap/join stroke (`1.75` default; tab bar `1.9` active with `duo` fill vs `1.5` inactive, *amended 2026-12-23, v5*). Never mix outline and filled icons from different sets, and never use emoji as interface icons.
 - **I2 (MUST).** Icon-only buttons have an accessibility label. An icon that is only decoration is hidden from TalkBack.
 - **I3 (SHOULD).** Icons support text; they do not replace it for important actions. Prefer icon plus label for primary navigation. Documented exception: the centre Add button is icon-only with an accessibility label.
 - **I4 (MUST).** Provide a proper **Android adaptive app icon** (foreground and background layers) and a **monochrome layer** for Android's themed icons. The launcher icon must read clearly at small sizes.
@@ -177,7 +177,7 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 | Long choice lists | Searchable bottom-sheet picker | Dropdown menu, wheel pickers |
 | Dates | Platform-standard date picker plus quick chips (Today, Yesterday) | Hand-rolled calendars, scroll wheels |
 | Amount entry | Dedicated on-screen keypad inside the sheet | Default system keyboard for amounts (decimals, commas and layout are unreliable) |
-| Text input | Filled or outlined field with a visible label and helper text | Placeholder-as-label, underline-only legacy fields |
+| Text input | Filled rounded field with visible label and helper text (Exception *v4/v5*: placeholder-only approved for search and Add description fields when backed by `Semantics` label and `≥ 4.5:1` placeholder contrast) | Placeholder-as-label without semantics, underline-only legacy fields |
 | Confirming success | Floating toast (snackbar) with optional Undo, announced to TalkBack | Blocking success dialogs, system toast messages |
 | Destructive actions | **Undo** for reversible deletes; a confirmation sheet only for irreversible or high-impact actions, naming what will happen | Confirmation dialog for every delete |
 | Waiting | Nothing for instant local work; determinate or indeterminate progress only after about 400 ms | Full-screen blocking spinners, fake loading |

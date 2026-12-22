@@ -1,3 +1,5 @@
+> **SUPERSEDED by the v5 port (2026-12-23).** Retained for historical context only. The single source of truth for the design is `docs/design_reference/figma_export.txt` (split into `docs/design_reference/figma_src/`), `docs/design_reference/render/`, `docs/design_reference/ANIMATION_SPEC.md`, `docs/design_reference/PORT_MAP.md`, and the updated `docs/KOSHYA_DESIGN_SYSTEM.md` and `docs/KOSHYA_DESIGN_GUIDELINES.md`.
+
 # Koshya — Design Refresh Plan (Analysis Only)
 
 **Status:** Proposal for owner review. No code under `lib/`, `assets/`, or `pubspec` has been changed.  

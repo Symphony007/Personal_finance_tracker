@@ -302,7 +302,7 @@ Do not select colours, typography, or component styles independently for every s
 
 Every screen should feel like part of the same product.
 
-Avoid excessive gradients, random glass effects, unnecessary glow, generic fonts, and decorative elements without purpose.
+Avoid random unapproved gradients, neon, or clutter. *(Amended 2026-12-23, v5: the owner approved the dark-first flat editorial glass aesthetic from `docs/design_reference/figma_export.txt`, including subtle ambient drift glow, cached paper grain, frosted `KGlass` overlays, `KTopFade`, and an `InstrumentSerif` hero amount with `Geist` fallback for `₹`.)*
 
 ### 6.3 Animations and interactions
 - Use subtle micro-animations.
