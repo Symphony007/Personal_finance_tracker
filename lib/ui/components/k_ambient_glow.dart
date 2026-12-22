@@ -1,3 +1,4 @@
+import 'package:koshya/ui/components/k_paper_grain.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -78,13 +79,19 @@ class _KAmbientGlowState extends State<KAmbientGlow>
     final ambientVisible = KEffectsScope.effectiveOf(context).ambient;
 
     final staticLayer = RepaintBoundary(
-      child: CustomPaint(
-        painter: _AmbientRadialPainter(
-          amb1: p.ambient1,
-          amb2: p.ambient2,
-          amb3: p.ambient3,
-        ),
-        child: const SizedBox.expand(),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(
+            painter: _AmbientRadialPainter(
+              amb1: p.ambient1,
+              amb2: p.ambient2,
+              amb3: p.ambient3,
+            ),
+            child: const SizedBox.expand(),
+          ),
+          const KPaperGrain(),
+        ],
       ),
     );
 

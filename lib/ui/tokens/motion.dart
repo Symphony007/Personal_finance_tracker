@@ -18,22 +18,41 @@ abstract final class KMotion {
   static const screenOut = Duration(milliseconds: 280);
   static const sheetIn = Duration(milliseconds: 420);
   static const sheetOut = Duration(milliseconds: 280);
+  static const tabExpand = Duration(milliseconds: 300);
+  static const tabIconPop = Duration(milliseconds: 300);
+  static const segmentSlide = Duration(milliseconds: 300);
+  static const onboardingSlide = Duration(milliseconds: 500);
+  static const onboardingDot = Duration(milliseconds: 300);
+  static const chipToggle = Duration(milliseconds: 200);
+  static const rowLift = Duration(milliseconds: 250);
+  static const tooltipIn = Duration(milliseconds: 200);
 
-  // One-time Home showpiece tier (<= 900 ms).
+  // One-time showpiece tier (<= 900 ms).
   static const showpiece = Duration(milliseconds: 900);
+  static const dailyBarGrow = Duration(milliseconds: 550);
+  static const dailyBarStep = Duration(milliseconds: 12);
+  static const categoryBarGrow = Duration(milliseconds: 700);
+  static const sparklineDraw = Duration(milliseconds: 900);
+  static const sparklineScrub = Duration(milliseconds: 120);
+  static const splashLogoDraw = Duration(milliseconds: 900);
+  static const splashWordmarkDelay = Duration(milliseconds: 250);
+  static const splashTaglineDelay = Duration(milliseconds: 450);
 
   static const reduceMotion = Duration(milliseconds: 100);
 
-  /// Auto-dismiss display lifetimes for [KToast] (not animation durations).
+  /// Auto-dismiss and splash display lifetimes (not animation durations).
   static const toastDisplay = Duration(seconds: 4);
   static const toastUndoDisplay = Duration(seconds: 6);
+  static const splashAutoAdvance = Duration(milliseconds: 2600);
+  static const sheetDragSettle = Duration(milliseconds: 250);
 
   /// Slow transform/opacity loop periods for opt-in ambient effects only.
   /// Excluded from [durations] (not transition/interaction animations; gated
   /// by `KEffects.ambient`, `TickerMode`, and `MediaQuery.disableAnimations`).
   static const ambientDrift = Duration(seconds: 14);
   static const ambientResumeDelay = Duration(milliseconds: 1000);
-  static const liveDotPing = Duration(milliseconds: 1800);
+  static const liveDotPing = Duration(milliseconds: 2200);
+  static const liveDotDelay = Duration(milliseconds: 1200);
 
   static const enter = Cubic(0.05, 0.7, 0.1, 1);
   static const exit = Cubic(0.3, 0, 0.8, 0.15);
@@ -75,7 +94,23 @@ abstract final class KMotion {
     screenOut,
     sheetIn,
     sheetOut,
+    tabExpand,
+    tabIconPop,
+    segmentSlide,
+    onboardingSlide,
+    onboardingDot,
+    chipToggle,
+    rowLift,
+    tooltipIn,
     showpiece,
+    dailyBarGrow,
+    dailyBarStep,
+    categoryBarGrow,
+    sparklineDraw,
+    sparklineScrub,
+    splashLogoDraw,
+    splashWordmarkDelay,
+    splashTaglineDelay,
     reduceMotion,
   ];
 }

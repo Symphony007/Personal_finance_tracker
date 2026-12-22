@@ -31,8 +31,48 @@ abstract final class KText {
     fontFeatures: _tabular,
   );
 
+  /// Home hero amount (`font-serif text-[76px] leading-none tracking-[-0.03em]`).
+  /// Uses `InstrumentSerif` with `Geist` fallback so `₹` always renders cleanly.
+  static const serifHero = TextStyle(
+    fontFamily: 'InstrumentSerif',
+    fontFamilyFallback: _serifFallback,
+    fontSize: 76,
+    height: 1.0,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -2.28,
+    fontFeatures: _tabular,
+  );
+
+  /// Splash wordmark (`font-serif text-[60px] leading-none tracking-[-0.01em]`).
+  static const serifSplash = TextStyle(
+    fontFamily: 'InstrumentSerif',
+    fontFamilyFallback: _serifFallback,
+    fontSize: 60,
+    height: 1.0,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -0.6,
+  );
+
+  /// Onboarding / Profile headline (`font-serif text-[44px] leading-[1.05]`).
+  static const serifOnboarding = TextStyle(
+    fontFamily: 'InstrumentSerif',
+    fontFamilyFallback: _serifFallback,
+    fontSize: 44,
+    height: 1.05,
+    fontWeight: FontWeight.w400,
+  );
+
+  /// Home greeting name (`font-serif text-[32px] leading-[1.05]`).
+  static const serifGreeting = TextStyle(
+    fontFamily: 'InstrumentSerif',
+    fontFamilyFallback: _serifFallback,
+    fontSize: 32,
+    height: 1.05,
+    fontWeight: FontWeight.w400,
+  );
+
   /// Debug-only Showpiece comparison token (owner visual evaluation only;
-  /// production screens use [hero] until decided).
+  /// production screens use [serifHero] or [hero]).
   static const serifHeroComparison = TextStyle(
     fontFamily: 'InstrumentSerif',
     fontFamilyFallback: _serifFallback,
@@ -48,8 +88,8 @@ abstract final class KText {
   static const serifMonth = TextStyle(
     fontFamily: 'InstrumentSerif',
     fontFamilyFallback: _serifFallback,
-    fontSize: 30,
-    height: 34 / 30,
+    fontSize: 34,
+    height: 1.0,
   );
   static const title = TextStyle(
     fontFamily: 'Geist',
@@ -139,11 +179,54 @@ abstract final class KText {
     fontWeight: FontWeight.w600,
   );
 
+  /// Home `Received` / `Net` stat value (`text-[18px] font-medium tnum`).
+  static const homeStat = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 18,
+    height: 1.5,
+    fontWeight: FontWeight.w500,
+    fontFeatures: _tabular,
+  );
+
+  /// Quick action pill label (`text-[14px] font-medium`).
+  static const quickAction = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 14,
+    height: 1.5,
+    fontWeight: FontWeight.w500,
+  );
+
+  /// Detail hero amount (`size=48 font-semibold tnum`).
+  static const detailAmount = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 48,
+    height: 1.5,
+    fontWeight: FontWeight.w600,
+    fontFeatures: _tabular,
+  );
+
   /// Empty-state headline (`text-[18px] font-semibold` in `src/ui.tsx` line 404).
   static const emptyTitle = TextStyle(
     fontFamily: 'Geist',
     fontSize: 18,
     height: 24 / 18,
     fontWeight: FontWeight.w600,
+  );
+
+  /// Chart tooltip / sparkline scrub readout (`text-[12px] font-medium tnum`).
+  static const tooltip = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 12,
+    height: 1.5,
+    fontWeight: FontWeight.w500,
+    fontFeatures: _tabular,
+  );
+
+  /// Compact badge inside `TxRow` (`text-xs font-medium`).
+  static const badge = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 12,
+    height: 16 / 12,
+    fontWeight: FontWeight.w500,
   );
 }

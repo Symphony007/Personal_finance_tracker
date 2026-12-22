@@ -60,6 +60,7 @@ class KPalette extends ThemeExtension<KPalette> {
     required this.ambient2,
     required this.ambient3,
     required this.categoryHues,
+    required this.namedCategoryHues,
   });
 
   /// Fill opacity for rounded-square category icon tiles (`15%`).
@@ -118,6 +119,7 @@ class KPalette extends ThemeExtension<KPalette> {
   final Color ambient2;
   final Color ambient3;
   final List<Color> categoryHues;
+  final Map<String, Color> namedCategoryHues;
 
   /// Resolves the active [KPalette] from [BuildContext].
   static KPalette of(BuildContext context) {
@@ -182,6 +184,7 @@ class KPalette extends ThemeExtension<KPalette> {
     Color? ambient2,
     Color? ambient3,
     List<Color>? categoryHues,
+    Map<String, Color>? namedCategoryHues,
   }) {
     return KPalette(
       isDark: isDark ?? this.isDark,
@@ -238,6 +241,7 @@ class KPalette extends ThemeExtension<KPalette> {
       ambient2: ambient2 ?? this.ambient2,
       ambient3: ambient3 ?? this.ambient3,
       categoryHues: categoryHues ?? this.categoryHues,
+      namedCategoryHues: namedCategoryHues ?? this.namedCategoryHues,
     );
   }
 
@@ -306,6 +310,7 @@ class KPalette extends ThemeExtension<KPalette> {
       ambient2: l(ambient2, other.ambient2),
       ambient3: l(ambient3, other.ambient3),
       categoryHues: hues,
+      namedCategoryHues: t < 0.5 ? namedCategoryHues : other.namedCategoryHues,
     );
   }
 }
@@ -332,7 +337,7 @@ abstract final class KColors {
     surfaceMuted: Color(0xFFE8E8ED),
     silver: Color(0xFFD2D2D7),
     borderStrong: Color(0xFF888C93),
-    hairline: Color(0x141D1D1F), // 8% ink
+    hairline: Color(0x14000000), // rgba(0,0,0,.08)
     ink: Color(0xFF1D1D1F),
     onInk: Color(0xFFFFFFFF),
     // Kept over ref `#6E6E73` to pass WCAG AA on `surfaceMuted`.
@@ -340,7 +345,7 @@ abstract final class KColors {
     // Kept over ref `#1D8348` to pass WCAG AA on `canvas`.
     received: Color(0xFF14724A),
     destructive: Color(0xFFD70015),
-    scrim: Color(0x661D1D1F), // 40% ink
+    scrim: Color(0x59000000), // rgba(0,0,0,.35)
     shadow: Color(0x1A1D1D1F), // 10% ink
     thumb: Color(0xFFFFFFFF),
     thumbShadow: Color(0x1F000000), // 12% black
@@ -393,6 +398,23 @@ abstract final class KColors {
       Color(0xFFB83276), // rose
       Color(0xFF5A6270), // slate
     ],
+    // Contrast-safe darkened equivalents of TSX CAT_HUE for light theme.
+    namedCategoryHues: <String, Color>{
+      'Food & Dining': Color(0xFFB84919),
+      'Groceries': Color(0xFF1E7E42),
+      'Transport': Color(0xFF2563C9),
+      'Shopping': Color(0xFFB03578),
+      'Bills': Color(0xFF8C6600),
+      'Health': Color(0xFFC42D2D),
+      'Entertainment': Color(0xFF6D3FD6),
+      'Travel': Color(0xFF0A7888),
+      'Education': Color(0xFF4F46C5),
+      'Gifts': Color(0xFFB82B71),
+      'Salary': Color(0xFF147E44),
+      'Refund': Color(0xFF147E44),
+      'Interest': Color(0xFF0A7888),
+      'Other': Color(0xFF5A6270),
+    },
   );
 
   /// Dark-first palette matching `.dark` in `src/index.css`.
@@ -428,7 +450,7 @@ abstract final class KColors {
     // Raised for sheets so textSecondary / destructive stay >= 4.67:1 over #48484A.
     glassSheetFillTop: Color(0xE62C2C2E), // 90.2% surfaceMuted
     glassSheetFillBottom: Color(0xE11C1C1E), // 88.2% surface
-    glassBorder: Color(0x24FFFFFF), // rgba(255,255,255,.14)
+    glassBorder: Color(0x17FFFFFF), // rgba(255,255,255,.09) exact newest TSX
     glassShadow: Color(0x99000000), // rgba(0,0,0,.6)
     glassInsetTop: Color(0x24FFFFFF), // rgba(255,255,255,.14)
     tabBarShadowPrimary: Color(0xCC000000), // rgba(0,0,0,.8)
@@ -469,5 +491,22 @@ abstract final class KColors {
       Color(0xFFF078AD), // rose
       Color(0xFF9FA7B5), // slate
     ],
+    // Exact TSX CAT_HUE values from figma_src/ui.tsx (all >= 4.2:1 on #000).
+    namedCategoryHues: <String, Color>{
+      'Food & Dining': Color(0xFFE8743B),
+      'Groceries': Color(0xFF2FA85A),
+      'Transport': Color(0xFF3B82F6),
+      'Shopping': Color(0xFFD6559B),
+      'Bills': Color(0xFFD9A000),
+      'Health': Color(0xFFEE4B4B),
+      'Entertainment': Color(0xFF8B5CF6),
+      'Travel': Color(0xFF0EA5B7),
+      'Education': Color(0xFF6366F1),
+      'Gifts': Color(0xFFEC4899),
+      'Salary': Color(0xFF14924F),
+      'Refund': Color(0xFF14924F),
+      'Interest': Color(0xFF0EA5B7),
+      'Other': Color(0xFF7A7F87),
+    },
   );
 }

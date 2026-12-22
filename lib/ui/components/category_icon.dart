@@ -1,9 +1,9 @@
+import 'package:koshya/ui/components/k_icon.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Maps a domain `iconKey` (`kCategoryIconKeys`) to a crisp Lucide 300 icon.
-///
-/// Falls back to [LucideIcons300.tag] for null or unrecognised keys.
+/// Legacy Lucide lookup retained temporarily until all callers switch to
+/// [buildCategoryIcon] / [KIcon] during the v5 component and screen commits.
 IconData iconForCategoryKey(String? iconKey) {
   return switch (iconKey) {
     'utensils' => LucideIcons300.utensils,
@@ -33,4 +33,26 @@ IconData iconForCategoryKey(String? iconKey) {
     'tag' => LucideIcons300.tag,
     _ => LucideIcons300.tag,
   };
+}
+
+/// Returns the ported TSX icon name matching a domain `iconKey` (or optional
+/// category [name]), falling back to `'tag'` for null or unknown keys.
+String iconNameForCategoryKey(String? iconKey, {String? name}) {
+  return kIconNameForCategory(name: name, iconKey: iconKey);
+}
+
+/// Renders a [KIcon] for a domain `iconKey` (or category [name]).
+Widget buildCategoryIcon(
+  String? iconKey, {
+  String? name,
+  double size = 20,
+  Color? color,
+  double strokeWidth = 1.75,
+}) {
+  return KIcon(
+    kIconNameForCategory(name: name, iconKey: iconKey),
+    size: size,
+    color: color,
+    strokeWidth: strokeWidth,
+  );
 }

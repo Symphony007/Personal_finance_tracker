@@ -25,24 +25,42 @@ Color categoryHueForId(String categoryId, {KPalette? palette}) {
   )];
 }
 
+/// Returns the visual hue for a category by [categoryName] first (exact TSX
+/// `CAT_HUE` map in dark mode, darkened AA equivalents in light mode), falling
+/// back deterministically to FNV-1a hash of [categoryId] for custom names.
+Color categoryHueForNameOrId({
+  String? categoryName,
+  String? categoryId,
+  KPalette? palette,
+}) {
+  final p = palette ?? KColors.dark;
+  if (categoryName != null) {
+    final mapped = p.namedCategoryHues[categoryName.trim()];
+    if (mapped != null) return mapped;
+  }
+  return categoryHueForId(categoryId ?? categoryName ?? '', palette: p);
+}
+
 /// Rounded-square category icon tile with a concentric radius (`S8`).
 ///
-/// When [categoryId] is non-null (and not [disabled]), renders a 15% tinted
-/// background of the category's hashed hue from the active [KPalette] with the
-/// icon in the full hue. When [categoryId] is null (`"Needs category"`,
-/// transfers, or plain rows), renders a neutral `surfaceMuted` tile with an
-/// `ink` icon.
+/// When [categoryId] or [categoryName] is non-null (and not [disabled]),
+/// renders a 15% tinted background of the category's hue from the active
+/// [KPalette] with the icon in the full hue. When both are null
+/// (`"Needs category"`, transfers, or plain rows), renders a neutral
+/// `surfaceMuted` / `#7A7F87` tinted tile matching TSX `TxRow`.
 class KCategoryTile extends StatelessWidget {
   const KCategoryTile({
     super.key,
     required this.icon,
     this.categoryId,
+    this.categoryName,
     this.size = KSize.iconCircle,
     this.disabled = false,
   });
 
   final Widget icon;
   final String? categoryId;
+  final String? categoryName;
   final double size;
   final bool disabled;
 
@@ -54,13 +72,19 @@ class KCategoryTile extends StatelessWidget {
     if (disabled) {
       background = p.silver;
       iconColor = p.textSecondary;
-    } else if (categoryId != null && categoryId!.isNotEmpty) {
-      final hue = categoryHueForId(categoryId!, palette: p);
+    } else if ((categoryId != null && categoryId!.isNotEmpty) ||
+        (categoryName != null && categoryName!.isNotEmpty)) {
+      final hue = categoryHueForNameOrId(
+        categoryName: categoryName,
+        categoryId: categoryId,
+        palette: p,
+      );
       background = hue.withValues(alpha: KPalette.categoryTileFillAlpha);
       iconColor = hue;
     } else {
-      background = p.surfaceMuted;
-      iconColor = p.ink;
+      final fallback = p.namedCategoryHues['Other'] ?? p.textSecondary;
+      background = fallback.withValues(alpha: KPalette.categoryTileFillAlpha);
+      iconColor = fallback;
     }
 
     return Container(
