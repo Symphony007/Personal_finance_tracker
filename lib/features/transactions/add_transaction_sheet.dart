@@ -11,7 +11,6 @@ import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/features/transactions/category_picker_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Result returned when the Add transaction sheet commits a record.
@@ -476,8 +475,8 @@ class _AddTransactionSheetBodyState
                                     ),
                                     alignment: Alignment.center,
                                     child: ExcludeSemantics(
-                                      child: Icon(
-                                        LucideIcons300.x,
+                                      child: KIcon(
+                                        'x',
                                         size: KSpace.xl,
                                         color: context.kColors.ink,
                                       ),
@@ -657,10 +656,7 @@ class _AddTransactionSheetBodyState
                               controller.logic.today,
                             ),
                             leadingIcon: const ExcludeSemantics(
-                              child: Icon(
-                                LucideIcons300.calendar,
-                                size: KSpace.lg,
-                              ),
+                              child: KIcon('calendar', size: KSpace.lg),
                             ),
                             onPressed: state.isSaving
                                 ? null
@@ -742,8 +738,8 @@ class _AddTransactionSheetBodyState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ExcludeSemantics(
-                    child: Icon(
-                      LucideIcons300.circleAlert,
+                    child: KIcon(
+                      'x',
                       size: KSpace.lg,
                       color: context.kColors.destructive,
                     ),
@@ -933,8 +929,8 @@ class _AddTransactionSheetBodyState
                   ),
                   alignment: Alignment.center,
                   child: ExcludeSemantics(
-                    child: Icon(
-                      LucideIcons300.pencil,
+                    child: KIcon(
+                      'pencil',
                       size: KSpace.lg,
                       color: context.kColors.ink,
                     ),
@@ -1016,7 +1012,7 @@ class _AddTransactionSheetBodyState
       KChip(
         label: 'New',
         leadingIcon: const ExcludeSemantics(
-          child: Icon(LucideIcons300.plus, size: KSpace.lg),
+          child: KIcon('plus', size: KSpace.lg),
         ),
         onPressed: state.isSaving
             ? null
@@ -1052,8 +1048,8 @@ class _AddTransactionSheetBodyState
               child: Row(
                 children: [
                   ExcludeSemantics(
-                    child: Icon(
-                      LucideIcons300.info,
+                    child: KIcon(
+                      'sparkle',
                       size: KSpace.lg,
                       color: context.kColors.textSecondary,
                     ),

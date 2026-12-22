@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
+import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Text input matching Koshya design system section 7.
@@ -269,11 +269,7 @@ class _KTextFieldState extends State<KTextField> {
                 ExcludeSemantics(
                   child: Padding(
                     padding: const EdgeInsets.only(top: KStroke.hairline),
-                    child: Icon(
-                      LucideIcons300.circleAlert,
-                      size: KSpace.lg,
-                      color: p.destructive,
-                    ),
+                    child: KIcon('x', size: KSpace.lg, color: p.destructive),
                   ),
                 ),
                 const SizedBox(width: KSpace.xs),

@@ -1,8 +1,8 @@
 import 'package:koshya/ui/components/k_amount_text.dart';
 import 'package:koshya/ui/components/k_category_tile.dart';
+import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Transaction or settings list row matching design system section 7.
@@ -130,7 +130,7 @@ class KListRow extends StatelessWidget {
                 KCategoryTile(
                   categoryId: categoryId,
                   disabled: state.disabled,
-                  icon: leadingIcon ?? const Icon(LucideIcons300.tag),
+                  icon: leadingIcon ?? const KIcon('tag', size: KSpace.xl),
                 ),
                 const SizedBox(width: KSpace.md),
                 Expanded(

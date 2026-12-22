@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:koshya/domain/money.dart';
+import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shared toggle switch ported from `Toggle` in `src/ui.tsx` lines 344–350.
@@ -143,11 +143,7 @@ class KBackBar extends StatelessWidget {
                   borderRadius: BorderRadius.circular(KRadius.pill),
                 ),
                 alignment: Alignment.center,
-                child: Icon(
-                  LucideIcons300.chevronLeft,
-                  size: KSpace.xxl,
-                  color: p.ink,
-                ),
+                child: KIcon('left', size: KSpace.xxl, color: p.ink),
               ),
             ),
           ),
@@ -198,7 +194,7 @@ class KMonthSwitcher extends StatelessWidget {
     final p = context.kColors;
     Widget navButton({
       required String label,
-      required IconData icon,
+      required String iconName,
       required bool enabled,
       required VoidCallback onTap,
     }) {
@@ -222,8 +218,8 @@ class KMonthSwitcher extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: Icon(
-              icon,
+            child: KIcon(
+              iconName,
               size: KSpace.xl,
               color: enabled ? p.ink : p.textSecondary,
             ),
@@ -236,7 +232,7 @@ class KMonthSwitcher extends StatelessWidget {
       children: [
         navButton(
           label: 'Previous month',
-          icon: LucideIcons300.chevronLeft,
+          iconName: 'left',
           enabled: previousEnabled,
           onTap: onPrevious,
         ),
@@ -249,7 +245,7 @@ class KMonthSwitcher extends StatelessWidget {
         ),
         navButton(
           label: 'Next month',
-          icon: LucideIcons300.chevronRight,
+          iconName: 'right',
           enabled: nextEnabled,
           onTap: onNext,
         ),
@@ -285,34 +281,53 @@ class KDailyBars extends StatelessWidget {
     final maxVal = math.max(1, valuesPaise.reduce(math.max));
     final selectedAmount = Money.fromPaise(valuesPaise[safeIndex]).format();
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final growDuration = reduceMotion ? KMotion.reduceMotion : KMotion.screenIn;
+    final growDuration = reduceMotion
+        ? KMotion.reduceMotion
+        : KMotion.dailyBarGrow;
+    final alignX = (((safeIndex + 0.5) / n) * 2.0 - 1.0).clamp(-0.72, 0.72);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: KSpace.md,
-              vertical: KSpace.xs,
-            ),
-            decoration: BoxDecoration(
-              color: p.ink,
-              borderRadius: BorderRadius.circular(KRadius.input),
-            ),
-            child: Text(
-              '${safeIndex + 1} $monthLabel · $selectedAmount',
-              style: KText.secondary.copyWith(
-                color: p.onInk,
-                fontFeatures: KText.rowAmount.fontFeatures,
+        SizedBox(
+          height: KGlassMetrics.dailyBarsTopPad,
+          child: Align(
+            alignment: Alignment(alignX, 0.0),
+            child: AnimatedSwitcher(
+              duration: reduceMotion ? KMotion.reduceMotion : KMotion.tooltipIn,
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.14),
+                    end: Offset.zero,
+                  ).animate(anim),
+                  child: child,
+                ),
+              ),
+              child: Container(
+                key: ValueKey<String>('tip-$monthLabel-$safeIndex'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KSpace.md,
+                  vertical: KSpace.xs + 2,
+                ),
+                decoration: BoxDecoration(
+                  color: p.ink,
+                  borderRadius: BorderRadius.circular(KSpace.md),
+                ),
+                child: Text(
+                  '${safeIndex + 1} $monthLabel · $selectedAmount',
+                  style: KText.secondary.copyWith(
+                    color: p.onInk,
+                    fontFeatures: KText.rowAmount.fontFeatures,
+                  ),
+                ),
               ),
             ),
           ),
         ),
-        const SizedBox(height: KSpace.md),
         SizedBox(
-          height: KSize.scrollBottomPad + KSpace.md,
+          height: KGlassMetrics.dailyBarsHeight,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -334,23 +349,33 @@ class KDailyBars extends StatelessWidget {
                             key: ValueKey<String>('$monthLabel-$i'),
                             tween: Tween<double>(begin: 0, end: 1),
                             duration: growDuration,
-                            curve: reduceMotion ? Curves.linear : KMotion.snap,
+                            curve: reduceMotion
+                                ? Curves.linear
+                                : Interval(
+                                    ((i * 12) / 850).clamp(0.0, 0.35),
+                                    1.0,
+                                    curve: KMotion.snap,
+                                  ),
                             builder: (context, t, _) {
                               final targetH = math.max(
                                 5.0,
                                 (valuesPaise[i] / maxVal) *
-                                    (KSize.scrollBottomPad + KSpace.sm),
+                                    KGlassMetrics.dailyBarsMaxBar,
                               );
-                              return Container(
-                                height: targetH * t,
-                                decoration: BoxDecoration(
-                                  color: i == safeIndex
-                                      ? p.ink
-                                      : (i >= futureStartIndex
-                                            ? p.surfaceMuted
-                                            : p.silver),
-                                  borderRadius: BorderRadius.circular(
-                                    KRadius.pill,
+                              return Transform.scale(
+                                scaleY: t,
+                                alignment: Alignment.bottomCenter,
+                                child: Container(
+                                  height: targetH,
+                                  decoration: BoxDecoration(
+                                    color: i == safeIndex
+                                        ? p.ink
+                                        : (i >= futureStartIndex
+                                              ? p.surfaceMuted
+                                              : p.silver),
+                                    borderRadius: BorderRadius.circular(
+                                      KRadius.pill,
+                                    ),
                                   ),
                                 ),
                               );
@@ -403,6 +428,7 @@ class KCategoryBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.kColors;
     final clamped = (percent.clamp(0, 100)) / 100.0;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: KSpace.md),
       child: Column(
@@ -438,20 +464,30 @@ class KCategoryBar extends StatelessWidget {
             ],
           ),
           const SizedBox(height: KSpace.sm),
-          Container(
-            height: KSize.barTrack,
-            decoration: BoxDecoration(
+          ClipRRect(
+            borderRadius: BorderRadius.circular(KRadius.pill),
+            child: Container(
+              height: KSize.barTrack,
               color: p.surfaceMuted,
-              borderRadius: BorderRadius.circular(KRadius.pill),
-            ),
-            alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: clamped,
-              child: Container(
-                height: KSize.barTrack,
-                decoration: BoxDecoration(
-                  color: p.ink,
-                  borderRadius: BorderRadius.circular(KRadius.pill),
+              alignment: Alignment.centerLeft,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0, end: clamped),
+                duration: reduceMotion
+                    ? KMotion.reduceMotion
+                    : KMotion.categoryBarGrow,
+                curve: reduceMotion ? Curves.linear : KMotion.apple,
+                builder: (context, t, child) => Transform.scale(
+                  scaleX: t,
+                  alignment: Alignment.centerLeft,
+                  child: child,
+                ),
+                child: Container(
+                  width: double.infinity,
+                  height: KSize.barTrack,
+                  decoration: BoxDecoration(
+                    color: p.ink,
+                    borderRadius: BorderRadius.circular(KRadius.pill),
+                  ),
                 ),
               ),
             ),

@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
+import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Variants for [KChip] per Koshya design system section 7.
@@ -188,8 +188,8 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
                     Widget? icon = widget.leadingIcon;
                     if (icon == null &&
                         widget.variant == KChipVariant.suggested) {
-                      final sparkle = Icon(
-                        LucideIcons300.sparkles,
+                      final sparkle = KIcon(
+                        'sparkle',
                         color: fg,
                         size: KSpace.lg,
                       );

@@ -2,11 +2,10 @@ import 'dart:math' as math;
 
 import 'package:koshya/app/navigation_state.dart';
 import 'package:koshya/ui/components/k_glass.dart';
+import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
 import 'package:koshya/ui/components/k_surfaces.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
-import 'package:lucide_icons_flutter/lucide_icons_400.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Floating bottom navigation bar matching Design refresh v2 (amended 2026-12-19).
@@ -65,7 +64,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
     _toIndex = _fromIndex;
     _expandController = AnimationController(
       vsync: this,
-      duration: KMotion.fastOut + KMotion.fastIn,
+      duration: KMotion.tabExpand,
       value: 1.0,
     );
   }
@@ -91,7 +90,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
       } else {
         _fromIndex = _toIndex;
         _toIndex = nextIdx;
-        _expandController.duration = KMotion.fastOut + KMotion.fastIn;
+        _expandController.duration = KMotion.tabExpand;
         _expandController.forward(from: 0.0);
       }
     }
@@ -103,20 +102,12 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
     super.dispose();
   }
 
-  IconData _iconFor(KoshyaTab tab, {required bool active}) {
-    if (active) {
-      return switch (tab) {
-        KoshyaTab.home => LucideIcons400.house,
-        KoshyaTab.activity => LucideIcons400.list,
-        KoshyaTab.insights => LucideIcons400.chartColumn,
-        KoshyaTab.more => LucideIcons400.ellipsis,
-      };
-    }
+  String _iconNameFor(KoshyaTab tab) {
     return switch (tab) {
-      KoshyaTab.home => LucideIcons300.house,
-      KoshyaTab.activity => LucideIcons300.list,
-      KoshyaTab.insights => LucideIcons300.chartColumn,
-      KoshyaTab.more => LucideIcons300.ellipsis,
+      KoshyaTab.home => 'home',
+      KoshyaTab.activity => 'list',
+      KoshyaTab.insights => 'chart',
+      KoshyaTab.more => 'more',
     };
   }
 
@@ -216,13 +207,12 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
                     animation: _expandController,
                     builder: (context, _) {
                       final raw = _reduceMotion ? 1.0 : _expandController.value;
-                      final totalMs =
-                          (KMotion.fastOut + KMotion.fastIn).inMilliseconds;
-                      final exitShare =
-                          KMotion.fastOut.inMilliseconds / totalMs;
                       final widthT = _reduceMotion
                           ? 1.0
                           : KMotion.apple.transform(raw);
+                      final exitShare =
+                          KMotion.fastOut.inMilliseconds /
+                          KMotion.tabExpand.inMilliseconds;
                       final outgoingLabelOpacity =
                           _reduceMotion || raw >= exitShare
                           ? 0.0
@@ -252,10 +242,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
                               height: KSize.touchMin,
                               child: _ExpandingTabItem(
                                 tab: _tabs[i],
-                                icon: _iconFor(
-                                  _tabs[i],
-                                  active: _tabs[i] == widget.selectedTab,
-                                ),
+                                iconName: _iconNameFor(_tabs[i]),
                                 selected: _tabs[i] == widget.selectedTab,
                                 labelOpacity: i == _toIndex
                                     ? incomingLabelOpacity
@@ -327,10 +314,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
               Expanded(
                 child: _FallbackTabItem(
                   label: KoshyaTab.home.label,
-                  icon: _iconFor(
-                    KoshyaTab.home,
-                    active: widget.selectedTab == KoshyaTab.home,
-                  ),
+                  iconName: _iconNameFor(KoshyaTab.home),
                   selected: widget.selectedTab == KoshyaTab.home,
                   pressScale: _pressScale,
                   onTap: () => widget.onSelectTab(KoshyaTab.home),
@@ -340,10 +324,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
               Expanded(
                 child: _FallbackTabItem(
                   label: KoshyaTab.activity.label,
-                  icon: _iconFor(
-                    KoshyaTab.activity,
-                    active: widget.selectedTab == KoshyaTab.activity,
-                  ),
+                  iconName: _iconNameFor(KoshyaTab.activity),
                   selected: widget.selectedTab == KoshyaTab.activity,
                   pressScale: _pressScale,
                   onTap: () => widget.onSelectTab(KoshyaTab.activity),
@@ -361,10 +342,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
               Expanded(
                 child: _FallbackTabItem(
                   label: KoshyaTab.insights.label,
-                  icon: _iconFor(
-                    KoshyaTab.insights,
-                    active: widget.selectedTab == KoshyaTab.insights,
-                  ),
+                  iconName: _iconNameFor(KoshyaTab.insights),
                   selected: widget.selectedTab == KoshyaTab.insights,
                   pressScale: _pressScale,
                   onTap: () => widget.onSelectTab(KoshyaTab.insights),
@@ -374,10 +352,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
               Expanded(
                 child: _FallbackTabItem(
                   label: KoshyaTab.more.label,
-                  icon: _iconFor(
-                    KoshyaTab.more,
-                    active: widget.selectedTab == KoshyaTab.more,
-                  ),
+                  iconName: _iconNameFor(KoshyaTab.more),
                   selected: widget.selectedTab == KoshyaTab.more,
                   pressScale: _pressScale,
                   onTap: () => widget.onSelectTab(KoshyaTab.more),
@@ -394,7 +369,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
 class _ExpandingTabItem extends StatelessWidget {
   const _ExpandingTabItem({
     required this.tab,
-    required this.icon,
+    required this.iconName,
     required this.selected,
     required this.labelOpacity,
     required this.showLabelSlot,
@@ -404,7 +379,7 @@ class _ExpandingTabItem extends StatelessWidget {
   });
 
   final KoshyaTab tab;
-  final IconData icon;
+  final String iconName;
   final bool selected;
   final double labelOpacity;
   final bool showLabelSlot;
@@ -415,9 +390,11 @@ class _ExpandingTabItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
-    final iconWidget = Icon(
-      icon,
+    final iconWidget = KIcon(
+      iconName,
       size: KGlassMetrics.tabIconSize,
+      strokeWidth: selected ? 1.9 : 1.5,
+      duo: selected,
       color: selected ? p.ink : p.textSecondary,
     );
 
@@ -425,7 +402,7 @@ class _ExpandingTabItem extends StatelessWidget {
         ? TweenAnimationBuilder<double>(
             key: ValueKey<String>('pop_${tab.name}_on'),
             tween: Tween<double>(begin: 0.0, end: 1.0),
-            duration: KMotion.baseIn,
+            duration: KMotion.tabIconPop,
             curve: Curves.linear,
             builder: (context, t, child) {
               // CSS iconPop: 0% scale(.7) y=3 -> 55% scale(1.18) y=-2 -> 100% 1.0/0
@@ -547,14 +524,14 @@ class _ExpandingTabItem extends StatelessWidget {
 class _FallbackTabItem extends StatelessWidget {
   const _FallbackTabItem({
     required this.label,
-    required this.icon,
+    required this.iconName,
     required this.selected,
     required this.pressScale,
     required this.onTap,
   });
 
   final String label;
-  final IconData icon;
+  final String iconName;
   final bool selected;
   final double pressScale;
   final VoidCallback onTap;
@@ -599,7 +576,13 @@ class _FallbackTabItem extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: KSpace.xxl, color: fg),
+                KIcon(
+                  iconName,
+                  size: KSpace.xxl,
+                  strokeWidth: selected ? 1.9 : 1.5,
+                  duo: selected,
+                  color: fg,
+                ),
                 const SizedBox(height: KSpace.xs),
                 Text(
                   label,
@@ -666,9 +649,10 @@ class _AddActionButton extends StatelessWidget {
                       ? KMotion.reduceMotion
                       : KMotion.baseIn,
                   curve: state.reduceMotion ? Curves.linear : KMotion.apple,
-                  child: Icon(
-                    LucideIcons400.plus,
+                  child: KIcon(
+                    'plus',
                     size: KGlassMetrics.tabBarAddIconSize,
+                    strokeWidth: 2.0,
                     color: p.onInk,
                   ),
                 ),

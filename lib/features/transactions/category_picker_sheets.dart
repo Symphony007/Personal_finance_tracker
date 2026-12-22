@@ -6,7 +6,6 @@ import 'package:koshya/domain/suggester/suggester.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Choice returned by [showAllCategoriesPickerSheet].
@@ -185,8 +184,8 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
                   child: Row(
                     children: [
                       ExcludeSemantics(
-                        child: Icon(
-                          LucideIcons300.info,
+                        child: KIcon(
+                          'sparkle',
                           size: KSpace.lg,
                           color: context.kColors.textSecondary,
                         ),
@@ -368,7 +367,7 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                   controller: _searchController,
                   textInputAction: TextInputAction.search,
                   prefixIcon: const ExcludeSemantics(
-                    child: Icon(LucideIcons300.search),
+                    child: KIcon('search', size: KGlassMetrics.searchIconSize),
                   ),
                   onChanged: (value) => setState(() => _search = value),
                 ),
@@ -379,7 +378,7 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                       if (widget.includeAllCategoriesOption)
                         _PickerCategoryRow(
                           title: 'All categories',
-                          icon: LucideIcons300.layers,
+                          iconName: 'list',
                           selected: widget.allCategoriesSelected,
                           showDivider: true,
                           onTap: () =>
@@ -388,7 +387,7 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                         ),
                       _PickerCategoryRow(
                         title: widget.noneLabel,
-                        icon: LucideIcons300.circleHelp,
+                        iconName: 'tag',
                         selected: noneSelected,
                         showDivider: filtered.isNotEmpty,
                         onTap: () =>
@@ -402,7 +401,10 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                                     ? 'Spent'
                                     : 'Received')
                               : null,
-                          icon: iconForCategoryKey(filtered[i].iconKey),
+                          iconName: iconNameForCategoryKey(
+                            filtered[i].iconKey,
+                            name: filtered[i].name,
+                          ),
                           selected: widget.selectedCategoryId == filtered[i].id,
                           showDivider: i < filtered.length - 1,
                           onTap: () =>
@@ -438,7 +440,7 @@ class _PickerCategoryRow extends StatelessWidget {
   const _PickerCategoryRow({
     required this.title,
     this.subtitle,
-    required this.icon,
+    required this.iconName,
     required this.selected,
     required this.showDivider,
     required this.onTap,
@@ -446,7 +448,7 @@ class _PickerCategoryRow extends StatelessWidget {
 
   final String title;
   final String? subtitle;
-  final IconData icon;
+  final String iconName;
   final bool selected;
   final bool showDivider;
   final VoidCallback onTap;
@@ -488,8 +490,8 @@ class _PickerCategoryRow extends StatelessWidget {
                         shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,
-                      child: Icon(
-                        icon,
+                      child: KIcon(
+                        iconName,
                         size: KGlassMetrics.searchIconSize,
                         color: p.ink,
                       ),
@@ -520,7 +522,7 @@ class _PickerCategoryRow extends StatelessWidget {
                     ),
                     if (selected) ...[
                       const SizedBox(width: KSpace.sm),
-                      Icon(LucideIcons300.check, size: KSpace.xl, color: p.ink),
+                      KIcon('check', size: KSpace.xl, color: p.ink),
                     ],
                   ],
                 ),
