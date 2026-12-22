@@ -95,7 +95,12 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.text('Appearance'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.text('Dark mode'),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(find.text('Dark mode'), findsOneWidget);
           expect(tester.takeException(), isNull);
 
           // Add sheet
@@ -362,7 +367,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Appearance'));
+    await tester.ensureVisible(find.text('Dark mode'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark mode'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Light'));

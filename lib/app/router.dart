@@ -12,6 +12,7 @@ import 'package:koshya/features/review/review_screen.dart';
 import 'package:koshya/features/transactions/activity_screen.dart';
 import 'package:koshya/features/transactions/transaction_detail_screen.dart';
 import 'package:koshya/ui/components/k_screen_transition.dart';
+import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Tracks active [PopupRoute] overlays (modal sheets, dialogs, pickers) so the
@@ -68,8 +69,9 @@ class KPopupRouteObserver extends NavigatorObserver {
 }
 
 /// Creates Koshya's [GoRouter] with a shallow 4-tab shell, sub-routes for
-/// Review / Detail / Categories, standalone intro routes, and optional
-/// entry-point-registered debug tools.
+/// Review / Detail / Categories, standalone intro routes, and View-Transition-
+/// style simultaneous page transitions using `CustomTransitionPage` (avoiding
+/// any `shellNavigatorKey` collision while keeping `KFloatingTabBar` anchored).
 GoRouter createKoshyaRouter({
   List<KoshyaDevTool> devTools = const [],
   ValueNotifier<int>? popupRouteCount,
@@ -79,19 +81,67 @@ GoRouter createKoshyaRouter({
   final shellNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'shell');
   final popupNotifier = popupRouteCount ?? ValueNotifier<int>(0);
 
-  Page<void> shellPage(GoRouterState state, Widget child) {
-    // Route swaps immediately; KoshyaShell's KScreenTransition owns the
-    // simultaneous View-Transition-style animation while the tab bar stays put.
-    return NoTransitionPage<void>(key: state.pageKey, child: child);
-  }
+  var lastTabIdx = 0;
+  KNavTransitionKind lastKind = KNavTransitionKind.right;
 
-  KNavTransitionKind? kindForLocation(String loc) {
-    if (loc.startsWith('/home/review') ||
-        loc.startsWith('/activity/detail/') ||
-        loc.startsWith('/more/categories')) {
-      return KNavTransitionKind.forward;
+  Page<void> shellPage(
+    GoRouterState state,
+    Widget child, {
+    int? tabIdx,
+    bool isPush = false,
+  }) {
+    final KNavTransitionKind kind;
+    if (isPush) {
+      kind = KNavTransitionKind.forward;
+    } else if (tabIdx != null) {
+      kind = tabIdx >= lastTabIdx
+          ? KNavTransitionKind.right
+          : KNavTransitionKind.left;
+      lastTabIdx = tabIdx;
+    } else {
+      kind = KNavTransitionKind.fade;
     }
-    return null;
+    lastKind = kind;
+
+    final systemReduceMotion = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
+
+    return CustomTransitionPage<void>(
+      key: state.pageKey,
+      transitionDuration: systemReduceMotion ? Duration.zero : KMotion.screenIn,
+      reverseTransitionDuration: systemReduceMotion
+          ? Duration.zero
+          : KMotion.screenOut,
+      child: child,
+      transitionsBuilder: (context, animation, secondaryAnimation, pageChild) {
+        if (MediaQuery.disableAnimationsOf(context)) return pageChild;
+        final inVals = KScreenTransition.incomingValues(
+          lastKind,
+          animation.value,
+        );
+        final outVals = KScreenTransition.outgoingValues(
+          lastKind,
+          secondaryAnimation.value,
+        );
+        final entering = animation.value < 1.0;
+        final dx = entering ? inVals.dx : outVals.dx;
+        final scale = entering ? inVals.scale : outVals.scale;
+        final opacity = (entering ? inVals.opacity : outVals.opacity).clamp(
+          0.0,
+          1.0,
+        );
+        return Opacity(
+          opacity: opacity,
+          child: Transform.translate(
+            offset: Offset(dx, 0),
+            child: Transform.scale(scale: scale, child: pageChild),
+          ),
+        );
+      },
+    );
   }
 
   return GoRouter(
@@ -119,26 +169,25 @@ GoRouter createKoshyaRouter({
         builder: (context, state, child) => KoshyaShell(
           popupRouteCount: popupNotifier,
           routeKey: state.uri.path,
-          transitionKind: kindForLocation(state.uri.path),
           child: child,
         ),
         routes: [
           GoRoute(
             path: KoshyaTab.home.routePath,
             pageBuilder: (context, state) =>
-                shellPage(state, const HomeScreen()),
+                shellPage(state, const HomeScreen(), tabIdx: 0),
             routes: [
               GoRoute(
                 path: 'review',
                 pageBuilder: (context, state) =>
-                    shellPage(state, const ReviewScreen()),
+                    shellPage(state, const ReviewScreen(), isPush: true),
               ),
             ],
           ),
           GoRoute(
             path: KoshyaTab.activity.routePath,
             pageBuilder: (context, state) =>
-                shellPage(state, const ActivityScreen()),
+                shellPage(state, const ActivityScreen(), tabIdx: 1),
             routes: [
               GoRoute(
                 path: 'detail/:id',
@@ -147,6 +196,7 @@ GoRouter createKoshyaRouter({
                   TransactionDetailScreen(
                     transactionId: state.pathParameters['id'] ?? '',
                   ),
+                  isPush: true,
                 ),
               ),
             ],
@@ -154,19 +204,20 @@ GoRouter createKoshyaRouter({
           GoRoute(
             path: KoshyaTab.insights.routePath,
             pageBuilder: (context, state) =>
-                shellPage(state, const InsightsScreen()),
+                shellPage(state, const InsightsScreen(), tabIdx: 2),
           ),
           GoRoute(
             path: KoshyaTab.more.routePath,
             pageBuilder: (context, state) => shellPage(
               state,
               MoreScreen(devTools: kDebugMode ? devTools : const []),
+              tabIdx: 3,
             ),
             routes: [
               GoRoute(
                 path: 'categories',
                 pageBuilder: (context, state) =>
-                    shellPage(state, const CategoriesScreen()),
+                    shellPage(state, const CategoriesScreen(), isPush: true),
               ),
               if (kDebugMode)
                 for (final tool in devTools)

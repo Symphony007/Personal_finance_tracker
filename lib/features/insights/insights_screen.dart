@@ -40,7 +40,11 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     final selectedMonth = ref.watch(selectedMonthProvider);
     final refSeries = ref.watch(referenceMonthSeriesProvider);
 
-    final months = availableMonths(transactions: txs, today: today);
+    final txMonths = availableMonths(transactions: txs, today: today);
+    final months = refSeries == null
+        ? txMonths
+        : (<YearMonth>{...txMonths, ...refSeries.map((s) => s.month)}.toList()
+            ..sort());
     final effectiveMonth = months.contains(selectedMonth)
         ? selectedMonth
         : months.last;
@@ -170,8 +174,8 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
         children: [
           KStaggerItem(
             index: 0,
-            child: SizedBox(
-              height: KSize.input,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: KSize.input),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Semantics(

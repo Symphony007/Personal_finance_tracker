@@ -155,11 +155,7 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
               Positioned.fill(
                 child: NotificationListener<ScrollNotification>(
                   onNotification: _handleScrollNotification,
-                  child: KScreenTransition(
-                    transitionKey: effectiveKey,
-                    kind: effectiveKind,
-                    child: widget.child,
-                  ),
+                  child: widget.child,
                 ),
               ),
               const Positioned(top: 0, left: 0, right: 0, child: KTopFade()),

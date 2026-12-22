@@ -398,6 +398,7 @@ class KDailyBars extends StatelessWidget {
                 '$d',
                 style: KText.caption.copyWith(
                   color: p.textSecondary,
+                  fontWeight: FontWeight.w400,
                   fontFeatures: KText.rowAmount.fontFeatures,
                 ),
               ),
@@ -446,7 +447,10 @@ class KCategoryBar extends StatelessWidget {
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: KText.body.copyWith(color: p.ink),
+                  style: KText.body.copyWith(
+                    color: p.ink,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
               Text(

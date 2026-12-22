@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
+import 'package:koshya/domain/reporting/monthly_summary.dart';
 import 'package:koshya/features/transactions/activity_formatters.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/features/transactions/add_transaction_sheet.dart';
@@ -96,9 +97,9 @@ class TransactionDetailScreen extends ConsumerWidget {
     };
 
     final dateLabel = tx.occurredOn == today
-        ? 'Today, ${formatActivityDateHeader(tx.occurredOn, today.addDays(100))}'
+        ? 'Today, ${tx.occurredOn.day} ${monthShortName(tx.occurredOn.month)}'
         : tx.occurredOn == today.addDays(-1)
-        ? 'Yesterday, ${formatActivityDateHeader(tx.occurredOn, today.addDays(100))}'
+        ? 'Yesterday, ${tx.occurredOn.day} ${monthShortName(tx.occurredOn.month)}'
         : formatActivityDateHeader(tx.occurredOn, today);
 
     final media = MediaQuery.of(context);

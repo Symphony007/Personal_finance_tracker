@@ -643,17 +643,19 @@ class _AddActionButton extends StatelessWidget {
               child: SizedBox(
                 width: size,
                 height: size,
-                child: AnimatedRotation(
-                  turns: state.pressed && !state.reduceMotion ? 0.5 : 0.0,
-                  duration: state.reduceMotion
-                      ? KMotion.reduceMotion
-                      : KMotion.baseIn,
-                  curve: state.reduceMotion ? Curves.linear : KMotion.apple,
-                  child: KIcon(
-                    'plus',
-                    size: KGlassMetrics.tabBarAddIconSize,
-                    strokeWidth: 2.0,
-                    color: p.onInk,
+                child: Center(
+                  child: AnimatedRotation(
+                    turns: state.pressed && !state.reduceMotion ? 0.5 : 0.0,
+                    duration: state.reduceMotion
+                        ? KMotion.reduceMotion
+                        : KMotion.baseIn,
+                    curve: state.reduceMotion ? Curves.linear : KMotion.apple,
+                    child: KIcon(
+                      'plus',
+                      size: KGlassMetrics.tabBarAddIconSize,
+                      strokeWidth: 2.0,
+                      color: p.onInk,
+                    ),
                   ),
                 ),
               ),

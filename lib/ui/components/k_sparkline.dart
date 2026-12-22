@@ -69,7 +69,7 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
     final media = MediaQuery.of(context);
     final reduceMotion = media.disableAnimations;
     final ambientActive =
-        KEffectsScope.effectiveOf(context).ambient &&
+        KEffectsScope.effectiveOf(context).ambientDrift &&
         TickerMode.valuesOf(context).enabled;
 
     if (!_initialized) {
@@ -144,7 +144,7 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final p = context.kColors;
     final showPing =
-        KEffectsScope.effectiveOf(context).ambient &&
+        KEffectsScope.effectiveOf(context).ambientDrift &&
         TickerMode.valuesOf(context).enabled &&
         _scrubIndex == null;
     final cum = _computeCumulative();

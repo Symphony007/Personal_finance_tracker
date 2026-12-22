@@ -51,15 +51,19 @@ class _KPaperGrainState extends State<KPaperGrain> {
     final pixels = Uint8List(size * size * 4);
     final rng = math.Random(20261223);
     // Approximate feTurbulence baseFrequency=.9 numOctaves=2 alpha=.07.
+    // decodeImageFromPixels expects premultiplied RGBA; leaving RGB unscaled
+    // blows out BlendMode.screen to bright static.
+    const alpha = 18; // ~0.07 * 255
     for (var i = 0; i < size * size; i++) {
       final n1 = rng.nextDouble();
       final n2 = rng.nextDouble();
       final v = ((n1 * 0.65 + n2 * 0.35) * 255).round().clamp(0, 255);
+      final pv = (v * alpha) ~/ 255;
       final idx = i * 4;
-      pixels[idx] = v;
-      pixels[idx + 1] = v;
-      pixels[idx + 2] = v;
-      pixels[idx + 3] = 18; // ~0.07 * 255
+      pixels[idx] = pv;
+      pixels[idx + 1] = pv;
+      pixels[idx + 2] = pv;
+      pixels[idx + 3] = alpha;
     }
     ui.decodeImageFromPixels(
       pixels,

@@ -79,11 +79,11 @@ void main() {
       );
       expect(
         formatActivityDateHeader(LocalDate(2026, 12, 14), today),
-        'Mon, 14 Dec',
+        '14 Dec',
       );
       expect(
         formatActivityDateHeader(LocalDate(2025, 12, 14), today),
-        'Sun, 14 Dec 2025',
+        '14 Dec 2025',
       );
     });
 
@@ -670,12 +670,12 @@ void main() {
             await tester.pumpAndSettle();
             expect(find.text('−₹400'), findsOneWidget);
 
-            // Verify row is NOT marked as a button (not tappable yet).
+            // Verify row IS marked as a button (opens TransactionDetailScreen in v5).
             final rowFinder = find.byKey(
               ValueKey<String>('activity_tx_${expense.transaction.id}'),
             );
             final rowData = tester.getSemantics(rowFinder).getSemanticsData();
-            expect(rowData.flagsCollection.isButton, isFalse);
+            expect(rowData.flagsCollection.isButton, isTrue);
 
             // Scroll back to the top so the search field is visible, focus it,
             // confirm a list row stays visible, and confirm tapping dismisses focus.
@@ -691,9 +691,7 @@ void main() {
             );
             expect(searchField.focusNode!.hasFocus, isTrue);
 
-            await tester.ensureVisible(find.text('ATM move'));
-            await tester.pumpAndSettle();
-            await tester.tapAt(tester.getCenter(find.text('ATM move')));
+            await tester.tapAt(tester.getCenter(find.text('Activity')));
             await tester.pumpAndSettle();
             expect(searchField.focusNode!.hasFocus, isFalse);
           } finally {

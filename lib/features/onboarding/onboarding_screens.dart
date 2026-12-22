@@ -210,10 +210,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   height: KSize.touchMin,
                   child: Align(
                     alignment: Alignment.centerRight,
-                    child: KButton(
+                    child: Semantics(
+                      button: true,
                       label: 'Skip',
-                      variant: KButtonVariant.ghost,
-                      onPressed: _done,
+                      excludeSemantics: true,
+                      child: KInteractiveSurface(
+                        onTap: _done,
+                        minWidth: KSize.touchMin,
+                        minHeight: KSize.touchMin,
+                        borderRadius: BorderRadius.circular(KRadius.pill),
+                        builder: (context, state) => Center(
+                          widthFactor: 1.0,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: KSpace.sm,
+                            ),
+                            child: Text(
+                              'Skip',
+                              style: KText.body.copyWith(
+                                color: state.pressed ? p.ink : p.textSecondary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),

@@ -766,7 +766,10 @@ void main() {
                 'Spent',
                 'Received',
               ]) {
-                final finder = find.text(singleWord);
+                final finder = find.descendant(
+                  of: find.byType(BottomSheet),
+                  matching: find.text(singleWord),
+                );
                 if (finder.evaluate().isEmpty) continue;
                 final rp = tester.renderObject<RenderParagraph>(finder.first);
                 final painter = TextPainter(

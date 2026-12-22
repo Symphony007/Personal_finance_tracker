@@ -63,8 +63,8 @@ class MoreScreen extends ConsumerWidget {
         KGlassMetrics.scrollBottomPadTsx + bottomInset,
       ),
       children: [
-        SizedBox(
-          height: KSize.input,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: KSize.input),
           child: Align(
             alignment: Alignment.centerLeft,
             child: Semantics(

@@ -171,8 +171,8 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                height: KSize.input,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: KSize.input),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Semantics(

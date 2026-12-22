@@ -41,7 +41,11 @@ class HomeScreen extends ConsumerWidget {
     final accountsById = {for (final a in accounts) a.id: a};
     final categoriesById = {for (final c in categories) c.id: c};
 
-    final months = availableMonths(transactions: txs, today: today);
+    final txMonths = availableMonths(transactions: txs, today: today);
+    final months = refSeries == null
+        ? txMonths
+        : (<YearMonth>{...txMonths, ...refSeries.map((s) => s.month)}.toList()
+            ..sort());
     final effectiveMonth = months.contains(selectedMonth)
         ? selectedMonth
         : months.last;
@@ -127,8 +131,8 @@ class HomeScreen extends ConsumerWidget {
           // Header: Greeting + ringed Avatar
           KStaggerItem(
             index: 0,
-            child: SizedBox(
-              height: KSize.input,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: KSize.input),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -179,7 +183,7 @@ class HomeScreen extends ConsumerWidget {
             ),
           ),
 
-          const SizedBox(height: KSpace.xxl),
+          const SizedBox(height: KSpace.sm),
 
           // Hero spend block (flat on canvas)
           KStaggerItem(
@@ -249,12 +253,14 @@ class HomeScreen extends ConsumerWidget {
                                   : p.destructive,
                             ),
                             const SizedBox(width: KSpace.xs),
-                            Text(
-                              '${deltaPercent.abs()}% vs ${monthShortName(prevMonth.month)}',
-                              style: KText.dateHeader.copyWith(
-                                color: deltaPercent <= 0
-                                    ? p.received
-                                    : p.destructive,
+                            Flexible(
+                              child: Text(
+                                '${deltaPercent.abs()}% vs ${monthShortName(prevMonth.month)}',
+                                style: KText.dateHeader.copyWith(
+                                  color: deltaPercent <= 0
+                                      ? p.received
+                                      : p.destructive,
+                                ),
                               ),
                             ),
                           ],
@@ -307,6 +313,7 @@ class HomeScreen extends ConsumerWidget {
                             'Received',
                             style: KText.caption.copyWith(
                               color: p.textSecondary,
+                              fontWeight: FontWeight.w400,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -328,6 +335,7 @@ class HomeScreen extends ConsumerWidget {
                             'Net',
                             style: KText.caption.copyWith(
                               color: p.textSecondary,
+                              fontWeight: FontWeight.w400,
                             ),
                           ),
                           const SizedBox(height: 2),

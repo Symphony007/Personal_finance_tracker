@@ -107,7 +107,11 @@ void main() {
       expect(catDeco.borderRadius, BorderRadius.circular(KRadius.tile));
 
       final neutralDeco = containers[1].decoration! as BoxDecoration;
-      expect(neutralDeco.color, KColors.dark.surfaceMuted);
+      final expectedNeutral = KColors.dark.namedCategoryHues['Other']!;
+      expect(
+        neutralDeco.color,
+        expectedNeutral.withValues(alpha: KPalette.categoryTileFillAlpha),
+      );
       expect(neutralDeco.borderRadius, BorderRadius.circular(KRadius.tile));
 
       final iconThemes = tester
@@ -119,7 +123,7 @@ void main() {
           )
           .toList();
       expect(iconThemes[0].data.color, expectedHue);
-      expect(iconThemes[1].data.color, KColors.dark.ink);
+      expect(iconThemes[1].data.color, expectedNeutral);
     },
   );
 }

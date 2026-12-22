@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 /// Motion duration and easing curve tokens for Koshya (tiered M1, v2).
@@ -65,6 +67,9 @@ abstract final class KMotion {
   /// Overshoot curve permitted for micro pops (`<= 300 ms`) only.
   static const pop = Cubic(0.34, 1.56, 0.64, 1);
 
+  /// Exact CSS/JS quartic ease-out (`1 - (1 - t)^4`) matching `CountUp` in `ui.tsx`.
+  static const Curve easeOutQuart = _EaseOutQuartCurve();
+
   /// Entry/exit duration pairs with their tier ceilings for rule validation.
   static const pairs =
       <({String name, Duration enter, Duration exit, Duration ceiling})>[
@@ -113,4 +118,11 @@ abstract final class KMotion {
     splashTaglineDelay,
     reduceMotion,
   ];
+}
+
+class _EaseOutQuartCurve extends Curve {
+  const _EaseOutQuartCurve();
+
+  @override
+  double transformInternal(double t) => 1.0 - math.pow(1.0 - t, 4).toDouble();
 }
