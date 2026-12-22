@@ -29,11 +29,10 @@ class AddTransactionSheetResult {
 Future<void> showAddTransactionSheet(
   BuildContext context, {
   FocusNode? returnFocusTo,
+  AddTransactionKind initialKind = AddTransactionKind.spent,
 }) async {
-  final txRepo = ProviderScope.containerOf(
-    context,
-    listen: false,
-  ).read(transactionRepositoryProvider);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final txRepo = container.read(transactionRepositoryProvider);
   final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
   final result = await showModalBottomSheet<AddTransactionSheetResult>(
@@ -52,7 +51,8 @@ Future<void> showAddTransactionSheet(
       curve: reduceMotion ? Curves.linear : KMotion.apple,
       reverseCurve: reduceMotion ? Curves.linear : KMotion.exit,
     ),
-    builder: (sheetContext) => const _AddTransactionSheetBody(),
+    builder: (sheetContext) =>
+        _AddTransactionSheetBody(initialKind: initialKind),
   );
 
   if (returnFocusTo != null && returnFocusTo.canRequestFocus) {
@@ -73,7 +73,9 @@ Future<void> showAddTransactionSheet(
 }
 
 class _AddTransactionSheetBody extends ConsumerStatefulWidget {
-  const _AddTransactionSheetBody();
+  const _AddTransactionSheetBody({required this.initialKind});
+
+  final AddTransactionKind initialKind;
 
   @override
   ConsumerState<_AddTransactionSheetBody> createState() =>
@@ -114,7 +116,13 @@ class _AddTransactionSheetBodyState
     _noteFocusNode.addListener(_handleNoteFocusChange);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _closeFocusNode.canRequestFocus) {
+      if (!mounted) return;
+      if (widget.initialKind != AddTransactionKind.spent) {
+        ref
+            .read(addTransactionControllerProvider.notifier)
+            .setKind(widget.initialKind);
+      }
+      if (_closeFocusNode.canRequestFocus) {
         _closeFocusNode.requestFocus();
       }
     });

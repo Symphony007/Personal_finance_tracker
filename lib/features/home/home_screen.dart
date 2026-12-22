@@ -1,24 +1,704 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:koshya/app/navigation_state.dart';
+import 'package:koshya/app/providers.dart';
+import 'package:koshya/domain/models/models.dart';
+import 'package:koshya/domain/money.dart';
+import 'package:koshya/domain/reporting/monthly_summary.dart';
+import 'package:koshya/features/transactions/add_transaction_logic.dart';
+import 'package:koshya/features/transactions/add_transaction_sheet.dart';
 import 'package:koshya/ui/components/components.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Home tab placeholder for Phase 1 Step 4.
-class HomeScreen extends StatelessWidget {
+/// Flat editorial Home screen ported from `Home` in `figma_src/screens.tsx`
+/// lines 138–171.
+///
+/// Uses live repository transactions via [computeMonthlySummary] (integer
+/// paise only). Zero cards around Recent rows; `InstrumentSerif` hero total
+/// falls back to `Geist` for `₹` and is capped at `130%` text scaling (`T4`).
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.kColors;
+    final today = ref.watch(clockProvider).today();
+    final name = ref.watch(profileNameProvider).trim();
+    final txsAsync = ref.watch(transactionsStreamProvider);
+    final accountsAsync = ref.watch(accountsStreamProvider);
+    final categoriesAsync = ref.watch(categoriesStreamProvider);
+    final reviewItems = ref.watch(pendingReviewItemsProvider);
+    final selectedMonth = ref.watch(selectedMonthProvider);
+    final refSeries = ref.watch(referenceMonthSeriesProvider);
+
+    final txs = txsAsync.asData?.value ?? const <Transaction>[];
+    final accounts = accountsAsync.asData?.value ?? const <Account>[];
+    final categories = categoriesAsync.asData?.value ?? const <Category>[];
+    final accountsById = {for (final a in accounts) a.id: a};
+    final categoriesById = {for (final c in categories) c.id: c};
+
+    final months = availableMonths(transactions: txs, today: today);
+    final effectiveMonth = months.contains(selectedMonth)
+        ? selectedMonth
+        : months.last;
+    final monthIdx = months.indexOf(effectiveMonth);
+
+    final summary = computeMonthlySummary(
+      transactions: txs,
+      month: effectiveMonth,
+      today: today,
+    );
+    final prevMonth = monthIdx > 0 ? months[monthIdx - 1] : null;
+    final prevSummary = prevMonth == null
+        ? null
+        : computeMonthlySummary(
+            transactions: txs,
+            month: prevMonth,
+            today: today,
+          );
+
+    // Optional reference series for Figma preview parity only (`null` in real app).
+    final refMatch = refSeries
+        ?.where((s) => s.month == effectiveMonth)
+        .firstOrNull;
+    final prevRefMatch = prevMonth == null
+        ? null
+        : refSeries?.where((s) => s.month == prevMonth).firstOrNull;
+
+    final spentPaise = refMatch != null
+        ? refMatch.dailySpentPaise.fold<int>(0, (s, v) => s + v)
+        : summary.spentPaise;
+    final receivedPaise = refMatch != null
+        ? refMatch.dailyReceivedPaise.fold<int>(0, (s, v) => s + v)
+        : summary.receivedPaise;
+    final netPaise = receivedPaise - spentPaise;
+    final activeDay = refMatch?.activeDay ?? summary.activeDays;
+    final dailySpent = refMatch?.dailySpentPaise ?? summary.dailySpentPaise;
+    final perDayPaise = activeDay <= 0 ? 0 : spentPaise ~/ activeDay;
+
+    int? deltaPercent;
+    if (prevMonth != null) {
+      final prevSameDays = prevRefMatch != null
+          ? prevRefMatch.dailySpentPaise
+                .take(activeDay)
+                .fold<int>(0, (s, v) => s + v)
+          : (prevSummary?.spentThroughDay(activeDay) ?? 0);
+      if (prevSameDays > 0) {
+        deltaPercent = (((spentPaise - prevSameDays) * 100) / prevSameDays)
+            .round();
+      }
+    }
+
+    final recent = [...txs]
+      ..sort((a, b) {
+        final d = b.occurredOn.compareTo(a.occurredOn);
+        if (d != 0) return d;
+        final at = a.occurredTime;
+        final bt = b.occurredTime;
+        if (at != null && bt != null) {
+          final tc = bt.compareTo(at);
+          if (tc != 0) return tc;
+        } else if (at != null) {
+          return -1;
+        } else if (bt != null) {
+          return 1;
+        }
+        return b.createdAt.compareTo(a.createdAt);
+      });
+    final recentFive = recent.take(5).toList(growable: false);
+
+    final media = MediaQuery.of(context);
+    final topPad = math.max(
+      KGlassMetrics.screenTopPad,
+      media.padding.top + KSpace.md,
+    );
+    final bottomPad =
+        KGlassMetrics.scrollBottomPadTsx + media.viewPadding.bottom;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(KSpace.xl, topPad, KSpace.xl, bottomPad),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Header: Greeting + ringed Avatar
+          KStaggerItem(
+            index: 0,
+            child: SizedBox(
+              height: KSize.input,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Good evening',
+                          style: KText.secondary.copyWith(
+                            color: p.textSecondary,
+                          ),
+                        ),
+                        Text(
+                          name.isEmpty ? 'there' : name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: KText.serifGreeting.copyWith(color: p.ink),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: p.hairline,
+                          spreadRadius: KStroke.thin,
+                        ),
+                        BoxShadow(
+                          color: p.shadow.withValues(alpha: 0.25),
+                          offset: const Offset(0, 6),
+                          blurRadius: 16,
+                          spreadRadius: -6,
+                        ),
+                      ],
+                    ),
+                    child: KAvatar(
+                      name: name.isEmpty ? 'K' : name,
+                      size: KSize.iconCircle,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: KSpace.xxl),
+
+          // Hero spend block (flat on canvas)
+          KStaggerItem(
+            index: 1,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Spent in ${monthFullName(effectiveMonth.month)}',
+                        style: KText.secondary.copyWith(color: p.textSecondary),
+                      ),
+                    ),
+                    _MonthMiniArrow(
+                      iconName: 'left',
+                      label: 'Previous month',
+                      enabled: monthIdx > 0,
+                      onTap: () => ref
+                          .read(selectedMonthProvider.notifier)
+                          .setMonth(months[monthIdx - 1]),
+                    ),
+                    _MonthMiniArrow(
+                      iconName: 'right',
+                      label: 'Next month',
+                      enabled: monthIdx < months.length - 1,
+                      onTap: () => ref
+                          .read(selectedMonthProvider.notifier)
+                          .setMonth(months[monthIdx + 1]),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: KSpace.xs),
+                KCountUp(
+                  value: Money.fromPaise(spentPaise),
+                  style: KText.serifHero,
+                  color: p.ink,
+                ),
+                const SizedBox(height: KSpace.md),
+                Wrap(
+                  spacing: KSpace.sm,
+                  runSpacing: KSpace.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (deltaPercent != null && prevMonth != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KSpace.sm + 2,
+                          vertical: KSpace.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              (deltaPercent <= 0 ? p.received : p.destructive)
+                                  .withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(KRadius.pill),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            KIcon(
+                              deltaPercent <= 0 ? 'down_left' : 'up_right',
+                              size: 13,
+                              strokeWidth: 2.2,
+                              color: deltaPercent <= 0
+                                  ? p.received
+                                  : p.destructive,
+                            ),
+                            const SizedBox(width: KSpace.xs),
+                            Text(
+                              '${deltaPercent.abs()}% vs ${monthShortName(prevMonth.month)}',
+                              style: KText.dateHeader.copyWith(
+                                color: deltaPercent <= 0
+                                    ? p.received
+                                    : p.destructive,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KSpace.sm + 2,
+                          vertical: KSpace.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.surfaceMuted,
+                          borderRadius: BorderRadius.circular(KRadius.pill),
+                        ),
+                        child: Text(
+                          'First month',
+                          style: KText.dateHeader.copyWith(
+                            color: p.textSecondary,
+                          ),
+                        ),
+                      ),
+                    Text(
+                      '${Money.fromPaise(perDayPaise).format()} a day',
+                      style: KText.secondary.copyWith(
+                        color: p.textSecondary,
+                        fontFeatures: KText.rowAmount.fontFeatures,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: KSpace.xs),
+                KSparkline(
+                  key: ValueKey<String>(
+                    'home_spark_${effectiveMonth.toIsoPrefix()}',
+                  ),
+                  values: dailySpent,
+                  monthLabel: monthShortName(effectiveMonth.month),
+                  semanticLabel:
+                      'Cumulative spending trend for ${monthFullName(effectiveMonth.month)}',
+                ),
+                const SizedBox(height: KSpace.xl),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Received',
+                            style: KText.caption.copyWith(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          KCountUp(
+                            value: Money.fromPaise(receivedPaise),
+                            style: KText.homeStat,
+                            color: p.received,
+                            signed: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: KSpace.xxxl + KSpace.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Net',
+                            style: KText.caption.copyWith(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          KCountUp(
+                            value: Money.fromPaise(netPaise),
+                            style: KText.homeStat,
+                            color: p.ink,
+                            signed: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: KSpace.xxl + KSpace.xs),
+
+          // Quick action glass pills (Expense / Income / Transfer)
+          KStaggerItem(
+            index: 2,
+            child: Row(
+              children: [
+                Expanded(
+                  child: _QuickActionPill(
+                    label: 'Expense',
+                    iconName: 'up_right',
+                    onTap: () => unawaited(
+                      showAddTransactionSheet(
+                        context,
+                        initialKind: AddTransactionKind.spent,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: KSpace.sm),
+                Expanded(
+                  child: _QuickActionPill(
+                    label: 'Income',
+                    iconName: 'down_left',
+                    onTap: () => unawaited(
+                      showAddTransactionSheet(
+                        context,
+                        initialKind: AddTransactionKind.received,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: KSpace.sm),
+                Expanded(
+                  child: _QuickActionPill(
+                    label: 'Transfer',
+                    iconName: 'swap',
+                    onTap: () => KToast.show(
+                      context,
+                      message: 'Transfers arrive in Phase 4',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Optional "N to review" banner
+          if (reviewItems.isNotEmpty) ...[
+            const SizedBox(height: KSpace.xxl),
+            KStaggerItem(
+              index: 3,
+              child: Semantics(
+                button: true,
+                label:
+                    '${reviewItems.length} to review, Detected items need your input',
+                excludeSemantics: true,
+                child: KInteractiveSurface(
+                  onTap: () => context.push('/home/review'),
+                  minWidth: KSize.touchMin,
+                  minHeight: KSize.listRowMin,
+                  borderRadius: BorderRadius.circular(KRadius.input),
+                  builder: (context, state) => Container(
+                    padding: const EdgeInsets.symmetric(vertical: KSpace.lg),
+                    decoration: BoxDecoration(
+                      color: state.pressed
+                          ? p.liftPressed
+                          : KColors.transparent,
+                      border: Border.symmetric(
+                        horizontal: BorderSide(
+                          color: p.hairline,
+                          width: KStroke.thin,
+                        ),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: KSize.iconCircle,
+                          height: KSize.iconCircle,
+                          decoration: BoxDecoration(
+                            color: p.surfaceMuted,
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: KIcon('inbox', size: KSpace.xl, color: p.ink),
+                        ),
+                        const SizedBox(width: KSpace.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${reviewItems.length} to review',
+                                style: KText.body.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: p.ink,
+                                ),
+                              ),
+                              Text(
+                                'Detected items need your input',
+                                style: KText.secondary.copyWith(
+                                  color: p.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        KIcon('right', size: KSpace.xl, color: p.textSecondary),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+
+          const SizedBox(height: KSpace.xxxl),
+
+          // Recent header + flat rows
+          KStaggerItem(
+            index: 4,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          'Recent',
+                          style: KText.sectionTitle.copyWith(color: p.ink),
+                        ),
+                      ),
+                    ),
+                    Semantics(
+                      button: true,
+                      label: 'View all',
+                      excludeSemantics: true,
+                      child: KInteractiveSurface(
+                        onTap: () {
+                          ref
+                              .read(selectedTabProvider.notifier)
+                              .select(KoshyaTab.activity);
+                          context.go(KoshyaTab.activity.routePath);
+                        },
+                        minWidth: KSize.touchMin,
+                        minHeight: KSize.touchMin,
+                        borderRadius: BorderRadius.circular(KRadius.pill),
+                        builder: (context, state) => Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            'View all',
+                            style: KText.body.copyWith(
+                              fontWeight: FontWeight.w500,
+                              color: state.pressed ? p.ink : p.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: KSpace.xs),
+                if (recentFive.isEmpty)
+                  const KEmptyState(
+                    icon: KIcon('home', size: KSpace.xxl),
+                    title: 'Home',
+                    message: 'No transactions yet. Your first record will appear here.',
+                  )
+                else
+                  for (var i = 0; i < recentFive.length; i++)
+                    _buildRecentRow(
+                      context,
+                      tx: recentFive[i],
+                      accountsById: accountsById,
+                      categoriesById: categoriesById,
+                      isLast: i == recentFive.length - 1,
+                    ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecentRow(
+    BuildContext context, {
+    required Transaction tx,
+    required Map<String, Account> accountsById,
+    required Map<String, Category> categoriesById,
+    required bool isLast,
+  }) {
+    final cat = tx.categoryId == null ? null : categoriesById[tx.categoryId!];
+    final isTransfer = tx.type == TransactionType.transfer;
+    final isRefund = tx.type == TransactionType.refund;
+    final accountName = accountsById[tx.accountId]?.name ?? 'Account';
+    final toAccountName = tx.toAccountId == null
+        ? null
+        : accountsById[tx.toAccountId!]?.name;
+    final subtitle = isTransfer
+        ? 'Transfer · $accountName \u2192 ${toAccountName ?? 'Account'}'
+        : isRefund
+        ? 'Refund · ${cat?.name ?? 'Needs category'}'
+        : '${cat?.name ?? 'Needs category'} · $accountName';
+    final (amountText, tone) = switch (tx.type) {
+      TransactionType.expense => (
+        Money.fromPaise(-tx.amount.paise).formatSigned(),
+        KAmountTone.spent,
+      ),
+      TransactionType.income || TransactionType.refund => (
+        tx.amount.formatSigned(),
+        KAmountTone.received,
+      ),
+      TransactionType.transfer => (tx.amount.format(), KAmountTone.transfer),
+    };
+    final title = tx.note.trim().isNotEmpty
+        ? tx.note.trim()
+        : switch (tx.type) {
+            TransactionType.expense => 'Spent',
+            TransactionType.income => 'Received',
+            TransactionType.refund => 'Refund',
+            TransactionType.transfer => 'Transfer',
+          };
+    final iconName = isTransfer
+        ? 'swap'
+        : isRefund
+        ? 'repeat'
+        : iconNameForCategoryKey(cat?.iconKey, name: cat?.name);
+
+    return KTxRow(
+      title: title,
+      subtitle: subtitle,
+      amountText: amountText,
+      amountTone: tone,
+      iconName: iconName,
+      categoryId: isTransfer ? null : cat?.id,
+      categoryName: isTransfer ? null : cat?.name,
+      badgeText: tx.isVoided
+          ? 'Voided'
+          : (!isTransfer && cat == null ? 'Needs category' : null),
+      isTransfer: isTransfer,
+      showDivider: !isLast,
+      onTap: () => context.push('/activity/detail/${tx.id}'),
+    );
+  }
+}
+
+class _MonthMiniArrow extends StatelessWidget {
+  const _MonthMiniArrow({
+    required this.iconName,
+    required this.label,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final String iconName;
+  final String label;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
   Widget build(BuildContext context) {
-    return const KTabPageScaffold(
-      title: 'Home',
-      children: [
-        KCard(
-          child: KEmptyState(
-            icon: Icon(LucideIcons300.house),
-            title: 'Home',
-            message: 'No transactions yet. Your first record will appear here.',
+    final p = context.kColors;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      excludeSemantics: true,
+      child: KInteractiveSurface(
+        onTap: enabled ? onTap : null,
+        minWidth: KSize.touchMin,
+        minHeight: KSize.touchMin,
+        borderRadius: BorderRadius.circular(KRadius.pill),
+        builder: (context, state) => Center(
+          child: Container(
+            width: KGlassMetrics.monthArrowVisualSize,
+            height: KGlassMetrics.monthArrowVisualSize,
+            decoration: BoxDecoration(
+              color: enabled && state.pressed
+                  ? p.ink.withValues(alpha: 0.08)
+                  : KColors.transparent,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: KIcon(
+              iconName,
+              size: KGlassMetrics.searchIconSize,
+              color: enabled ? p.ink : p.ink.withValues(alpha: 0.25),
+            ),
           ),
         ),
-      ],
+      ),
+    );
+  }
+}
+
+class _QuickActionPill extends StatelessWidget {
+  const _QuickActionPill({
+    required this.label,
+    required this.iconName,
+    required this.onTap,
+  });
+
+  final String label;
+  final String iconName;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.kColors;
+    final radius = BorderRadius.circular(KRadius.pill);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: KInteractiveSurface(
+        onTap: onTap,
+        pressScale: 0.97,
+        minWidth: KSize.touchMin,
+        minHeight: KSize.touchMin,
+        borderRadius: radius,
+        builder: (context, state) => Center(
+          child: KGlass(
+            variant: KGlassVariant.tabBar,
+            borderRadius: radius,
+            child: Container(
+              height: KGlassMetrics.quickActionHeight,
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+              alignment: Alignment.center,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  KIcon(iconName, size: KSpace.lg, color: p.ink),
+                  const SizedBox(width: KGlassMetrics.chipIconGap),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.clip,
+                      style: KText.quickAction.copyWith(color: p.ink),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
