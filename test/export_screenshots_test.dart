@@ -46,25 +46,6 @@ Future<void> _loadBundledFonts() async {
   final serif = FontLoader('InstrumentSerif')
     ..addFont(readFont('assets/fonts/InstrumentSerif-Regular.ttf'));
   await serif.load();
-
-  Future<ByteData> readPackageFont(String assetKey) =>
-      rootBundle.load(assetKey);
-
-  final lucide300 = FontLoader('packages/lucide_icons_flutter/Lucide300')
-    ..addFont(
-      readPackageFont(
-        'packages/lucide_icons_flutter/assets/build_font/LucideVariable-w300.ttf',
-      ),
-    );
-  await lucide300.load();
-
-  final lucide400 = FontLoader('packages/lucide_icons_flutter/Lucide400')
-    ..addFont(
-      readPackageFont(
-        'packages/lucide_icons_flutter/assets/build_font/LucideVariable-w400.ttf',
-      ),
-    );
-  await lucide400.load();
 }
 
 Future<void> _savePng(

@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _wrap(Widget child) {
@@ -27,7 +26,7 @@ void main() {
               const SizedBox(height: KSpace.sm),
               KButton(
                 label: 'Add',
-                leadingIcon: const Icon(LucideIcons300.plus),
+                leadingIcon: const KIcon('plus', size: KSpace.xl),
                 onPressed: () {},
               ),
             ],

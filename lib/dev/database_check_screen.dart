@@ -11,7 +11,6 @@ import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
@@ -408,7 +407,7 @@ class _DatabaseCheckScreenState extends ConsumerState<DatabaseCheckScreen> {
                       KButton(
                         label: 'Add sample expense',
                         variant: KButtonVariant.primary,
-                        leadingIcon: const Icon(LucideIcons300.plus),
+                        leadingIcon: const KIcon('plus', size: KSpace.xl),
                         onPressed: _busy ? null : _addSampleExpense,
                       ),
                       KButton(
@@ -436,7 +435,7 @@ class _DatabaseCheckScreenState extends ConsumerState<DatabaseCheckScreen> {
                 if (items.isEmpty) {
                   return const KCard(
                     child: KEmptyState(
-                      icon: Icon(LucideIcons300.database),
+                      icon: KIcon('bank', size: KSpace.xxl),
                       title: 'No transactions yet',
                       message: 'Tap Add sample expense to persist through TransactionRepository.',
                     ),

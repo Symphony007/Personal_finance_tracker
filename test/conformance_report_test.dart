@@ -47,18 +47,6 @@ Future<void> _loadFonts() async {
   await (FontLoader(
     'InstrumentSerif',
   )..addFont(readFont('assets/fonts/InstrumentSerif-Regular.ttf'))).load();
-  await (FontLoader('packages/lucide_icons_flutter/Lucide300')..addFont(
-        rootBundle.load(
-          'packages/lucide_icons_flutter/assets/build_font/LucideVariable-w300.ttf',
-        ),
-      ))
-      .load();
-  await (FontLoader('packages/lucide_icons_flutter/Lucide400')..addFont(
-        rootBundle.load(
-          'packages/lucide_icons_flutter/assets/build_font/LucideVariable-w400.ttf',
-        ),
-      ))
-      .load();
 }
 
 String _normText(String s) {

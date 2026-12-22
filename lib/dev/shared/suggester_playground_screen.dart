@@ -6,7 +6,6 @@ import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/suggester/suggester.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Debug-only playground for testing [CategorySuggester] interactively against
@@ -127,7 +126,7 @@ class _SuggesterPlaygroundScreenState
               error: (error, _) => KCard(
                 key: const Key('suggester_result_card'),
                 child: KEmptyState(
-                  icon: const Icon(LucideIcons300.circleAlert),
+                  icon: const KIcon('x', size: KSpace.xxl),
                   title: 'Could not load vocabulary',
                   message: '$error',
                 ),
@@ -206,10 +205,10 @@ class _SuggesterPlaygroundScreenState
                   borderRadius: BorderRadius.circular(KRadius.pill),
                 ),
                 alignment: Alignment.center,
-                child: Icon(
+                child: KIcon(
                   resolvedIconKey != null
-                      ? iconForCategoryKey(resolvedIconKey)
-                      : LucideIcons300.circleHelp,
+                      ? iconNameForCategoryKey(resolvedIconKey)
+                      : 'tag',
                   size: KSpace.xl,
                   color: suggestion.isClear
                       ? context.kColors.onInk
@@ -236,8 +235,8 @@ class _SuggesterPlaygroundScreenState
                         ),
                         if (suggestion.isClear) ...[
                           ExcludeSemantics(
-                            child: Icon(
-                              LucideIcons300.sparkles,
+                            child: KIcon(
+                              'sparkle',
                               size: KSpace.md,
                               color: context.kColors.ink,
                             ),

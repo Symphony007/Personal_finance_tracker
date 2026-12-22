@@ -16,7 +16,6 @@ import 'package:koshya/features/transactions/category_picker_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'test_helpers.dart';
@@ -294,7 +293,7 @@ void main() {
           home: Scaffold(
             body: KCategoryBar(
               name: 'Food',
-              icon: const Icon(LucideIcons300.utensils),
+              icon: const KIcon('utensils'),
               amount: Money.fromPaise(12435050),
               percent: 42,
             ),

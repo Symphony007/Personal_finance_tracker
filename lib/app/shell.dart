@@ -36,6 +36,7 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
   bool _isScrolling = false;
   bool _sheetOpen = false;
   KoshyaTab _lastTab = KoshyaTab.home;
+  String? _lastRouteKey;
   KNavTransitionKind _lastKind = KNavTransitionKind.fade;
 
   @override
@@ -104,23 +105,45 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
   @override
   Widget build(BuildContext context) {
     final selectedTab = ref.watch(selectedTabProvider);
-    final effectiveKind =
-        widget.transitionKind ??
-        (selectedTab == _lastTab
-            ? _lastKind
-            : (selectedTab.index > _lastTab.index
-                  ? KNavTransitionKind.right
-                  : KNavTransitionKind.left));
     final effectiveKey = widget.routeKey ?? selectedTab;
+    final keyStr = effectiveKey.toString();
+    final prevStr = _lastRouteKey;
+    final KNavTransitionKind effectiveKind;
+    if (keyStr == prevStr) {
+      effectiveKind = _lastKind;
+    } else if (widget.transitionKind != null) {
+      effectiveKind = widget.transitionKind!;
+    } else if (prevStr != null &&
+        (prevStr.startsWith('/home/review') ||
+            prevStr.startsWith('/activity/detail/') ||
+            prevStr.startsWith('/more/categories')) &&
+        !keyStr.startsWith('/home/review') &&
+        !keyStr.startsWith('/activity/detail/') &&
+        !keyStr.startsWith('/more/categories')) {
+      effectiveKind = KNavTransitionKind.back;
+    } else if (selectedTab != _lastTab) {
+      effectiveKind = selectedTab.index > _lastTab.index
+          ? KNavTransitionKind.right
+          : KNavTransitionKind.left;
+    } else {
+      effectiveKind = KNavTransitionKind.fade;
+    }
     _lastTab = selectedTab;
     _lastKind = effectiveKind;
+    _lastRouteKey = keyStr;
+
+    final isSubRoute =
+        keyStr.startsWith('/home/review') ||
+        keyStr.startsWith('/activity/detail/') ||
+        keyStr.startsWith('/more/categories');
 
     return PopScope(
-      canPop:
-          selectedTab == KoshyaTab.home &&
-          widget.transitionKind != KNavTransitionKind.forward,
+      canPop: selectedTab == KoshyaTab.home && !isSubRoute,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && selectedTab != KoshyaTab.home) {
+        if (didPop) return;
+        if (isSubRoute && context.canPop()) {
+          context.pop();
+        } else if (selectedTab != KoshyaTab.home) {
           _selectTab(KoshyaTab.home);
         }
       },

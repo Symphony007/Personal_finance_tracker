@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/memory/in_memory_repositories.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/clock.dart';
@@ -888,4 +889,62 @@ Future<KoshyaRepositories> buildFigmaReferenceRepositories({
   );
 
   return repos;
+}
+
+/// Preview-only pending detection items matching `DETECTED` in
+/// `docs/design_reference/figma_src/App.tsx` lines 8–11. Never used by the
+/// real app or Fresh/Lived-in presets.
+const List<ReviewPreviewItem> kFigmaReferenceReviewItems = <ReviewPreviewItem>[
+  ReviewPreviewItem(
+    id: 1,
+    title: 'Swiggy Instamart',
+    amountPaise: 34900,
+    sourceLabel: 'Detected from a bank message · Today',
+    suggestedCategory: 'Groceries',
+  ),
+  ReviewPreviewItem(
+    id: 2,
+    title: 'Paid to Ravi K',
+    amountPaise: 120000,
+    sourceLabel: 'Detected from a UPI alert · Yesterday',
+    suggestedCategory: 'Food & Dining',
+  ),
+];
+
+/// Preview-only monthly series replicating `MONTHS` / `monthData` from
+/// `docs/design_reference/figma_src/screens.tsx` lines 5–16 in integer paise.
+List<ReferenceMonthSeries> buildFigmaReferenceMonthSeries() {
+  ReferenceMonthSeries make(
+    int year,
+    int month,
+    int days,
+    int start,
+    int today,
+    int mi,
+  ) {
+    final spent = List<int>.generate(days, (i) {
+      final d = i + 1;
+      if (d < start || d > today) return 0;
+      final rupees =
+          ((180 + 1100 * sin(d * 1.7 + mi).abs()) / 10).round() * 10 +
+          (d % 5 == 0 ? 1800 : 0);
+      return rupees * 100;
+    });
+    final received = List<int>.generate(days, (i) {
+      final d = i + 1;
+      if (d < start || d > today) return 0;
+      final rupees = mi == 0
+          ? (d == 28 ? 82000 : (d == 12 ? 1500 : 0))
+          : (d == 13 ? 85000 : (d == 12 ? 1299 : 0));
+      return rupees * 100;
+    });
+    return ReferenceMonthSeries(
+      month: YearMonth(year, month),
+      dailySpentPaise: spent,
+      dailyReceivedPaise: received,
+      activeDay: today,
+    );
+  }
+
+  return [make(2026, 10, 31, 3, 31, 0), make(2026, 11, 30, 1, 14, 1)];
 }

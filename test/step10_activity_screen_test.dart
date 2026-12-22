@@ -24,7 +24,6 @@ import 'package:koshya/ui/effects/k_effects.dart';
 
 import 'test_helpers.dart';
 
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
@@ -626,7 +625,7 @@ void main() {
             expect(find.text('+₹100'), findsOneWidget);
             // Transfer shows swap icon inline with the amount (tile + inline icon).
             expect(
-              find.byIcon(LucideIcons300.arrowLeftRight),
+              find.byWidgetPredicate((w) => w is KIcon && w.name == 'swap'),
               findsNWidgets(2),
             );
             // Sticky date header uses SliverPersistentHeader with pinned: true

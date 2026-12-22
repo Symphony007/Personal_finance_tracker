@@ -20,13 +20,10 @@ import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/design_system_gallery_screen.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  LucideIcons.forceCompileTimeTreeShaking();
   final appearanceRepo = FileAppearanceRepository();
   final initialAppearance = await appearanceRepo.load();
   final isInitialDark =
@@ -201,7 +198,7 @@ class DatabaseErrorApp extends StatelessWidget {
               padding: const EdgeInsets.all(KSpace.xl),
               child: KCard(
                 child: KEmptyState(
-                  icon: const Icon(LucideIcons300.lock),
+                  icon: const KIcon('lock', size: KSpace.xxl),
                   title: message,
                   message:
                       'Your encryption key is missing or could not be read from '
