@@ -272,12 +272,27 @@ class DriftTransactionRepository implements TransactionRepository {
     final stmt = _db.select(_db.transactions);
     stmt.where((t) {
       Expression<bool> pred = t.deletedAt.isNull();
+      if (query.confirmedOnly) {
+        pred = pred & t.status.equals(TransactionStatus.confirmed.name);
+      }
+      if (query.maxAmountPaiseExclusive != null) {
+        pred =
+            pred &
+            t.amountPaise.isSmallerThanValue(query.maxAmountPaiseExclusive!);
+      }
 
       switch (query.kind) {
         case ActivityKindFilter.all:
           break;
         case ActivityKindFilter.spent:
-          pred = pred & t.type.equals(TransactionType.expense.name);
+          if (query.includeLinkedRefunds) {
+            pred =
+                pred &
+                (t.type.equals(TransactionType.expense.name) |
+                    t.type.equals(TransactionType.refund.name));
+          } else {
+            pred = pred & t.type.equals(TransactionType.expense.name);
+          }
         case ActivityKindFilter.received:
           pred = pred & t.type.equals(TransactionType.income.name);
         case ActivityKindFilter.transfer:
@@ -291,13 +306,49 @@ class DriftTransactionRepository implements TransactionRepository {
               query.dateRange!.end.toIsoString(),
             );
       }
+      final resolveRefundCat =
+          query.includeLinkedRefunds && query.kind == ActivityKindFilter.spent;
       switch (query.categoryFilter) {
         case AllCategoriesFilter():
           break;
         case NeedsCategoryFilter():
-          pred = pred & t.categoryId.isNull();
+          if (resolveRefundCat) {
+            final orig = _db.alias(_db.transactions, 'orig_tx_needs');
+            final linkedCategorized = existsQuery(
+              _db.selectOnly(orig)
+                ..addColumns([orig.id])
+                ..where(
+                  orig.id.equalsExp(t.refundOfId) & orig.categoryId.isNotNull(),
+                ),
+            );
+            pred =
+                pred &
+                t.categoryId.isNull() &
+                (t.type.equals(TransactionType.refund.name).not() |
+                    linkedCategorized.not());
+          } else {
+            pred = pred & t.categoryId.isNull();
+          }
         case SpecificCategoryFilter(:final categoryId):
-          pred = pred & t.categoryId.equals(categoryId);
+          if (resolveRefundCat) {
+            final orig = _db.alias(_db.transactions, 'orig_tx_cat');
+            final linkedMatchesCategory = existsQuery(
+              _db.selectOnly(orig)
+                ..addColumns([orig.id])
+                ..where(
+                  orig.id.equalsExp(t.refundOfId) &
+                      orig.categoryId.equals(categoryId),
+                ),
+            );
+            pred =
+                pred &
+                (t.categoryId.equals(categoryId) |
+                    (t.type.equals(TransactionType.refund.name) &
+                        t.categoryId.isNull() &
+                        linkedMatchesCategory));
+          } else {
+            pred = pred & t.categoryId.equals(categoryId);
+          }
       }
 
       final normalizedQuery = normalizeActivitySearchQuery(query.searchText);

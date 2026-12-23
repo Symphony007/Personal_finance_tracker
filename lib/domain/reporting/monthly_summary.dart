@@ -3,7 +3,10 @@ import 'dart:math' as math;
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 
-/// Category spend summary row (integer paise only).
+/// Threshold below which a confirmed expense counts as a "Small spend" (`₹50`).
+const int kSmallSpendThresholdPaise = 5000;
+
+/// Category summary row (integer paise only).
 class CategorySpendSummary {
   const CategorySpendSummary({
     required this.categoryId,
@@ -17,6 +20,46 @@ class CategorySpendSummary {
   final int percent;
 }
 
+/// Factual, non-judgmental month-over-month category spend comparison
+/// computed strictly in integer paise.
+class CategoryComparison {
+  const CategoryComparison({
+    required this.categoryId,
+    required this.previousMonth,
+    required this.currentAmountPaise,
+    required this.previousAmountPaise,
+    required this.percentChange,
+    required this.daysCompared,
+    required this.isFullMonthComparison,
+  });
+
+  final String? categoryId;
+  final YearMonth previousMonth;
+  final int currentAmountPaise;
+  final int previousAmountPaise;
+  final int percentChange;
+  final int daysCompared;
+  final bool isFullMonthComparison;
+}
+
+/// Single-pass snapshot consumed by Insights so tapping day bars or toggling
+/// Spent / Received never re-scans all transactions.
+class InsightsSnapshot {
+  const InsightsSnapshot({
+    required this.months,
+    required this.selectedMonth,
+    required this.summary,
+    required this.previousSummary,
+    required this.comparison,
+  });
+
+  final List<YearMonth> months;
+  final YearMonth selectedMonth;
+  final MonthlySummary summary;
+  final MonthlySummary? previousSummary;
+  final CategoryComparison? comparison;
+}
+
 /// Pure-Dart monthly financial summary enforcing HLD section 7.1 reporting
 /// rules (integer paise only, never `double` for money).
 ///
@@ -25,7 +68,7 @@ class CategorySpendSummary {
 ///   (never added to `receivedPaise`), tracked separately in `refundsPaise` and
 ///   `dailyRefundsPaise` so the daily chart stays gross (HLD D12) while
 ///   [spentThroughDay] computes exact net spent through day `N`.
-/// - Confirmed income adds to `receivedPaise`.
+/// - Confirmed income adds to `receivedPaise` and `receivedCategories`.
 /// - Transfers, voided rows, and soft-deleted rows are excluded from totals.
 /// - Pending detections live in a separate table and never enter summaries.
 class MonthlySummary {
@@ -40,6 +83,7 @@ class MonthlySummary {
     required this.dailyRefundsPaise,
     required this.dailyReceivedPaise,
     required this.categories,
+    this.receivedCategories = const [],
     required this.smallSpendsCount,
     required this.smallSpendsTotalPaise,
     required this.earliestDate,
@@ -70,6 +114,7 @@ class MonthlySummary {
       dailyRefundsPaise: refundsList,
       dailyReceivedPaise: dailyReceivedPaise,
       categories: const [],
+      receivedCategories: const [],
       smallSpendsCount: 0,
       smallSpendsTotalPaise: 0,
       earliestDate: null,
@@ -86,6 +131,7 @@ class MonthlySummary {
   final List<int> dailyRefundsPaise;
   final List<int> dailyReceivedPaise;
   final List<CategorySpendSummary> categories;
+  final List<CategorySpendSummary> receivedCategories;
   final int smallSpendsCount;
   final int smallSpendsTotalPaise;
   final LocalDate? earliestDate;
@@ -167,31 +213,122 @@ int _roundHalfAwayFromZero(int numerator, int denominator) {
   return sign * ((absNum + absDen ~/ 2) ~/ absDen);
 }
 
+class _MonthAccumulator {
+  _MonthAccumulator(this.month, this.today)
+    : daysInMonth = LocalDate.daysInMonth(month.year, month.month),
+      dailySpent = List<int>.filled(
+        LocalDate.daysInMonth(month.year, month.month),
+        0,
+      ),
+      dailyRefunds = List<int>.filled(
+        LocalDate.daysInMonth(month.year, month.month),
+        0,
+      ),
+      dailyReceived = List<int>.filled(
+        LocalDate.daysInMonth(month.year, month.month),
+        0,
+      );
+
+  final YearMonth month;
+  final LocalDate today;
+  final int daysInMonth;
+  final List<int> dailySpent;
+  final List<int> dailyRefunds;
+  final List<int> dailyReceived;
+  final Map<String?, int> spentByCategory = <String?, int>{};
+  final Map<String?, int> receivedByCategory = <String?, int>{};
+  int grossExpenses = 0;
+  int refunds = 0;
+  int received = 0;
+  int smallCount = 0;
+  int smallTotal = 0;
+
+  void addExpense(int dayIdx, int amountPaise, String? categoryId) {
+    grossExpenses += amountPaise;
+    dailySpent[dayIdx] += amountPaise;
+    spentByCategory[categoryId] =
+        (spentByCategory[categoryId] ?? 0) + amountPaise;
+    if (amountPaise < kSmallSpendThresholdPaise) {
+      smallCount++;
+      smallTotal += amountPaise;
+    }
+  }
+
+  void addRefund(int dayIdx, int amountPaise, String? resolvedCategoryId) {
+    refunds += amountPaise;
+    dailyRefunds[dayIdx] += amountPaise;
+    spentByCategory[resolvedCategoryId] =
+        (spentByCategory[resolvedCategoryId] ?? 0) - amountPaise;
+  }
+
+  void addIncome(int dayIdx, int amountPaise, String? categoryId) {
+    received += amountPaise;
+    dailyReceived[dayIdx] += amountPaise;
+    receivedByCategory[categoryId] =
+        (receivedByCategory[categoryId] ?? 0) + amountPaise;
+  }
+
+  MonthlySummary build(LocalDate? earliestDate) {
+    final activeDays = month.year == today.year && month.month == today.month
+        ? today.day.clamp(1, daysInMonth)
+        : daysInMonth;
+    return MonthlySummary(
+      month: month,
+      spentPaise: grossExpenses - refunds,
+      receivedPaise: received,
+      grossExpensesPaise: grossExpenses,
+      refundsPaise: refunds,
+      activeDays: activeDays,
+      dailySpentPaise: dailySpent,
+      dailyRefundsPaise: dailyRefunds,
+      dailyReceivedPaise: dailyReceived,
+      categories: _buildCategoryList(spentByCategory),
+      receivedCategories: _buildCategoryList(receivedByCategory),
+      smallSpendsCount: smallCount,
+      smallSpendsTotalPaise: smallTotal,
+      earliestDate: earliestDate,
+    );
+  }
+}
+
+List<CategorySpendSummary> _buildCategoryList(Map<String?, int> raw) {
+  final positive = raw.entries.where((e) => e.value > 0).toList(growable: false)
+    ..sort((a, b) => b.value.compareTo(a.value));
+  final total = positive.fold<int>(0, (s, e) => s + e.value);
+  return [
+    for (final entry in positive)
+      CategorySpendSummary(
+        categoryId: entry.key,
+        amountPaise: entry.value,
+        percent: total <= 0
+            ? 0
+            : _roundHalfAwayFromZero(entry.value * 100, total),
+      ),
+  ];
+}
+
+List<YearMonth> _monthsFromRange(YearMonth earliest, YearMonth current) {
+  final months = <YearMonth>[];
+  var cursor = earliest;
+  while (cursor.compareTo(current) <= 0) {
+    months.add(cursor);
+    cursor = cursor.nextMonth();
+  }
+  return months;
+}
+
 /// Computes [MonthlySummary] from active transactions using integer paise.
 MonthlySummary computeMonthlySummary({
   required List<Transaction> transactions,
   required YearMonth month,
   required LocalDate today,
 }) {
-  final daysInMonth = LocalDate.daysInMonth(month.year, month.month);
-  final dailySpent = List<int>.filled(daysInMonth, 0);
-  final dailyRefunds = List<int>.filled(daysInMonth, 0);
-  final dailyReceived = List<int>.filled(daysInMonth, 0);
-  final byCategory = <String?, int>{};
-
-  // Lookup map lets refunds resolve their original expense's category across
-  // months (HLD 7.1 & D12).
+  final acc = _MonthAccumulator(month, today);
   final txById = <String, Transaction>{
     for (final tx in transactions) tx.id: tx,
   };
 
-  var grossExpenses = 0;
-  var refunds = 0;
-  var received = 0;
-  var smallCount = 0;
-  var smallTotal = 0;
   LocalDate? earliest;
-
   for (final tx in transactions) {
     if (tx.isDeleted || tx.isVoided) continue;
     if (earliest == null || tx.occurredOn.compareTo(earliest) < 0) {
@@ -201,68 +338,147 @@ MonthlySummary computeMonthlySummary({
         tx.occurredOn.month != month.month) {
       continue;
     }
-    final dayIdx = (tx.occurredOn.day - 1).clamp(0, daysInMonth - 1);
+    final dayIdx = (tx.occurredOn.day - 1).clamp(0, acc.daysInMonth - 1);
     switch (tx.type) {
       case TransactionType.expense:
-        grossExpenses += tx.amount.paise;
-        dailySpent[dayIdx] += tx.amount.paise;
-        byCategory[tx.categoryId] =
-            (byCategory[tx.categoryId] ?? 0) + tx.amount.paise;
-        if (tx.amount.paise < 5000) {
-          smallCount++;
-          smallTotal += tx.amount.paise;
-        }
+        acc.addExpense(dayIdx, tx.amount.paise, tx.categoryId);
       case TransactionType.refund:
-        refunds += tx.amount.paise;
-        dailyRefunds[dayIdx] += tx.amount.paise;
         final originalExpense = tx.refundOfId == null
             ? null
             : txById[tx.refundOfId!];
         final resolvedCategoryId = tx.categoryId ?? originalExpense?.categoryId;
-        byCategory[resolvedCategoryId] =
-            (byCategory[resolvedCategoryId] ?? 0) - tx.amount.paise;
+        acc.addRefund(dayIdx, tx.amount.paise, resolvedCategoryId);
       case TransactionType.income:
-        received += tx.amount.paise;
-        dailyReceived[dayIdx] += tx.amount.paise;
+        acc.addIncome(dayIdx, tx.amount.paise, tx.categoryId);
+      case TransactionType.transfer:
+        break;
+    }
+  }
+  return acc.build(earliest);
+}
+
+/// Aggregates [InsightsSnapshot] (available months, current summary, previous
+/// month summary, and same-day neutral category comparison) efficiently in a
+/// minimal pass over [transactions].
+InsightsSnapshot buildInsightsSnapshot({
+  required List<Transaction> transactions,
+  required YearMonth selectedMonth,
+  required LocalDate today,
+  List<YearMonth> extraMonths = const [],
+}) {
+  final currentMonth = YearMonth.fromLocalDate(today);
+  var earliestDate = null as LocalDate?;
+  var earliestMonth = currentMonth;
+
+  final txById = <String, Transaction>{};
+  for (final tx in transactions) {
+    txById[tx.id] = tx;
+    if (tx.isDeleted || tx.isVoided) continue;
+    if (earliestDate == null || tx.occurredOn.compareTo(earliestDate) < 0) {
+      earliestDate = tx.occurredOn;
+      earliestMonth = YearMonth.fromLocalDate(tx.occurredOn);
+    }
+  }
+
+  final baseMonths = _monthsFromRange(earliestMonth, currentMonth);
+  final months = extraMonths.isEmpty
+      ? baseMonths
+      : (<YearMonth>{...baseMonths, ...extraMonths}.toList()..sort());
+  final effectiveMonth = months.contains(selectedMonth)
+      ? selectedMonth
+      : months.last;
+  final monthIdx = months.indexOf(effectiveMonth);
+  final prevMonth = monthIdx > 0 ? months[monthIdx - 1] : null;
+
+  final curAcc = _MonthAccumulator(effectiveMonth, today);
+  final prevAcc = prevMonth == null
+      ? null
+      : _MonthAccumulator(prevMonth, today);
+  final curActiveDays =
+      effectiveMonth.year == today.year && effectiveMonth.month == today.month
+      ? today.day.clamp(1, curAcc.daysInMonth)
+      : curAcc.daysInMonth;
+  final prevSameDaysByCat = <String?, int>{};
+
+  for (final tx in transactions) {
+    if (tx.isDeleted || tx.isVoided) continue;
+    final txYear = tx.occurredOn.year;
+    final txMonth = tx.occurredOn.month;
+
+    final isCur =
+        txYear == effectiveMonth.year && txMonth == effectiveMonth.month;
+    final isPrev =
+        prevAcc != null &&
+        txYear == prevMonth!.year &&
+        txMonth == prevMonth.month;
+    if (!isCur && !isPrev) continue;
+
+    final acc = isCur ? curAcc : prevAcc!;
+    final dayIdx = (tx.occurredOn.day - 1).clamp(0, acc.daysInMonth - 1);
+    switch (tx.type) {
+      case TransactionType.expense:
+        acc.addExpense(dayIdx, tx.amount.paise, tx.categoryId);
+        if (isPrev && tx.occurredOn.day <= curActiveDays) {
+          prevSameDaysByCat[tx.categoryId] =
+              (prevSameDaysByCat[tx.categoryId] ?? 0) + tx.amount.paise;
+        }
+      case TransactionType.refund:
+        final originalExpense = tx.refundOfId == null
+            ? null
+            : txById[tx.refundOfId!];
+        final resolvedCategoryId = tx.categoryId ?? originalExpense?.categoryId;
+        acc.addRefund(dayIdx, tx.amount.paise, resolvedCategoryId);
+        if (isPrev && tx.occurredOn.day <= curActiveDays) {
+          prevSameDaysByCat[resolvedCategoryId] =
+              (prevSameDaysByCat[resolvedCategoryId] ?? 0) - tx.amount.paise;
+        }
+      case TransactionType.income:
+        acc.addIncome(dayIdx, tx.amount.paise, tx.categoryId);
       case TransactionType.transfer:
         break;
     }
   }
 
-  final netSpent = grossExpenses - refunds;
-  final activeDays = month.year == today.year && month.month == today.month
-      ? today.day.clamp(1, daysInMonth)
-      : daysInMonth;
+  final curSummary = curAcc.build(earliestDate);
+  final prevSummary = prevAcc?.build(earliestDate);
+  CategoryComparison? comparison;
+  if (prevSummary != null &&
+      curSummary.activeDays > 0 &&
+      curSummary.categories.isNotEmpty) {
+    final topCat = curSummary.categories.first;
+    final prevAmount = prevSameDaysByCat[topCat.categoryId];
+    if (prevAmount != null &&
+        prevAmount > 0 &&
+        topCat.amountPaise != prevAmount) {
+      final pctChange = _roundHalfAwayFromZero(
+        (topCat.amountPaise - prevAmount) * 100,
+        prevAmount,
+      );
+      if (pctChange != 0) {
+        comparison = CategoryComparison(
+          categoryId: topCat.categoryId,
+          previousMonth: prevSummary.month,
+          currentAmountPaise: topCat.amountPaise,
+          previousAmountPaise: prevAmount,
+          percentChange: pctChange,
+          daysCompared: math.min(
+            curSummary.activeDays,
+            prevSummary.dailySpentPaise.length,
+          ),
+          isFullMonthComparison:
+              curSummary.activeDays >= curSummary.dailySpentPaise.length &&
+              curSummary.activeDays >= prevSummary.dailySpentPaise.length,
+        );
+      }
+    }
+  }
 
-  final positiveCats =
-      byCategory.entries.where((e) => e.value > 0).toList(growable: false)
-        ..sort((a, b) => b.value.compareTo(a.value));
-  final catTotal = positiveCats.fold<int>(0, (s, e) => s + e.value);
-  final categories = [
-    for (final entry in positiveCats)
-      CategorySpendSummary(
-        categoryId: entry.key,
-        amountPaise: entry.value,
-        percent: catTotal <= 0
-            ? 0
-            : _roundHalfAwayFromZero(entry.value * 100, catTotal),
-      ),
-  ];
-
-  return MonthlySummary(
-    month: month,
-    spentPaise: netSpent,
-    receivedPaise: received,
-    grossExpensesPaise: grossExpenses,
-    refundsPaise: refunds,
-    activeDays: activeDays,
-    dailySpentPaise: dailySpent,
-    dailyRefundsPaise: dailyRefunds,
-    dailyReceivedPaise: dailyReceived,
-    categories: categories,
-    smallSpendsCount: smallCount,
-    smallSpendsTotalPaise: smallTotal,
-    earliestDate: earliest,
+  return InsightsSnapshot(
+    months: months,
+    selectedMonth: effectiveMonth,
+    summary: curSummary,
+    previousSummary: prevSummary,
+    comparison: comparison,
   );
 }
 
@@ -278,13 +494,7 @@ List<YearMonth> availableMonths({
     final ym = YearMonth.fromLocalDate(tx.occurredOn);
     if (ym.compareTo(earliest) < 0) earliest = ym;
   }
-  final months = <YearMonth>[];
-  var cursor = earliest;
-  while (cursor.compareTo(current) <= 0) {
-    months.add(cursor);
-    cursor = cursor.nextMonth();
-  }
-  return months;
+  return _monthsFromRange(earliest, current);
 }
 
 /// Whether navigating to an earlier month is allowed (stops at first record).
@@ -297,6 +507,12 @@ bool canNavigatePreviousMonth(List<YearMonth> months, YearMonth selected) {
 bool canNavigateNextMonth(List<YearMonth> months, YearMonth selected) {
   final idx = months.indexOf(selected);
   return idx >= 0 && idx < months.length - 1;
+}
+
+/// Returns month title with year appended only when it differs from [today]'s year.
+String formatMonthTitle(YearMonth month, LocalDate today) {
+  final name = monthFullName(month.month);
+  return month.year == today.year ? name : '$name ${month.year}';
 }
 
 /// Helper to add days / get month names cleanly without intl dependency.

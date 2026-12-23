@@ -223,11 +223,23 @@ class InMemoryTransactionRepository implements TransactionRepository {
       final amountToken = extractAmountSearchToken(normalizedQuery);
       final matching = _store.transactions.values.where((tx) {
         if (tx.isDeleted) return false;
+        if (query.confirmedOnly && !tx.isConfirmed) return false;
+        if (query.maxAmountPaiseExclusive != null &&
+            tx.amount.paise >= query.maxAmountPaiseExclusive!) {
+          return false;
+        }
         switch (query.kind) {
           case ActivityKindFilter.all:
             break;
           case ActivityKindFilter.spent:
-            if (tx.type != TransactionType.expense) return false;
+            if (query.includeLinkedRefunds) {
+              if (tx.type != TransactionType.expense &&
+                  tx.type != TransactionType.refund) {
+                return false;
+              }
+            } else if (tx.type != TransactionType.expense) {
+              return false;
+            }
           case ActivityKindFilter.received:
             if (tx.type != TransactionType.income) return false;
           case ActivityKindFilter.transfer:
@@ -237,17 +249,24 @@ class InMemoryTransactionRepository implements TransactionRepository {
             !query.dateRange!.contains(tx.occurredOn)) {
           return false;
         }
+        final resolvedCategoryId =
+            (query.includeLinkedRefunds &&
+                tx.type == TransactionType.refund &&
+                tx.categoryId == null &&
+                tx.refundOfId != null)
+            ? _store.transactions[tx.refundOfId!]?.categoryId
+            : tx.categoryId;
         switch (query.categoryFilter) {
           case AllCategoriesFilter():
             break;
           case NeedsCategoryFilter():
-            if (tx.categoryId != null) return false;
+            if (resolvedCategoryId != null) return false;
           case SpecificCategoryFilter(:final categoryId):
-            if (tx.categoryId != categoryId) return false;
+            if (resolvedCategoryId != categoryId) return false;
         }
         if (normalizedQuery.isNotEmpty) {
-          final catName = tx.categoryId != null
-              ? _store.categories[tx.categoryId!]?.name
+          final catName = resolvedCategoryId != null
+              ? _store.categories[resolvedCategoryId]?.name
               : null;
           if (!matchesActivitySearch(
             tx: tx,

@@ -285,7 +285,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('1 Dec · ₹100'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('2 Dec'));
+      await tester.tap(find.bySemanticsLabel('2 Dec, ₹450.50'));
       await tester.pumpAndSettle();
       expect(selected, 1);
       expect(find.text('2 Dec · ₹450.50'), findsOneWidget);

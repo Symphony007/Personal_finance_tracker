@@ -7,6 +7,7 @@ import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
+import 'package:koshya/domain/reporting/monthly_summary.dart';
 import 'package:koshya/features/transactions/activity_controller.dart';
 import 'package:koshya/features/transactions/activity_formatters.dart';
 import 'package:koshya/features/transactions/add_transaction_sheet.dart';
@@ -155,7 +156,39 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     final hasActiveFilters = filterState.hasActiveFilters;
     final hasSheetFilter =
         filterState.period != ActivityPeriod.allTime ||
+        filterState.customMonth != null ||
+        filterState.maxAmountPaiseExclusive != null ||
         filterState.categoryFilter is! AllCategoriesFilter;
+    final removableChips = <Widget>[
+      if (filterState.maxAmountPaiseExclusive != null)
+        _RemovableFilterChip(
+          label:
+              'Under ${Money.fromPaise(filterState.maxAmountPaiseExclusive!).format()}',
+          onRemove: controller.clearSmallSpendsFilter,
+        ),
+      if (filterState.customMonth != null)
+        _RemovableFilterChip(
+          label: formatMonthTitle(filterState.customMonth!, today),
+          onRemove: controller.clearCustomMonth,
+        ),
+      if (filterState.categoryFilter is NeedsCategoryFilter)
+        _RemovableFilterChip(
+          label: 'Needs category',
+          onRemove: () =>
+              controller.setCategoryFilter(const AllCategoriesFilter()),
+        )
+      else if (filterState.categoryFilter is SpecificCategoryFilter)
+        _RemovableFilterChip(
+          label:
+              categoriesById[(filterState.categoryFilter
+                          as SpecificCategoryFilter)
+                      .categoryId]
+                  ?.name ??
+              'Category',
+          onRemove: () =>
+              controller.setCategoryFilter(const AllCategoriesFilter()),
+        ),
+    ];
 
     // 2 dp transparent top/bottom touch padding around 44 dp segmented track
     // keeps exact spec y=182..226 while exposing a real 48 dp hit target.
@@ -320,6 +353,14 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                 selectedValue: filterState.kind,
                 onChanged: controller.setKind,
               ),
+              if (removableChips.isNotEmpty) ...[
+                const SizedBox(height: KSpace.sm),
+                Wrap(
+                  spacing: KSpace.sm,
+                  runSpacing: KSpace.xs,
+                  children: removableChips,
+                ),
+              ],
             ],
           ),
         ),
@@ -456,6 +497,67 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   }
 }
 
+class _RemovableFilterChip extends StatelessWidget {
+  const _RemovableFilterChip({required this.label, required this.onRemove});
+
+  final String label;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.kColors;
+    return Semantics(
+      button: true,
+      selected: true,
+      label: 'Remove $label filter',
+      excludeSemantics: true,
+      child: KInteractiveSurface(
+        onTap: onRemove,
+        minWidth: KSize.touchMin,
+        minHeight: KSize.touchMin,
+        borderRadius: BorderRadius.circular(KRadius.pill),
+        builder: (context, state) => Center(
+          widthFactor: 1.0,
+          heightFactor: 1.0,
+          child: Container(
+            constraints: const BoxConstraints(
+              minHeight: KGlassMetrics.chipVisualHeight,
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: KSpace.md,
+              vertical: KSpace.xs,
+            ),
+            decoration: BoxDecoration(
+              color: state.pressed
+                  ? Color.lerp(p.ink, p.surface, 0.24)!
+                  : p.ink,
+              borderRadius: BorderRadius.circular(KRadius.pill),
+              border: state.focused
+                  ? Border.all(color: p.borderStrong, width: KStroke.focus)
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: label.contains(RegExp(r'\s')) ? null : 1,
+                    softWrap: label.contains(RegExp(r'\s')),
+                    style: KText.chip.copyWith(color: p.onInk),
+                  ),
+                ),
+                const SizedBox(width: KSpace.xs),
+                KIcon('x', size: KSpace.md, color: p.onInk),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ActivityFiltersSheet extends ConsumerWidget {
   const _ActivityFiltersSheet({
     required this.categories,
@@ -510,6 +612,8 @@ class _ActivityFiltersSheet extends ConsumerWidget {
     final controller = ref.read(activityControllerProvider.notifier);
     final hasSheetFilter =
         filterState.period != ActivityPeriod.allTime ||
+        filterState.customMonth != null ||
+        filterState.maxAmountPaiseExclusive != null ||
         filterState.categoryFilter is! AllCategoriesFilter;
 
     return KGlass(
@@ -561,7 +665,11 @@ class _ActivityFiltersSheet extends ConsumerWidget {
                       label: 'Clear',
                       variant: KButtonVariant.ghost,
                       onPressed: () {
-                        controller.togglePeriod(filterState.period);
+                        controller.clearCustomMonth();
+                        controller.clearSmallSpendsFilter();
+                        if (filterState.period != ActivityPeriod.allTime) {
+                          controller.togglePeriod(filterState.period);
+                        }
                         controller.setCategoryFilter(
                           const AllCategoriesFilter(),
                         );

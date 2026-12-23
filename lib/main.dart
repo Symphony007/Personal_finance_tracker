@@ -56,16 +56,13 @@ Future<void> main() async {
     final openedDb = await openDefaultKoshyaDatabase(
       isReleaseMode: kReleaseMode,
     );
-    var effectivePrefs = loadedPrefs;
-    if (!effectivePrefs.onboardingCompleted) {
-      final hasExisting =
+    final effectivePrefs = await resolveInitialAppPrefs(
+      loadedPrefs: loadedPrefs,
+      prefsRepo: prefsRepo,
+      hasExistingTransactions: () async =>
           (await openedDb.repositories.transactions.watchRecent(limit: 1).first)
-              .isNotEmpty;
-      if (hasExisting) {
-        effectivePrefs = effectivePrefs.copyWith(onboardingCompleted: true);
-        await prefsRepo.markOnboardingCompleted();
-      }
-    }
+              .isNotEmpty,
+    );
     runApp(
       _KoshyaDbHost(
         initialDb: openedDb,

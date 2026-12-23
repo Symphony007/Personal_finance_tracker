@@ -88,7 +88,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(isTabSelected('Home'), isFalse);
         expect(isTabSelected('Insights'), isTrue);
-        expect(find.text('No transactions in this month yet.'), findsOneWidget);
+        expect(find.textContaining('No expenses recorded in '), findsOneWidget);
       } finally {
         semantics.dispose();
       }
