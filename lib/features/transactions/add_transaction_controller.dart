@@ -119,6 +119,7 @@ class AddTransactionController extends Notifier<AddTransactionState> {
     final requestId = ++_suggestSeq;
     final note = activeLogic.state.note;
     final kind = activeLogic.state.kind.categoryKind;
+    if (kind == null) return;
     final tokens = normalizeDescription(note).tokens;
     final categories =
         ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
@@ -153,7 +154,7 @@ class AddTransactionController extends Notifier<AddTransactionState> {
 
     final suggestion = suggester.suggest(
       description: latestNote,
-      kind: latestKind,
+      kind: kind,
       categories: latestCategories,
       hints: hints,
     );
@@ -167,16 +168,24 @@ class AddTransactionController extends Notifier<AddTransactionState> {
 
   void setKind(AddTransactionKind kind) {
     final changed = logic.state.kind != kind;
-    logic.setKind(kind);
+    final accounts =
+        ref.read(accountsStreamProvider).asData?.value ?? const <Account>[];
+    logic.setKind(kind, accounts: accounts);
     if (changed) {
       _suggestDebounce?.cancel();
-      unawaited(refreshSuggestionNow());
+      if (kind.categoryKind != null) {
+        unawaited(refreshSuggestionNow());
+      }
     }
   }
 
   bool setDate(LocalDate date) => logic.setDate(date);
 
   void selectAccount(String accountId) => logic.selectAccount(accountId);
+
+  void selectToAccount(String accountId) => logic.selectToAccount(accountId);
+
+  void swapTransferAccounts() => logic.swapTransferAccounts();
 
   void setNote(String note) {
     final previous = logic.state.note;

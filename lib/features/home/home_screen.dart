@@ -401,9 +401,11 @@ class HomeScreen extends ConsumerWidget {
                   child: _QuickActionPill(
                     label: 'Transfer',
                     iconName: 'swap',
-                    onTap: () => KToast.show(
-                      context,
-                      message: 'Transfers arrive in Phase 4',
+                    onTap: () => unawaited(
+                      showAddTransactionSheet(
+                        context,
+                        initialKind: AddTransactionKind.transfer,
+                      ),
                     ),
                   ),
                 ),

@@ -105,7 +105,8 @@ class TransactionDetailScreen extends ConsumerWidget {
     final canEdit =
         !tx.isVoided &&
         (tx.type == TransactionType.expense ||
-            tx.type == TransactionType.income);
+            tx.type == TransactionType.income ||
+            tx.type == TransactionType.transfer);
     final kindLabel = switch (tx.type) {
       TransactionType.expense => 'Spent',
       TransactionType.income => 'Received',
@@ -205,13 +206,6 @@ class TransactionDetailScreen extends ConsumerWidget {
           style: KText.body.copyWith(fontWeight: FontWeight.w500, color: p.ink),
         ),
       ),
-      (
-        label: 'Payment method',
-        value: Text(
-          accountName,
-          style: KText.body.copyWith(fontWeight: FontWeight.w500, color: p.ink),
-        ),
-      ),
       if (tx.type == TransactionType.transfer && toAccountName != null)
         (
           label: 'Accounts',
@@ -222,8 +216,19 @@ class TransactionDetailScreen extends ConsumerWidget {
               color: p.ink,
             ),
           ),
+        )
+      else
+        (
+          label: 'Payment method',
+          value: Text(
+            accountName,
+            style: KText.body.copyWith(
+              fontWeight: FontWeight.w500,
+              color: p.ink,
+            ),
+          ),
         ),
-      if (canEdit)
+      if (canEdit && tx.type != TransactionType.transfer)
         (
           label: 'Category',
           value: KChip(

@@ -39,9 +39,11 @@ Future<void> showAddTransactionSheet(
   final isEditing = editingTransaction != null;
   final seed = AddTransactionSeed(
     initialKind: isEditing
-        ? (editingTransaction.type == TransactionType.income
-              ? AddTransactionKind.received
-              : AddTransactionKind.spent)
+        ? switch (editingTransaction.type) {
+            TransactionType.income => AddTransactionKind.received,
+            TransactionType.transfer => AddTransactionKind.transfer,
+            _ => AddTransactionKind.spent,
+          }
         : initialKind,
     editingTransaction: editingTransaction,
     editingCategory: editingCategory,
@@ -247,6 +249,8 @@ class _AddTransactionSheetBodyState
   }
 
   Future<void> _openNewCategorySheet(AddTransactionState state) async {
+    final categoryKind = state.kind.categoryKind;
+    if (categoryKind == null) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final categories =
         ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
@@ -255,7 +259,7 @@ class _AddTransactionSheetBodyState
     final entered = await showCategoryNameSheet(
       context,
       title: 'New category',
-      kind: state.kind.categoryKind,
+      kind: categoryKind,
       existingCategories: categories,
       suggester: suggester,
     );
@@ -270,6 +274,8 @@ class _AddTransactionSheetBodyState
     AddTransactionState state,
     NewCategorySuggestion suggestion,
   ) async {
+    final categoryKind = state.kind.categoryKind;
+    if (categoryKind == null) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final categories =
         ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
@@ -280,7 +286,7 @@ class _AddTransactionSheetBodyState
       context,
       title: 'Edit category name',
       initialName: initial,
-      kind: state.kind.categoryKind,
+      kind: categoryKind,
       existingCategories: categories,
       suggester: suggester,
     );
@@ -299,6 +305,8 @@ class _AddTransactionSheetBodyState
     AddTransactionState state,
     List<Category> sameKindCategories,
   ) async {
+    final categoryKind = state.kind.categoryKind;
+    if (categoryKind == null) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final selectedId = switch (state.selectedCategory) {
       ExistingCategorySelected(:final categoryId) => categoryId,
@@ -309,7 +317,7 @@ class _AddTransactionSheetBodyState
       context,
       categories: sameKindCategories,
       selectedCategoryId: selectedId,
-      kind: state.kind.categoryKind,
+      kind: categoryKind,
     );
     if (choice == null || !mounted) return;
     final controller = ref.read(addTransactionControllerProvider.notifier);
@@ -377,22 +385,57 @@ class _AddTransactionSheetBodyState
     }
   }
 
+  Future<void> _pickAccount({
+    required String title,
+    required List<Account> choices,
+    required String? selectedId,
+    required String? disabledId,
+    required ValueChanged<String> onSelected,
+  }) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final pickedId = await showKoshyaSheet<String>(
+      context,
+      builder: (_) => _AccountPickerSheet(
+        title: title,
+        accounts: choices,
+        selectedId: selectedId,
+        disabledId: disabledId,
+      ),
+    );
+    if (pickedId != null && mounted) {
+      onSelected(pickedId);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(addTransactionControllerProvider);
     final controller = ref.read(addTransactionControllerProvider.notifier);
     final accountsAsync = ref.watch(accountsStreamProvider);
+    final allAccountsAsync = ref.watch(allAccountsStreamProvider);
     final categoryKind = state.kind.categoryKind;
-    final usageAsync = ref.watch(categoryUsageStreamProvider(categoryKind));
+    final usageList = categoryKind == null
+        ? const <CategoryUsage>[]
+        : (ref.watch(categoryUsageStreamProvider(categoryKind)).asData?.value ??
+              const <CategoryUsage>[]);
     final allCategoriesAsync = ref.watch(categoriesStreamProvider);
 
     final accounts = accountsAsync.asData?.value ?? const <Account>[];
+    final allAccounts = allAccountsAsync.asData?.value ?? accounts;
     final sortedAccounts = _sortCashFirst(accounts);
-
-    final usageList = usageAsync.asData?.value ?? const <CategoryUsage>[];
-    final fallbackCategories = (allCategoriesAsync.asData?.value ?? const [])
-        .where((c) => !c.isArchived && c.kind == categoryKind)
+    final allAccountsById = {for (final a in allAccounts) a.id: a};
+    final cashAccounts = sortedAccounts
+        .where((a) => a.kind == AccountKind.cash)
         .toList(growable: false);
+    final upiAccounts = sortedAccounts
+        .where((a) => a.kind == AccountKind.upi)
+        .toList(growable: false);
+
+    final fallbackCategories = categoryKind == null
+        ? const <Category>[]
+        : (allCategoriesAsync.asData?.value ?? const <Category>[])
+              .where((c) => !c.isArchived && c.kind == categoryKind)
+              .toList(growable: false);
     final activeCategories = usageList.isNotEmpty
         ? usageList.map((u) => u.category).toList(growable: false)
         : fallbackCategories;
@@ -566,14 +609,18 @@ class _AddTransactionSheetBodyState
     final bareAmount = state.formattedAmount.startsWith('\u20B9')
         ? state.formattedAmount.substring(1)
         : state.formattedAmount;
-    final heroPrefix = state.kind == AddTransactionKind.spent
-        ? '\u2212\u20B9'
-        : '+\u20B9';
+    final heroPrefix = switch (state.kind) {
+      AddTransactionKind.spent => '\u2212\u20B9',
+      AddTransactionKind.received => '+\u20B9',
+      AddTransactionKind.transfer => '\u20B9',
+    };
     final heroSemantic = state.validPositiveAmount == null
         ? '0 rupees'
-        : (state.kind == AddTransactionKind.spent
-              ? 'Minus $bareAmount rupees'
-              : 'Plus $bareAmount rupees');
+        : switch (state.kind) {
+            AddTransactionKind.spent => 'Minus $bareAmount rupees',
+            AddTransactionKind.received => 'Plus $bareAmount rupees',
+            AddTransactionKind.transfer => 'Transfer $bareAmount rupees',
+          };
 
     final sheetBody = Column(
       mainAxisSize: useCompactOrder || keyboardOpen
@@ -607,7 +654,7 @@ class _AddTransactionSheetBodyState
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 3. Segmented control (Spent / Received; Transfer deferred to Phase 4)
+                    // 3. Segmented control (Spent / Received / Transfer)
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: KSpace.xl,
@@ -621,6 +668,10 @@ class _AddTransactionSheetBodyState
                           KSegmentOption(
                             value: AddTransactionKind.received,
                             label: 'Received',
+                          ),
+                          KSegmentOption(
+                            value: AddTransactionKind.transfer,
+                            label: 'Transfer',
                           ),
                         ],
                         selectedValue: state.kind,
@@ -645,9 +696,13 @@ class _AddTransactionSheetBodyState
                                 amount: bareAmount,
                                 semanticLabel: heroSemantic,
                                 style: KAmountStyle.addHero,
-                                tone: state.kind == AddTransactionKind.spent
-                                    ? KAmountTone.spent
-                                    : KAmountTone.received,
+                                tone: switch (state.kind) {
+                                  AddTransactionKind.spent => KAmountTone.spent,
+                                  AddTransactionKind.received =>
+                                    KAmountTone.received,
+                                  AddTransactionKind.transfer =>
+                                    KAmountTone.transfer,
+                                },
                                 colorOverride: state.validPositiveAmount == null
                                     ? context.kColors.silver
                                     : null,
@@ -692,17 +747,149 @@ class _AddTransactionSheetBodyState
                                 ? null
                                 : () => unawaited(_pickDate(state)),
                           ),
-                          for (final account in sortedAccounts) ...[
+                          if (state.kind == AddTransactionKind.transfer) ...[
                             const SizedBox(width: KSpace.sm),
                             KChip(
-                              label: account.name,
-                              variant: state.selectedAccountId == account.id
+                              label:
+                                  'From: ${allAccountsById[state.selectedAccountId]?.name ?? 'Select'}',
+                              variant: state.selectedAccountId != null
                                   ? KChipVariant.selected
                                   : KChipVariant.standard,
                               onPressed: state.isSaving
                                   ? null
-                                  : () => controller.selectAccount(account.id),
+                                  : () => unawaited(
+                                      _pickAccount(
+                                        title: 'From account',
+                                        choices: sortedAccounts,
+                                        selectedId: state.selectedAccountId,
+                                        disabledId: state.toAccountId,
+                                        onSelected: controller.selectAccount,
+                                      ),
+                                    ),
                             ),
+                            Semantics(
+                              button: true,
+                              enabled:
+                                  !state.isSaving && state.toAccountId != null,
+                              label: 'Swap accounts',
+                              excludeSemantics: true,
+                              child: KInteractiveSurface(
+                                onTap:
+                                    state.isSaving || state.toAccountId == null
+                                    ? null
+                                    : controller.swapTransferAccounts,
+                                minWidth: KSize.touchMin,
+                                minHeight: KSize.touchMin,
+                                borderRadius: BorderRadius.circular(
+                                  KRadius.pill,
+                                ),
+                                builder: (context, interactive) => Center(
+                                  child: KIcon(
+                                    'swap',
+                                    size: KSpace.lg,
+                                    color: context.kColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            KChip(
+                              label:
+                                  'To: ${allAccountsById[state.toAccountId]?.name ?? 'Select'}',
+                              variant: state.toAccountId != null
+                                  ? KChipVariant.selected
+                                  : KChipVariant.standard,
+                              onPressed: state.isSaving
+                                  ? null
+                                  : () => unawaited(
+                                      _pickAccount(
+                                        title: 'To account',
+                                        choices: sortedAccounts,
+                                        selectedId: state.toAccountId,
+                                        disabledId: state.selectedAccountId,
+                                        onSelected: controller.selectToAccount,
+                                      ),
+                                    ),
+                            ),
+                          ] else ...[
+                            for (final kindGroup in [
+                              (
+                                kind: AccountKind.cash,
+                                label: 'Cash',
+                                list: cashAccounts,
+                              ),
+                              (
+                                kind: AccountKind.upi,
+                                label: 'UPI',
+                                list: upiAccounts,
+                              ),
+                            ])
+                              if (kindGroup.list.isNotEmpty) ...[
+                                const SizedBox(width: KSpace.sm),
+                                Builder(
+                                  builder: (_) {
+                                    final selectedAcc =
+                                        allAccountsById[state
+                                            .selectedAccountId];
+                                    final isSelectedKind =
+                                        selectedAcc?.kind == kindGroup.kind;
+                                    final hasMultiple =
+                                        kindGroup.list.length > 1;
+                                    final chipLabel = isSelectedKind
+                                        ? selectedAcc!.name
+                                        : (hasMultiple
+                                              ? kindGroup.label
+                                              : kindGroup.list.first.name);
+                                    return KChip(
+                                      label: chipLabel,
+                                      variant: isSelectedKind
+                                          ? KChipVariant.selected
+                                          : KChipVariant.standard,
+                                      leadingIcon: hasMultiple
+                                          ? const ExcludeSemantics(
+                                              child: KIcon(
+                                                'down',
+                                                size: KSpace.lg,
+                                              ),
+                                            )
+                                          : null,
+                                      onPressed: state.isSaving
+                                          ? null
+                                          : () {
+                                              if (hasMultiple) {
+                                                unawaited(
+                                                  _pickAccount(
+                                                    title:
+                                                        'Choose ${kindGroup.label} account',
+                                                    choices: kindGroup.list,
+                                                    selectedId:
+                                                        state.selectedAccountId,
+                                                    disabledId: null,
+                                                    onSelected: controller
+                                                        .selectAccount,
+                                                  ),
+                                                );
+                                              } else {
+                                                controller.selectAccount(
+                                                  kindGroup.list.first.id,
+                                                );
+                                              }
+                                            },
+                                    );
+                                  },
+                                ),
+                              ],
+                            if (state.selectedAccountId != null &&
+                                allAccountsById[state.selectedAccountId]
+                                        ?.isArchived ==
+                                    true) ...[
+                              const SizedBox(width: KSpace.sm),
+                              KChip(
+                                label: allAccountsById[state.selectedAccountId]!
+                                    .name,
+                                variant: KChipVariant.selected,
+                                onPressed: null,
+                              ),
+                            ],
                           ],
                         ],
                       ),
@@ -733,12 +920,13 @@ class _AddTransactionSheetBodyState
                     ),
                     const SizedBox(height: KSpace.lg),
 
-                    // 8. Category row (States A, B, C)
-                    _buildCategoryRow(
-                      state: state,
-                      controller: controller,
-                      activeCategories: activeCategories,
-                    ),
+                    // 8. Category row (hidden for transfers)
+                    if (state.kind != AddTransactionKind.transfer)
+                      _buildCategoryRow(
+                        state: state,
+                        controller: controller,
+                        activeCategories: activeCategories,
+                      ),
 
                     // Compact fallback order (e.g. 320x640 at 2.0x): keypad
                     // sits below the category row inside the scroll view so
@@ -1140,6 +1328,119 @@ class _AddTransactionSheetBodyState
       return a.kind == AccountKind.cash ? -1 : 1;
     });
     return eligible;
+  }
+}
+
+class _AccountPickerSheet extends StatelessWidget {
+  const _AccountPickerSheet({
+    required this.title,
+    required this.accounts,
+    required this.selectedId,
+    required this.disabledId,
+  });
+
+  final String title;
+  final List<Account> accounts;
+  final String? selectedId;
+  final String? disabledId;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.kColors;
+    return KSheet(
+      onClose: () => Navigator.of(context).pop(),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.xl,
+            KSpace.xs,
+            KSpace.xl,
+            KSpace.xxl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: KText.sectionTitle.copyWith(color: p.ink),
+                ),
+              ),
+              const SizedBox(height: KSpace.md),
+              for (var i = 0; i < accounts.length; i++) ...[
+                Builder(
+                  builder: (_) {
+                    final account = accounts[i];
+                    final isSelected = account.id == selectedId;
+                    final isDisabled = account.id == disabledId;
+                    return Semantics(
+                      button: true,
+                      enabled: !isDisabled,
+                      selected: isSelected,
+                      label: account.name,
+                      excludeSemantics: true,
+                      child: KInteractiveSurface(
+                        onTap: isDisabled
+                            ? null
+                            : () => Navigator.of(context).pop(account.id),
+                        minWidth: KSize.touchMin,
+                        minHeight: KSize.input,
+                        builder: (context, state) => Container(
+                          constraints: const BoxConstraints(
+                            minHeight: KSize.input,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: KSpace.md,
+                          ),
+                          decoration: BoxDecoration(
+                            color: state.pressed
+                                ? p.surfaceMuted
+                                : KColors.transparent,
+                            border: i == 0
+                                ? null
+                                : Border(
+                                    top: BorderSide(
+                                      color: p.hairline,
+                                      width: KStroke.thin,
+                                    ),
+                                  ),
+                          ),
+                          child: Row(
+                            children: [
+                              KIcon(
+                                account.kind == AccountKind.cash
+                                    ? 'wallet'
+                                    : 'bank',
+                                size: KSpace.xl,
+                                color: isDisabled ? p.textSecondary : p.ink,
+                              ),
+                              const SizedBox(width: KSpace.md),
+                              Expanded(
+                                child: Text(
+                                  account.name,
+                                  style: KText.input.copyWith(
+                                    color: isDisabled ? p.textSecondary : p.ink,
+                                  ),
+                                ),
+                              ),
+                              if (isSelected)
+                                KIcon('check', size: KSpace.xl, color: p.ink),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

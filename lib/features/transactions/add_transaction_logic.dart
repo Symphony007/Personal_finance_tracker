@@ -6,24 +6,29 @@ import 'package:koshya/domain/money.dart';
 import 'package:koshya/domain/rules/transaction_validator.dart';
 import 'package:koshya/domain/suggester/suggester.dart';
 
-/// Entry direction supported by the Phase 2 Add transaction sheet.
+/// Entry direction supported by the Add/Edit transaction sheet.
 enum AddTransactionKind {
   spent,
-  received;
+  received,
+  transfer;
 
   TransactionType get transactionType => switch (this) {
     AddTransactionKind.spent => TransactionType.expense,
     AddTransactionKind.received => TransactionType.income,
+    AddTransactionKind.transfer => TransactionType.transfer,
   };
 
-  CategoryKind get categoryKind => switch (this) {
+  /// `null` for transfers (transfers never have a category).
+  CategoryKind? get categoryKind => switch (this) {
     AddTransactionKind.spent => CategoryKind.expense,
     AddTransactionKind.received => CategoryKind.income,
+    AddTransactionKind.transfer => null,
   };
 
   String get label => switch (this) {
     AddTransactionKind.spent => 'Spent',
     AddTransactionKind.received => 'Received',
+    AddTransactionKind.transfer => 'Transfer',
   };
 }
 
@@ -151,6 +156,7 @@ class AddTransactionEditBaseline {
     required this.occurredOn,
     this.occurredTime,
     required this.accountId,
+    this.toAccountId,
     required this.note,
     required this.originalCategoryId,
     required this.originalCategory,
@@ -164,18 +170,20 @@ class AddTransactionEditBaseline {
   final LocalDate occurredOn;
   final LocalTime? occurredTime;
   final String accountId;
+  final String? toAccountId;
   final String note;
   final String? originalCategoryId;
   final SelectedCategory originalCategory;
 }
 
-/// Immutable state for adding or editing a Spent or Received transaction.
+/// Immutable state for adding or editing a Spent, Received, or Transfer record.
 class AddTransactionState {
   const AddTransactionState({
     this.amountInput = '',
     this.kind = AddTransactionKind.spent,
     required this.occurredOn,
     this.selectedAccountId,
+    this.toAccountId,
     this.note = '',
     this.isSaving = false,
     this.errorMessage,
@@ -193,6 +201,7 @@ class AddTransactionState {
   final AddTransactionKind kind;
   final LocalDate occurredOn;
   final String? selectedAccountId;
+  final String? toAccountId;
   final String note;
   final bool isSaving;
   final String? errorMessage;
@@ -252,6 +261,7 @@ class AddTransactionState {
           kind != baseline.kind ||
           occurredOn != baseline.occurredOn ||
           selectedAccountId != baseline.accountId ||
+          toAccountId != baseline.toAccountId ||
           note.trim() != baseline.note.trim() ||
           selectedCategory != baseline.originalCategory;
     }
@@ -261,14 +271,25 @@ class AddTransactionState {
   }
 
   /// True when all inputs satisfy submission constraints.
-  bool get canSave =>
-      !isSaving && validPositiveAmount != null && selectedAccountId != null;
+  bool get canSave {
+    if (isSaving || validPositiveAmount == null || selectedAccountId == null) {
+      return false;
+    }
+    if (kind == AddTransactionKind.transfer) {
+      return toAccountId != null && toAccountId != selectedAccountId;
+    }
+    return true;
+  }
 
   /// Plain-language reason shown when Save is disabled (guideline U2).
   String? get saveDisabledReason {
     if (isSaving) return null;
     if (validPositiveAmount == null) return 'Enter an amount';
     if (selectedAccountId == null) return 'Select an account';
+    if (kind == AddTransactionKind.transfer &&
+        (toAccountId == null || toAccountId == selectedAccountId)) {
+      return 'Choose a different destination account';
+    }
     return null;
   }
 
@@ -307,6 +328,7 @@ class AddTransactionState {
     AddTransactionKind? kind,
     LocalDate? occurredOn,
     String? Function()? selectedAccountId,
+    String? Function()? toAccountId,
     String? note,
     bool? isSaving,
     String? Function()? errorMessage,
@@ -326,6 +348,7 @@ class AddTransactionState {
       selectedAccountId: selectedAccountId != null
           ? selectedAccountId()
           : this.selectedAccountId,
+      toAccountId: toAccountId != null ? toAccountId() : this.toAccountId,
       note: note ?? this.note,
       isSaving: isSaving ?? this.isSaving,
       errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
@@ -381,13 +404,17 @@ class AddTransactionLogic {
     required Category? editingCategory,
   }) {
     if (editingTransaction != null) {
-      final kind = editingTransaction.type == TransactionType.income
-          ? AddTransactionKind.received
-          : AddTransactionKind.spent;
+      final kind = switch (editingTransaction.type) {
+        TransactionType.income => AddTransactionKind.received,
+        TransactionType.transfer => AddTransactionKind.transfer,
+        _ => AddTransactionKind.spent,
+      };
+      final catKind = kind.categoryKind;
       final selectedCategory =
-          editingCategory != null &&
+          catKind != null &&
+              editingCategory != null &&
               editingCategory.id == editingTransaction.categoryId &&
-              editingCategory.kind == kind.categoryKind
+              editingCategory.kind == catKind
           ? ExistingCategorySelected(
               categoryId: editingCategory.id,
               kind: editingCategory.kind,
@@ -404,6 +431,7 @@ class AddTransactionLogic {
         occurredOn: editingTransaction.occurredOn,
         occurredTime: editingTransaction.occurredTime,
         accountId: editingTransaction.accountId,
+        toAccountId: editingTransaction.toAccountId,
         note: editingTransaction.note,
         originalCategoryId: editingTransaction.categoryId,
         originalCategory: selectedCategory,
@@ -415,6 +443,7 @@ class AddTransactionLogic {
         kind: kind,
         occurredOn: editingTransaction.occurredOn,
         selectedAccountId: editingTransaction.accountId,
+        toAccountId: editingTransaction.toAccountId,
         note: editingTransaction.note,
         userPickedAccount: true,
         selectedCategory: selectedCategory,
@@ -423,13 +452,21 @@ class AddTransactionLogic {
       );
     }
 
+    final defaultFrom = resolveDefaultAccountId(
+      accounts: initialAccounts,
+      mostRecentTransaction: initialMostRecentTransaction,
+    );
+    final defaultTo = initialKind == AddTransactionKind.transfer
+        ? resolveDefaultToAccountId(
+            accounts: initialAccounts,
+            fromAccountId: defaultFrom,
+          )
+        : null;
     return AddTransactionState(
       kind: initialKind,
       occurredOn: clock.today(),
-      selectedAccountId: resolveDefaultAccountId(
-        accounts: initialAccounts,
-        mostRecentTransaction: initialMostRecentTransaction,
-      ),
+      selectedAccountId: defaultFrom,
+      toAccountId: defaultTo,
     );
   }
 
@@ -492,6 +529,23 @@ class AddTransactionLogic {
     return eligible.first.id;
   }
 
+  /// Resolves a default destination account different from [fromAccountId].
+  static String? resolveDefaultToAccountId({
+    required List<Account> accounts,
+    required String? fromAccountId,
+  }) {
+    final eligible = accounts
+        .where(
+          (a) =>
+              !a.isArchived &&
+              (a.kind == AccountKind.cash || a.kind == AccountKind.upi) &&
+              a.id != fromAccountId,
+        )
+        .toList();
+    if (eligible.isEmpty) return null;
+    return eligible.first.id;
+  }
+
   /// Updates the default selected account when repository streams load or
   /// refresh, without overriding an explicit user choice.
   void applyContextDefaults({
@@ -511,16 +565,30 @@ class AddTransactionLogic {
         _state.selectedAccountId != null &&
         eligibleIds.contains(_state.selectedAccountId);
 
-    if (_state.userPickedAccount && currentStillValid) {
-      return;
+    var nextFrom = _state.selectedAccountId;
+    if (!(_state.userPickedAccount && currentStillValid)) {
+      nextFrom = resolveDefaultAccountId(
+        accounts: accounts,
+        mostRecentTransaction: mostRecentTransaction,
+      );
     }
-
-    final resolved = resolveDefaultAccountId(
-      accounts: accounts,
-      mostRecentTransaction: mostRecentTransaction,
-    );
-    if (resolved != _state.selectedAccountId) {
-      _emit(_state.copyWith(selectedAccountId: () => resolved));
+    var nextTo = _state.toAccountId;
+    if (_state.kind == AddTransactionKind.transfer &&
+        (nextTo == null ||
+            nextTo == nextFrom ||
+            !eligibleIds.contains(nextTo))) {
+      nextTo = resolveDefaultToAccountId(
+        accounts: accounts,
+        fromAccountId: nextFrom,
+      );
+    }
+    if (nextFrom != _state.selectedAccountId || nextTo != _state.toAccountId) {
+      _emit(
+        _state.copyWith(
+          selectedAccountId: () => nextFrom,
+          toAccountId: () => nextTo,
+        ),
+      );
     }
   }
 
@@ -534,20 +602,32 @@ class AddTransactionLogic {
     _emit(_state.copyWith(amountInput: nextAmount, errorMessage: () => null));
   }
 
-  /// Switches between Spent and Received, clearing any category from the other
-  /// kind and clearing the current suggestion so it re-runs for the new kind.
-  void setKind(AddTransactionKind kind) {
+  /// Switches between Spent, Received, and Transfer, clearing incompatible
+  /// categories and suggestions (transfers never carry a category).
+  void setKind(AddTransactionKind kind, {List<Account> accounts = const []}) {
     if (_state.isSaving || _state.kind == kind) return;
     final targetKind = kind.categoryKind;
     final selected = _state.selectedCategory;
-    final shouldClearSelection = switch (selected) {
-      NoCategorySelected() => false,
-      ExistingCategorySelected(:final kind) => kind != targetKind,
-      PendingNewCategorySelected(:final kind) => kind != targetKind,
-    };
+    final shouldClearSelection = targetKind == null
+        ? selected is! NoCategorySelected
+        : switch (selected) {
+            NoCategorySelected() => false,
+            ExistingCategorySelected(:final kind) => kind != targetKind,
+            PendingNewCategorySelected(:final kind) => kind != targetKind,
+          };
+    final nextTo = kind == AddTransactionKind.transfer
+        ? ((_state.toAccountId != null &&
+                  _state.toAccountId != _state.selectedAccountId)
+              ? _state.toAccountId
+              : resolveDefaultToAccountId(
+                  accounts: accounts,
+                  fromAccountId: _state.selectedAccountId,
+                ))
+        : null;
     _emit(
       _state.copyWith(
         kind: kind,
+        toAccountId: () => nextTo,
         selectedCategory: shouldClearSelection
             ? const NoCategorySelected()
             : selected,
@@ -555,6 +635,33 @@ class AddTransactionLogic {
         suggestion: const NoSuggestion(),
         editedSuggestedNewName: () => null,
         categoryNotice: () => null,
+        errorMessage: () => null,
+      ),
+    );
+  }
+
+  /// Selects the transfer destination account (must differ from source).
+  void selectToAccount(String accountId) {
+    if (_state.isSaving) return;
+    _emit(
+      _state.copyWith(toAccountId: () => accountId, errorMessage: () => null),
+    );
+  }
+
+  /// Swaps transfer source and destination accounts.
+  void swapTransferAccounts() {
+    if (_state.isSaving ||
+        _state.kind != AddTransactionKind.transfer ||
+        _state.toAccountId == null) {
+      return;
+    }
+    final oldFrom = _state.selectedAccountId;
+    final oldTo = _state.toAccountId;
+    _emit(
+      _state.copyWith(
+        selectedAccountId: () => oldTo,
+        toAccountId: () => oldFrom,
+        userPickedAccount: true,
         errorMessage: () => null,
       ),
     );
@@ -615,6 +722,7 @@ class AddTransactionLogic {
     required List<Category> categories,
   }) {
     final currentKind = _state.kind.categoryKind;
+    if (currentKind == null) return;
     final prevSuggestion = _state.suggestion;
     final keepEditedName =
         prevSuggestion is NewCategorySuggestion &&
@@ -814,6 +922,14 @@ class AddTransactionLogic {
     }
 
     final targetKind = _state.kind.categoryKind;
+    if (targetKind == null) {
+      return (
+        ok: false,
+        error: 'Transfers cannot have a category.',
+        reusedExisting: null,
+        notice: null,
+      );
+    }
     final existing = findMatchingCategoryForName(
       rawName: trimmed,
       kind: targetKind,
@@ -938,22 +1054,40 @@ class AddTransactionLogic {
       );
     }
 
+    final isTransfer = _state.kind == AddTransactionKind.transfer;
+    final toAccountId = isTransfer ? _state.toAccountId : null;
+    if (isTransfer && (toAccountId == null || toAccountId == accountId)) {
+      return (
+        draft: null,
+        newCategory: null,
+        rejectedCategoryId: null,
+        error: 'Choose a different destination account for a transfer.',
+      );
+    }
+
     final selected = _state.selectedCategory;
     final String? categoryId;
     final NewCategoryInput? newCategory;
-    switch (selected) {
-      case NoCategorySelected():
-        categoryId = null;
-        newCategory = null;
-      case ExistingCategorySelected(categoryId: final id):
-        categoryId = id;
-        newCategory = null;
-      case PendingNewCategorySelected(:final name, :final iconKey):
-        categoryId = null;
-        newCategory = NewCategoryInput(name: name, iconKey: iconKey);
+    if (isTransfer) {
+      categoryId = null;
+      newCategory = null;
+    } else {
+      switch (selected) {
+        case NoCategorySelected():
+          categoryId = null;
+          newCategory = null;
+        case ExistingCategorySelected(categoryId: final id):
+          categoryId = id;
+          newCategory = null;
+        case PendingNewCategorySelected(:final name, :final iconKey):
+          categoryId = null;
+          newCategory = NewCategoryInput(name: name, iconKey: iconKey);
+      }
     }
 
-    final rejectedCategoryId = _state.rejectedCategoryIdForSave;
+    final rejectedCategoryId = isTransfer
+        ? null
+        : _state.rejectedCategoryIdForSave;
 
     final baseline = _state.editingBaseline;
     final draft = TransactionDraft(
@@ -964,6 +1098,7 @@ class AddTransactionLogic {
       occurredOn: _state.occurredOn,
       occurredTime: baseline?.occurredTime,
       accountId: accountId,
+      toAccountId: toAccountId,
       categoryId: categoryId,
       note: _state.note.trim(),
       source: baseline?.source ?? TransactionSource.manual,

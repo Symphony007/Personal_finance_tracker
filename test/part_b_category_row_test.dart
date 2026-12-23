@@ -652,7 +652,7 @@ void main() {
 
         final suggestion = suggester.suggest(
           description: logic.state.note,
-          kind: logic.state.kind.categoryKind,
+          kind: logic.state.kind.categoryKind!,
           categories: const [],
           hints: const [],
         );
