@@ -16,7 +16,6 @@ import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/design_system_gallery_screen.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Preview data preset toggle for `main_preview.dart`.
@@ -24,7 +23,6 @@ enum DemoState { freshInstall, livedIn, figmaReference, heavy }
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  LucideIcons.forceCompileTimeTreeShaking();
   runApp(const KoshyaPreviewApp());
 }
 
@@ -149,6 +147,15 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
         keywordHintRepositoryProvider.overrideWithValue(
           activeRepos.keywordHints,
         ),
+        if (_demoState == DemoState.figmaReference) ...[
+          initialProfileNameProvider.overrideWithValue('Aarav'),
+          initialPendingReviewItemsProvider.overrideWithValue(
+            kFigmaReferenceReviewItems,
+          ),
+          referenceMonthSeriesProvider.overrideWithValue(
+            buildFigmaReferenceMonthSeries(),
+          ),
+        ],
       ],
       child: _KoshyaPreviewShell(
         demoState: _demoState,

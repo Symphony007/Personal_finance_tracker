@@ -16,7 +16,6 @@ import 'package:koshya/domain/money.dart';
 import 'package:koshya/domain/suggester/suggester.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'test_helpers.dart';
@@ -102,16 +101,11 @@ void main() {
         }
       }
 
-      // Every domain iconKey maps to a distinct Lucide icon.
+      // Every domain iconKey maps to a valid KIcon path name (non-empty bounds).
       for (final key in kCategoryIconKeys) {
-        final icon = iconForCategoryKey(key);
-        if (key != 'tag') {
-          expect(
-            icon,
-            isNot(LucideIcons300.tag),
-            reason: 'iconForCategoryKey("$key") fell back to tag',
-          );
-        }
+        final iconName = iconNameForCategoryKey(key);
+        expect(KIcon.allNames, contains(iconName));
+        expect(KIcon.pathFor(iconName).getBounds().isEmpty, isFalse);
       }
     });
 

@@ -16,7 +16,6 @@ import 'package:koshya/features/transactions/category_picker_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'test_helpers.dart';
@@ -96,7 +95,12 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.text('Appearance'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.text('Dark mode'),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(find.text('Dark mode'), findsOneWidget);
           expect(tester.takeException(), isNull);
 
           // Add sheet
@@ -294,7 +298,7 @@ void main() {
           home: Scaffold(
             body: KCategoryBar(
               name: 'Food',
-              icon: const Icon(LucideIcons300.utensils),
+              icon: const KIcon('utensils'),
               amount: Money.fromPaise(12435050),
               percent: 42,
             ),
@@ -363,7 +367,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Appearance'));
+    await tester.ensureVisible(find.text('Dark mode'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark mode'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Light'));

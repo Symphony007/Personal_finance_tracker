@@ -518,7 +518,12 @@ void main() {
         await tester.pumpAndSettle();
 
         // Switch to Received, pick yesterday in date picker, add description, Save.
-        await tester.tap(find.text('Received'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text('Received'),
+          ),
+        );
         await tester.pumpAndSettle();
 
         await _tapKeypadAmount(tester, '1500');
@@ -891,7 +896,10 @@ void main() {
                 'UPI',
                 'Save',
               ]) {
-                final finder = find.text(singleWord);
+                final finder = find.descendant(
+                  of: find.byType(BottomSheet),
+                  matching: find.text(singleWord),
+                );
                 if (finder.evaluate().isEmpty) continue;
                 final rp = tester.renderObject<RenderParagraph>(finder.first);
                 final lines = rp.text.toPlainText().split('\n');

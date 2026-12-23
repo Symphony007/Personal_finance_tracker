@@ -79,7 +79,7 @@ void main() {
       );
 
       // Scrolling pauses drift immediately and resumes after ~1 s idle.
-      final listFinder = find.byType(ListView);
+      final listFinder = find.byType(SingleChildScrollView).first;
       await tester.drag(listFinder, const Offset(0, -100));
       await tester.pump();
       expect(

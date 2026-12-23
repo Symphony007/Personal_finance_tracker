@@ -9,13 +9,17 @@ import 'package:koshya/app/providers.dart';
 import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// More screen ported from `More` in `src/screens.tsx` lines 1009–1037.
+/// Flat editorial More screen ported from `More` in `figma_src/screens.tsx`
+/// lines 296–322.
 ///
-/// Houses the persisted Appearance picker (`Dark` / `Light` / `System`) and,
-/// in debug builds only, entry-point-registered developer tools.
+/// Intentional differences recorded in `PORT_MAP.md`:
+/// - Footer omits hard-coded version: `"Koshya · Private, local-first"`.
+/// - Unbuilt actions (`Accounts`, `App lock`, `Export my data`) are disabled
+///   with honest trailing labels (no fake toasts).
+/// - `Dark mode` toggle switches live between Dark & Light; tapping the row
+///   label also lets the user select `System` via the Appearance picker sheet.
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key, this.devTools = const []});
 
@@ -26,26 +30,8 @@ class MoreScreen extends ConsumerWidget {
     WidgetRef ref,
     KAppearanceMode current,
   ) async {
-    final p = context.kColors;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final selected = await showModalBottomSheet<KAppearanceMode>(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      backgroundColor: KColors.transparent,
-      barrierColor: p.scrim,
-      elevation: 0,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(KRadius.sheet),
-        ),
-      ),
-      sheetAnimationStyle: AnimationStyle(
-        duration: reduceMotion ? KMotion.reduceMotion : KMotion.sheetIn,
-        reverseDuration: reduceMotion ? KMotion.reduceMotion : KMotion.sheetOut,
-        curve: reduceMotion ? Curves.linear : KMotion.apple,
-        reverseCurve: reduceMotion ? Curves.linear : KMotion.exit,
-      ),
+    final selected = await showKoshyaSheet<KAppearanceMode>(
+      context,
       builder: (_) => _AppearancePickerSheet(current: current),
     );
     if (selected != null) {
@@ -57,6 +43,11 @@ class MoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.kColors;
     final appearance = ref.watch(appearanceControllerProvider);
+    final profileName = ref.watch(profileNameProvider).trim();
+    final effectiveDark =
+        appearance == KAppearanceMode.dark ||
+        (appearance == KAppearanceMode.system &&
+            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
     final media = MediaQuery.of(context);
     final topPad = math.max(
       KGlassMetrics.screenTopPad,
@@ -69,11 +60,11 @@ class MoreScreen extends ConsumerWidget {
         KSpace.xl,
         topPad,
         KSpace.xl,
-        KSize.scrollBottomPad + bottomInset,
+        KGlassMetrics.scrollBottomPadTsx + bottomInset,
       ),
       children: [
-        SizedBox(
-          height: KSize.input,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: KSize.input),
           child: Align(
             alignment: Alignment.centerLeft,
             child: Semantics(
@@ -82,35 +73,41 @@ class MoreScreen extends ConsumerWidget {
             ),
           ),
         ),
-        const SizedBox(height: KSpace.xl),
+        const SizedBox(height: KSpace.sm),
         KStaggerItem(
           index: 0,
-          child: Row(
-            children: [
-              const KAvatar(name: 'You', size: KSize.button),
-              const SizedBox(width: KSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'You',
-                      style: KText.emptyTitle.copyWith(
-                        color: p.ink,
-                        height: KText.input.height,
-                      ),
-                    ),
-                    Text(
-                      'Stored only on this phone',
-                      style: KText.secondary.copyWith(color: p.textSecondary),
-                    ),
-                  ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: KSpace.md),
+            child: Row(
+              children: [
+                KAvatar(
+                  name: profileName.isEmpty ? 'You' : profileName,
+                  size: KGlassMetrics.avatarMore,
                 ),
-              ),
-            ],
+                const SizedBox(width: KSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        profileName.isEmpty ? 'You' : profileName,
+                        style: KText.emptyTitle.copyWith(
+                          color: p.ink,
+                          height: KText.input.height,
+                        ),
+                      ),
+                      Text(
+                        'Stored only on this phone',
+                        style: KText.secondary.copyWith(color: p.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: KSpace.xxl + KSpace.md),
+        const SizedBox(height: KSpace.xxl),
         KStaggerItem(
           index: 1,
           child: Column(
@@ -119,37 +116,99 @@ class MoreScreen extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: KSpace.sm),
                 child: Text(
-                  'Preferences',
+                  'Manage',
                   style: KText.dateHeader.copyWith(color: p.textSecondary),
                 ),
               ),
               _MoreRow(
-                icon: appearance == KAppearanceMode.light
-                    ? LucideIcons300.sun
-                    : LucideIcons300.moon,
-                label: 'Appearance',
-                trailingText: appearance.label,
+                iconName: 'inbox',
+                label: 'Review inbox',
                 showChevron: true,
+                showDivider: true,
+                onTap: () => context.push('/home/review'),
+              ),
+              _MoreRow(
+                iconName: 'tag',
+                label: 'Categories',
+                showChevron: true,
+                showDivider: true,
+                onTap: () => context.push('/more/categories'),
+              ),
+              const _MoreRow(
+                iconName: 'bank',
+                label: 'Accounts',
+                trailingText: 'Cash & UPI',
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: KSpace.xxl),
+        KStaggerItem(
+          index: 2,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: KSpace.sm),
+                child: Text(
+                  'Privacy & data',
+                  style: KText.dateHeader.copyWith(color: p.textSecondary),
+                ),
+              ),
+              const _MoreRow(
+                iconName: 'lock',
+                label: 'App lock',
+                trailingText: 'Soon',
+                showDivider: true,
+              ),
+              _MoreRow(
+                iconName: 'sparkle',
+                label: 'Dark mode',
                 showDivider: true,
                 onTap: () =>
                     unawaited(_openAppearancePicker(context, ref, appearance)),
+                trailingWidget: KToggle(
+                  value: effectiveDark,
+                  semanticLabel: 'Dark mode',
+                  onChanged: (nextDark) {
+                    unawaited(
+                      ref
+                          .read(appearanceControllerProvider.notifier)
+                          .setMode(
+                            nextDark
+                                ? KAppearanceMode.dark
+                                : KAppearanceMode.light,
+                          ),
+                    );
+                  },
+                ),
               ),
               const _MoreRow(
-                icon: LucideIcons300.tag,
-                label: 'Categories',
-                trailingText: 'Coming soon',
-                showDivider: true,
+                iconName: 'download',
+                label: 'Export my data',
+                trailingText: 'Soon',
               ),
-              const _MoreRow(
-                icon: LucideIcons300.landmark,
-                label: 'Accounts',
-                trailingText: 'Cash & UPI',
-                showDivider: true,
+            ],
+          ),
+        ),
+        const SizedBox(height: KSpace.xxl),
+        KStaggerItem(
+          index: 3,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: KSpace.sm),
+                child: Text(
+                  'About',
+                  style: KText.dateHeader.copyWith(color: p.textSecondary),
+                ),
               ),
-              const _MoreRow(
-                icon: LucideIcons300.lock,
-                label: 'App lock',
-                trailingText: 'Coming soon',
+              _MoreRow(
+                iconName: 'sparkle',
+                label: 'Replay introduction',
+                showChevron: true,
+                onTap: () => context.push('/onboarding'),
               ),
             ],
           ),
@@ -157,7 +216,7 @@ class MoreScreen extends ConsumerWidget {
         if (kDebugMode && devTools.isNotEmpty) ...[
           const SizedBox(height: KSpace.xxl),
           KStaggerItem(
-            index: 2,
+            index: 4,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -170,7 +229,7 @@ class MoreScreen extends ConsumerWidget {
                 ),
                 for (var i = 0; i < devTools.length; i++)
                   _MoreRow(
-                    icon: LucideIcons300.sparkles,
+                    iconName: 'sparkle',
                     label: devTools[i].label,
                     showChevron: true,
                     showDivider: i < devTools.length - 1,
@@ -182,13 +241,10 @@ class MoreScreen extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: KSpace.xxl),
-        KStaggerItem(
-          index: 3,
-          child: Text(
-            'Koshya · Private, local-first',
-            textAlign: TextAlign.center,
-            style: KText.secondary.copyWith(color: p.textSecondary),
-          ),
+        Text(
+          'Koshya · Private, local-first',
+          textAlign: TextAlign.center,
+          style: KText.secondary.copyWith(color: p.textSecondary),
         ),
       ],
     );
@@ -197,17 +253,19 @@ class MoreScreen extends ConsumerWidget {
 
 class _MoreRow extends StatelessWidget {
   const _MoreRow({
-    required this.icon,
+    required this.iconName,
     required this.label,
     this.trailingText,
+    this.trailingWidget,
     this.showChevron = false,
     this.showDivider = false,
     this.onTap,
   });
 
-  final IconData icon;
+  final String iconName;
   final String label;
   final String? trailingText;
+  final Widget? trailingWidget;
   final bool showChevron;
   final bool showDivider;
   final VoidCallback? onTap;
@@ -226,10 +284,7 @@ class _MoreRow extends StatelessWidget {
           MediaQuery.textScalerOf(context).scale(1.0) > 1.3;
       return Container(
         constraints: const BoxConstraints(minHeight: KSize.input),
-        padding: const EdgeInsets.symmetric(
-          horizontal: KSpace.lg,
-          vertical: KSpace.md,
-        ),
+        padding: const EdgeInsets.symmetric(vertical: KSpace.md),
         decoration: BoxDecoration(
           color: bg,
           border: focused
@@ -238,7 +293,7 @@ class _MoreRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon, size: KSpace.xl, color: p.textSecondary),
+            KIcon(iconName, size: KSpace.xl, color: p.textSecondary),
             const SizedBox(width: KSpace.md),
             Expanded(
               child: stackTrailing
@@ -270,18 +325,20 @@ class _MoreRow extends StatelessWidget {
             ),
             if (trailingText != null && !stackTrailing) ...[
               const SizedBox(width: KSpace.sm),
-              Flexible(
-                child: Text(
-                  trailingText!,
-                  textAlign: TextAlign.right,
-                  style: KText.secondary.copyWith(color: p.textSecondary),
-                ),
+              Text(
+                trailingText!,
+                textAlign: TextAlign.right,
+                style: KText.secondary.copyWith(color: p.textSecondary),
               ),
             ],
+            if (trailingWidget != null) ...[
+              const SizedBox(width: KSpace.sm),
+              trailingWidget!,
+            ],
             if (showChevron) ...[
-              const SizedBox(width: KSpace.md),
-              Icon(
-                LucideIcons300.chevronRight,
+              const SizedBox(width: KSpace.sm),
+              KIcon(
+                'right',
                 size: KGlassMetrics.searchIconSize,
                 color: p.textSecondary,
               ),
@@ -291,23 +348,66 @@ class _MoreRow extends StatelessWidget {
       );
     }
 
-    final body = Semantics(
-      button: hasTap,
-      label: semanticLabel,
-      excludeSemantics: true,
-      child: hasTap
-          ? KInteractiveSurface(
-              onTap: onTap,
-              minWidth: KSize.touchMin,
-              minHeight: KSize.input,
-              borderRadius: BorderRadius.circular(KRadius.input),
-              builder: (context, state) => rowContent(
-                state.pressed ? p.liftPressed : KColors.transparent,
-                state.focused,
+    final body = trailingWidget != null
+        ? Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: hasTap,
+                  label: '$label, change appearance',
+                  excludeSemantics: true,
+                  child: KInteractiveSurface(
+                    onTap: onTap,
+                    minWidth: KSize.touchMin,
+                    minHeight: KSize.input,
+                    borderRadius: BorderRadius.circular(KRadius.input),
+                    builder: (context, state) => Container(
+                      constraints: const BoxConstraints(minHeight: KSize.input),
+                      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
+                      color: state.pressed
+                          ? p.liftPressed
+                          : KColors.transparent,
+                      child: Row(
+                        children: [
+                          KIcon(
+                            iconName,
+                            size: KSpace.xl,
+                            color: p.textSecondary,
+                          ),
+                          const SizedBox(width: KSpace.md),
+                          Expanded(
+                            child: Text(
+                              label,
+                              style: KText.input.copyWith(color: p.ink),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            )
-          : rowContent(KColors.transparent, false),
-    );
+              const SizedBox(width: KSpace.sm),
+              trailingWidget!,
+            ],
+          )
+        : Semantics(
+            button: hasTap,
+            label: semanticLabel,
+            excludeSemantics: true,
+            child: hasTap
+                ? KInteractiveSurface(
+                    onTap: onTap,
+                    minWidth: KSize.touchMin,
+                    minHeight: KSize.input,
+                    borderRadius: BorderRadius.circular(KRadius.input),
+                    builder: (context, state) => rowContent(
+                      state.pressed ? p.liftPressed : KColors.transparent,
+                      state.focused,
+                    ),
+                  )
+                : rowContent(KColors.transparent, false),
+          );
 
     if (!showDivider) return body;
     return Column(
@@ -332,19 +432,14 @@ class _AppearancePickerSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
-    return KGlass(
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(KRadius.sheet),
-      ),
-      solidFallbackColor: p.surface,
-      fillTop: p.glassSheetFillTop,
-      fillBottom: p.glassSheetFillBottom,
+    return KSheet(
+      onClose: () => Navigator.of(context).pop(),
       child: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             KSpace.xl,
-            KSpace.md,
+            KSpace.xs,
             KSpace.xl,
             KSpace.xxl,
           ),
@@ -352,19 +447,6 @@ class _AppearancePickerSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ExcludeSemantics(
-                child: Center(
-                  child: Container(
-                    width: KSize.handleWidth,
-                    height: KSize.handleHeight,
-                    decoration: BoxDecoration(
-                      color: p.silver,
-                      borderRadius: BorderRadius.circular(KRadius.pill),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: KSpace.md),
               Semantics(
                 header: true,
                 child: Text(
@@ -401,82 +483,43 @@ class _AppearanceOptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
-    final subtitle = switch (mode) {
-      KAppearanceMode.dark => 'Default dark glass and OLED black canvas',
-      KAppearanceMode.light => 'Paper-white canvas and frosted light glass',
-      KAppearanceMode.system => 'Matches your device appearance setting',
-    };
-    final iconData = switch (mode) {
-      KAppearanceMode.dark => LucideIcons300.moon,
-      KAppearanceMode.light => LucideIcons300.sun,
-      KAppearanceMode.system => LucideIcons300.smartphone,
-    };
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: mode.label,
-      excludeSemantics: true,
-      child: KInteractiveSurface(
-        onTap: () => Navigator.of(context).pop(mode),
-        minWidth: KSize.touchMin,
-        minHeight: KSize.listRowMin,
-        borderRadius: BorderRadius.circular(KRadius.input),
-        builder: (context, state) {
-          final bg = state.pressed ? p.surfaceMuted : KColors.transparent;
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                constraints: const BoxConstraints(minHeight: KSize.listRowMin),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KSpace.sm,
-                  vertical: KSpace.md,
-                ),
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(KRadius.input),
-                  border: state.focused
-                      ? Border.all(color: p.ink, width: KStroke.focus)
-                      : null,
-                ),
-                child: Row(
-                  children: [
-                    Icon(iconData, size: KSpace.xl, color: p.textSecondary),
-                    const SizedBox(width: KSpace.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            mode.label,
-                            style: KText.rowTitle.copyWith(color: p.ink),
-                          ),
-                          const SizedBox(height: KSpace.xs),
-                          Text(
-                            subtitle,
-                            style: KText.secondary.copyWith(
-                              color: p.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          button: true,
+          selected: selected,
+          label: mode.label,
+          excludeSemantics: true,
+          child: KInteractiveSurface(
+            onTap: () => Navigator.of(context).pop(mode),
+            minWidth: KSize.touchMin,
+            minHeight: KSize.input,
+            builder: (context, state) => Container(
+              constraints: const BoxConstraints(minHeight: KSize.input),
+              padding: const EdgeInsets.symmetric(vertical: KSpace.md),
+              color: state.pressed ? p.surfaceMuted : KColors.transparent,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      mode.label,
+                      style: KText.input.copyWith(color: p.ink),
                     ),
-                    if (selected)
-                      Icon(LucideIcons300.check, size: KSpace.xl, color: p.ink),
-                  ],
-                ),
+                  ),
+                  if (selected) KIcon('check', size: KSpace.xl, color: p.ink),
+                ],
               ),
-              if (showDivider)
-                Divider(
-                  height: KStroke.thin,
-                  thickness: KStroke.thin,
-                  color: p.hairline,
-                ),
-            ],
-          );
-        },
-      ),
+            ),
+          ),
+        ),
+        if (showDivider)
+          Divider(
+            height: KStroke.thin,
+            thickness: KStroke.thin,
+            color: p.hairline,
+          ),
+      ],
     );
   }
 }

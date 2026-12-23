@@ -24,7 +24,6 @@ import 'package:koshya/ui/effects/k_effects.dart';
 
 import 'test_helpers.dart';
 
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
@@ -80,11 +79,11 @@ void main() {
       );
       expect(
         formatActivityDateHeader(LocalDate(2026, 12, 14), today),
-        'Mon, 14 Dec',
+        '14 Dec',
       );
       expect(
         formatActivityDateHeader(LocalDate(2025, 12, 14), today),
-        'Sun, 14 Dec 2025',
+        '14 Dec 2025',
       );
     });
 
@@ -626,7 +625,7 @@ void main() {
             expect(find.text('+₹100'), findsOneWidget);
             // Transfer shows swap icon inline with the amount (tile + inline icon).
             expect(
-              find.byIcon(LucideIcons300.arrowLeftRight),
+              find.byWidgetPredicate((w) => w is KIcon && w.name == 'swap'),
               findsNWidgets(2),
             );
             // Sticky date header uses SliverPersistentHeader with pinned: true
@@ -671,12 +670,12 @@ void main() {
             await tester.pumpAndSettle();
             expect(find.text('−₹400'), findsOneWidget);
 
-            // Verify row is NOT marked as a button (not tappable yet).
+            // Verify row IS marked as a button (opens TransactionDetailScreen in v5).
             final rowFinder = find.byKey(
               ValueKey<String>('activity_tx_${expense.transaction.id}'),
             );
             final rowData = tester.getSemantics(rowFinder).getSemanticsData();
-            expect(rowData.flagsCollection.isButton, isFalse);
+            expect(rowData.flagsCollection.isButton, isTrue);
 
             // Scroll back to the top so the search field is visible, focus it,
             // confirm a list row stays visible, and confirm tapping dismisses focus.
@@ -692,9 +691,7 @@ void main() {
             );
             expect(searchField.focusNode!.hasFocus, isTrue);
 
-            await tester.ensureVisible(find.text('ATM move'));
-            await tester.pumpAndSettle();
-            await tester.tapAt(tester.getCenter(find.text('ATM move')));
+            await tester.tapAt(tester.getCenter(find.text('Activity')));
             await tester.pumpAndSettle();
             expect(searchField.focusNode!.hasFocus, isFalse);
           } finally {

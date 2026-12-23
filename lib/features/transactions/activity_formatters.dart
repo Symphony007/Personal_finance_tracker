@@ -1,16 +1,6 @@
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 
-const _weekdaysShort = <String>[
-  'Mon',
-  'Tue',
-  'Wed',
-  'Thu',
-  'Fri',
-  'Sat',
-  'Sun',
-];
-
 const _monthsShort = <String>[
   'Jan',
   'Feb',
@@ -41,20 +31,18 @@ const _monthsFull = <String>[
   'December',
 ];
 
-/// Formats a date group header for Activity: `"Today"`, `"Yesterday"`, or
-/// `"Mon, 14 Dec"` (appending the 4-digit year only when [date.year] differs
-/// from [today.year]).
+/// Formats a date group header for Activity matching the newest TSX design:
+/// `"Today"`, `"Yesterday"`, or `"12 Nov"` (appending the 4-digit year only
+/// when [date.year] differs from [today.year]).
 String formatActivityDateHeader(LocalDate date, LocalDate today) {
   if (date == today) return 'Today';
   if (date == today.addDays(-1)) return 'Yesterday';
 
-  final weekdayIndex = DateTime.utc(date.year, date.month, date.day).weekday;
-  final weekday = _weekdaysShort[weekdayIndex - 1];
   final month = _monthsShort[date.month - 1];
   if (date.year == today.year) {
-    return '$weekday, ${date.day} $month';
+    return '${date.day} $month';
   }
-  return '$weekday, ${date.day} $month ${date.year}';
+  return '${date.day} $month ${date.year}';
 }
 
 /// Formats a date for screen-reader speech, e.g. `"14 December"` (with year if

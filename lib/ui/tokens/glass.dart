@@ -40,4 +40,25 @@ abstract final class KGlassMetrics {
   static const double keypadGapX = 12.0; // gap-x-3
   static const double keypadGapY = 4.0; // gap-y-1
   static const double handleBarHeight = 32.0; // h-8
+  static const double topFadeHeight = 58.0; // .topfade h-[58px]
+  static const double topFadeSigma = 9.0; // blur(18px) / 2
+  static const double topFadeSaturation = 1.6; // saturate(1.6)
+  static const double sheetDragDismissPx = 110.0; // Sheet pointerUp > 110
+  static const double scrollBottomPadTsx = 140.0; // pb-[140px]
+  static const double avatarMore = 52.0; // size={52}
+  static const double avatarProfile = 88.0; // size={88}
+  static const double sparklineWidth = 353.0;
+  static const double sparklineHeight = 64.0;
+  static const double dailyBarsHeight = 132.0;
+  static const double dailyBarsMaxBar = 128.0;
+  static const double dailyBarsTopPad = 48.0; // pt-12
+  static const double monthArrowVisualSize = 32.0; // h-8 w-8
+  static const double quickActionHeight = 44.0; // h-11
+  static const double onboardingGraphicWidth = 260.0;
+  static const double onboardingGraphicHeight = 220.0;
+  static const double splashLogoSize = 84.0;
+  static const double toastBottomOffset = 112.0; // bottom-[112px]
+  static const double paperGrainTileSize = 160.0;
+  static const double paperGrainOpacityLight = 0.5;
+  static const double paperGrainOpacityDark = 0.35;
 }

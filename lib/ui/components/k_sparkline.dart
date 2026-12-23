@@ -1,28 +1,44 @@
 import 'dart:math' as math;
 
+import 'package:koshya/domain/money.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Cumulative spending sparkline with a one-time path draw (`<= 900 ms`),
-/// static vertical gradient fill, and an optional live endpoint opacity ping.
+/// Cumulative spending sparkline ported 1:1 from `Spark` in
+/// `figma_src/screens.tsx` lines 104–136.
 ///
-/// Accepts integer-paise [values] (never stores money as `double`) and isolates
-/// painting inside a [RepaintBoundary]. Ping stops when `KEffects.ambient` is
-/// off, `MediaQuery.disableAnimations` is true, or [TickerMode] is disabled.
+/// Accepts integer-paise daily [values] (cumulative curve computed internally
+/// with exact integer arithmetic). Features:
+/// - One-time path draw (`KMotion.sparklineDraw = 900 ms`, `KMotion.apple`,
+///   shortened from TSX `1.4 s` per showpiece tier rule).
+/// - Static vertical gradient fill fading in (`0.14 -> 0`).
+/// - Dotted projection line (`1.5 / 5` dashes, `0.35` alpha) when
+///   `lastNonZeroIndex < values.length - 1`.
+/// - Live endpoint dot (`r=4`) + ping ring (`r=9`, `0.6 -> 2.2` scale,
+///   `0.5 -> 0` opacity over `2200 ms`, gated by `KEffects.ambient`,
+///   `TickerMode`, and `!disableAnimations`).
+/// - Interactive pointer scrubbing showing a vertical dashed line and floating
+///   readout (`"14 Nov · ₹15,660"`).
 class KSparkline extends StatefulWidget {
   const KSparkline({
     super.key,
     required this.values,
-    this.height = KSize.listRowMin,
+    this.monthLabel = '',
+    this.height = KGlassMetrics.sparklineHeight,
     this.color,
     this.semanticLabel,
+    this.cumulativeInput = false,
   });
 
+  /// Daily integer-paise amounts (or cumulative amounts if [cumulativeInput]
+  /// is true).
   final List<int> values;
+  final String monthLabel;
   final double height;
   final Color? color;
   final String? semanticLabel;
+  final bool cumulativeInput;
 
   @override
   State<KSparkline> createState() => _KSparklineState();
@@ -32,13 +48,14 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
   late final AnimationController _drawController;
   late final AnimationController _pingController;
   bool _initialized = false;
+  int? _scrubIndex;
 
   @override
   void initState() {
     super.initState();
     _drawController = AnimationController(
       vsync: this,
-      duration: KMotion.showpiece,
+      duration: KMotion.sparklineDraw,
     );
     _pingController = AnimationController(
       vsync: this,
@@ -52,7 +69,7 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
     final media = MediaQuery.of(context);
     final reduceMotion = media.disableAnimations;
     final ambientActive =
-        KEffectsScope.effectiveOf(context).ambient &&
+        KEffectsScope.effectiveOf(context).ambientDrift &&
         TickerMode.valuesOf(context).enabled;
 
     if (!_initialized) {
@@ -80,6 +97,7 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
   void didUpdateWidget(covariant KSparkline oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.values != widget.values) {
+      _scrubIndex = null;
       if (MediaQuery.disableAnimationsOf(context)) {
         _drawController.value = 1;
       } else {
@@ -95,34 +113,126 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  List<int> _computeCumulative() {
+    if (widget.cumulativeInput) return widget.values;
+    var acc = 0;
+    return [for (final v in widget.values) acc += v];
+  }
+
+  int _lastActiveIndex() {
+    if (widget.values.isEmpty) return 0;
+    if (widget.cumulativeInput) return widget.values.length - 1;
+    var last = 0;
+    for (var i = 0; i < widget.values.length; i++) {
+      if (widget.values[i] != 0) last = i;
+    }
+    return last;
+  }
+
+  void _updateScrub(double localX, double width, int last) {
+    if (widget.values.length < 2 || width <= 0) return;
+    final idx = ((localX / width) * (widget.values.length - 1)).round().clamp(
+      0,
+      last,
+    );
+    if (_scrubIndex != idx) {
+      setState(() => _scrubIndex = idx);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
     final showPing =
-        KEffectsScope.effectiveOf(context).ambient &&
-        TickerMode.valuesOf(context).enabled;
+        KEffectsScope.effectiveOf(context).ambientDrift &&
+        TickerMode.valuesOf(context).enabled &&
+        _scrubIndex == null;
+    final cum = _computeCumulative();
+    final last = _lastActiveIndex();
+    final activeIdx = (_scrubIndex ?? last)
+        .clamp(0, math.max<int>(0, cum.length - 1))
+        .toInt();
+    final tooltipText = cum.isEmpty
+        ? ''
+        : '${activeIdx + 1}${widget.monthLabel.isEmpty ? '' : ' ${widget.monthLabel}'} · ${Money.fromPaise(cum[activeIdx]).format()}';
+    final alignX = cum.length < 2
+        ? 0.0
+        : (((activeIdx / (cum.length - 1)) * 2.0) - 1.0).clamp(-0.64, 0.64);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Semantics(
       label: widget.semanticLabel ?? 'Spending trend',
       image: true,
       child: RepaintBoundary(
-        child: SizedBox(
-          height: widget.height,
-          width: double.infinity,
-          child: AnimatedBuilder(
-            animation: Listenable.merge([_drawController, _pingController]),
-            builder: (context, _) {
-              return CustomPaint(
-                painter: _SparklinePainter(
-                  values: widget.values,
-                  color: widget.color ?? p.ink,
-                  progress: KMotion.enter.transform(_drawController.value),
-                  pingValue: showPing ? _pingController.value : 0,
-                  showPing: showPing,
-                ),
-              );
-            },
-          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth.isFinite
+                ? constraints.maxWidth
+                : KGlassMetrics.sparklineWidth;
+            return Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (e) =>
+                  _updateScrub(e.localPosition.dx, width, last),
+              onPointerMove: (e) =>
+                  _updateScrub(e.localPosition.dx, width, last),
+              onPointerUp: (_) {
+                if (_scrubIndex != null) setState(() => _scrubIndex = null);
+              },
+              onPointerCancel: (_) {
+                if (_scrubIndex != null) setState(() => _scrubIndex = null);
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: KSpace.lg,
+                    child: Align(
+                      alignment: Alignment(alignX, 0),
+                      child: AnimatedOpacity(
+                        opacity: _scrubIndex == null ? 0.0 : 1.0,
+                        duration: reduceMotion
+                            ? KMotion.reduceMotion
+                            : KMotion.tabExpand,
+                        child: Text(
+                          tooltipText,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: KText.tooltip.copyWith(color: p.textSecondary),
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    height: widget.height,
+                    width: double.infinity,
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge([
+                        _drawController,
+                        _pingController,
+                      ]),
+                      builder: (context, _) {
+                        return CustomPaint(
+                          painter: _SparklinePainter(
+                            cumulative: cum,
+                            lastIndex: last,
+                            selectedIndex: activeIdx,
+                            scrubbing: _scrubIndex != null,
+                            color: widget.color ?? p.ink,
+                            progress: KMotion.apple.transform(
+                              _drawController.value,
+                            ),
+                            pingValue: showPing ? _pingController.value : 0,
+                            showPing: showPing,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
@@ -131,14 +241,20 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
 
 class _SparklinePainter extends CustomPainter {
   const _SparklinePainter({
-    required this.values,
+    required this.cumulative,
+    required this.lastIndex,
+    required this.selectedIndex,
+    required this.scrubbing,
     required this.color,
     required this.progress,
     required this.pingValue,
     required this.showPing,
   });
 
-  final List<int> values;
+  final List<int> cumulative;
+  final int lastIndex;
+  final int selectedIndex;
+  final bool scrubbing;
   final Color color;
   final double progress;
   final double pingValue;
@@ -146,86 +262,131 @@ class _SparklinePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (values.length < 2 || size.width <= 0 || size.height <= 0) return;
+    if (cumulative.length < 2 || size.width <= 0 || size.height <= 0) return;
 
-    final maxVal = values.reduce(math.max);
-    final minVal = values.reduce(math.min);
-    final span = math.max(1, maxVal - minVal);
-    const padY = KSpace.sm;
-    const padRight = KSpace.sm;
-    final usableWidth = math.max(1.0, size.width - padRight);
-    final usableHeight = math.max(1.0, size.height - padY * 2);
+    final n = cumulative.length;
+    final last = lastIndex.clamp(0, n - 1);
+    final double proj = last > 0 && last < n - 1
+        ? (cumulative[last] / (last + 1)) * n
+        : cumulative[last].toDouble();
+    final maxVal = math.max<double>(
+      1.0,
+      math.max(cumulative.reduce(math.max).toDouble(), proj),
+    );
 
-    Offset pointAt(int i) {
-      final x = usableWidth * (i / (values.length - 1));
-      final normalized = (values[i] - minVal) / span;
-      final y = padY + usableHeight * (1 - normalized);
-      return Offset(x, y);
+    double px(int i) => (i / (n - 1)) * size.width;
+    double py(double v) =>
+        size.height - 6.0 - (v / maxVal) * (size.height - 14.0);
+
+    final linePath = Path()..moveTo(px(0), py(cumulative[0].toDouble()));
+    for (var i = 1; i <= last; i++) {
+      linePath.lineTo(px(i), py(cumulative[i].toDouble()));
     }
 
-    final fullPath = Path();
-    final first = pointAt(0);
-    fullPath.moveTo(first.dx, first.dy);
-    for (var i = 1; i < values.length; i++) {
-      final prev = pointAt(i - 1);
-      final curr = pointAt(i);
-      final midX = (prev.dx + curr.dx) / 2;
-      fullPath.cubicTo(midX, prev.dy, midX, curr.dy, curr.dx, curr.dy);
-    }
-
-    final fillPath = Path.from(fullPath)
-      ..lineTo(usableWidth, size.height)
+    final fillPath = Path.from(linePath)
+      ..lineTo(px(last), size.height)
       ..lineTo(0, size.height)
       ..close();
 
-    // Static vertical gradient fill revealed horizontally by draw progress.
-    canvas.save();
-    canvas.clipRect(Rect.fromLTWH(0, 0, usableWidth * progress, size.height));
+    // Area gradient fades in with draw progress.
     final fillPaint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          color.withValues(alpha: KPalette.categoryTileFillAlpha),
-          color.withValues(alpha: 0),
+          color.withValues(alpha: 0.14 * progress),
+          color.withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
     canvas.drawPath(fillPath, fillPaint);
-    canvas.restore();
 
+    // Solid line drawn progressively.
     final linePaint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = KStroke.focus
-      ..strokeCap = StrokeCap.round;
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
 
-    final metrics = fullPath.computeMetrics().toList();
+    final metrics = linePath.computeMetrics().toList();
     if (metrics.isNotEmpty) {
       final metric = metrics.first;
-      final drawnLength = metric.length * progress.clamp(0.0, 1.0);
-      final partial = metric.extractPath(0, drawnLength);
-      canvas.drawPath(partial, linePaint);
+      final drawn = metric.extractPath(
+        0,
+        metric.length * progress.clamp(0.0, 1.0),
+      );
+      canvas.drawPath(drawn, linePaint);
+    }
 
-      final tangent = metric.getTangentForOffset(drawnLength);
-      if (tangent != null) {
-        final dotPos = tangent.position;
-        if (showPing && progress >= 0.99) {
-          final pingAlpha = (1.0 - pingValue) * 0.45;
-          final pingRadius = KSpace.xs + (KSpace.sm * pingValue);
-          canvas.drawCircle(
-            dotPos,
-            pingRadius,
-            Paint()..color = color.withValues(alpha: pingAlpha),
+    // Dotted projection line (`1.5 5`, opacity `.35 * progress`).
+    if (last < n - 1 && progress > 0.2) {
+      final projOpacity = ((progress - 0.2) / 0.8).clamp(0.0, 1.0) * 0.35;
+      final projPath = Path()
+        ..moveTo(px(last), py(cumulative[last].toDouble()))
+        ..lineTo(px(n - 1), py(proj));
+      final projPaint = Paint()
+        ..color = color.withValues(alpha: projOpacity)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round;
+      for (final m in projPath.computeMetrics()) {
+        var d = 0.0;
+        while (d < m.length) {
+          canvas.drawPath(
+            m.extractPath(d, math.min(d + 1.5, m.length)),
+            projPaint,
           );
+          d += 6.5;
         }
-        canvas.drawCircle(dotPos, KSpace.xs, Paint()..color = color);
       }
     }
+
+    // Dashed vertical crosshair while scrubbing.
+    final selX = px(selectedIndex.clamp(0, last));
+    final selY = py(cumulative[selectedIndex.clamp(0, last)].toDouble());
+    if (scrubbing) {
+      final guidePaint = Paint()
+        ..color = color.withValues(alpha: 0.20)
+        ..strokeWidth = 1.0;
+      var y = 0.0;
+      while (y < size.height) {
+        canvas.drawLine(
+          Offset(selX, y),
+          Offset(selX, math.min(y + 2.0, size.height)),
+          guidePaint,
+        );
+        y += 5.0;
+      }
+    }
+
+    // Live ping halo (`r=9`, `scale .6 -> 2.2`, `opacity .5 -> 0`).
+    if (showPing && progress >= 0.99) {
+      final eased = Curves.easeOut.transform(pingValue);
+      final pingScale = 0.6 + (2.2 - 0.6) * eased;
+      final pingAlpha = (0.5 * (1.0 - eased)) * 0.32;
+      canvas.drawCircle(
+        Offset(selX, selY),
+        9.0 * pingScale,
+        Paint()..color = color.withValues(alpha: pingAlpha),
+      );
+    } else if (progress >= 0.99) {
+      canvas.drawCircle(
+        Offset(selX, selY),
+        9.0,
+        Paint()..color = color.withValues(alpha: 0.16),
+      );
+    }
+
+    // Crisp endpoint dot (`r=4`).
+    canvas.drawCircle(Offset(selX, selY), 4.0, Paint()..color = color);
   }
 
   @override
   bool shouldRepaint(covariant _SparklinePainter oldDelegate) {
-    return oldDelegate.values != values ||
+    return oldDelegate.cumulative != cumulative ||
+        oldDelegate.lastIndex != lastIndex ||
+        oldDelegate.selectedIndex != selectedIndex ||
+        oldDelegate.scrubbing != scrubbing ||
         oldDelegate.color != color ||
         oldDelegate.progress != progress ||
         oldDelegate.pingValue != pingValue ||

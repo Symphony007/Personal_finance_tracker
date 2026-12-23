@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/models/models.dart';
@@ -12,7 +13,6 @@ import 'package:koshya/features/transactions/add_transaction_sheet.dart';
 import 'package:koshya/features/transactions/category_picker_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Activity screen matching `dark_04_activity` / `light_04_activity` render
@@ -171,8 +171,8 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                height: KSize.input,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: KSize.input),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Semantics(
@@ -194,7 +194,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                 focusNode: _searchFocusNode,
                 textInputAction: TextInputAction.search,
                 prefixIcon: const ExcludeSemantics(
-                  child: Icon(LucideIcons300.search),
+                  child: KIcon('search', size: KGlassMetrics.searchIconSize),
                 ),
                 suffixIcon: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -225,8 +225,8 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                                 ),
                               ),
                               alignment: Alignment.center,
-                              child: Icon(
-                                LucideIcons300.x,
+                              child: KIcon(
+                                'x',
                                 size: KSpace.lg,
                                 color: context.kColors.ink,
                               ),
@@ -269,8 +269,8 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                             child: Stack(
                               clipBehavior: Clip.none,
                               children: [
-                                Icon(
-                                  LucideIcons300.slidersHorizontal,
+                                KIcon(
+                                  'sliders',
                                   size: KGlassMetrics.searchIconSize,
                                   color: hasSheetFilter
                                       ? context.kColors.ink
@@ -339,7 +339,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
             padding: EdgeInsets.symmetric(horizontal: KSpace.xl),
             sliver: SliverToBoxAdapter(
               child: KEmptyState(
-                icon: Icon(LucideIcons300.circleAlert),
+                icon: KIcon('x', size: KSpace.xxl),
                 title: 'Could not load activity',
                 message: 'Your transactions could not be read right now.',
               ),
@@ -356,7 +356,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                 sliver: SliverToBoxAdapter(
                   child: showNoResults
                       ? KEmptyState(
-                          icon: const Icon(LucideIcons300.search),
+                          icon: const KIcon('search', size: KSpace.xxl),
                           title: 'Nothing here',
                           message:
                               'No transactions match this search or filter.',
@@ -364,7 +364,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                           onAction: _clearAllFilters,
                         )
                       : KEmptyState(
-                          icon: const Icon(LucideIcons300.receiptText),
+                          icon: const KIcon('list', size: KSpace.xxl),
                           title: 'Nothing to review yet',
                           message: 'Add your first spent or received entry to see it grouped by date here.',
                           actionLabel: 'Add transaction',
@@ -609,7 +609,7 @@ class _ActivityFiltersSheet extends ConsumerWidget {
                         ? KChipVariant.selected
                         : KChipVariant.standard,
                     leadingIcon: const ExcludeSemantics(
-                      child: Icon(LucideIcons300.tag, size: KSpace.lg),
+                      child: KIcon('tag', size: KSpace.lg),
                     ),
                     onPressed: () => unawaited(
                       _pickCategory(context, ref, filterState.categoryFilter),
@@ -745,11 +745,8 @@ class _ActivityTransactionRow extends StatelessWidget {
   final bool showAccount;
   final LocalDate today;
 
-  static const double _minInlineTitleWidth = 100;
-
   @override
   Widget build(BuildContext context) {
-    final p = context.kColors;
     final tx = entry.transaction;
     final typeLabel = switch (tx.type) {
       TransactionType.expense => 'Spent',
@@ -809,13 +806,16 @@ class _ActivityTransactionRow extends StatelessWidget {
       TransactionType.transfer => (tx.amount.format(), KAmountTone.transfer),
     };
 
-    final iconData = isTransfer
-        ? LucideIcons300.arrowLeftRight
+    final iconName = isTransfer
+        ? 'swap'
         : (isRefund
-              ? LucideIcons300.repeat
+              ? 'repeat'
               : (category != null
-                    ? iconForCategoryKey(category.iconKey)
-                    : LucideIcons300.tag));
+                    ? iconNameForCategoryKey(
+                        category.iconKey,
+                        name: category.name,
+                      )
+                    : 'tag'));
 
     final semanticLabel = buildActivityRowSemanticLabel(
       tx: tx,
@@ -826,162 +826,21 @@ class _ActivityTransactionRow extends StatelessWidget {
       today: today,
     );
 
-    final textScaler = MediaQuery.textScalerOf(context);
-
-    final iconTile = KCategoryTile(
-      categoryId: isTransfer ? null : category?.id,
-      size: KSize.txTile,
-      icon: Icon(iconData, size: KGlassMetrics.tileIconSize),
-    );
-
-    Widget buildNeedsPill(String label) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: KSpace.sm, vertical: 2.0),
-      decoration: BoxDecoration(
-        color: p.surfaceMuted,
-        borderRadius: BorderRadius.circular(KRadius.pill),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.visible,
-        style: KText.caption.copyWith(color: p.ink),
-      ),
-    );
-
-    final subtitleRow = (subtitle.isEmpty && statusPill == null)
-        ? null
-        : Wrap(
-            spacing: KSpace.sm,
-            runSpacing: KSpace.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (subtitle.isNotEmpty)
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: KText.secondary.copyWith(color: p.textSecondary),
-                ),
-              if (statusPill != null) buildNeedsPill(statusPill),
-            ],
-          );
-
-    final titleColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: KText.rowTitle.copyWith(color: p.ink),
-        ),
-        if (subtitleRow != null) ...[const SizedBox(height: 2.0), subtitleRow],
-      ],
-    );
-
-    Widget buildAmountDisplay({TextAlign textAlign = TextAlign.right}) {
-      final text = KAmountText(
-        amount: amountText,
-        tone: tone,
-        textAlign: textAlign,
-        animateChanges: false,
-      );
-      if (!isTransfer) return text;
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ExcludeSemantics(
-            child: Icon(
-              LucideIcons300.arrowLeftRight,
-              size: KGlassMetrics.transferIconSize,
-              color: p.textSecondary,
-            ),
-          ),
-          const SizedBox(width: KSpace.xs),
-          text,
-        ],
-      );
-    }
-
-    return Semantics(
-      label: semanticLabel,
-      excludeSemantics: true,
-      child: Stack(
-        children: [
-          Container(
-            constraints: const BoxConstraints(minHeight: KSize.txRowMin),
-            padding: const EdgeInsets.symmetric(
-              horizontal: KSpace.xl,
-              vertical: KSpace.md,
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final textDirection = Directionality.of(context);
-                final amountPainter = TextPainter(
-                  text: TextSpan(text: amountText, style: KText.rowAmount),
-                  maxLines: 1,
-                  textDirection: textDirection,
-                  textScaler: textScaler,
-                )..layout();
-                final amountWidth =
-                    amountPainter.width +
-                    (isTransfer
-                        ? KGlassMetrics.transferIconSize + KSpace.xs
-                        : 0.0);
-                amountPainter.dispose();
-
-                final availableForTextAndAmount =
-                    constraints.maxWidth - KSize.txTile - KSpace.md;
-                final stackAmountBelow =
-                    availableForTextAndAmount - amountWidth - KSpace.md <
-                    _minInlineTitleWidth;
-
-                if (stackAmountBelow) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          iconTile,
-                          const SizedBox(width: KSpace.md),
-                          Expanded(child: titleColumn),
-                        ],
-                      ),
-                      const SizedBox(height: KSpace.sm),
-                      buildAmountDisplay(textAlign: TextAlign.left),
-                    ],
-                  );
-                }
-
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    iconTile,
-                    const SizedBox(width: KSpace.md),
-                    Expanded(child: titleColumn),
-                    const SizedBox(width: KSpace.md),
-                    buildAmountDisplay(),
-                  ],
-                );
-              },
-            ),
-          ),
-          if (entry.showDivider)
-            Positioned(
-              left: KSpace.xl + KGlassMetrics.hairlineInsetLeft,
-              right: KSpace.xl,
-              bottom: 0,
-              child: Divider(
-                height: KStroke.thin,
-                thickness: KStroke.thin,
-                color: p.hairline,
-              ),
-            ),
-        ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
+      child: KTxRow(
+        title: title,
+        subtitle: subtitle,
+        amountText: amountText,
+        amountTone: tone,
+        iconName: iconName,
+        categoryId: isTransfer ? null : category?.id,
+        categoryName: isTransfer ? null : category?.name,
+        badgeText: statusPill,
+        isTransfer: isTransfer,
+        showDivider: entry.showDivider,
+        semanticLabel: semanticLabel,
+        onTap: () => context.push('/activity/detail/${tx.id}'),
       ),
     );
   }

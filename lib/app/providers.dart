@@ -133,3 +133,93 @@ final appearanceControllerProvider =
     NotifierProvider<AppearanceController, KAppearanceMode>(
       AppearanceController.new,
     );
+
+/// Optional in-memory profile display name (empty in fresh real app -> "there"
+/// on Home, "You" on More; overridden with "Aarav" in the Figma preview preset).
+class ProfileNameController extends Notifier<String> {
+  @override
+  String build() => ref.watch(initialProfileNameProvider);
+
+  void setName(String value) => state = value;
+}
+
+final initialProfileNameProvider = Provider<String>((ref) => '');
+
+final profileNameProvider = NotifierProvider<ProfileNameController, String>(
+  ProfileNameController.new,
+);
+
+/// Preview-only pending item model used by the Review inbox screen until
+/// Phase 6 detection lands. Real app starts with an empty list (never seeded).
+class ReviewPreviewItem {
+  const ReviewPreviewItem({
+    required this.id,
+    required this.title,
+    required this.amountPaise,
+    required this.sourceLabel,
+    required this.suggestedCategory,
+  });
+
+  final int id;
+  final String title;
+  final int amountPaise;
+  final String sourceLabel;
+  final String suggestedCategory;
+}
+
+final initialPendingReviewItemsProvider = Provider<List<ReviewPreviewItem>>(
+  (ref) => const [],
+);
+
+class PendingReviewController extends Notifier<List<ReviewPreviewItem>> {
+  @override
+  List<ReviewPreviewItem> build() => List<ReviewPreviewItem>.from(
+    ref.watch(initialPendingReviewItemsProvider),
+  );
+
+  void dismiss(int id) {
+    state = [
+      for (final item in state)
+        if (item.id != id) item,
+    ];
+  }
+}
+
+final pendingReviewItemsProvider =
+    NotifierProvider<PendingReviewController, List<ReviewPreviewItem>>(
+      PendingReviewController.new,
+    );
+
+/// Shared selected month state between Home and Insights tabs.
+class SelectedMonthController extends Notifier<YearMonth> {
+  @override
+  YearMonth build() =>
+      YearMonth.fromLocalDate(ref.watch(clockProvider).today());
+
+  void setMonth(YearMonth month) => state = month;
+}
+
+final selectedMonthProvider =
+    NotifierProvider<SelectedMonthController, YearMonth>(
+      SelectedMonthController.new,
+    );
+
+/// Optional preview override for TSX reference Home/Insights chart parity.
+/// `null` in the real app (always computes live from repository transactions).
+class ReferenceMonthSeries {
+  const ReferenceMonthSeries({
+    required this.month,
+    required this.dailySpentPaise,
+    required this.dailyReceivedPaise,
+    required this.activeDay,
+  });
+
+  final YearMonth month;
+  final List<int> dailySpentPaise;
+  final List<int> dailyReceivedPaise;
+  final int activeDay;
+}
+
+final referenceMonthSeriesProvider = Provider<List<ReferenceMonthSeries>?>(
+  (ref) => null,
+);

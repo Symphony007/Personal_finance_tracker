@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _wrap(Widget child) {
@@ -72,7 +71,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(validateCalls, 1);
         expect(find.text('Too short'), findsOneWidget);
-        expect(find.byIcon(LucideIcons300.circleAlert), findsOneWidget);
+        expect(find.byType(KIcon), findsOneWidget);
         expect(controller.text, 'ab');
 
         // Refocus, type valid text, and confirm validator stays quiet while typing.

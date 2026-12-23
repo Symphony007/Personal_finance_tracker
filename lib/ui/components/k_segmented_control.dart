@@ -56,7 +56,7 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
   double get _currentIndex {
     final t = _reduceMotionActive
         ? 1.0
-        : KMotion.standard.transform(_slideController.value);
+        : KMotion.apple.transform(_slideController.value);
     return _fromIndex + (_toIndex - _fromIndex) * t;
   }
 
@@ -68,7 +68,7 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
     _toIndex = initial;
     _slideController = AnimationController(
       vsync: this,
-      duration: KMotion.baseIn,
+      duration: KMotion.segmentSlide,
       value: 1.0,
     );
   }
@@ -92,7 +92,7 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
       } else {
         _fromIndex = _currentIndex;
         _toIndex = nextIndex;
-        _slideController.duration = KMotion.baseIn;
+        _slideController.duration = KMotion.segmentSlide;
         _slideController.forward(from: 0.0);
       }
     }
@@ -216,7 +216,7 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
               final pillWidget = AnimatedContainer(
                 key: const ValueKey('k_segmented_pill'),
                 duration: reduceMotion ? KMotion.reduceMotion : KMotion.fastIn,
-                curve: reduceMotion ? Curves.linear : KMotion.standard,
+                curve: reduceMotion ? Curves.linear : KMotion.apple,
                 height: layout.rowHeight,
                 decoration: BoxDecoration(
                   color: pillColor,

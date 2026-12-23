@@ -12,9 +12,9 @@ class KStaggerItem extends StatelessWidget {
   final int index;
   final Widget child;
 
-  static const double _maxStaggerRatio = 0.22;
-  static const double _stepRatio = 0.04;
-  static const double _slideOffset = 12.0;
+  static const double _maxStaggerRatio = 0.20;
+  static const double _stepRatio = 0.05;
+  static const double _slideOffset = 14.0;
 
   @override
   Widget build(BuildContext context) {

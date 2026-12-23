@@ -1,7 +1,7 @@
 import 'package:koshya/domain/money.dart';
+import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 3 × 4 custom amount keypad matching `dark_07_add_sheet_*` render spec.
@@ -158,7 +158,7 @@ class _KeypadButton extends StatelessWidget {
                 ),
                 alignment: Alignment.center,
                 child: spec.isBackspace
-                    ? Icon(LucideIcons300.delete, size: KSpace.xxl, color: fg)
+                    ? KIcon('backspace', size: KSpace.xxl, color: fg)
                     : Text(
                         spec.label!,
                         maxLines: 1,

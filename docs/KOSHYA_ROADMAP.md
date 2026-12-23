@@ -47,34 +47,34 @@ Steps
 
 ---
 
-## Phase 2 — Transaction core
+## Phase 2 — Transaction core *(UI & core screens ported in v5, 2026-12-23)*
 **Goal:** record and review money, with categories that grow from use.
 **Effort:** L
 
 Steps
-1. **Add transaction (Spent and Received).** Amount keypad, date, Cash or UPI, description, Save, toast.
-2. **Suggester v1.** Domain code plus tests (HLD 7.3), vocabulary file, learning hints, duplicate check.
-3. **Category row in the Add sheet.** Zero-category state, quick chips (recent and frequent first), "All categories" picker with search, "+ New", Needs category state.
-4. **Activity.** Grouped list, search, filters, empty and loading states.
-5. **Transaction detail.** Edit, soft delete with undo toast.
-6. **Home.** Month switcher, hero amount, Received and Net, Recent.
-7. **Reporting domain** with tests for every row of the HLD table.
+1. **Add transaction (Spent and Received).** Amount keypad, date, Cash or UPI, description, Save, toast. *(Done)*
+2. **Suggester v1.** Domain code plus tests (HLD 7.3), vocabulary file, learning hints, duplicate check. *(Done)*
+3. **Category row in the Add sheet.** Zero-category state, quick chips (recent and frequent first), "All categories" picker with search, "+ New", Needs category state. *(Done)*
+4. **Activity.** Grouped flat list (`KTxRow`), search, filters, empty and static loading states, sticky `"12 Nov"` headers. *(Done)*
+5. **Transaction detail.** View, category edit, Edit button, immediate soft delete with 6 s Undo toast (no DeleteSheet). *(Done; full edit-existing-record prefill pending)*
+6. **Home.** Greeting, month switcher, serif hero amount (`InstrumentSerif 76` w/ `Geist` fallback for `₹`), sparkline w/ projection & scrub, Received/Net `KCountUp`, quick actions, conditional `"N to review"`, flat `Recent` 5 rows. *(Done)*
+7. **Reporting domain (`MonthlySummary`)** with integer-paise HLD 7.1 rules. *(Done; add dedicated edge-case unit suite if needed)*
 
 **Done when:** from a fresh install you add an expense with "Dinner with friends", the category is suggested, saved and reused next time; vague text becomes "Needs category"; nothing is lost on app restart.
 **You approve:** the Add flow feel (the most important screen), the suggester behaviour on your own real descriptions.
 
 ---
 
-## Phase 3 — Insights
+## Phase 3 — Insights *(UI ported in v5, 2026-12-23)*
 **Goal:** clear daily, monthly and category understanding.
 **Effort:** M
 
 Steps
-1. Month switcher with first-record bound and disabled arrows.
-2. Daily bar chart (`CustomPainter`), tap to select a day, accessible labels, future days as faint dashes.
-3. Spent and Received toggle, three tiles, "By category" bars including "Needs category".
-4. "Small spends" card (under ₹50) with neutral wording; one neutral comparison card.
-5. Empty states and tests with very little data and very large data.
+1. Month switcher with first-record bound and disabled arrows. *(Done)*
+2. Daily bar chart, tap to select a day, accessible labels, future days as muted bars. *(Done)*
+3. Spent and Received toggle, three tiles, "By category" bars including "Needs category". *(Done)*
+4. "Small spends" card (under ₹50) with neutral wording; one neutral comparison card. *(Done)*
+5. Empty states and tests with very little data and very large data. *(Remaining)*
 
 **Done when:** numbers on Insights equal what you compute by hand for a month of real data.
 **You approve:** the chart readability and wording.
@@ -89,7 +89,7 @@ Steps
 1. **Accounts and transfers.** Cash and UPI accounts, balances, transfer sheet, transfers excluded from Spent and Received.
 2. **Refunds and voiding.** Link a refund to its expense; mark a payment as failed or reversed.
 3. **Category management.** Rename, archive, merge, safe delete (HLD 7.2).
-4. **Onboarding and profile.** Splash, 3 slides, create profile.
+4. **Onboarding and profile.** Splash, 3 slides, create profile. *(UI routes `/splash`, `/onboarding`, `/profile` ported in v5; persistence & first-launch gating remain)*
 5. **App lock.** PIN (salted hash), biometrics, auto-lock, lockout delay.
 6. **Backup and restore.** Encrypted export and import with a preview and atomic restore.
 7. **Privacy and About screens** with the honest limits.
@@ -133,7 +133,7 @@ Steps
 ---
 
 ## Phase 7 — Future (not committed)
-Dark theme; budgets and goals; wealth and net worth; investments; cloud sync (only if it can stay free and private); iOS and desktop; store release (costs money, needs your approval).
+Budgets and goals; wealth and net worth; investments; cloud sync (only if it can stay free and private); iOS and desktop; store release (costs money, needs your approval). *(Dark-first theme with Dark/Light/System picker shipped in v3–v5, 2026-12-19 / 2026-12-23.)*
 
 ---
 

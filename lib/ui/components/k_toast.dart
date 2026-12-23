@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/semantics.dart';
+import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -53,6 +54,10 @@ class KToastBanner extends StatelessWidget {
           ),
           child: Row(
             children: [
+              if (!hasUndo) ...[
+                KIcon('check', size: KSpace.lg, color: p.onInk),
+                const SizedBox(width: KSpace.sm),
+              ],
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
@@ -284,8 +289,7 @@ class _KToastOverlayHostState extends State<_KToastOverlayHost>
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
-    final bottomOffset =
-        bottomInset + KSize.tabBar + KSize.tabBarOffset + KSpace.md;
+    final bottomOffset = bottomInset + KGlassMetrics.toastBottomOffset;
 
     final fade = CurvedAnimation(
       parent: _controller,

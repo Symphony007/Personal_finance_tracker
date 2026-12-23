@@ -19,7 +19,7 @@ class KCountUp extends StatefulWidget {
     this.includeRupeeSymbol = true,
     this.signed = false,
     this.duration = KMotion.showpiece,
-    this.curve = KMotion.enter,
+    this.curve = KMotion.easeOutQuart,
     this.alignment = Alignment.centerLeft,
     this.maxScale = KText.heroMaxScale,
   });

@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/ui/components/k_category_tile.dart';
+import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 
 double _linearize(double channel) {
@@ -85,14 +85,8 @@ void main() {
           home: const Scaffold(
             body: Row(
               children: [
-                KCategoryTile(
-                  categoryId: 'cat-123',
-                  icon: Icon(LucideIcons300.utensils),
-                ),
-                KCategoryTile(
-                  categoryId: null,
-                  icon: Icon(LucideIcons300.circleHelp),
-                ),
+                KCategoryTile(categoryId: 'cat-123', icon: KIcon('utensils')),
+                KCategoryTile(categoryId: null, icon: KIcon('tag')),
               ],
             ),
           ),
@@ -113,7 +107,11 @@ void main() {
       expect(catDeco.borderRadius, BorderRadius.circular(KRadius.tile));
 
       final neutralDeco = containers[1].decoration! as BoxDecoration;
-      expect(neutralDeco.color, KColors.dark.surfaceMuted);
+      final expectedNeutral = KColors.dark.namedCategoryHues['Other']!;
+      expect(
+        neutralDeco.color,
+        expectedNeutral.withValues(alpha: KPalette.categoryTileFillAlpha),
+      );
       expect(neutralDeco.borderRadius, BorderRadius.circular(KRadius.tile));
 
       final iconThemes = tester
@@ -125,7 +123,7 @@ void main() {
           )
           .toList();
       expect(iconThemes[0].data.color, expectedHue);
-      expect(iconThemes[1].data.color, KColors.dark.ink);
+      expect(iconThemes[1].data.color, expectedNeutral);
     },
   );
 }

@@ -22,7 +22,6 @@ import 'package:koshya/ui/effects/k_effects.dart';
 
 import 'test_helpers.dart';
 
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
@@ -451,7 +450,10 @@ void main() {
         expect(find.text('Today'), findsOneWidget);
         expect(find.text('Biryani night'), findsOneWidget);
         expect(find.text('Dining Out · Cash'), findsOneWidget);
-        expect(find.byIcon(LucideIcons300.utensils), findsOneWidget);
+        expect(
+          find.byWidgetPredicate((w) => w is KIcon && w.name == 'utensils'),
+          findsOneWidget,
+        );
         // Exactly ONE "Needs category" badge for the uncategorised row.
         expect(find.text('Needs category'), findsOneWidget);
         expect(find.text('Cash'), findsOneWidget);
@@ -764,7 +766,10 @@ void main() {
                 'Spent',
                 'Received',
               ]) {
-                final finder = find.text(singleWord);
+                final finder = find.descendant(
+                  of: find.byType(BottomSheet),
+                  matching: find.text(singleWord),
+                );
                 if (finder.evaluate().isEmpty) continue;
                 final rp = tester.renderObject<RenderParagraph>(finder.first);
                 final painter = TextPainter(

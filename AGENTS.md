@@ -16,9 +16,15 @@ The repository root is the `koshya` folder itself (the Flutter project, `docs/` 
 5. `docs/KOSHYA_ROADMAP.md` — phases. Work on ONE phase step at a time.
 6. `docs/KOSHYA_SETUP_WINDOWS.md` — how the environment is set up (read it before debugging tooling).
 
-`docs/design/` holds Figma screenshots. They are a visual reference only. If a screenshot conflicts with
-the design-system document, the document wins. If the design system and the guidelines disagree, the
-guidelines' MUST rules win; report the conflict.
+`docs/design_reference/figma_export.txt` (split unedited into `docs/design_reference/figma_src/`) is the
+single source of truth for the visual and motion design (flat layout: no cards around Activity day groups
+or More groups). Reference screenshots, DOM specs, and slow-motion filmstrips live in
+`docs/design_reference/render/`, extracted animations in `docs/design_reference/ANIMATION_SPEC.md`, and the
+TSX-to-Dart mapping (including tier shortenings and rule-forced deviations) in
+`docs/design_reference/PORT_MAP.md`. If a screenshot or TSX snippet breaks an accessibility, privacy,
+offline, or financial-integrity rule in this file or the guidelines, the rule wins and the difference is
+recorded in `PORT_MAP.md`. `docs/design_reference/figma_make_original/` is an older download — do not port
+from it.
 
 ## Hard constraints (never break these)
 - **Zero cost.** No paid APIs, hosting, databases, AI services, subscriptions or usage-based billing.
@@ -54,11 +60,13 @@ guidelines' MUST rules win; report the conflict.
   design system. Screens never run SQL.
 - No hard-coded colours, font sizes, spacing or radii in screens or components. Use the tokens in
   `lib/ui/tokens`. Minimum text size 12. Minimum touch target 48x48.
-- **Design guidelines are binding.** In particular: no animation longer than 300 ms including delays; exits
-  are 60-75% of the entry duration; only transform and opacity animate continuously; money values never
-  count up; reduce-motion is honoured; no deprecated Flutter APIs (deprecation warnings are errors); use the
-  modern components listed in the guidelines, never the dated ones. Check the review checklist (guidelines
-  section 14) before reporting a screen as done.
+- **Design guidelines are binding (updated 2026-12-23, v5):** tiered motion limits (`micro <= 300 ms`,
+  `screen/sheet/tab <= 500 ms`, `showpiece <= 900 ms`); exits are 60–75% of entry duration; only transform
+  and opacity animate continuously; infinite loops ONLY for ambient drift and sparkline live dot (gated by
+  `KEffects`, `TickerMode`, scroll/sheet pause, and reduce-motion); count-up on Home totals only (integer
+  paise via `Money`); real frosted glass via `KGlass` only; custom `KIcon` SVG paths (no `lucide_icons_flutter`);
+  reduce-motion honoured; no deprecated Flutter APIs (`deprecated_member_use: error`); check the review
+  checklist (guidelines section 14) before reporting a screen as done.
 - **Preview parity:** every screen must also run through `lib/main_preview.dart`, which uses in-memory
   repositories and demo data ("Fresh install" and "Lived-in"). Do not put anything in a screen that only
   works with the real database, the secure storage or other native plugins unless it is behind an

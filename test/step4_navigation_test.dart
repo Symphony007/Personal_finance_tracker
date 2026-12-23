@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koshya/app/app.dart';
@@ -278,6 +279,19 @@ void main() {
   });
 
   group('KFloatingTabBar v2 responsive matrix', () {
+    setUpAll(() async {
+      final loader = FontLoader('Geist');
+      for (final file in [
+        'assets/fonts/Geist-Regular.ttf',
+        'assets/fonts/Geist-Medium.ttf',
+        'assets/fonts/Geist-SemiBold.ttf',
+      ]) {
+        final bytes = File(file).readAsBytesSync();
+        loader.addFont(Future<ByteData>.value(ByteData.view(bytes.buffer)));
+      }
+      await loader.load();
+    });
+
     for (final size in [
       const Size(320, 640),
       const Size(360, 800),
@@ -344,5 +358,116 @@ void main() {
         );
       }
     }
+
+    testWidgets(
+      'keeps detached expanding pill on 360 dp and 361 dp phones (bundled Geist) and animates bead scale/opacity',
+      (WidgetTester tester) async {
+        for (final (size, scale) in const [
+          (Size(360, 800), 1.0),
+          (Size(360, 800), 1.3),
+          (Size(361.14, 794.29), 1.0),
+          (Size(393, 852), 1.0),
+        ]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(
+                size: size,
+                textScaler: TextScaler.linear(scale),
+              ),
+              child: MaterialApp(
+                home: Scaffold(
+                  body: Stack(
+                    children: [
+                      const SizedBox.expand(),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: KFloatingTabBar(
+                          selectedTab: KoshyaTab.home,
+                          onSelectTab: (_) {},
+                          onAddPressed: () {},
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const ValueKey<String>('k_tabbar_expanding')),
+            findsOneWidget,
+            reason:
+                'Expected detached expanding tab bar at '
+                '${size.width.toStringAsFixed(1)}x${size.height.toStringAsFixed(0)} @ ${scale}x',
+          );
+        }
+
+        // Verify tabbar-bead scales/fades smoothly during switch (Home -> Activity).
+        tester.view.physicalSize = const Size(361.14, 794.29);
+        tester.view.devicePixelRatio = 1.0;
+        Future<void> pumpTab(KoshyaTab tab) => tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(size: Size(361.14, 794.29)),
+            child: MaterialApp(
+              home: Scaffold(
+                body: Stack(
+                  children: [
+                    const SizedBox.expand(),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: KFloatingTabBar(
+                        selectedTab: tab,
+                        onSelectTab: (_) {},
+                        onAddPressed: () {},
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await pumpTab(KoshyaTab.home);
+        await tester.pumpAndSettle();
+        await pumpTab(KoshyaTab.activity);
+        await tester.pump(const Duration(milliseconds: 80));
+
+        final outBead = tester.widget<Opacity>(
+          find.byKey(const ValueKey<String>('k_tab_bead_home')),
+        );
+        final inBead = tester.widget<Opacity>(
+          find.byKey(const ValueKey<String>('k_tab_bead_activity')),
+        );
+        expect(outBead.opacity, inExclusiveRange(0.0, 1.0));
+        expect(inBead.opacity, inExclusiveRange(0.0, 1.0));
+
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('k_tab_bead_home')),
+          findsNothing,
+        );
+        expect(
+          tester
+              .widget<Opacity>(
+                find.byKey(const ValueKey<String>('k_tab_bead_activity')),
+              )
+              .opacity,
+          1.0,
+        );
+      },
+    );
   });
 }

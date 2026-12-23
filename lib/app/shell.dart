@@ -8,13 +8,22 @@ import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Root navigation shell with app-wide [KAmbientGlow] (paused during scroll
-/// and while any popup/sheet route is open), sequential fade-through tab
-/// switching, floating glass tab bar, and back-to-Home handling.
+/// Root navigation shell with app-wide [KAmbientGlow] + [KPaperGrain] (paused
+/// during scroll and while any popup/sheet route is open), simultaneous
+/// View-Transition-style [KScreenTransition], static [KTopFade], floating glass
+/// tab bar, and back-to-Home handling.
 class KoshyaShell extends ConsumerStatefulWidget {
-  const KoshyaShell({super.key, required this.child, this.popupRouteCount});
+  const KoshyaShell({
+    super.key,
+    required this.child,
+    this.routeKey,
+    this.transitionKind,
+    this.popupRouteCount,
+  });
 
   final Widget child;
+  final Object? routeKey;
+  final KNavTransitionKind? transitionKind;
   final ValueNotifier<int>? popupRouteCount;
 
   @override
@@ -26,6 +35,9 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
   Timer? _scrollResumeTimer;
   bool _isScrolling = false;
   bool _sheetOpen = false;
+  KoshyaTab _lastTab = KoshyaTab.home;
+  String? _lastRouteKey;
+  KNavTransitionKind _lastKind = KNavTransitionKind.fade;
 
   @override
   void initState() {
@@ -80,7 +92,12 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
   }
 
   void _selectTab(KoshyaTab tab) {
-    if (tab == ref.read(selectedTabProvider)) return;
+    final current = ref.read(selectedTabProvider);
+    if (tab == current) return;
+    _lastKind = tab.index > current.index
+        ? KNavTransitionKind.right
+        : KNavTransitionKind.left;
+    _lastTab = tab;
     ref.read(selectedTabProvider.notifier).select(tab);
     context.go(tab.routePath);
   }
@@ -88,11 +105,45 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
   @override
   Widget build(BuildContext context) {
     final selectedTab = ref.watch(selectedTabProvider);
+    final effectiveKey = widget.routeKey ?? selectedTab;
+    final keyStr = effectiveKey.toString();
+    final prevStr = _lastRouteKey;
+    final KNavTransitionKind effectiveKind;
+    if (keyStr == prevStr) {
+      effectiveKind = _lastKind;
+    } else if (widget.transitionKind != null) {
+      effectiveKind = widget.transitionKind!;
+    } else if (prevStr != null &&
+        (prevStr.startsWith('/home/review') ||
+            prevStr.startsWith('/activity/detail/') ||
+            prevStr.startsWith('/more/categories')) &&
+        !keyStr.startsWith('/home/review') &&
+        !keyStr.startsWith('/activity/detail/') &&
+        !keyStr.startsWith('/more/categories')) {
+      effectiveKind = KNavTransitionKind.back;
+    } else if (selectedTab != _lastTab) {
+      effectiveKind = selectedTab.index > _lastTab.index
+          ? KNavTransitionKind.right
+          : KNavTransitionKind.left;
+    } else {
+      effectiveKind = KNavTransitionKind.fade;
+    }
+    _lastTab = selectedTab;
+    _lastKind = effectiveKind;
+    _lastRouteKey = keyStr;
+
+    final isSubRoute =
+        keyStr.startsWith('/home/review') ||
+        keyStr.startsWith('/activity/detail/') ||
+        keyStr.startsWith('/more/categories');
 
     return PopScope(
-      canPop: selectedTab == KoshyaTab.home,
+      canPop: selectedTab == KoshyaTab.home && !isSubRoute,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && selectedTab != KoshyaTab.home) {
+        if (didPop) return;
+        if (isSubRoute && context.canPop()) {
+          context.pop();
+        } else if (selectedTab != KoshyaTab.home) {
           _selectTab(KoshyaTab.home);
         }
       },
@@ -104,12 +155,10 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
               Positioned.fill(
                 child: NotificationListener<ScrollNotification>(
                   onNotification: _handleScrollNotification,
-                  child: _TabFadeThrough(
-                    tabKey: selectedTab,
-                    child: widget.child,
-                  ),
+                  child: widget.child,
                 ),
               ),
+              const Positioned(top: 0, left: 0, right: 0, child: KTopFade()),
               Positioned(
                 left: 0,
                 right: 0,
@@ -127,124 +176,6 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Sequential fade-through switcher: outgoing tab fades out completely over
-/// [KMotion.baseOut] (160 ms) BEFORE incoming tab mounts and fades in over
-/// [KMotion.baseIn] (220 ms). Never renders old and new page text at once.
-class _TabFadeThrough extends StatefulWidget {
-  const _TabFadeThrough({required this.tabKey, required this.child});
-
-  final KoshyaTab tabKey;
-  final Widget child;
-
-  @override
-  State<_TabFadeThrough> createState() => _TabFadeThroughState();
-}
-
-class _TabFadeThroughState extends State<_TabFadeThrough>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late Widget _displayedChild;
-  late KoshyaTab _displayedTab;
-  Widget? _pendingChild;
-  KoshyaTab? _pendingTab;
-  bool _exiting = false;
-  bool _reduceMotion = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _displayedChild = widget.child;
-    _displayedTab = widget.tabKey;
-    _controller = AnimationController(
-      vsync: this,
-      duration: KMotion.baseIn,
-      value: 1.0,
-    )..addStatusListener(_handleStatus);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _reduceMotion = MediaQuery.disableAnimationsOf(context);
-  }
-
-  void _handleStatus(AnimationStatus status) {
-    if (!mounted) return;
-    if (_exiting && status == AnimationStatus.dismissed) {
-      setState(() {
-        _exiting = false;
-        _displayedChild = _pendingChild ?? widget.child;
-        _displayedTab = _pendingTab ?? widget.tabKey;
-        _pendingChild = null;
-        _pendingTab = null;
-        _controller.duration = KMotion.baseIn;
-      });
-      _controller.forward(from: 0.0);
-    }
-  }
-
-  @override
-  void didUpdateWidget(_TabFadeThrough oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _reduceMotion = MediaQuery.disableAnimationsOf(context);
-
-    if (widget.tabKey == _displayedTab && !_exiting) {
-      // Same tab updated (e.g. rebuild); keep in sync without restarting fade.
-      _displayedChild = widget.child;
-      return;
-    }
-
-    if (widget.tabKey == _displayedTab && _exiting) {
-      // Interrupted back to the currently displayed tab.
-      _pendingChild = null;
-      _pendingTab = null;
-      _exiting = false;
-      _controller.duration = KMotion.baseIn;
-      _controller.forward();
-      return;
-    }
-
-    if (_reduceMotion) {
-      _pendingChild = null;
-      _pendingTab = null;
-      _exiting = false;
-      _displayedChild = widget.child;
-      _displayedTab = widget.tabKey;
-      _controller.value = 1.0;
-      return;
-    }
-
-    _pendingChild = widget.child;
-    _pendingTab = widget.tabKey;
-    if (!_exiting) {
-      _exiting = true;
-      _controller.reverseDuration = KMotion.baseOut;
-      _controller.reverse();
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.removeStatusListener(_handleStatus);
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final curve = _reduceMotion
-        ? Curves.linear
-        : (_exiting ? KMotion.exit.flipped : KMotion.enter);
-    return FadeTransition(
-      opacity: CurvedAnimation(parent: _controller, curve: curve),
-      child: KeyedSubtree(
-        key: ValueKey<KoshyaTab>(_displayedTab),
-        child: _displayedChild,
       ),
     );
   }

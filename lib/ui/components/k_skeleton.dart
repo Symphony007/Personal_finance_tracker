@@ -44,16 +44,13 @@ class KSkeletonRow extends StatelessWidget {
       label: 'Loading item',
       excludeSemantics: true,
       child: Container(
-        constraints: const BoxConstraints(minHeight: KSize.listRowMin),
-        padding: const EdgeInsets.symmetric(
-          horizontal: KSpace.lg,
-          vertical: KSpace.md,
-        ),
+        constraints: const BoxConstraints(minHeight: KSize.txRowMin),
+        padding: const EdgeInsets.symmetric(vertical: KSpace.md),
         child: const Row(
           children: [
             KSkeletonBox(
-              width: KSize.iconCircle,
-              height: KSize.iconCircle,
+              width: KSize.txTile,
+              height: KSize.txTile,
               borderRadius: KRadius.pill,
             ),
             SizedBox(width: KSpace.md),
@@ -63,13 +60,13 @@ class KSkeletonRow extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   FractionallySizedBox(
-                    widthFactor: 0.72,
+                    widthFactor: 0.66,
                     alignment: Alignment.centerLeft,
                     child: KSkeletonBox(height: KSpace.lg),
                   ),
                   SizedBox(height: KSpace.sm),
                   FractionallySizedBox(
-                    widthFactor: 0.45,
+                    widthFactor: 0.33,
                     alignment: Alignment.centerLeft,
                     child: KSkeletonBox(height: KSpace.md),
                   ),
@@ -77,7 +74,7 @@ class KSkeletonRow extends StatelessWidget {
               ),
             ),
             SizedBox(width: KSpace.md),
-            KSkeletonBox(width: KSize.touchMin, height: KSpace.lg),
+            KSkeletonBox(width: KSize.input, height: KSpace.lg),
           ],
         ),
       ),

@@ -104,7 +104,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Appearance'));
+      await tester.tap(find.text('Dark mode'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Light'));
       await tester.pumpAndSettle();
@@ -116,7 +116,7 @@ void main() {
       expect(await appearanceRepo.load(), KAppearanceMode.light);
 
       // Switch to System.
-      await tester.tap(find.text('Appearance'));
+      await tester.tap(find.text('Dark mode'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('System'));
       await tester.pumpAndSettle();
