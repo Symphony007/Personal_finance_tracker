@@ -67,17 +67,23 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     final refMatch = refSeries
         ?.where((s) => s.month == effectiveMonth)
         .firstOrNull;
+    final effectiveSummary = refMatch != null
+        ? MonthlySummary.fromDailySeries(
+            month: effectiveMonth,
+            dailySpentPaise: refMatch.dailySpentPaise,
+            dailyReceivedPaise: refMatch.dailyReceivedPaise,
+            activeDay: refMatch.activeDay,
+          )
+        : summary;
     final dailyValues = _kind == _InsightKind.spent
-        ? (refMatch?.dailySpentPaise ?? summary.dailySpentPaise)
-        : (refMatch?.dailyReceivedPaise ?? summary.dailyReceivedPaise);
-    final activeDay = refMatch?.activeDay ?? summary.activeDays;
-    final spentPaise = refMatch != null
-        ? refMatch.dailySpentPaise.fold<int>(0, (s, v) => s + v)
-        : summary.spentPaise;
-    final receivedPaise = refMatch != null
-        ? refMatch.dailyReceivedPaise.fold<int>(0, (s, v) => s + v)
-        : summary.receivedPaise;
-    final netPaise = receivedPaise - spentPaise;
+        ? effectiveSummary.dailySpentPaise
+        : effectiveSummary.dailyReceivedPaise;
+    final activeDay = effectiveSummary.activeDays;
+    final spentPaise = effectiveSummary.spentPaise;
+    final receivedPaise = effectiveSummary.receivedPaise;
+    final netPaise = effectiveSummary.netPaise;
+    final prevEnabled = canNavigatePreviousMonth(months, effectiveMonth);
+    final nextEnabled = canNavigateNextMonth(months, effectiveMonth);
 
     if (_lastMonth != effectiveMonth) {
       _lastMonth = effectiveMonth;
@@ -193,8 +199,8 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
             index: 1,
             child: KMonthSwitcher(
               title: monthFullName(effectiveMonth.month),
-              previousEnabled: monthIdx > 0,
-              nextEnabled: monthIdx < months.length - 1,
+              previousEnabled: prevEnabled,
+              nextEnabled: nextEnabled,
               onPrevious: () => ref
                   .read(selectedMonthProvider.notifier)
                   .setMonth(months[monthIdx - 1]),
@@ -284,6 +290,16 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
               ),
             ],
           ),
+          if (effectiveSummary.refundsPaise > 0) ...[
+            const SizedBox(height: KSpace.md),
+            Text(
+              'Refunds: ${Money.fromPaise(-effectiveSummary.refundsPaise).formatSigned()} reduced this month\'s Spent (chart shows gross daily expenses).',
+              style: KText.secondary.copyWith(
+                color: p.textSecondary,
+                fontFeatures: KText.rowAmount.fontFeatures,
+              ),
+            ),
+          ],
           const SizedBox(height: KSpace.xxxl),
           Semantics(
             header: true,

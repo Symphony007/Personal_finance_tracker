@@ -29,6 +29,7 @@ class KSparkline extends StatefulWidget {
     this.color,
     this.semanticLabel,
     this.cumulativeInput = false,
+    this.showProjection = true,
   });
 
   /// Daily integer-paise amounts (or cumulative amounts if [cumulativeInput]
@@ -39,6 +40,7 @@ class KSparkline extends StatefulWidget {
   final Color? color;
   final String? semanticLabel;
   final bool cumulativeInput;
+  final bool showProjection;
 
   @override
   State<KSparkline> createState() => _KSparklineState();
@@ -224,6 +226,7 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
                             ),
                             pingValue: showPing ? _pingController.value : 0,
                             showPing: showPing,
+                            showProjection: widget.showProjection,
                           ),
                         );
                       },
@@ -249,6 +252,7 @@ class _SparklinePainter extends CustomPainter {
     required this.progress,
     required this.pingValue,
     required this.showPing,
+    required this.showProjection,
   });
 
   final List<int> cumulative;
@@ -259,6 +263,7 @@ class _SparklinePainter extends CustomPainter {
   final double progress;
   final double pingValue;
   final bool showPing;
+  final bool showProjection;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -319,7 +324,11 @@ class _SparklinePainter extends CustomPainter {
     }
 
     // Dotted projection line (`1.5 5`, opacity `.35 * progress`).
-    if (last < n - 1 && progress > 0.2) {
+    if (showProjection &&
+        last > 0 &&
+        last < n - 1 &&
+        proj > 0 &&
+        progress > 0.2) {
       final projOpacity = ((progress - 0.2) / 0.8).clamp(0.0, 1.0) * 0.35;
       final projPath = Path()
         ..moveTo(px(last), py(cumulative[last].toDouble()))
@@ -390,6 +399,7 @@ class _SparklinePainter extends CustomPainter {
         oldDelegate.color != color ||
         oldDelegate.progress != progress ||
         oldDelegate.pingValue != pingValue ||
-        oldDelegate.showPing != showPing;
+        oldDelegate.showPing != showPing ||
+        oldDelegate.showProjection != showProjection;
   }
 }

@@ -13,7 +13,12 @@ import 'package:material_ui/material_ui.dart';
 /// Root widget for Koshya configured with dark-first theming, edge-to-edge
 /// theme-aware system bars, and router.
 class KoshyaApp extends ConsumerStatefulWidget {
-  const KoshyaApp({super.key, this.builder, this.devTools = const []});
+  const KoshyaApp({
+    super.key,
+    this.builder,
+    this.devTools = const [],
+    this.initialLocation,
+  });
 
   /// Optional wrapper around the router navigator (for example, to inject
   /// emulated safe-area insets inside a desktop preview frame).
@@ -22,12 +27,18 @@ class KoshyaApp extends ConsumerStatefulWidget {
   /// Debug-only screens registered by the active entry point.
   final List<KoshyaDevTool> devTools;
 
+  /// Optional initial route (e.g. `/onboarding` on first launch before `runApp`).
+  final String? initialLocation;
+
   @override
   ConsumerState<KoshyaApp> createState() => _KoshyaAppState();
 }
 
 class _KoshyaAppState extends ConsumerState<KoshyaApp> {
-  late final GoRouter _router = createKoshyaRouter(devTools: widget.devTools);
+  late final GoRouter _router = createKoshyaRouter(
+    devTools: widget.devTools,
+    initialLocation: widget.initialLocation,
+  );
 
   @override
   void dispose() {

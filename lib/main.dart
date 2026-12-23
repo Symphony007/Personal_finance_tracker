@@ -10,12 +10,14 @@ import 'package:koshya/app/providers.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/data/drift/database_safety.dart';
 import 'package:koshya/data/drift/drift_repositories.dart';
-import 'package:koshya/data/local/file_appearance_repository.dart';
+import 'package:koshya/data/local/file_app_prefs_repository.dart';
+import 'package:koshya/data/repositories/app_prefs_repository.dart';
 import 'package:koshya/data/repositories/appearance_repository.dart';
 import 'package:koshya/dev/database_check_screen.dart';
 import 'package:koshya/dev/shared/effects_debug_screen.dart';
 import 'package:koshya/dev/shared/showpiece_screen.dart';
 import 'package:koshya/dev/shared/suggester_playground_screen.dart';
+import 'package:koshya/domain/app_prefs.dart';
 import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/design_system_gallery_screen.dart';
@@ -24,8 +26,10 @@ import 'package:material_ui/material_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final appearanceRepo = FileAppearanceRepository();
-  final initialAppearance = await appearanceRepo.load();
+  final prefsRepo = FileAppPrefsRepository();
+  final loadedPrefs = await prefsRepo.load();
+  final appearanceRepo = AppearanceFromAppPrefsRepository(prefsRepo);
+  final initialAppearance = loadedPrefs.appearance;
   final isInitialDark =
       initialAppearance == KAppearanceMode.dark ||
       (initialAppearance == KAppearanceMode.system &&
@@ -52,11 +56,22 @@ Future<void> main() async {
     final openedDb = await openDefaultKoshyaDatabase(
       isReleaseMode: kReleaseMode,
     );
+    var effectivePrefs = loadedPrefs;
+    if (!effectivePrefs.onboardingCompleted) {
+      final hasExisting =
+          (await openedDb.repositories.transactions.watchRecent(limit: 1).first)
+              .isNotEmpty;
+      if (hasExisting) {
+        effectivePrefs = effectivePrefs.copyWith(onboardingCompleted: true);
+        await prefsRepo.markOnboardingCompleted();
+      }
+    }
     runApp(
       _KoshyaDbHost(
         initialDb: openedDb,
+        prefsRepo: prefsRepo,
         appearanceRepo: appearanceRepo,
-        initialAppearance: initialAppearance,
+        initialPrefs: effectivePrefs,
       ),
     );
   } on DatabaseOpenException catch (error) {
@@ -69,13 +84,15 @@ Future<void> main() async {
 class _KoshyaDbHost extends StatefulWidget {
   const _KoshyaDbHost({
     required this.initialDb,
+    required this.prefsRepo,
     required this.appearanceRepo,
-    required this.initialAppearance,
+    required this.initialPrefs,
   });
 
   final OpenedKoshyaDatabase initialDb;
+  final AppPrefsRepository prefsRepo;
   final AppearanceRepository appearanceRepo;
-  final KAppearanceMode initialAppearance;
+  final AppPrefs initialPrefs;
 
   @override
   State<_KoshyaDbHost> createState() => _KoshyaDbHostState();
@@ -144,7 +161,16 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
     return ProviderScope(
       key: ValueKey(db),
       overrides: [
-        initialAppearanceProvider.overrideWithValue(widget.initialAppearance),
+        initialAppearanceProvider.overrideWithValue(
+          widget.initialPrefs.appearance,
+        ),
+        initialProfileNameProvider.overrideWithValue(
+          widget.initialPrefs.profileName,
+        ),
+        initialOnboardingCompletedProvider.overrideWithValue(
+          widget.initialPrefs.onboardingCompleted,
+        ),
+        appPrefsRepositoryProvider.overrideWithValue(widget.prefsRepo),
         appearanceRepositoryProvider.overrideWithValue(widget.appearanceRepo),
         accountRepositoryProvider.overrideWithValue(db.repositories.accounts),
         categoryRepositoryProvider.overrideWithValue(
@@ -164,7 +190,12 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
           ),
         ),
       ],
-      child: KoshyaApp(devTools: kDebugMode ? _buildDebugTools(db) : const []),
+      child: KoshyaApp(
+        devTools: kDebugMode ? _buildDebugTools(db) : const [],
+        initialLocation: widget.initialPrefs.onboardingCompleted
+            ? null
+            : '/onboarding',
+      ),
     );
   }
 }

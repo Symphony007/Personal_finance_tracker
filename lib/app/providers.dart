@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/data/assets/vocabulary_loader.dart';
+import 'package:koshya/data/memory/in_memory_app_prefs_repository.dart';
 import 'package:koshya/data/memory/in_memory_appearance_repository.dart';
+import 'package:koshya/data/repositories/app_prefs_repository.dart';
 import 'package:koshya/data/repositories/appearance_repository.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/appearance.dart';
@@ -153,13 +155,34 @@ final appearanceControllerProvider =
       AppearanceController.new,
     );
 
-/// Optional in-memory profile display name (empty in fresh real app -> "there"
-/// on Home, "You" on More; overridden with "Aarav" in the Figma preview preset).
+/// Pre-loaded onboarding completion flag (read before `runApp`).
+final initialOnboardingCompletedProvider = Provider<bool>((ref) => true);
+
+/// Local preferences repository (persists appearance, profile name, and
+/// onboarding completion to `koshya_prefs.json` in `main.dart`).
+final appPrefsRepositoryProvider = Provider<AppPrefsRepository>(
+  (ref) => InMemoryAppPrefsRepository(),
+);
+
+/// Profile display name persisted via [appPrefsRepositoryProvider].
+/// Empty on fresh real app -> "there" on Home, "You" on More.
 class ProfileNameController extends Notifier<String> {
   @override
   String build() => ref.watch(initialProfileNameProvider);
 
-  void setName(String value) => state = value;
+  Future<void> setName(String value) async {
+    final trimmed = value.trim();
+    state = trimmed;
+    await ref.read(appPrefsRepositoryProvider).saveProfileName(trimmed);
+  }
+
+  Future<void> completeOnboarding(String value) async {
+    final trimmed = value.trim();
+    state = trimmed;
+    await ref
+        .read(appPrefsRepositoryProvider)
+        .markOnboardingCompleted(profileName: trimmed);
+  }
 }
 
 final initialProfileNameProvider = Provider<String>((ref) => '');

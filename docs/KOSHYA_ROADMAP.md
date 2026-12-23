@@ -56,9 +56,9 @@ Steps
 2. **Suggester v1.** Domain code plus tests (HLD 7.3), vocabulary file, learning hints, duplicate check. *(Done)*
 3. **Category row in the Add sheet.** Zero-category state, quick chips (recent and frequent first), "All categories" picker with search, "+ New", Needs category state. *(Done)*
 4. **Activity.** Grouped flat list (`KTxRow`), search, filters, empty and static loading states, sticky `"12 Nov"` headers. *(Done)*
-5. **Transaction detail.** View, category edit, Edit button, immediate soft delete with 6 s Undo toast (no DeleteSheet). *(Done; full edit-existing-record prefill pending)*
+5. **Transaction detail.** View, category edit, Edit button, immediate soft delete with 6 s Undo toast (no DeleteSheet). *(Done — merged to `main`)*
 6. **Home.** Greeting, month switcher, serif hero amount (`InstrumentSerif 76` w/ `Geist` fallback for `₹`), sparkline w/ projection & scrub, Received/Net `KCountUp`, quick actions, conditional `"N to review"`, flat `Recent` 5 rows. *(Done)*
-7. **Reporting domain (`MonthlySummary`)** with integer-paise HLD 7.1 rules. *(Done; add dedicated edge-case unit suite if needed)*
+7. **Reporting domain (`MonthlySummary`)** with integer-paise HLD 7.1 rules. *(Done — verified HLD 7.1, edge cases, and InMemory/Drift parity)*
 
 **Done when:** from a fresh install you add an expense with "Dinner with friends", the category is suggested, saved and reused next time; vague text becomes "Needs category"; nothing is lost on app restart.
 **You approve:** the Add flow feel (the most important screen), the suggester behaviour on your own real descriptions.
@@ -89,7 +89,7 @@ Steps
 1. **Accounts and transfers.** Cash and UPI accounts, balances, transfer sheet, transfers excluded from Spent and Received.
 2. **Refunds and voiding.** Link a refund to its expense; mark a payment as failed or reversed.
 3. **Category management.** Rename, archive, merge, safe delete (HLD 7.2).
-4. **Onboarding and profile.** Splash, 3 slides, create profile. *(UI routes `/splash`, `/onboarding`, `/profile` ported in v5; persistence & first-launch gating remain)*
+4. **Onboarding and profile.** Splash, 3 slides, create profile. *(Done — persisted name and `onboarding_completed` in `koshya_prefs.json` before `runApp` with existing-install skip)*
 5. **App lock.** PIN (salted hash), biometrics, auto-lock, lockout delay.
 6. **Backup and restore.** Encrypted export and import with a preview and atomic restore.
 7. **Privacy and About screens** with the honest limits.

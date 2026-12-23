@@ -73,29 +73,36 @@ class HomeScreen extends ConsumerWidget {
         ? null
         : refSeries?.where((s) => s.month == prevMonth).firstOrNull;
 
-    final spentPaise = refMatch != null
-        ? refMatch.dailySpentPaise.fold<int>(0, (s, v) => s + v)
-        : summary.spentPaise;
-    final receivedPaise = refMatch != null
-        ? refMatch.dailyReceivedPaise.fold<int>(0, (s, v) => s + v)
-        : summary.receivedPaise;
-    final netPaise = receivedPaise - spentPaise;
-    final activeDay = refMatch?.activeDay ?? summary.activeDays;
-    final dailySpent = refMatch?.dailySpentPaise ?? summary.dailySpentPaise;
-    final perDayPaise = activeDay <= 0 ? 0 : spentPaise ~/ activeDay;
+    final effectiveSummary = refMatch != null
+        ? MonthlySummary.fromDailySeries(
+            month: effectiveMonth,
+            dailySpentPaise: refMatch.dailySpentPaise,
+            dailyReceivedPaise: refMatch.dailyReceivedPaise,
+            activeDay: refMatch.activeDay,
+          )
+        : summary;
+    final prevEffectiveSummary = prevMonth == null
+        ? null
+        : (prevRefMatch != null
+              ? MonthlySummary.fromDailySeries(
+                  month: prevMonth,
+                  dailySpentPaise: prevRefMatch.dailySpentPaise,
+                  dailyReceivedPaise: prevRefMatch.dailyReceivedPaise,
+                  activeDay: prevRefMatch.activeDay,
+                )
+              : prevSummary);
 
-    int? deltaPercent;
-    if (prevMonth != null) {
-      final prevSameDays = prevRefMatch != null
-          ? prevRefMatch.dailySpentPaise
-                .take(activeDay)
-                .fold<int>(0, (s, v) => s + v)
-          : (prevSummary?.spentThroughDay(activeDay) ?? 0);
-      if (prevSameDays > 0) {
-        deltaPercent = (((spentPaise - prevSameDays) * 100) / prevSameDays)
-            .round();
-      }
-    }
+    final spentPaise = effectiveSummary.spentPaise;
+    final receivedPaise = effectiveSummary.receivedPaise;
+    final netPaise = effectiveSummary.netPaise;
+    final dailySpent = effectiveSummary.dailySpentPaise;
+    final dailyAverage = effectiveSummary.dailyAverage;
+    final deltaPercent = computeMonthOverMonthDeltaPercent(
+      current: effectiveSummary,
+      previous: prevEffectiveSummary,
+    );
+    final prevEnabled = canNavigatePreviousMonth(months, effectiveMonth);
+    final nextEnabled = canNavigateNextMonth(months, effectiveMonth);
 
     final recent = [...txs]
       ..sort((a, b) {
@@ -202,7 +209,7 @@ class HomeScreen extends ConsumerWidget {
                     _MonthMiniArrow(
                       iconName: 'left',
                       label: 'Previous month',
-                      enabled: monthIdx > 0,
+                      enabled: prevEnabled,
                       onTap: () => ref
                           .read(selectedMonthProvider.notifier)
                           .setMonth(months[monthIdx - 1]),
@@ -210,7 +217,7 @@ class HomeScreen extends ConsumerWidget {
                     _MonthMiniArrow(
                       iconName: 'right',
                       label: 'Next month',
-                      enabled: monthIdx < months.length - 1,
+                      enabled: nextEnabled,
                       onTap: () => ref
                           .read(selectedMonthProvider.notifier)
                           .setMonth(months[monthIdx + 1]),
@@ -266,7 +273,7 @@ class HomeScreen extends ConsumerWidget {
                           ],
                         ),
                       )
-                    else
+                    else if (prevEffectiveSummary == null)
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: KSpace.sm + 2,
@@ -283,13 +290,14 @@ class HomeScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
-                    Text(
-                      '${Money.fromPaise(perDayPaise).format()} a day',
-                      style: KText.secondary.copyWith(
-                        color: p.textSecondary,
-                        fontFeatures: KText.rowAmount.fontFeatures,
+                    if (dailyAverage != null)
+                      Text(
+                        '${dailyAverage.format()} a day',
+                        style: KText.secondary.copyWith(
+                          color: p.textSecondary,
+                          fontFeatures: KText.rowAmount.fontFeatures,
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: KSpace.xs),
@@ -299,6 +307,8 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   values: dailySpent,
                   monthLabel: monthShortName(effectiveMonth.month),
+                  showProjection:
+                      effectiveSummary.projectedMonthEndPaise != null,
                   semanticLabel:
                       'Cumulative spending trend for ${monthFullName(effectiveMonth.month)}',
                 ),
