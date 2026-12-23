@@ -136,12 +136,6 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final detachedPillInnerWidth =
-            constraints.maxWidth -
-            KSpace.xl * 2 -
-            KSize.addFab -
-            KGlassMetrics.tabBarGap -
-            KGlassMetrics.tabBarInnerPad * 2;
         final longestLabel = _measureLongestLabelWidth(context);
         // Active pill holds left/right pad (sm * 2) + icon (22) + gap (6) + label.
         final activeNeededWidth =
@@ -149,20 +143,46 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
             KGlassMetrics.tabIconSize +
             KGlassMetrics.tabBarInnerPad +
             longestLabel;
-        final minExpandingInnerWidth =
+
+        double innerWidthFor(double sidePad, double fabGap) =>
+            constraints.maxWidth -
+            sidePad * 2 -
+            KSize.addFab -
+            fabGap -
+            KGlassMetrics.tabBarInnerPad * 2;
+
+        double minInnerWidthFor(double innerGap) =>
             KSize.touchMin * (_tabs.length - 1) +
-            KSpace.xs * (_tabs.length - 1) +
+            innerGap * (_tabs.length - 1) +
             activeNeededWidth;
 
-        final useExpanding =
-            textScale <= _maxExpandingTextScale &&
-            detachedPillInnerWidth >= minExpandingInnerWidth;
+        final exactInnerWidth = innerWidthFor(
+          KSpace.xl,
+          KGlassMetrics.tabBarGap,
+        );
+        final compactInnerWidth = innerWidthFor(KSpace.md, KSpace.sm);
 
-        if (useExpanding) {
-          return _buildExpandingDetached(
-            bottomInset: bottomInset,
-            innerWidth: detachedPillInnerWidth,
-          );
+        if (textScale <= _maxExpandingTextScale) {
+          if (exactInnerWidth >= minInnerWidthFor(KSpace.xs)) {
+            return _buildExpandingDetached(
+              bottomInset: bottomInset,
+              innerWidth: exactInnerWidth,
+              sidePad: KSpace.xl,
+              fabGap: KGlassMetrics.tabBarGap,
+              innerGap: KSpace.xs,
+            );
+          }
+          // Narrower phones (e.g. 360–379 dp such as 1264 px @ 560 dpi = 361 dp)
+          // keep the detached Figma pill + right Add FAB with tighter side margin.
+          if (compactInnerWidth >= minInnerWidthFor(0.0)) {
+            return _buildExpandingDetached(
+              bottomInset: bottomInset,
+              innerWidth: compactInnerWidth,
+              sidePad: KSpace.md,
+              fabGap: KSpace.sm,
+              innerGap: 0.0,
+            );
+          }
         }
         return _buildAlwaysLabelledFallback(bottomInset: bottomInset);
       },
@@ -172,10 +192,12 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
   Widget _buildExpandingDetached({
     required double bottomInset,
     required double innerWidth,
+    required double sidePad,
+    required double fabGap,
+    required double innerGap,
   }) {
     // Match source `2.3fr` active vs `1fr` inactive while keeping >= 48 dp.
-    const gap = KSpace.xs;
-    final available = math.max(0.0, innerWidth - gap * (_tabs.length - 1));
+    final available = math.max(0.0, innerWidth - innerGap * (_tabs.length - 1));
     final flexTotal = _activeFlex + (_tabs.length - 1);
     final rawInactive = available / flexTotal;
     final inactiveWidth = math.max(KSize.touchMin, rawInactive);
@@ -187,8 +209,8 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
     return Padding(
       key: const ValueKey<String>('k_tabbar_expanding'),
       padding: EdgeInsets.only(
-        left: KSpace.xl,
-        right: KSpace.xl,
+        left: sidePad,
+        right: sidePad,
         bottom: math.max(KGlassMetrics.tabBarBottom, bottomInset + KSpace.md),
       ),
       child: Row(
@@ -231,7 +253,8 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
                       return Row(
                         children: [
                           for (var i = 0; i < _tabs.length; i++) ...[
-                            if (i > 0) const SizedBox(width: gap),
+                            if (i > 0 && innerGap > 0)
+                              SizedBox(width: innerGap),
                             SizedBox(
                               width: _tabWidthFor(
                                 index: i,
@@ -244,6 +267,11 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
                                 tab: _tabs[i],
                                 iconName: _iconNameFor(_tabs[i]),
                                 selected: _tabs[i] == widget.selectedTab,
+                                beadProgress: i == _toIndex
+                                    ? widthT
+                                    : (i == _fromIndex && _fromIndex != _toIndex
+                                          ? 1.0 - widthT
+                                          : 0.0),
                                 labelOpacity: i == _toIndex
                                     ? incomingLabelOpacity
                                     : (i == _fromIndex && _fromIndex != _toIndex
@@ -268,7 +296,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
               ),
             ),
           ),
-          const SizedBox(width: KGlassMetrics.tabBarGap),
+          SizedBox(width: fabGap),
           _AddActionButton(
             size: KSize.addFab,
             focusNode: widget.addButtonFocusNode,
@@ -371,6 +399,7 @@ class _ExpandingTabItem extends StatelessWidget {
     required this.tab,
     required this.iconName,
     required this.selected,
+    required this.beadProgress,
     required this.labelOpacity,
     required this.showLabelSlot,
     required this.reduceMotion,
@@ -381,6 +410,7 @@ class _ExpandingTabItem extends StatelessWidget {
   final KoshyaTab tab;
   final String iconName;
   final bool selected;
+  final double beadProgress;
   final double labelOpacity;
   final bool showLabelSlot;
   final bool reduceMotion;
@@ -473,40 +503,59 @@ class _ExpandingTabItem extends StatelessWidget {
             ),
           );
 
-          if (selected) {
-            return DecoratedBox(
-              decoration: BoxDecoration(
-                color: state.pressed ? p.silver : p.navBead,
-                borderRadius: radius,
-                border: state.focused
-                    ? Border.all(color: p.ink, width: KStroke.focus)
-                    : null,
-                boxShadow: [
-                  BoxShadow(
-                    color: p.navBeadShadow,
-                    offset: const Offset(0, 2),
-                    blurRadius: 8,
+          final beadOpacity = beadProgress.clamp(0.0, 1.0);
+          final beadScale = 0.75 + 0.25 * beadOpacity;
+          final showBead = beadOpacity > 0.001;
+
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              if (showBead)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Opacity(
+                      key: ValueKey<String>('k_tab_bead_${tab.name}'),
+                      opacity: beadOpacity,
+                      child: Transform.scale(
+                        scale: beadScale,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: selected && state.pressed
+                                ? p.silver
+                                : p.navBead,
+                            borderRadius: radius,
+                            boxShadow: [
+                              BoxShadow(
+                                color: p.navBeadShadow,
+                                offset: const Offset(0, 2),
+                                blurRadius: 8,
+                              ),
+                            ],
+                          ),
+                          child: KInsetHighlight(
+                            borderRadius: radius,
+                            ringColor: p.navBeadRing,
+                            topColor: p.navBeadInsetTop,
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ],
-              ),
-              child: KInsetHighlight(
-                borderRadius: radius,
-                ringColor: p.navBeadRing,
-                topColor: p.navBeadInsetTop,
+                ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: !showBead && state.pressed
+                      ? p.surfaceMuted
+                      : KColors.transparent,
+                  borderRadius: radius,
+                  border: state.focused
+                      ? Border.all(color: p.ink, width: KStroke.focus)
+                      : null,
+                ),
                 child: innerRow,
               ),
-            );
-          }
-
-          return Container(
-            decoration: BoxDecoration(
-              color: state.pressed ? p.surfaceMuted : KColors.transparent,
-              borderRadius: radius,
-              border: state.focused
-                  ? Border.all(color: p.ink, width: KStroke.focus)
-                  : null,
-            ),
-            child: innerRow,
+            ],
           );
         },
       ),
