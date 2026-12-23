@@ -17,7 +17,7 @@ void main() {
         final target = Money.fromRupees(124350, 50);
         await tester.pumpWidget(
           MaterialApp(
-            theme: KoshyaTheme.light,
+            theme: KoshyaTheme.dark,
             home: Scaffold(
               body: KEffectsScope(
                 config: const KEffectsConfig(
@@ -55,7 +55,7 @@ void main() {
     // Effects switch OFF.
     await tester.pumpWidget(
       MaterialApp(
-        theme: KoshyaTheme.light,
+        theme: KoshyaTheme.dark,
         home: Scaffold(
           body: KEffectsScope(
             config: const KEffectsConfig(
@@ -75,7 +75,7 @@ void main() {
       MediaQuery(
         data: const MediaQueryData(disableAnimations: true),
         child: MaterialApp(
-          theme: KoshyaTheme.light,
+          theme: KoshyaTheme.dark,
           home: Scaffold(
             body: KEffectsScope(
               config: const KEffectsConfig(
@@ -103,7 +103,7 @@ void main() {
         return MediaQuery(
           data: MediaQueryData(disableAnimations: disableAnimations),
           child: MaterialApp(
-            theme: KoshyaTheme.light,
+            theme: KoshyaTheme.dark,
             home: TickerMode(
               enabled: tickerEnabled,
               child: KEffectsScope(
@@ -163,7 +163,7 @@ void main() {
       MediaQuery(
         data: const MediaQueryData(disableAnimations: true),
         child: MaterialApp(
-          theme: KoshyaTheme.light,
+          theme: KoshyaTheme.dark,
           home: const Scaffold(
             body: KEffectsScope(
               config: KEffectsConfig(
@@ -199,7 +199,7 @@ void main() {
             disableAnimations: true,
           ),
           child: MaterialApp(
-            theme: KoshyaTheme.light,
+            theme: KoshyaTheme.dark,
             home: const ShowpieceScreen(),
           ),
         ),

@@ -18,7 +18,7 @@ int stableCategoryHueIndex(String value, {int? paletteLength}) {
 
 /// Returns the deterministic category hue for [categoryId] in [palette].
 Color categoryHueForId(String categoryId, {KPalette? palette}) {
-  final p = palette ?? KColors.light;
+  final p = palette ?? KColors.dark;
   return p.categoryHues[stableCategoryHueIndex(
     categoryId,
     paletteLength: p.categoryHues.length,
@@ -26,8 +26,8 @@ Color categoryHueForId(String categoryId, {KPalette? palette}) {
 }
 
 /// Returns the visual hue for a category by [categoryName] first (exact TSX
-/// `CAT_HUE` map in dark mode, darkened AA equivalents in light mode), falling
-/// back deterministically to FNV-1a hash of [categoryId] for custom names.
+/// `CAT_HUE` map), falling back deterministically to FNV-1a hash of
+/// [categoryId] for custom names.
 Color categoryHueForNameOrId({
   String? categoryName,
   String? categoryId,

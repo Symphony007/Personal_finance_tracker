@@ -10,11 +10,9 @@ import 'package:koshya/data/drift/drift_backup_service.dart';
 import 'package:koshya/data/drift/drift_repositories.dart';
 import 'package:koshya/data/drift/koshya_database.dart';
 import 'package:koshya/data/local/file_app_prefs_repository.dart';
-import 'package:koshya/data/memory/in_memory_appearance_repository.dart';
 import 'package:koshya/data/memory/in_memory_repositories.dart';
 import 'package:koshya/data/repositories/backup_service.dart';
 import 'package:koshya/data/repositories/repositories.dart';
-import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/domain/backup/backup.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/id_generator.dart';
@@ -403,10 +401,6 @@ void main() {
           overrides: [
             kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
             clockProvider.overrideWithValue(clock),
-            initialAppearanceProvider.overrideWithValue(KAppearanceMode.dark),
-            appearanceRepositoryProvider.overrideWithValue(
-              InMemoryAppearanceRepository(initial: KAppearanceMode.dark),
-            ),
             accountRepositoryProvider.overrideWithValue(repos.accounts),
             categoryRepositoryProvider.overrideWithValue(repos.categories),
             transactionRepositoryProvider.overrideWithValue(repos.transactions),
@@ -489,10 +483,6 @@ void main() {
           overrides: [
             kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
             clockProvider.overrideWithValue(clock),
-            initialAppearanceProvider.overrideWithValue(KAppearanceMode.dark),
-            appearanceRepositoryProvider.overrideWithValue(
-              InMemoryAppearanceRepository(initial: KAppearanceMode.dark),
-            ),
             accountRepositoryProvider.overrideWithValue(repos.accounts),
             categoryRepositoryProvider.overrideWithValue(repos.categories),
             transactionRepositoryProvider.overrideWithValue(repos.transactions),

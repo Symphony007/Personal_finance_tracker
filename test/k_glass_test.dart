@@ -11,7 +11,7 @@ void main() {
     (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: KoshyaTheme.light,
+          theme: KoshyaTheme.dark,
           home: const Scaffold(
             body: KEffectsScope(
               config: KEffectsConfig(glass: true),
@@ -41,7 +41,7 @@ void main() {
     (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: KoshyaTheme.light,
+          theme: KoshyaTheme.dark,
           home: Scaffold(
             body: KEffectsScope(
               config: const KEffectsConfig(glass: false),
@@ -49,7 +49,7 @@ void main() {
                 borderRadius: const BorderRadius.all(
                   Radius.circular(KRadius.pill),
                 ),
-                solidFallbackColor: KColors.light.surface,
+                solidFallbackColor: KColors.dark.surface,
                 child: const Text('Solid content'),
               ),
             ),
@@ -67,7 +67,7 @@ void main() {
     (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: KoshyaTheme.light,
+          theme: KoshyaTheme.dark,
           home: const MediaQuery(
             data: MediaQueryData(highContrast: true),
             child: Scaffold(

@@ -54,7 +54,7 @@ void main() {
                     viewInsets: const EdgeInsets.only(bottom: keyboardHeight),
                   ),
                   child: MaterialApp(
-                    theme: KoshyaTheme.light,
+                    theme: KoshyaTheme.dark,
                     home: const SuggesterPlaygroundScreen(),
                   ),
                 ),

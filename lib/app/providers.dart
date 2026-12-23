@@ -2,13 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/data/assets/vocabulary_loader.dart';
 import 'package:koshya/data/memory/in_memory_app_prefs_repository.dart';
-import 'package:koshya/data/memory/in_memory_appearance_repository.dart';
 import 'package:koshya/data/memory/in_memory_backup_service.dart';
 import 'package:koshya/data/repositories/app_prefs_repository.dart';
-import 'package:koshya/data/repositories/appearance_repository.dart';
 import 'package:koshya/data/repositories/backup_service.dart';
 import 'package:koshya/data/repositories/repositories.dart';
-import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/id_generator.dart';
 import 'package:koshya/domain/models/models.dart';
@@ -182,38 +179,11 @@ final categorySuggesterProvider = FutureProvider<CategorySuggester>((
   return KeywordCategorySuggester(vocabulary);
 });
 
-/// Pre-loaded appearance preference (read before `runApp` to prevent flash).
-final initialAppearanceProvider = Provider<KAppearanceMode>(
-  (ref) => KAppearanceMode.dark,
-);
-
-/// Appearance persistence repository (overridden with file storage in `main.dart`).
-final appearanceRepositoryProvider = Provider<AppearanceRepository>(
-  (ref) => InMemoryAppearanceRepository(),
-);
-
-/// Riverpod controller holding the active [KAppearanceMode] (default Dark).
-class AppearanceController extends Notifier<KAppearanceMode> {
-  @override
-  KAppearanceMode build() => ref.watch(initialAppearanceProvider);
-
-  Future<void> setMode(KAppearanceMode mode) async {
-    if (state == mode) return;
-    state = mode;
-    await ref.read(appearanceRepositoryProvider).save(mode);
-  }
-}
-
-final appearanceControllerProvider =
-    NotifierProvider<AppearanceController, KAppearanceMode>(
-      AppearanceController.new,
-    );
-
 /// Pre-loaded onboarding completion flag (read before `runApp`).
 final initialOnboardingCompletedProvider = Provider<bool>((ref) => true);
 
-/// Local preferences repository (persists appearance, profile name, and
-/// onboarding completion to `koshya_prefs.json` in `main.dart`).
+/// Local preferences repository (persists profile name, onboarding completion,
+/// and last backup timestamp to `koshya_prefs.json` in `main.dart`).
 final appPrefsRepositoryProvider = Provider<AppPrefsRepository>(
   (ref) => InMemoryAppPrefsRepository(),
 );

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Default dark launch theme to match Koshya's dark-first appearance with zero white flash.
-         If the user selects Light appearance, a brief dark frame appears before Flutter's first Light frame. -->
+    <!-- Dark launch theme matching Koshya's dark-only appearance with zero white flash. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>

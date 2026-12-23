@@ -133,7 +133,7 @@ Steps
 ---
 
 ## Phase 7 — Future (not committed)
-Budgets and goals; wealth and net worth; investments; cloud sync (only if it can stay free and private); iOS and desktop; store release (costs money, needs your approval). *(Dark-first theme with Dark/Light/System picker shipped in v3–v5, 2026-12-19 / 2026-12-23.)*
+Budgets and goals; wealth and net worth; investments; cloud sync (only if it can stay free and private); iOS and desktop; store release (costs money, needs your approval). *(Dark-only theme shipped permanently on 2026-12-23; Light mode and appearance picker removed.)*
 
 ---
 

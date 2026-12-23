@@ -14,14 +14,12 @@ import 'package:koshya/data/drift/drift_repositories.dart';
 import 'package:koshya/data/local/file_app_prefs_repository.dart';
 import 'package:koshya/data/platform/file_picker_backup_io.dart';
 import 'package:koshya/data/repositories/app_prefs_repository.dart';
-import 'package:koshya/data/repositories/appearance_repository.dart';
 import 'package:koshya/data/repositories/backup_service.dart';
 import 'package:koshya/dev/database_check_screen.dart';
 import 'package:koshya/dev/shared/effects_debug_screen.dart';
 import 'package:koshya/dev/shared/showpiece_screen.dart';
 import 'package:koshya/dev/shared/suggester_playground_screen.dart';
 import 'package:koshya/domain/app_prefs.dart';
-import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/domain/backup/backup.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/ui/components/components.dart';
@@ -33,26 +31,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefsRepo = FileAppPrefsRepository();
   final loadedPrefs = await prefsRepo.load();
-  final appearanceRepo = AppearanceFromAppPrefsRepository(prefsRepo);
-  final initialAppearance = loadedPrefs.appearance;
-  final isInitialDark =
-      initialAppearance == KAppearanceMode.dark ||
-      (initialAppearance == KAppearanceMode.system &&
-          WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-              Brightness.dark);
 
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
-    SystemUiOverlayStyle(
+    const SystemUiOverlayStyle(
       statusBarColor: KColors.transparent,
-      statusBarIconBrightness: isInitialDark
-          ? Brightness.light
-          : Brightness.dark,
+      statusBarIconBrightness: Brightness.light,
       systemNavigationBarColor: KColors.transparent,
       systemNavigationBarDividerColor: KColors.transparent,
-      systemNavigationBarIconBrightness: isInitialDark
-          ? Brightness.light
-          : Brightness.dark,
+      systemNavigationBarIconBrightness: Brightness.light,
       systemNavigationBarContrastEnforced: false,
     ),
   );
@@ -72,14 +59,13 @@ Future<void> main() async {
       _KoshyaDbHost(
         initialDb: openedDb,
         prefsRepo: prefsRepo,
-        appearanceRepo: appearanceRepo,
         initialPrefs: effectivePrefs,
       ),
     );
   } on DatabaseOpenException catch (error) {
-    runApp(DatabaseErrorApp(message: error.message, isDark: isInitialDark));
+    runApp(DatabaseErrorApp(message: error.message));
   } catch (_) {
-    runApp(DatabaseErrorApp(isDark: isInitialDark));
+    runApp(const DatabaseErrorApp());
   }
 }
 
@@ -87,13 +73,11 @@ class _KoshyaDbHost extends StatefulWidget {
   const _KoshyaDbHost({
     required this.initialDb,
     required this.prefsRepo,
-    required this.appearanceRepo,
     required this.initialPrefs,
   });
 
   final OpenedKoshyaDatabase initialDb;
   final AppPrefsRepository prefsRepo;
-  final AppearanceRepository appearanceRepo;
   final AppPrefs initialPrefs;
 
   @override
@@ -209,7 +193,6 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
     return ProviderScope(
       key: ValueKey(db),
       overrides: [
-        initialAppearanceProvider.overrideWithValue(_currentPrefs.appearance),
         initialProfileNameProvider.overrideWithValue(_currentPrefs.profileName),
         initialOnboardingCompletedProvider.overrideWithValue(
           _currentPrefs.onboardingCompleted,
@@ -218,7 +201,6 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
           _currentPrefs.lastBackupAt,
         ),
         appPrefsRepositoryProvider.overrideWithValue(widget.prefsRepo),
-        appearanceRepositoryProvider.overrideWithValue(widget.appearanceRepo),
         backupServiceProvider.overrideWithValue(backupService),
         backupFilePickerProvider.overrideWithValue(_backupFilePicker),
         accountRepositoryProvider.overrideWithValue(db.repositories.accounts),
@@ -250,24 +232,19 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
 /// Plain full-screen error state shown when the encrypted database cannot be
 /// unlocked. Contains no destructive reset or wipe button.
 class DatabaseErrorApp extends StatelessWidget {
-  const DatabaseErrorApp({
-    super.key,
-    this.message = 'Cannot open your data',
-    this.isDark = true,
-  });
+  const DatabaseErrorApp({super.key, this.message = 'Cannot open your data'});
 
   final String message;
-  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
-    final p = isDark ? KColors.dark : KColors.light;
+    const p = KColors.dark;
     return MaterialApp(
       title: 'Koshya',
       debugShowCheckedModeBanner: false,
-      theme: KoshyaTheme.light,
+      theme: KoshyaTheme.dark,
       darkTheme: KoshyaTheme.dark,
-      themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+      themeMode: ThemeMode.dark,
       home: Scaffold(
         backgroundColor: p.canvas,
         body: SafeArea(

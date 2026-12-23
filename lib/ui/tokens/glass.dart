@@ -59,6 +59,5 @@ abstract final class KGlassMetrics {
   static const double splashLogoSize = 84.0;
   static const double toastBottomOffset = 112.0; // bottom-[112px]
   static const double paperGrainTileSize = 160.0;
-  static const double paperGrainOpacityLight = 0.5;
   static const double paperGrainOpacityDark = 0.35;
 }

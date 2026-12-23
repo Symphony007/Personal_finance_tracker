@@ -43,7 +43,7 @@ void main() {
               disableAnimations: true,
             ),
             child: MaterialApp(
-              theme: KoshyaTheme.light,
+              theme: KoshyaTheme.dark,
               home: const EffectsDebugScreen(),
             ),
           ),

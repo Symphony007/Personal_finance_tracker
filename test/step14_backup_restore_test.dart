@@ -11,12 +11,10 @@ import 'package:koshya/data/drift/drift_repositories.dart';
 import 'package:koshya/data/drift/koshya_database.dart';
 import 'package:koshya/data/local/file_app_prefs_repository.dart';
 import 'package:koshya/data/memory/in_memory_app_prefs_repository.dart';
-import 'package:koshya/data/memory/in_memory_appearance_repository.dart';
 import 'package:koshya/data/memory/in_memory_backup_service.dart';
 import 'package:koshya/data/repositories/backup_service.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/app_prefs.dart';
-import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/domain/backup/backup.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/id_generator.dart';
@@ -143,7 +141,6 @@ void main() {
       directoryProvider: () async => dir,
     );
     await prefsRepo.applyRestoredPrefs(
-      appearance: KAppearanceMode.light,
       profileName: 'Deep',
       onboardingCompleted: true,
     );
@@ -278,7 +275,6 @@ void main() {
     expect(afterHints.length, beforeHints.length);
     expect(afterPending.length, 1);
     expect(afterPrefs.profileName, 'Deep');
-    expect(afterPrefs.appearance, KAppearanceMode.light);
     expect(afterPrefs.onboardingCompleted, isTrue);
 
     await opened.repositories.dispose();
@@ -488,7 +484,6 @@ void main() {
         appSchemaVersion: kCurrentBackupSchemaVersion,
         exportedAt: clock.nowUtc(),
         prefs: const BackupPrefs(
-          appearance: KAppearanceMode.dark,
           profileName: 'Bulk',
           onboardingCompleted: true,
         ),
@@ -558,9 +553,6 @@ void main() {
           overrides: [
             kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
             appPrefsRepositoryProvider.overrideWithValue(prefsRepo),
-            appearanceRepositoryProvider.overrideWithValue(
-              InMemoryAppearanceRepository(),
-            ),
             initialLastBackupAtProvider.overrideWithValue(backupDate),
             backupServiceProvider.overrideWithValue(
               const InMemoryBackupService(),

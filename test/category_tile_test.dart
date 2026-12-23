@@ -26,27 +26,25 @@ double _contrastRatio(Color a, Color b) {
 }
 
 void main() {
-  test('Light and Dark 12-hue category palettes pass >= 3.0:1 on 15% tint', () {
-    for (final entry in [('light', KColors.light), ('dark', KColors.dark)]) {
-      final p = entry.$2;
-      expect(p.categoryHues, hasLength(12));
-      for (var i = 0; i < p.categoryHues.length; i++) {
-        final hue = p.categoryHues[i];
-        final tint = hue.withValues(alpha: KPalette.categoryTileFillAlpha);
-        for (final base in [('surface', p.surface), ('canvas', p.canvas)]) {
-          final effectiveBg = Color.alphaBlend(tint, base.$2);
-          final ratio = _contrastRatio(hue, effectiveBg);
-          expect(
-            ratio,
-            greaterThanOrEqualTo(3.0),
-            reason:
-                '[${entry.$1}] categoryHues[$i] on 15% tint over ${base.$1}: '
-                '${ratio.toStringAsFixed(2)}:1 < 3.0:1',
-          );
-        }
-        expect(hue, isNot(p.received));
-        expect(hue, isNot(p.destructive));
+  test('Dark 12-hue category palette passes >= 3.0:1 on 15% tint', () {
+    const p = KColors.dark;
+    expect(p.categoryHues, hasLength(12));
+    for (var i = 0; i < p.categoryHues.length; i++) {
+      final hue = p.categoryHues[i];
+      final tint = hue.withValues(alpha: KPalette.categoryTileFillAlpha);
+      for (final base in [('surface', p.surface), ('canvas', p.canvas)]) {
+        final effectiveBg = Color.alphaBlend(tint, base.$2);
+        final ratio = _contrastRatio(hue, effectiveBg);
+        expect(
+          ratio,
+          greaterThanOrEqualTo(3.0),
+          reason:
+              '[dark] categoryHues[$i] on 15% tint over ${base.$1}: '
+              '${ratio.toStringAsFixed(2)}:1 < 3.0:1',
+        );
       }
+      expect(hue, isNot(p.received));
+      expect(hue, isNot(p.destructive));
     }
   });
 
@@ -65,13 +63,9 @@ void main() {
         expect(first, second);
         expect(
           first,
-          inInclusiveRange(0, KColors.light.categoryHues.length - 1),
+          inInclusiveRange(0, KColors.dark.categoryHues.length - 1),
         );
-        expect(categoryHueForId(id), KColors.light.categoryHues[first]);
-        expect(
-          categoryHueForId(id, palette: KColors.dark),
-          KColors.dark.categoryHues[first],
-        );
+        expect(categoryHueForId(id), KColors.dark.categoryHues[first]);
       }
     },
   );

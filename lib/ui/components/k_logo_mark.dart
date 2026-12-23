@@ -70,7 +70,7 @@ class _KLogoMarkState extends State<KLogoMark>
                 ink: p.ink,
                 onInk: p.onInk,
                 silver: p.silver,
-                highlight: KColors.light.surface,
+                highlight: KColors.pureWhite,
                 drawProgress: drawT,
                 dotProgress: dotT,
               ),

@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 Widget _wrap(Widget child) {
   return MaterialApp(
-    theme: KoshyaTheme.light,
+    theme: KoshyaTheme.dark,
     home: Scaffold(body: Center(child: child)),
   );
 }
@@ -195,7 +195,7 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
-            theme: KoshyaTheme.light,
+            theme: KoshyaTheme.dark,
             home: Scaffold(
               body: Builder(
                 builder: (context) => Center(
@@ -273,7 +273,7 @@ void main() {
         MediaQuery(
           data: const MediaQueryData(disableAnimations: true),
           child: MaterialApp(
-            theme: KoshyaTheme.light,
+            theme: KoshyaTheme.dark,
             home: Scaffold(
               body: Builder(
                 builder: (context) => Center(
@@ -333,7 +333,7 @@ void main() {
               MediaQuery(
                 data: MediaQueryData(textScaler: TextScaler.linear(scale)),
                 child: MaterialApp(
-                  theme: KoshyaTheme.light,
+                  theme: KoshyaTheme.dark,
                   home: Scaffold(
                     body: SingleChildScrollView(
                       padding: const EdgeInsets.all(KSpace.xl),

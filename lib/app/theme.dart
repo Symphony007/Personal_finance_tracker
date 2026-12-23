@@ -1,10 +1,8 @@
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Application Light and Dark themes derived exclusively from [KPalette] tokens.
+/// Application dark-only theme derived exclusively from [KColors.dark] tokens.
 abstract final class KoshyaTheme {
-  static ThemeData get light => _build(Brightness.light, KColors.light);
-
   static ThemeData get dark => _build(Brightness.dark, KColors.dark);
 
   static ThemeData _build(Brightness brightness, KPalette p) {

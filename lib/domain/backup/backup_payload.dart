@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/domain/backup/backup_models.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
@@ -13,7 +12,8 @@ Uint8List encodeBackupPayload(BackupPayload payload) {
     'app_schema_version': payload.appSchemaVersion,
     'exported_at': payload.exportedAt.toUtc().toIso8601String(),
     'prefs': <String, Object?>{
-      'appearance': payload.prefs.appearance.storageKey,
+      // Kept as "dark" for v1 backup format compatibility.
+      'appearance': 'dark',
       'profile_name': payload.prefs.profileName,
       'onboarding_completed': payload.prefs.onboardingCompleted,
     },
@@ -162,7 +162,6 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
     );
   }
   final prefs = BackupPrefs(
-    appearance: KAppearanceMode.fromStorageKey(appearanceRaw),
     profileName: profileNameRaw.trim(),
     onboardingCompleted: onboardingRaw,
   );
