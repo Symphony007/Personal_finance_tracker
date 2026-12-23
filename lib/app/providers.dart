@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/data/assets/vocabulary_loader.dart';
 import 'package:koshya/data/memory/in_memory_app_prefs_repository.dart';
 import 'package:koshya/data/memory/in_memory_appearance_repository.dart';
+import 'package:koshya/data/memory/in_memory_backup_service.dart';
 import 'package:koshya/data/repositories/app_prefs_repository.dart';
 import 'package:koshya/data/repositories/appearance_repository.dart';
+import 'package:koshya/data/repositories/backup_service.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/domain/clock.dart';
@@ -190,6 +192,35 @@ final initialProfileNameProvider = Provider<String>((ref) => '');
 
 final profileNameProvider = NotifierProvider<ProfileNameController, String>(
   ProfileNameController.new,
+);
+
+/// Pre-loaded timestamp of the last successful encrypted backup.
+final initialLastBackupAtProvider = Provider<DateTime?>((ref) => null);
+
+class LastBackupAtController extends Notifier<DateTime?> {
+  @override
+  DateTime? build() => ref.watch(initialLastBackupAtProvider);
+
+  Future<void> recordSuccess(DateTime timestampUtc) async {
+    final utc = timestampUtc.toUtc();
+    state = utc;
+    await ref.read(appPrefsRepositoryProvider).saveLastBackupAt(utc);
+  }
+}
+
+final lastBackupAtProvider =
+    NotifierProvider<LastBackupAtController, DateTime?>(
+      LastBackupAtController.new,
+    );
+
+/// Encrypted backup service provider (overridden with Drift in `main.dart`).
+final backupServiceProvider = Provider<BackupService>(
+  (ref) => const InMemoryBackupService(),
+);
+
+/// OS document picker wrapper (overridden with `file_picker` in `main.dart`).
+final backupFilePickerProvider = Provider<BackupFilePicker>(
+  (ref) => InMemoryBackupFilePicker(),
 );
 
 /// Preview-only pending item model used by the Review inbox screen until

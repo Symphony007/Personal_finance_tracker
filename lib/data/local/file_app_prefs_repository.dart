@@ -22,6 +22,7 @@ class FileAppPrefsRepository implements AppPrefsRepository {
   static const String _keyAppearance = 'appearance';
   static const String _keyProfileName = 'profile_name';
   static const String _keyOnboardingCompleted = 'onboarding_completed';
+  static const String _keyLastBackupAt = 'last_backup_at';
 
   final Future<Directory> Function() _directoryProvider;
   Future<void> _writeQueue = Future<void>.value();
@@ -75,12 +76,16 @@ class FileAppPrefsRepository implements AppPrefsRepository {
       final rawAppearance = data[_keyAppearance];
       final rawName = data[_keyProfileName];
       final rawDone = data[_keyOnboardingCompleted];
+      final rawLastBackup = data[_keyLastBackupAt];
       return AppPrefs(
         appearance: KAppearanceMode.fromStorageKey(
           rawAppearance is String ? rawAppearance : null,
         ),
         profileName: rawName is String ? rawName.trim() : '',
         onboardingCompleted: rawDone is bool ? rawDone : false,
+        lastBackupAt: rawLastBackup is String
+            ? DateTime.tryParse(rawLastBackup)?.toUtc()
+            : null,
       );
     } catch (_) {
       return const AppPrefs();
@@ -105,6 +110,22 @@ class FileAppPrefsRepository implements AppPrefsRepository {
         }
         data[_keyOnboardingCompleted] = true;
       });
+
+  @override
+  Future<void> saveLastBackupAt(DateTime timestampUtc) => _update((data) {
+    data[_keyLastBackupAt] = timestampUtc.toUtc().toIso8601String();
+  });
+
+  @override
+  Future<void> applyRestoredPrefs({
+    required KAppearanceMode appearance,
+    required String profileName,
+    required bool onboardingCompleted,
+  }) => _update((data) {
+    data[_keyAppearance] = appearance.storageKey;
+    data[_keyProfileName] = profileName.trim();
+    data[_keyOnboardingCompleted] = onboardingCompleted;
+  });
 }
 
 /// Thin adapter so existing `AppearanceRepository` consumers share a single

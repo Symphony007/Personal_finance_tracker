@@ -59,3 +59,15 @@ KeywordHint keywordHintFromRow(KeywordHintRow row) {
     hits: row.hits,
   );
 }
+
+PendingDetection pendingDetectionFromRow(PendingDetectionRow row) {
+  return PendingDetection(
+    id: row.id,
+    amount: Money.fromPaise(row.amountPaise),
+    direction: PendingDetectionDirection.values.byName(row.direction),
+    occurredOn: LocalDate.parse(row.occurredOn),
+    counterparty: row.counterparty,
+    reference: row.reference,
+    state: PendingDetectionState.values.byName(row.state),
+  );
+}

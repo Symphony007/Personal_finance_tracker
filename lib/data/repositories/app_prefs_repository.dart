@@ -7,6 +7,12 @@ abstract interface class AppPrefsRepository {
   Future<void> saveAppearance(KAppearanceMode mode);
   Future<void> saveProfileName(String name);
   Future<void> markOnboardingCompleted({String? profileName});
+  Future<void> saveLastBackupAt(DateTime timestampUtc);
+  Future<void> applyRestoredPrefs({
+    required KAppearanceMode appearance,
+    required String profileName,
+    required bool onboardingCompleted,
+  });
 }
 
 /// Resolves startup preferences so existing installs with transactions skip

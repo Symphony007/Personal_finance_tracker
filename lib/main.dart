@@ -9,16 +9,21 @@ import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/data/drift/database_safety.dart';
+import 'package:koshya/data/drift/drift_backup_service.dart';
 import 'package:koshya/data/drift/drift_repositories.dart';
 import 'package:koshya/data/local/file_app_prefs_repository.dart';
+import 'package:koshya/data/platform/file_picker_backup_io.dart';
 import 'package:koshya/data/repositories/app_prefs_repository.dart';
 import 'package:koshya/data/repositories/appearance_repository.dart';
+import 'package:koshya/data/repositories/backup_service.dart';
 import 'package:koshya/dev/database_check_screen.dart';
 import 'package:koshya/dev/shared/effects_debug_screen.dart';
 import 'package:koshya/dev/shared/showpiece_screen.dart';
 import 'package:koshya/dev/shared/suggester_playground_screen.dart';
 import 'package:koshya/domain/app_prefs.dart';
 import 'package:koshya/domain/appearance.dart';
+import 'package:koshya/domain/backup/backup.dart';
+import 'package:koshya/domain/clock.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/design_system_gallery_screen.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -97,11 +102,52 @@ class _KoshyaDbHost extends StatefulWidget {
 
 class _KoshyaDbHostState extends State<_KoshyaDbHost> {
   late OpenedKoshyaDatabase _openedDb = widget.initialDb;
+  late AppPrefs _currentPrefs = widget.initialPrefs;
+  final DatabaseKeyStore _keyStore = SecureDatabaseKeyStore();
+  final BackupFilePicker _backupFilePicker = const NativeBackupFilePicker();
+  String? _postRestoreInitialLocation;
 
   @override
   void dispose() {
     unawaited(_openedDb.repositories.dispose());
     super.dispose();
+  }
+
+  Future<BackupOperationResult<void>> _swapDatabase({
+    required File stagingFile,
+    required BackupPrefs restoredPrefs,
+  }) async {
+    final swapped = await swapEncryptedDatabaseAtomically(
+      currentDb: _openedDb,
+      stagingFile: stagingFile,
+      keyStore: _keyStore,
+      prefsRepo: widget.prefsRepo,
+      restoredPrefs: restoredPrefs,
+    );
+    final refreshedPrefs = await widget.prefsRepo.load();
+    if (!mounted) {
+      await swapped.opened.repositories.dispose();
+      return swapped.result;
+    }
+    setState(() {
+      _openedDb = swapped.opened;
+      _currentPrefs = refreshedPrefs;
+      if (swapped.result is BackupOperationSuccess<void>) {
+        _postRestoreInitialLocation = '/home';
+      }
+    });
+    return swapped.result;
+  }
+
+  BackupService _buildBackupService(OpenedKoshyaDatabase db) {
+    return DriftBackupService(
+      databaseProvider: () => _openedDb.database,
+      databasePath: db.databasePath,
+      keyStore: _keyStore,
+      prefsRepo: widget.prefsRepo,
+      clock: const SystemClock(),
+      onSwapDatabase: _swapDatabase,
+    );
   }
 
   Future<void> _resetDebugDatabase() async {
@@ -116,6 +162,7 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
     }
     setState(() {
       _openedDb = reopened;
+      _postRestoreInitialLocation = null;
     });
   }
 
@@ -155,20 +202,25 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
   @override
   Widget build(BuildContext context) {
     final db = _openedDb;
+    final backupService = _buildBackupService(db);
+    final startLocation =
+        _postRestoreInitialLocation ??
+        (_currentPrefs.onboardingCompleted ? null : '/onboarding');
     return ProviderScope(
       key: ValueKey(db),
       overrides: [
-        initialAppearanceProvider.overrideWithValue(
-          widget.initialPrefs.appearance,
-        ),
-        initialProfileNameProvider.overrideWithValue(
-          widget.initialPrefs.profileName,
-        ),
+        initialAppearanceProvider.overrideWithValue(_currentPrefs.appearance),
+        initialProfileNameProvider.overrideWithValue(_currentPrefs.profileName),
         initialOnboardingCompletedProvider.overrideWithValue(
-          widget.initialPrefs.onboardingCompleted,
+          _currentPrefs.onboardingCompleted,
+        ),
+        initialLastBackupAtProvider.overrideWithValue(
+          _currentPrefs.lastBackupAt,
         ),
         appPrefsRepositoryProvider.overrideWithValue(widget.prefsRepo),
         appearanceRepositoryProvider.overrideWithValue(widget.appearanceRepo),
+        backupServiceProvider.overrideWithValue(backupService),
+        backupFilePickerProvider.overrideWithValue(_backupFilePicker),
         accountRepositoryProvider.overrideWithValue(db.repositories.accounts),
         categoryRepositoryProvider.overrideWithValue(
           db.repositories.categories,
@@ -189,9 +241,7 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
       ],
       child: KoshyaApp(
         devTools: kDebugMode ? _buildDebugTools(db) : const [],
-        initialLocation: widget.initialPrefs.onboardingCompleted
-            ? null
-            : '/onboarding',
+        initialLocation: startLocation,
       ),
     );
   }

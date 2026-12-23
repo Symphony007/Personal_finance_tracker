@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:koshya/data/drift/database_safety.dart';
 import 'package:koshya/data/drift/drift_account_repository.dart';
+import 'package:koshya/data/drift/drift_backup_service.dart';
 import 'package:koshya/data/drift/drift_category_repository.dart';
 import 'package:koshya/data/drift/drift_keyword_hint_repository.dart';
 import 'package:koshya/data/drift/drift_transaction_repository.dart';
@@ -84,6 +85,7 @@ Future<OpenedKoshyaDatabase> openEncryptedKoshyaDatabaseAtFile({
 }) async {
   final stopwatch = Stopwatch()..start();
   await dbFile.parent.create(recursive: true);
+  await recoverInterruptedRestoreIfNeeded(dbFile);
 
   final keystoreSw = Stopwatch()..start();
   final hexKey = await resolveOrCreateDatabaseKey(
