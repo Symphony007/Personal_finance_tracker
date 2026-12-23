@@ -24,6 +24,7 @@ class FileAppPrefsRepository implements AppPrefsRepository {
   static const String _keyOnboardingCompleted = 'onboarding_completed';
 
   final Future<Directory> Function() _directoryProvider;
+  Future<void> _writeQueue = Future<void>.value();
 
   Future<File> _prefsFile() async {
     final dir = await _directoryProvider();
@@ -43,7 +44,16 @@ class FileAppPrefsRepository implements AppPrefsRepository {
     }
   }
 
-  Future<void> _update(void Function(Map<String, dynamic> data) mutate) async {
+  Future<void> _update(void Function(Map<String, dynamic> data) mutate) {
+    final next = _writeQueue.then((_) => _performUpdate(mutate));
+    // Keep the queue alive even if an earlier write fails unexpectedly.
+    _writeQueue = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> _performUpdate(
+    void Function(Map<String, dynamic> data) mutate,
+  ) async {
     try {
       final file = await _prefsFile();
       await file.parent.create(recursive: true);

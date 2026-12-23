@@ -289,8 +289,10 @@ class KDailyBars extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: KGlassMetrics.dailyBarsTopPad,
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: KGlassMetrics.dailyBarsTopPad,
+          ),
           child: Align(
             alignment: Alignment(alignX, 0.0),
             child: AnimatedSwitcher(
@@ -336,7 +338,9 @@ class KDailyBars extends StatelessWidget {
                   child: Semantics(
                     button: true,
                     selected: i == safeIndex,
-                    label: '${i + 1} $monthLabel',
+                    label: i >= futureStartIndex
+                        ? '${i + 1} $monthLabel, upcoming'
+                        : '${i + 1} $monthLabel, ${Money.fromPaise(valuesPaise[i]).format()}',
                     excludeSemantics: true,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
@@ -357,11 +361,14 @@ class KDailyBars extends StatelessWidget {
                                     curve: KMotion.snap,
                                   ),
                             builder: (context, t, _) {
-                              final targetH = math.max(
-                                5.0,
-                                (valuesPaise[i] / maxVal) *
-                                    KGlassMetrics.dailyBarsMaxBar,
-                              );
+                              final isFuture = i >= futureStartIndex;
+                              final targetH = isFuture && valuesPaise[i] == 0
+                                  ? 2.0
+                                  : math.max(
+                                      5.0,
+                                      (valuesPaise[i] / maxVal) *
+                                          KGlassMetrics.dailyBarsMaxBar,
+                                    );
                               return Transform.scale(
                                 scaleY: t,
                                 alignment: Alignment.bottomCenter,
@@ -370,7 +377,7 @@ class KDailyBars extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     color: i == safeIndex
                                         ? p.ink
-                                        : (i >= futureStartIndex
+                                        : (isFuture
                                               ? p.surfaceMuted
                                               : p.silver),
                                     borderRadius: BorderRadius.circular(
@@ -418,85 +425,177 @@ class KCategoryBar extends StatelessWidget {
     required this.icon,
     required this.amount,
     required this.percent,
+    this.onTap,
+    this.semanticLabel,
   });
 
   final String name;
   final Widget icon;
   final Money amount;
   final int percent;
+  final VoidCallback? onTap;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
     final clamped = (percent.clamp(0, 100)) / 100.0;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              IconTheme(
-                data: IconThemeData(color: p.ink, size: KSpace.lg),
-                child: icon,
-              ),
-              const SizedBox(width: KSpace.sm),
-              Expanded(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: KText.body.copyWith(
-                    color: p.ink,
-                    fontWeight: FontWeight.w500,
+    final formattedAmount = amount.format();
+    final isLargeText = MediaQuery.textScalerOf(context).scale(1.0) > 1.3;
+
+    Widget buildContent(Color bg, bool focused) {
+      final header = isLargeText
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    IconTheme(
+                      data: IconThemeData(color: p.ink, size: KSpace.lg),
+                      child: icon,
+                    ),
+                    const SizedBox(width: KSpace.sm),
+                    Expanded(
+                      child: Text(
+                        name,
+                        style: KText.body.copyWith(
+                          color: p.ink,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: KSpace.xs),
+                Wrap(
+                  spacing: KSpace.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      formattedAmount,
+                      style: KText.rowAmount.copyWith(color: p.ink),
+                    ),
+                    Text(
+                      '$percent%',
+                      style: KText.secondary.copyWith(
+                        color: p.textSecondary,
+                        fontFeatures: KText.rowAmount.fontFeatures,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                IconTheme(
+                  data: IconThemeData(color: p.ink, size: KSpace.lg),
+                  child: icon,
+                ),
+                const SizedBox(width: KSpace.sm),
+                Expanded(
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: KText.body.copyWith(
+                      color: p.ink,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                amount.format(),
-                style: KText.rowAmount.copyWith(color: p.ink),
-              ),
-              const SizedBox(width: KSpace.xs),
-              Text(
-                '$percent%',
-                style: KText.secondary.copyWith(
-                  color: p.textSecondary,
-                  fontFeatures: KText.rowAmount.fontFeatures,
+                const SizedBox(width: KSpace.sm),
+                Text(
+                  formattedAmount,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: KText.rowAmount.copyWith(color: p.ink),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: KSpace.sm),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(KRadius.pill),
-            child: Container(
-              height: KSize.barTrack,
-              color: p.surfaceMuted,
-              alignment: Alignment.centerLeft,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween<double>(begin: 0, end: clamped),
-                duration: reduceMotion
-                    ? KMotion.reduceMotion
-                    : KMotion.categoryBarGrow,
-                curve: reduceMotion ? Curves.linear : KMotion.apple,
-                builder: (context, t, child) => Transform.scale(
-                  scaleX: t,
-                  alignment: Alignment.centerLeft,
-                  child: child,
+                const SizedBox(width: KSpace.xs),
+                Text(
+                  '$percent%',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: KText.secondary.copyWith(
+                    color: p.textSecondary,
+                    fontFeatures: KText.rowAmount.fontFeatures,
+                  ),
                 ),
-                child: Container(
-                  width: double.infinity,
-                  height: KSize.barTrack,
-                  decoration: BoxDecoration(
-                    color: p.ink,
-                    borderRadius: BorderRadius.circular(KRadius.pill),
+              ],
+            );
+
+      return Container(
+        constraints: const BoxConstraints(minHeight: KSize.touchMin),
+        padding: const EdgeInsets.symmetric(vertical: KSpace.md),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(KRadius.input),
+          border: focused
+              ? Border.all(color: p.ink, width: KStroke.focus)
+              : null,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            header,
+            const SizedBox(height: KSpace.sm),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(KRadius.pill),
+              child: Container(
+                height: KSize.barTrack,
+                color: p.surfaceMuted,
+                alignment: Alignment.centerLeft,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(begin: 0, end: clamped),
+                  duration: reduceMotion
+                      ? KMotion.reduceMotion
+                      : KMotion.categoryBarGrow,
+                  curve: reduceMotion ? Curves.linear : KMotion.apple,
+                  builder: (context, t, child) => Transform.scale(
+                    scaleX: t,
+                    alignment: Alignment.centerLeft,
+                    child: child,
+                  ),
+                  child: Container(
+                    width: double.infinity,
+                    height: KSize.barTrack,
+                    decoration: BoxDecoration(
+                      color: p.ink,
+                      borderRadius: BorderRadius.circular(KRadius.pill),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
+      );
+    }
+
+    if (onTap == null) {
+      return Semantics(
+        label: semanticLabel ?? '$name, $formattedAmount, $percent percent',
+        excludeSemantics: true,
+        child: buildContent(KColors.transparent, false),
+      );
+    }
+    return Semantics(
+      button: true,
+      label:
+          semanticLabel ??
+          '$name, $formattedAmount, $percent percent. Show transactions',
+      excludeSemantics: true,
+      child: KInteractiveSurface(
+        onTap: onTap,
+        minWidth: KSize.touchMin,
+        minHeight: KSize.touchMin,
+        borderRadius: BorderRadius.circular(KRadius.input),
+        builder: (context, state) => buildContent(
+          state.pressed ? p.liftPressed : KColors.transparent,
+          state.focused,
+        ),
       ),
     );
   }

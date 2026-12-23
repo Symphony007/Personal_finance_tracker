@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koshya/app/navigation_state.dart';
 import 'package:koshya/app/providers.dart';
+import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/domain/reporting/monthly_summary.dart';
+import 'package:koshya/features/transactions/activity_controller.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,7 +16,8 @@ import 'package:material_ui/material_ui.dart';
 enum _InsightKind { spent, received }
 
 /// Insights screen ported from `Insights` in `figma_src/screens.tsx`
-/// lines 245–276 using live repository reporting (integer paise only).
+/// lines 245–276 using memoized single-pass reporting (`MonthlySummary` and
+/// `InsightsSnapshot`, integer paise only).
 class InsightsScreen extends ConsumerStatefulWidget {
   const InsightsScreen({super.key});
 
@@ -27,42 +30,45 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
   int? _selectedDayIndex;
   YearMonth? _lastMonth;
 
+  void _openCategoryInActivity({
+    required YearMonth month,
+    required String? categoryId,
+    required bool isSpent,
+  }) {
+    final filter = categoryId == null
+        ? const NeedsCategoryFilter()
+        : SpecificCategoryFilter(categoryId);
+    ref
+        .read(activityControllerProvider.notifier)
+        .applyInsightsCategoryFilter(
+          month: month,
+          categoryFilter: filter,
+          isSpent: isSpent,
+        );
+    ref.read(selectedTabProvider.notifier).select(KoshyaTab.activity);
+    context.go(KoshyaTab.activity.routePath);
+  }
+
+  void _openSmallSpendsInActivity(YearMonth month) {
+    ref.read(activityControllerProvider.notifier).applySmallSpendsFilter(month);
+    ref.read(selectedTabProvider.notifier).select(KoshyaTab.activity);
+    context.go(KoshyaTab.activity.routePath);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
     final today = ref.watch(clockProvider).today();
-    final txs =
-        ref.watch(transactionsStreamProvider).asData?.value ??
-        const <Transaction>[];
+    final snapshot = ref.watch(insightsSnapshotProvider);
     final categories =
         ref.watch(categoriesStreamProvider).asData?.value ?? const <Category>[];
     final categoriesById = {for (final c in categories) c.id: c};
-    final selectedMonth = ref.watch(selectedMonthProvider);
     final refSeries = ref.watch(referenceMonthSeriesProvider);
 
-    final txMonths = availableMonths(transactions: txs, today: today);
-    final months = refSeries == null
-        ? txMonths
-        : (<YearMonth>{...txMonths, ...refSeries.map((s) => s.month)}.toList()
-            ..sort());
-    final effectiveMonth = months.contains(selectedMonth)
-        ? selectedMonth
-        : months.last;
+    final months = snapshot.months;
+    final effectiveMonth = snapshot.selectedMonth;
     final monthIdx = months.indexOf(effectiveMonth);
-
-    final summary = computeMonthlySummary(
-      transactions: txs,
-      month: effectiveMonth,
-      today: today,
-    );
-    final prevMonth = monthIdx > 0 ? months[monthIdx - 1] : null;
-    final prevSummary = prevMonth == null
-        ? null
-        : computeMonthlySummary(
-            transactions: txs,
-            month: prevMonth,
-            today: today,
-          );
+    final summary = snapshot.summary;
 
     final refMatch = refSeries
         ?.where((s) => s.month == effectiveMonth)
@@ -75,7 +81,8 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
             activeDay: refMatch.activeDay,
           )
         : summary;
-    final dailyValues = _kind == _InsightKind.spent
+    final isSpent = _kind == _InsightKind.spent;
+    final dailyValues = isSpent
         ? effectiveSummary.dailySpentPaise
         : effectiveSummary.dailyReceivedPaise;
     final activeDay = effectiveSummary.activeDays;
@@ -98,14 +105,15 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     final dayVal = dailyValues.isEmpty ? 0 : dailyValues[safeSel];
     final dayAmountText = dayVal == 0
         ? Money.zero.format()
-        : (_kind == _InsightKind.received
-              ? Money.fromPaise(dayVal).formatSigned()
-              : Money.fromPaise(-dayVal).formatSigned());
+        : (isSpent
+              ? Money.fromPaise(-dayVal).formatSigned()
+              : Money.fromPaise(dayVal).formatSigned());
 
     // Honest category breakdown from real records (or reference percentages
     // only when `referenceMonthSeriesProvider` is active in preview).
-    final categoryRows = refMatch != null && spentPaise > 0
-        ? <({String name, String iconName, Money amount, int pct})>[
+    final liveCats = isSpent ? summary.categories : summary.receivedCategories;
+    final categoryRows = refMatch != null && isSpent && spentPaise > 0
+        ? <({String? id, String name, String iconName, Money amount, int pct})>[
             for (final pair in const <(String, int)>[
               ('Food & Dining', 32),
               ('Groceries', 24),
@@ -115,15 +123,17 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
               ('Health', 8),
             ])
               (
+                id: null,
                 name: pair.$1,
                 iconName: kIconNameForCategory(name: pair.$1),
                 amount: Money.fromPaise((spentPaise * pair.$2) ~/ 100),
                 pct: pair.$2,
               ),
           ]
-        : <({String name, String iconName, Money amount, int pct})>[
-            for (final row in summary.categories)
+        : <({String? id, String name, String iconName, Money amount, int pct})>[
+            for (final row in liveCats)
               (
+                id: row.categoryId,
                 name: row.categoryId == null
                     ? 'Needs category'
                     : (categoriesById[row.categoryId!]?.name ??
@@ -139,39 +149,37 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
               ),
           ];
 
-    // Honest comparison observation (only shown when previous month has data).
-    ({String title, String body})? comparisonCard;
-    if (prevSummary != null && summary.categories.isNotEmpty) {
-      final topCat = summary.categories.first;
-      final prevAmount = prevSummary.categories
-          .where((c) => c.categoryId == topCat.categoryId)
-          .firstOrNull
-          ?.amountPaise;
-      if (prevAmount != null &&
-          prevAmount > 0 &&
-          topCat.amountPaise != prevAmount) {
-        final pctChange =
-            (((topCat.amountPaise - prevAmount) * 100) / prevAmount).round();
-        final catLabel = topCat.categoryId == null
-            ? 'Needs category'
-            : (categoriesById[topCat.categoryId!]?.name ?? 'Needs category');
-        final verb = pctChange > 0 ? 'up' : 'down';
-        comparisonCard = (
-          title:
-              '$catLabel is $verb ${pctChange.abs()}% on ${monthFullName(prevSummary.month.month)}',
-          body:
-              'Compared with ${monthFullName(prevSummary.month.month)} records.',
-        );
-      }
-    }
+    // Neutral comparison card derived strictly from domain integer math.
+    final cmp = isSpent && refMatch == null ? snapshot.comparison : null;
+    final comparisonCard = cmp == null
+        ? null
+        : () {
+            final catLabel = cmp.categoryId == null
+                ? 'Needs category'
+                : (categoriesById[cmp.categoryId!]?.name ?? 'Needs category');
+            final prevName = monthFullName(cmp.previousMonth.month);
+            final verb = cmp.percentChange > 0 ? 'up' : 'down';
+            final curText = Money.fromPaise(cmp.currentAmountPaise).format();
+            final prevText = Money.fromPaise(cmp.previousAmountPaise).format();
+            return (
+              title:
+                  '$catLabel is $verb ${cmp.percentChange.abs()}% vs $prevName',
+              body: cmp.isFullMonthComparison
+                  ? '$curText compared with $prevText in $prevName.'
+                  : 'Days 1\u2013${cmp.daysCompared}: $curText compared with $prevText in $prevName.',
+            );
+          }();
 
     final media = MediaQuery.of(context);
+    final isLargeText = media.textScaler.scale(1.0) > 1.3;
     final topPad = math.max(
       KGlassMetrics.screenTopPad,
       media.padding.top + KSpace.md,
     );
     final bottomPad =
         KGlassMetrics.scrollBottomPadTsx + media.viewPadding.bottom;
+    final monthTitle = formatMonthTitle(effectiveMonth, today);
+    final monthName = monthFullName(effectiveMonth.month);
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(KSpace.xl, topPad, KSpace.xl, bottomPad),
@@ -198,7 +206,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
           KStaggerItem(
             index: 1,
             child: KMonthSwitcher(
-              title: monthFullName(effectiveMonth.month),
+              title: monthTitle,
               previousEnabled: prevEnabled,
               nextEnabled: nextEnabled,
               onPrevious: () => ref
@@ -243,16 +251,14 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    '${safeSel + 1} ${monthShortName(effectiveMonth.month)} · ${_kind == _InsightKind.spent ? 'Spent' : 'Received'}',
+                    '${safeSel + 1} ${monthShortName(effectiveMonth.month)} · ${isSpent ? 'Spent' : 'Received'}',
                     style: KText.secondary.copyWith(color: p.textSecondary),
                   ),
                   const SizedBox(height: KSpace.xs),
                   Text(
                     dayAmountText,
                     style: KText.title.copyWith(
-                      color: _kind == _InsightKind.received && dayVal > 0
-                          ? p.received
-                          : p.ink,
+                      color: !isSpent && dayVal > 0 ? p.received : p.ink,
                       fontFeatures: KText.rowAmount.fontFeatures,
                     ),
                   ),
@@ -268,28 +274,53 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
             ),
           ),
           const SizedBox(height: KSpace.xxl),
-          Row(
-            children: [
-              _StatTile(
-                label: 'Spent',
-                value: Money.fromPaise(-spentPaise).formatSigned(),
-                color: p.ink,
-                showLeftBorder: false,
-              ),
-              _StatTile(
-                label: 'Received',
-                value: Money.fromPaise(receivedPaise).formatSigned(),
-                color: p.received,
-                showLeftBorder: true,
-              ),
-              _StatTile(
-                label: 'Net',
-                value: Money.fromPaise(netPaise).formatSigned(),
-                color: p.ink,
-                showLeftBorder: true,
-              ),
-            ],
-          ),
+          if (isLargeText)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _StackedStatRow(
+                  label: 'Spent',
+                  value: Money.fromPaise(-spentPaise).formatSigned(),
+                  color: p.ink,
+                  showDivider: true,
+                ),
+                _StackedStatRow(
+                  label: 'Received',
+                  value: Money.fromPaise(receivedPaise).formatSigned(),
+                  color: p.received,
+                  showDivider: true,
+                ),
+                _StackedStatRow(
+                  label: 'Net',
+                  value: Money.fromPaise(netPaise).formatSigned(),
+                  color: p.ink,
+                  showDivider: false,
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                _StatTile(
+                  label: 'Spent',
+                  value: Money.fromPaise(-spentPaise).formatSigned(),
+                  color: p.ink,
+                  showLeftBorder: false,
+                ),
+                _StatTile(
+                  label: 'Received',
+                  value: Money.fromPaise(receivedPaise).formatSigned(),
+                  color: p.received,
+                  showLeftBorder: true,
+                ),
+                _StatTile(
+                  label: 'Net',
+                  value: Money.fromPaise(netPaise).formatSigned(),
+                  color: p.ink,
+                  showLeftBorder: true,
+                ),
+              ],
+            ),
           if (effectiveSummary.refundsPaise > 0) ...[
             const SizedBox(height: KSpace.md),
             Text(
@@ -310,10 +341,12 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
           ),
           const SizedBox(height: KSpace.xs),
           if (categoryRows.isEmpty)
-            const KEmptyState(
-              icon: KIcon('chart', size: KSpace.xxl),
-              title: 'Insights',
-              message: 'No transactions in this month yet.',
+            KEmptyState(
+              icon: const KIcon('chart', size: KSpace.xxl),
+              title: isSpent ? 'No spending yet' : 'Nothing received yet',
+              message: isSpent
+                  ? 'No expenses recorded in $monthName yet.'
+                  : 'No income recorded in $monthName yet.',
             )
           else
             for (final row in categoryRows)
@@ -322,6 +355,13 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                 icon: KIcon(row.iconName, size: KSpace.lg + 2, color: p.ink),
                 amount: row.amount,
                 percent: row.pct,
+                onTap: refMatch != null
+                    ? null
+                    : () => _openCategoryInActivity(
+                        month: effectiveMonth,
+                        categoryId: row.id,
+                        isSpent: isSpent,
+                      ),
               ),
           if (summary.smallSpendsCount > 0 || refMatch != null) ...[
             const SizedBox(height: KSpace.xxl),
@@ -342,13 +382,13 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                   const SizedBox(height: KSpace.xs),
                   Text(
                     refMatch != null
-                        ? 'Transactions under ₹50: 23 this month, ₹680 total'
-                        : 'Transactions under ₹50: ${summary.smallSpendsCount} this month, ${summary.smallSpendsTotal.format()} total',
+                        ? 'Transactions under \u20B950: 23 this month, \u20B9680 total'
+                        : 'Transactions under \u20B950: ${summary.smallSpendsCount} this month, ${summary.smallSpendsTotal.format()} total',
                     style: KText.rowAmount.copyWith(color: p.ink),
                   ),
                   const SizedBox(height: KSpace.xs),
                   Text(
-                    'Small purchases add up. Here is what they are.',
+                    'Confirmed expenses under \u20B950 in $monthName.',
                     style: KText.body.copyWith(color: p.textSecondary),
                   ),
                   const SizedBox(height: KSpace.md),
@@ -356,12 +396,9 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                     label: 'See small spends',
                     variant: KButtonVariant.secondary,
                     fullWidth: true,
-                    onPressed: () {
-                      ref
-                          .read(selectedTabProvider.notifier)
-                          .select(KoshyaTab.activity);
-                      context.go(KoshyaTab.activity.routePath);
-                    },
+                    onPressed: refMatch != null
+                        ? null
+                        : () => _openSmallSpendsInActivity(effectiveMonth),
                   ),
                 ],
               ),
@@ -416,6 +453,43 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StackedStatRow extends StatelessWidget {
+  const _StackedStatRow({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.showDivider,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+  final bool showDivider;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.kColors;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
+      decoration: BoxDecoration(
+        border: showDivider
+            ? Border(
+                bottom: BorderSide(color: p.hairline, width: KStroke.thin),
+              )
+            : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: KText.secondary.copyWith(color: p.textSecondary)),
+          const SizedBox(height: KSpace.xs),
+          Text(value, style: KText.rowAmount.copyWith(color: color)),
         ],
       ),
     );

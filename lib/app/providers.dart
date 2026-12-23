@@ -10,6 +10,7 @@ import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/id_generator.dart';
 import 'package:koshya/domain/models/models.dart';
+import 'package:koshya/domain/reporting/monthly_summary.dart';
 import 'package:koshya/domain/suggester/suggester.dart';
 
 /// Wall-clock provider (overridable in tests and demo presets).
@@ -265,3 +266,24 @@ class ReferenceMonthSeries {
 final referenceMonthSeriesProvider = Provider<List<ReferenceMonthSeries>?>(
   (ref) => null,
 );
+
+/// Memoized single-pass Insights snapshot derived from active transactions,
+/// [selectedMonthProvider], and [clockProvider]. Avoids re-scanning thousands
+/// of rows when tapping daily bars or switching Spent / Received.
+final insightsSnapshotProvider = Provider<InsightsSnapshot>((ref) {
+  final today = ref.watch(clockProvider).today();
+  final selectedMonth = ref.watch(selectedMonthProvider);
+  final txs =
+      ref.watch(transactionsStreamProvider).asData?.value ??
+      const <Transaction>[];
+  final refSeries = ref.watch(referenceMonthSeriesProvider);
+  final extraMonths = refSeries == null
+      ? const <YearMonth>[]
+      : [for (final s in refSeries) s.month];
+  return buildInsightsSnapshot(
+    transactions: txs,
+    selectedMonth: selectedMonth,
+    today: today,
+    extraMonths: extraMonths,
+  );
+});

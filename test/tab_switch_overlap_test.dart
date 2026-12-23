@@ -218,7 +218,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    expect(find.text('No transactions in this month yet.'), findsOneWidget);
+    expect(find.textContaining('No expenses recorded in '), findsOneWidget);
     expect(
       _maxOpacityForText(tester, 'Home', within: bar),
       lessThanOrEqualTo(0.05),

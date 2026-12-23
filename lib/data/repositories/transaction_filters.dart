@@ -83,6 +83,9 @@ class ActivityQuery {
     this.categoryFilter = const AllCategoriesFilter(),
     this.dateRange,
     this.searchText,
+    this.confirmedOnly = false,
+    this.maxAmountPaiseExclusive,
+    this.includeLinkedRefunds = false,
   });
 
   final ActivityKindFilter kind;
@@ -90,23 +93,46 @@ class ActivityQuery {
   final DateRange? dateRange;
   final String? searchText;
 
+  /// When `true`, excludes voided transactions so drill-downs match reporting.
+  final bool confirmedOnly;
+
+  /// When non-null, includes only rows with `amount.paise < value` (for
+  /// example `5000` for "Small spends" under ₹50).
+  final int? maxAmountPaiseExclusive;
+
+  /// When `true` and [kind] is [ActivityKindFilter.spent], includes confirmed
+  /// refunds whose category (or original expense's category) matches
+  /// [categoryFilter], matching HLD 7.1 net category totals.
+  final bool includeLinkedRefunds;
+
   bool get hasActiveFilters =>
       kind != ActivityKindFilter.all ||
       categoryFilter is! AllCategoriesFilter ||
       dateRange != null ||
-      (searchText?.trim().isNotEmpty ?? false);
+      (searchText?.trim().isNotEmpty ?? false) ||
+      confirmedOnly ||
+      maxAmountPaiseExclusive != null ||
+      includeLinkedRefunds;
 
   ActivityQuery copyWith({
     ActivityKindFilter? kind,
     CategoryFilter? categoryFilter,
     DateRange? Function()? dateRange,
     String? Function()? searchText,
+    bool? confirmedOnly,
+    int? Function()? maxAmountPaiseExclusive,
+    bool? includeLinkedRefunds,
   }) {
     return ActivityQuery(
       kind: kind ?? this.kind,
       categoryFilter: categoryFilter ?? this.categoryFilter,
       dateRange: dateRange != null ? dateRange() : this.dateRange,
       searchText: searchText != null ? searchText() : this.searchText,
+      confirmedOnly: confirmedOnly ?? this.confirmedOnly,
+      maxAmountPaiseExclusive: maxAmountPaiseExclusive != null
+          ? maxAmountPaiseExclusive()
+          : this.maxAmountPaiseExclusive,
+      includeLinkedRefunds: includeLinkedRefunds ?? this.includeLinkedRefunds,
     );
   }
 
@@ -117,10 +143,21 @@ class ActivityQuery {
           other.kind == kind &&
           other.categoryFilter == categoryFilter &&
           other.dateRange == dateRange &&
-          other.searchText == searchText);
+          other.searchText == searchText &&
+          other.confirmedOnly == confirmedOnly &&
+          other.maxAmountPaiseExclusive == maxAmountPaiseExclusive &&
+          other.includeLinkedRefunds == includeLinkedRefunds);
 
   @override
-  int get hashCode => Object.hash(kind, categoryFilter, dateRange, searchText);
+  int get hashCode => Object.hash(
+    kind,
+    categoryFilter,
+    dateRange,
+    searchText,
+    confirmedOnly,
+    maxAmountPaiseExclusive,
+    includeLinkedRefunds,
+  );
 }
 
 /// One paged snapshot emitted by `TransactionRepository.watchActivity`.

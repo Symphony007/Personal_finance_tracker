@@ -65,16 +65,16 @@ Steps
 
 ---
 
-## Phase 3 — Insights *(UI ported in v5, 2026-12-23)*
+## Phase 3 — Insights *(Done 2026-12-23, pending owner phone check)*
 **Goal:** clear daily, monthly and category understanding.
 **Effort:** M
 
 Steps
-1. Month switcher with first-record bound and disabled arrows. *(Done)*
-2. Daily bar chart, tap to select a day, accessible labels, future days as muted bars. *(Done)*
-3. Spent and Received toggle, three tiles, "By category" bars including "Needs category". *(Done)*
-4. "Small spends" card (under ₹50) with neutral wording; one neutral comparison card. *(Done)*
-5. Empty states and tests with very little data and very large data. *(Remaining)*
+1. Month switcher with first-record bound and disabled arrows. *(Done — appends year when crossing years)*
+2. Daily bar chart, tap to select a day, accessible labels, future days as muted bars. *(Done — amounts/upcoming in Semantics labels, faint 2 dp future dashes)*
+3. Spent and Received toggle, three tiles, "By category" bars including "Needs category". *(Done — separate income categories, tap opens Activity filtered to exact matching records including linked refunds)*
+4. "Small spends" card (under ₹50) with neutral wording; one neutral comparison card. *(Done — button opens Activity with removable `Under ₹50` chip; same-day integer comparison hidden when insufficient data)*
+5. Empty states and tests with very little data and very large data. *(Done — empty, 1-record, 5,000-record perf, `₹99,99,99,999.99`, 200% scale, and Drift/InMemory filter-sum parity tests)*
 
 **Done when:** numbers on Insights equal what you compute by hand for a month of real data.
 **You approve:** the chart readability and wording.

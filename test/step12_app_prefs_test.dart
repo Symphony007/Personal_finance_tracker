@@ -8,8 +8,10 @@ import 'package:koshya/data/local/file_app_prefs_repository.dart';
 import 'package:koshya/data/memory/in_memory_app_prefs_repository.dart';
 import 'package:koshya/data/memory/in_memory_appearance_repository.dart';
 import 'package:koshya/data/memory/in_memory_repositories.dart';
+import 'package:koshya/data/repositories/app_prefs_repository.dart';
 import 'package:koshya/domain/app_prefs.dart';
 import 'package:koshya/domain/appearance.dart';
+import 'package:koshya/features/more/more_screen.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -65,7 +67,79 @@ void main() {
     expect(badTypes.appearance, KAppearanceMode.dark);
     expect(badTypes.profileName, '');
     expect(badTypes.onboardingCompleted, isFalse);
+
+    // Concurrent writes are queued and must not overwrite one another.
+    await Future.wait([
+      appearanceAdapter.save(KAppearanceMode.light),
+      repo.saveProfileName('Ananya'),
+      repo.markOnboardingCompleted(),
+    ]);
+    final concurrent = await repo.load();
+    expect(concurrent.appearance, KAppearanceMode.light);
+    expect(concurrent.profileName, 'Ananya');
+    expect(concurrent.onboardingCompleted, isTrue);
   });
+
+  test('resolveInitialAppPrefs skips onboarding only for existing installs with transactions', () async {
+    final existingRepo = InMemoryAppPrefsRepository(
+      initial: const AppPrefs(profileName: 'Deep', onboardingCompleted: false),
+    );
+    final resolvedExisting = await resolveInitialAppPrefs(
+      loadedPrefs: await existingRepo.load(),
+      prefsRepo: existingRepo,
+      hasExistingTransactions: () async => true,
+    );
+    expect(resolvedExisting.onboardingCompleted, isTrue);
+    expect(resolvedExisting.profileName, 'Deep');
+    expect((await existingRepo.load()).onboardingCompleted, isTrue);
+
+    final freshRepo = InMemoryAppPrefsRepository(
+      initial: const AppPrefs(onboardingCompleted: false),
+    );
+    final resolvedFresh = await resolveInitialAppPrefs(
+      loadedPrefs: await freshRepo.load(),
+      prefsRepo: freshRepo,
+      hasExistingTransactions: () async => false,
+    );
+    expect(resolvedFresh.onboardingCompleted, isFalse);
+    expect((await freshRepo.load()).onboardingCompleted, isFalse);
+  });
+
+  testWidgets(
+    'More screen lets the user set or edit their profile name and persists it',
+    (tester) async {
+      final prefsRepo = InMemoryAppPrefsRepository(
+        initial: const AppPrefs(profileName: '', onboardingCompleted: true),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          overrides: [
+            kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
+            appPrefsRepositoryProvider.overrideWithValue(prefsRepo),
+            appearanceRepositoryProvider.overrideWithValue(
+              InMemoryAppearanceRepository(),
+            ),
+            initialOnboardingCompletedProvider.overrideWithValue(true),
+            initialProfileNameProvider.overrideWithValue(''),
+          ],
+          child: const MaterialApp(home: Scaffold(body: MoreScreen())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('You'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Set your name'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'Kiran');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kiran'), findsOneWidget);
+      expect((await prefsRepo.load()).profileName, 'Kiran');
+    },
+  );
 
   testWidgets(
     'First launch shows onboarding -> profile saves name & flag; returning launch opens Home directly',
