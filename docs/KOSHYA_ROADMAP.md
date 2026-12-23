@@ -47,7 +47,7 @@ Steps
 
 ---
 
-## Phase 2 — Transaction core *(UI & core screens ported in v5, 2026-12-23)*
+## Phase 2 — Transaction core *(UI & core screens ported in v5, 2026-12-23; approved 2026-12-23)*
 **Goal:** record and review money, with categories that grow from use.
 **Effort:** L
 
