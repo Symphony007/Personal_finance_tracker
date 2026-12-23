@@ -115,15 +115,51 @@ class InMemoryTransactionRepository implements TransactionRepository {
 
       _store.transactions[savedTx.id] = savedTx;
 
-      if (resolvedCategory != null || effectiveRejectedId != null) {
-        final tokens = extractHintTokens(savedTx.note);
-        if (tokens.isNotEmpty) {
-          InMemoryKeywordHintRepository.applyHintUpdates(
-            _store.keywordHints,
-            categoryId: resolvedCategory?.id,
-            tokens: tokens,
-            rejectedCategoryId: effectiveRejectedId,
-          );
+      if (existingTx == null) {
+        if (resolvedCategory != null || effectiveRejectedId != null) {
+          final tokens = extractHintTokens(savedTx.note);
+          if (tokens.isNotEmpty) {
+            InMemoryKeywordHintRepository.applyHintUpdates(
+              _store.keywordHints,
+              categoryId: resolvedCategory?.id,
+              tokens: tokens,
+              rejectedCategoryId: effectiveRejectedId,
+            );
+          }
+        }
+      } else {
+        final categoryChanged = existingTx.categoryId != resolvedCategory?.id;
+        if (categoryChanged) {
+          if (existingTx.categoryId != null) {
+            final oldTokens = extractHintTokens(existingTx.note);
+            if (oldTokens.isNotEmpty) {
+              InMemoryKeywordHintRepository.applyHintUpdates(
+                _store.keywordHints,
+                tokens: oldTokens,
+                rejectedCategoryId: existingTx.categoryId,
+              );
+            }
+          }
+          if (resolvedCategory != null) {
+            final newTokens = extractHintTokens(savedTx.note);
+            if (newTokens.isNotEmpty) {
+              InMemoryKeywordHintRepository.applyHintUpdates(
+                _store.keywordHints,
+                categoryId: resolvedCategory.id,
+                tokens: newTokens,
+              );
+            }
+          }
+        } else if (effectiveRejectedId != null &&
+            effectiveRejectedId != resolvedCategory?.id) {
+          final tokens = extractHintTokens(savedTx.note);
+          if (tokens.isNotEmpty) {
+            InMemoryKeywordHintRepository.applyHintUpdates(
+              _store.keywordHints,
+              tokens: tokens,
+              rejectedCategoryId: effectiveRejectedId,
+            );
+          }
         }
       }
 

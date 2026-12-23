@@ -128,7 +128,48 @@ String formatRelativeDateChip(LocalDate date, LocalDate today) {
   return '${date.day} $month ${date.year}';
 }
 
-/// Immutable state for adding a Spent or Received transaction.
+/// Formats positive integer [paise] into raw keypad input digits (no commas,
+/// no rupee symbol, omits trailing `.00` for whole rupees).
+String formatAmountInputFromPaise(int paise) {
+  if (paise <= 0) return '';
+  final rupees = paise ~/ 100;
+  final rem = paise % 100;
+  if (rem == 0) return '$rupees';
+  return '$rupees.${rem.toString().padLeft(2, '0')}';
+}
+
+/// Snapshot of an existing confirmed transaction being edited, used for dirty
+/// checks and preserving immutable fields (`id`, `createdAt`, `occurredTime`,
+/// `source`, `status`).
+class AddTransactionEditBaseline {
+  const AddTransactionEditBaseline({
+    required this.id,
+    required this.status,
+    required this.source,
+    required this.kind,
+    required this.amountPaise,
+    required this.occurredOn,
+    this.occurredTime,
+    required this.accountId,
+    required this.note,
+    required this.originalCategoryId,
+    required this.originalCategory,
+  });
+
+  final String id;
+  final TransactionStatus status;
+  final TransactionSource source;
+  final AddTransactionKind kind;
+  final int amountPaise;
+  final LocalDate occurredOn;
+  final LocalTime? occurredTime;
+  final String accountId;
+  final String note;
+  final String? originalCategoryId;
+  final SelectedCategory originalCategory;
+}
+
+/// Immutable state for adding or editing a Spent or Received transaction.
 class AddTransactionState {
   const AddTransactionState({
     this.amountInput = '',
@@ -145,6 +186,7 @@ class AddTransactionState {
     this.userLockedCategory = false,
     this.editedSuggestedNewName,
     this.categoryNotice,
+    this.editingBaseline,
   });
 
   final String amountInput;
@@ -175,6 +217,12 @@ class AddTransactionState {
   /// Optional inline feedback (for example `"Using existing 'Food'"`).
   final String? categoryNotice;
 
+  /// Non-null when editing an existing transaction instead of creating a new one.
+  final AddTransactionEditBaseline? editingBaseline;
+
+  /// True when the sheet is editing an existing transaction.
+  bool get isEditing => editingBaseline != null;
+
   /// Parses [amountInput] via [Money.parse].
   MoneyParseResult get parsedAmount => Money.parse(amountInput);
 
@@ -191,11 +239,26 @@ class AddTransactionState {
   String get formattedAmount =>
       AmountKeypad.formatLive(amountInput, includeRupeeSymbol: true);
 
-  /// True when the user has entered an amount, description, or custom category.
-  bool get hasUnsavedChanges =>
-      amountInput.isNotEmpty ||
-      note.trim().isNotEmpty ||
-      (userLockedCategory && selectedCategory is! NoCategorySelected);
+  /// True when the user has unsaved input (add mode) or changed any field from
+  /// [editingBaseline] (edit mode).
+  bool get hasUnsavedChanges {
+    final baseline = editingBaseline;
+    if (baseline != null) {
+      final parsed = parsedAmount;
+      final currentPaise = parsed is MoneyParseSuccess
+          ? parsed.value.paise
+          : -1;
+      return currentPaise != baseline.amountPaise ||
+          kind != baseline.kind ||
+          occurredOn != baseline.occurredOn ||
+          selectedAccountId != baseline.accountId ||
+          note.trim() != baseline.note.trim() ||
+          selectedCategory != baseline.originalCategory;
+    }
+    return amountInput.isNotEmpty ||
+        note.trim().isNotEmpty ||
+        (userLockedCategory && selectedCategory is! NoCategorySelected);
+  }
 
   /// True when all inputs satisfy submission constraints.
   bool get canSave =>
@@ -209,9 +272,19 @@ class AddTransactionState {
     return null;
   }
 
-  /// Effective category ID when an existing category was auto-preselected and
-  /// later overridden or cleared by the user.
+  /// Effective category ID to decrement when an auto-preselected (add mode) or
+  /// original saved category (edit mode) was changed or cleared.
   String? get rejectedCategoryIdForSave {
+    final baseline = editingBaseline;
+    if (baseline != null) {
+      final oldId = baseline.originalCategoryId;
+      if (oldId == null) return null;
+      final current = selectedCategory;
+      if (current is ExistingCategorySelected && current.categoryId == oldId) {
+        return null;
+      }
+      return oldId;
+    }
     final preselectedId = autoPreselectedCategoryId;
     if (preselectedId == null) return null;
     final current = selectedCategory;
@@ -244,6 +317,7 @@ class AddTransactionState {
     bool? userLockedCategory,
     String? Function()? editedSuggestedNewName,
     String? Function()? categoryNotice,
+    AddTransactionEditBaseline? editingBaseline,
   }) {
     return AddTransactionState(
       amountInput: amountInput ?? this.amountInput,
@@ -268,11 +342,12 @@ class AddTransactionState {
       categoryNotice: categoryNotice != null
           ? categoryNotice()
           : this.categoryNotice,
+      editingBaseline: editingBaseline ?? this.editingBaseline,
     );
   }
 }
 
-/// Pure, Flutter-free business logic for adding a transaction.
+/// Pure, Flutter-free business logic for adding or editing a transaction.
 ///
 /// Manages keypad edits, Spend/Receive toggle, date bounds (`2000-01-01` to
 /// `clock.today()`), Cash/UPI default account resolution, category selection &
@@ -284,14 +359,79 @@ class AddTransactionLogic {
     required Clock clock,
     List<Account> initialAccounts = const [],
     Transaction? initialMostRecentTransaction,
+    AddTransactionKind initialKind = AddTransactionKind.spent,
+    Transaction? editingTransaction,
+    Category? editingCategory,
   }) : _clock = clock,
-       _state = AddTransactionState(
-         occurredOn: clock.today(),
-         selectedAccountId: resolveDefaultAccountId(
-           accounts: initialAccounts,
-           mostRecentTransaction: initialMostRecentTransaction,
-         ),
+       _state = _buildInitialState(
+         clock: clock,
+         initialAccounts: initialAccounts,
+         initialMostRecentTransaction: initialMostRecentTransaction,
+         initialKind: initialKind,
+         editingTransaction: editingTransaction,
+         editingCategory: editingCategory,
        );
+
+  static AddTransactionState _buildInitialState({
+    required Clock clock,
+    required List<Account> initialAccounts,
+    required Transaction? initialMostRecentTransaction,
+    required AddTransactionKind initialKind,
+    required Transaction? editingTransaction,
+    required Category? editingCategory,
+  }) {
+    if (editingTransaction != null) {
+      final kind = editingTransaction.type == TransactionType.income
+          ? AddTransactionKind.received
+          : AddTransactionKind.spent;
+      final selectedCategory =
+          editingCategory != null &&
+              editingCategory.id == editingTransaction.categoryId &&
+              editingCategory.kind == kind.categoryKind
+          ? ExistingCategorySelected(
+              categoryId: editingCategory.id,
+              kind: editingCategory.kind,
+              name: editingCategory.name,
+              iconKey: editingCategory.iconKey,
+            )
+          : const NoCategorySelected();
+      final baseline = AddTransactionEditBaseline(
+        id: editingTransaction.id,
+        status: editingTransaction.status,
+        source: editingTransaction.source,
+        kind: kind,
+        amountPaise: editingTransaction.amount.paise,
+        occurredOn: editingTransaction.occurredOn,
+        occurredTime: editingTransaction.occurredTime,
+        accountId: editingTransaction.accountId,
+        note: editingTransaction.note,
+        originalCategoryId: editingTransaction.categoryId,
+        originalCategory: selectedCategory,
+      );
+      return AddTransactionState(
+        amountInput: formatAmountInputFromPaise(
+          editingTransaction.amount.paise,
+        ),
+        kind: kind,
+        occurredOn: editingTransaction.occurredOn,
+        selectedAccountId: editingTransaction.accountId,
+        note: editingTransaction.note,
+        userPickedAccount: true,
+        selectedCategory: selectedCategory,
+        userLockedCategory: true,
+        editingBaseline: baseline,
+      );
+    }
+
+    return AddTransactionState(
+      kind: initialKind,
+      occurredOn: clock.today(),
+      selectedAccountId: resolveDefaultAccountId(
+        accounts: initialAccounts,
+        mostRecentTransaction: initialMostRecentTransaction,
+      ),
+    );
+  }
 
   final TransactionRepository transactionRepository;
   final Clock _clock;
@@ -815,15 +955,18 @@ class AddTransactionLogic {
 
     final rejectedCategoryId = _state.rejectedCategoryIdForSave;
 
+    final baseline = _state.editingBaseline;
     final draft = TransactionDraft(
+      id: baseline?.id,
       type: _state.kind.transactionType,
-      status: TransactionStatus.confirmed,
+      status: baseline?.status ?? TransactionStatus.confirmed,
       amount: amount,
       occurredOn: _state.occurredOn,
+      occurredTime: baseline?.occurredTime,
       accountId: accountId,
       categoryId: categoryId,
       note: _state.note.trim(),
-      source: TransactionSource.manual,
+      source: baseline?.source ?? TransactionSource.manual,
       rejectedCategoryId: rejectedCategoryId,
     );
 

@@ -9,7 +9,23 @@ import 'package:koshya/domain/suggester/suggester.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 
-/// Riverpod adapter around [AddTransactionLogic] for the Add transaction sheet.
+/// Optional launch seed passed into an open Add/Edit transaction sheet.
+class AddTransactionSeed {
+  const AddTransactionSeed({
+    this.initialKind = AddTransactionKind.spent,
+    this.editingTransaction,
+    this.editingCategory,
+  });
+
+  final AddTransactionKind initialKind;
+  final Transaction? editingTransaction;
+  final Category? editingCategory;
+}
+
+/// Scoped launch seed overridden inside `showAddTransactionSheet`.
+final addTransactionSeedProvider = Provider<AddTransactionSeed?>((ref) => null);
+
+/// Riverpod adapter around [AddTransactionLogic] for the Add/Edit sheet.
 ///
 /// Debounces description suggestions at ~150 ms ([KMotion.fastIn]) and calls
 /// strictly through the [CategorySuggester] abstraction.
@@ -30,12 +46,16 @@ class AddTransactionController extends Notifier<AddTransactionState> {
     final accounts = ref.read(accountsStreamProvider).asData?.value ?? const [];
     final recent =
         ref.read(recentTransactionsProvider(1)).asData?.value ?? const [];
+    final seed = ref.read(addTransactionSeedProvider);
 
     final logic = AddTransactionLogic(
       transactionRepository: txRepo,
       clock: clock,
       initialAccounts: accounts,
       initialMostRecentTransaction: recent.firstOrNull,
+      initialKind: seed?.initialKind ?? AddTransactionKind.spent,
+      editingTransaction: seed?.editingTransaction,
+      editingCategory: seed?.editingCategory,
     );
     _logic = logic;
 

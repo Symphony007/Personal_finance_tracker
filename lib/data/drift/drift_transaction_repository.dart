@@ -184,15 +184,52 @@ class DriftTransactionRepository implements TransactionRepository {
 
       await _db.into(_db.transactions).insertOnConflictUpdate(companion);
 
-      if (resolvedCategory != null || effectiveRejectedId != null) {
-        final tokens = extractHintTokens(savedTx.note);
-        if (tokens.isNotEmpty) {
-          await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
-            _db,
-            categoryId: resolvedCategory?.id,
-            tokens: tokens,
-            rejectedCategoryId: effectiveRejectedId,
-          );
+      if (existingTxRow == null) {
+        if (resolvedCategory != null || effectiveRejectedId != null) {
+          final tokens = extractHintTokens(savedTx.note);
+          if (tokens.isNotEmpty) {
+            await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
+              _db,
+              categoryId: resolvedCategory?.id,
+              tokens: tokens,
+              rejectedCategoryId: effectiveRejectedId,
+            );
+          }
+        }
+      } else {
+        final oldCategoryId = existingTxRow.categoryId;
+        final categoryChanged = oldCategoryId != resolvedCategory?.id;
+        if (categoryChanged) {
+          if (oldCategoryId != null) {
+            final oldTokens = extractHintTokens(existingTxRow.note);
+            if (oldTokens.isNotEmpty) {
+              await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
+                _db,
+                tokens: oldTokens,
+                rejectedCategoryId: oldCategoryId,
+              );
+            }
+          }
+          if (resolvedCategory != null) {
+            final newTokens = extractHintTokens(savedTx.note);
+            if (newTokens.isNotEmpty) {
+              await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
+                _db,
+                categoryId: resolvedCategory.id,
+                tokens: newTokens,
+              );
+            }
+          }
+        } else if (effectiveRejectedId != null &&
+            effectiveRejectedId != resolvedCategory?.id) {
+          final tokens = extractHintTokens(savedTx.note);
+          if (tokens.isNotEmpty) {
+            await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
+              _db,
+              tokens: tokens,
+              rejectedCategoryId: effectiveRejectedId,
+            );
+          }
         }
       }
 

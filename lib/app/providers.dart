@@ -88,6 +88,25 @@ final transactionsStreamProvider = StreamProvider<List<Transaction>>((ref) {
   return ref.watch(transactionRepositoryProvider).watchTransactions();
 });
 
+/// Reactive lookup for a single active (non-deleted) transaction by [id].
+///
+/// Uses [TransactionRepository.watchTransactions] so edits, soft deletes, and
+/// Undo restores update the detail screen immediately without flashing
+/// "Transaction not found" while loading.
+final transactionByIdProvider = StreamProvider.family<Transaction?, String>((
+  ref,
+  id,
+) {
+  return ref.watch(transactionRepositoryProvider).watchTransactions().map((
+    list,
+  ) {
+    for (final tx in list) {
+      if (tx.id == id) return tx;
+    }
+    return null;
+  });
+});
+
 /// Reactive stream of the most recent active transactions up to `limit`.
 final recentTransactionsProvider =
     StreamProvider.family<List<Transaction>, int>((ref, limit) {
