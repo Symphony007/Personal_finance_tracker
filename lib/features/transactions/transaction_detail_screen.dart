@@ -12,6 +12,7 @@ import 'package:koshya/domain/reporting/monthly_summary.dart';
 import 'package:koshya/features/transactions/activity_formatters.dart';
 import 'package:koshya/features/transactions/add_transaction_sheet.dart';
 import 'package:koshya/features/transactions/category_picker_sheets.dart';
+import 'package:koshya/features/transactions/refund_sheet.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,8 +26,6 @@ import 'package:material_ui/material_ui.dart';
 ///   `DeleteSheet` confirmation, guideline U3).
 /// - Dark destructive button uses `onInk` (`#000`, `7.45:1`) instead of white
 ///   (`2.82:1`, guideline C2).
-/// - Controls for unbuilt Phase 4 features (editing transfers, refunds, or
-///   voided records; refund/void actions) are hidden.
 class TransactionDetailScreen extends ConsumerWidget {
   const TransactionDetailScreen({super.key, required this.transactionId});
 
@@ -46,7 +45,9 @@ class TransactionDetailScreen extends ConsumerWidget {
     final today = ref.watch(clockProvider).today();
     final txAsync = ref.watch(transactionByIdProvider(transactionId));
     final accounts =
-        ref.watch(accountsStreamProvider).asData?.value ?? const <Account>[];
+        ref.watch(allAccountsStreamProvider).asData?.value ??
+        ref.watch(accountsStreamProvider).asData?.value ??
+        const <Account>[];
     final categories =
         ref.watch(categoriesStreamProvider).asData?.value ?? const <Category>[];
 
@@ -101,12 +102,50 @@ class TransactionDetailScreen extends ConsumerWidget {
 
     final accountsById = {for (final a in accounts) a.id: a};
     final categoriesById = {for (final c in categories) c.id: c};
-    final cat = tx.categoryId == null ? null : categoriesById[tx.categoryId!];
+    final isExpense = tx.type == TransactionType.expense;
+    final isRefund = tx.type == TransactionType.refund;
+    final isTransfer = tx.type == TransactionType.transfer;
+    final linkedRefunds = isExpense
+        ? ref.watch(linkedRefundsProvider(tx.id))
+        : const <Transaction>[];
+    final hasActiveRefunds = linkedRefunds.isNotEmpty;
+    final refundedPaise = linkedRefunds
+        .where((r) => r.isConfirmed)
+        .fold<int>(0, (s, r) => s + r.amount.paise);
+    final remainingRefundablePaise = isExpense
+        ? (tx.amount.paise - refundedPaise).clamp(0, tx.amount.paise)
+        : 0;
+
+    final linkedExpense = isRefund && tx.refundOfId != null
+        ? ref.watch(transactionByIdProvider(tx.refundOfId!)).asData?.value
+        : null;
+    final siblingsForRefund = isRefund && tx.refundOfId != null
+        ? ref.watch(linkedRefundsProvider(tx.refundOfId!))
+        : const <Transaction>[];
+
+    final effectiveCategoryId = isRefund
+        ? (tx.categoryId ?? linkedExpense?.categoryId)
+        : tx.categoryId;
+    final cat = effectiveCategoryId == null
+        ? null
+        : categoriesById[effectiveCategoryId];
+
     final canEdit =
         !tx.isVoided &&
         (tx.type == TransactionType.expense ||
             tx.type == TransactionType.income ||
-            tx.type == TransactionType.transfer);
+            tx.type == TransactionType.transfer ||
+            (isRefund && linkedExpense != null && !linkedExpense.isVoided));
+    final canEditCategory =
+        !tx.isVoided &&
+        (tx.type == TransactionType.expense ||
+            tx.type == TransactionType.income);
+    final canVoidOrUnvoid =
+        tx.type == TransactionType.expense ||
+        tx.type == TransactionType.income ||
+        tx.type == TransactionType.transfer ||
+        tx.isVoided;
+
     final kindLabel = switch (tx.type) {
       TransactionType.expense => 'Spent',
       TransactionType.income => 'Received',
@@ -183,8 +222,8 @@ class TransactionDetailScreen extends ConsumerWidget {
       final txRepo = ref.read(transactionRepositoryProvider);
       final result = await txRepo.softDelete(tx.id);
       if (!context.mounted) return;
-      if (result is TransactionActionFailure) {
-        KToast.show(context, message: result.message);
+      if (result case TransactionActionFailure(:final message)) {
+        KToast.show(context, message: message);
         return;
       }
       _goBack(context);
@@ -198,6 +237,34 @@ class TransactionDetailScreen extends ConsumerWidget {
       );
     }
 
+    Future<void> toggleVoided() async {
+      final txRepo = ref.read(transactionRepositoryProvider);
+      if (tx.isVoided) {
+        final result = await txRepo.unmarkVoided(tx.id);
+        if (!context.mounted) return;
+        if (result case TransactionActionFailure(:final message)) {
+          KToast.show(context, message: message);
+          return;
+        }
+        KToast.show(context, message: 'Restored as confirmed');
+      } else {
+        final result = await txRepo.markVoided(tx.id);
+        if (!context.mounted) return;
+        if (result case TransactionActionFailure(:final message)) {
+          KToast.show(context, message: message);
+          return;
+        }
+        KToast.show(
+          context,
+          message: 'Marked as failed / reversed',
+          undoLabel: 'Undo',
+          onUndo: () {
+            unawaited(txRepo.unmarkVoided(tx.id));
+          },
+        );
+      }
+    }
+
     final rows = <({String label, Widget value})>[
       (
         label: 'Date',
@@ -206,7 +273,7 @@ class TransactionDetailScreen extends ConsumerWidget {
           style: KText.body.copyWith(fontWeight: FontWeight.w500, color: p.ink),
         ),
       ),
-      if (tx.type == TransactionType.transfer && toAccountName != null)
+      if (isTransfer && toAccountName != null)
         (
           label: 'Accounts',
           value: Text(
@@ -219,7 +286,7 @@ class TransactionDetailScreen extends ConsumerWidget {
         )
       else
         (
-          label: 'Payment method',
+          label: isRefund ? 'Received in' : 'Payment method',
           value: Text(
             accountName,
             style: KText.body.copyWith(
@@ -228,7 +295,29 @@ class TransactionDetailScreen extends ConsumerWidget {
             ),
           ),
         ),
-      if (canEdit && tx.type != TransactionType.transfer)
+      if (isRefund && linkedExpense != null)
+        (
+          label: 'Linked to',
+          value: KInteractiveSurface(
+            onTap: () => context.push('/activity/detail/${linkedExpense.id}'),
+            minWidth: KSize.touchMin,
+            minHeight: KSize.touchMin,
+            borderRadius: BorderRadius.circular(KRadius.pill),
+            builder: (context, state) => Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                '${linkedExpense.note.trim().isNotEmpty ? linkedExpense.note.trim() : 'Expense'} (${linkedExpense.amount.format()})',
+                textAlign: TextAlign.right,
+                style: KText.body.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: state.pressed ? p.textSecondary : p.ink,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ),
+        ),
+      if (canEditCategory)
         (
           label: 'Category',
           value: KChip(
@@ -239,7 +328,7 @@ class TransactionDetailScreen extends ConsumerWidget {
             onPressed: () => unawaited(pickCategory()),
           ),
         )
-      else if (tx.type != TransactionType.transfer)
+      else if (!isTransfer)
         (
           label: 'Category',
           value: Text(
@@ -283,33 +372,55 @@ class TransactionDetailScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: KSpace.md),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KSpace.md,
-                vertical: KSpace.xs + 2,
+          Wrap(
+            spacing: KSpace.sm,
+            runSpacing: KSpace.xs,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KSpace.md,
+                  vertical: KSpace.xs + 2,
+                ),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(KRadius.pill),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    KIcon(
+                      tx.isVoided ? 'x' : (isRefund ? 'repeat' : 'check'),
+                      size: KGlassMetrics.transferIconSize,
+                      color: isRefund && !tx.isVoided ? p.received : p.ink,
+                    ),
+                    const SizedBox(width: KGlassMetrics.chipIconGap),
+                    Text(
+                      tx.isVoided
+                          ? 'Failed / reversed'
+                          : (isRefund ? 'Refund' : 'Confirmed'),
+                      style: KText.dateHeader.copyWith(
+                        color: isRefund && !tx.isVoided ? p.received : p.ink,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: BorderRadius.circular(KRadius.pill),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  KIcon(
-                    tx.isVoided ? 'x' : 'check',
-                    size: KGlassMetrics.transferIconSize,
-                    color: p.ink,
+              if (isExpense && refundedPaise > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KSpace.md,
+                    vertical: KSpace.xs + 2,
                   ),
-                  const SizedBox(width: KGlassMetrics.chipIconGap),
-                  Text(
-                    tx.isVoided ? 'Voided' : 'Confirmed',
-                    style: KText.dateHeader.copyWith(color: p.ink),
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    borderRadius: BorderRadius.circular(KRadius.pill),
                   ),
-                ],
-              ),
-            ),
+                  child: Text(
+                    'Refunded ${Money.fromPaise(refundedPaise).format()}',
+                    style: KText.dateHeader.copyWith(color: p.received),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: KSpace.xxl),
           for (var i = 0; i < rows.length; i++)
@@ -339,7 +450,70 @@ class TransactionDetailScreen extends ConsumerWidget {
                 ],
               ),
             ),
+          if (isExpense && linkedRefunds.isNotEmpty) ...[
+            const SizedBox(height: KSpace.xxl),
+            Semantics(
+              header: true,
+              child: Text(
+                'Refunds',
+                style: KText.dateHeader.copyWith(color: p.textSecondary),
+              ),
+            ),
+            const SizedBox(height: KSpace.xs),
+            for (var i = 0; i < linkedRefunds.length; i++)
+              KTxRow(
+                title: linkedRefunds[i].note.trim().isNotEmpty
+                    ? linkedRefunds[i].note.trim()
+                    : 'Refund',
+                subtitle:
+                    'Refund \u00B7 ${formatActivityDateHeader(linkedRefunds[i].occurredOn, today)} \u00B7 ${accountsById[linkedRefunds[i].accountId]?.name ?? 'Account'}',
+                amountText: linkedRefunds[i].amount.formatSigned(),
+                amountTone: KAmountTone.received,
+                iconName: 'repeat',
+                showDivider: i < linkedRefunds.length - 1,
+                onTap: () =>
+                    context.push('/activity/detail/${linkedRefunds[i].id}'),
+              ),
+          ],
           const SizedBox(height: KSpace.xxl),
+          if (isExpense && !tx.isVoided) ...[
+            if (remainingRefundablePaise > 0)
+              KButton(
+                label: 'Add refund',
+                variant: KButtonVariant.secondary,
+                leadingIcon: const KIcon('repeat', size: KSpace.lg + 2),
+                fullWidth: true,
+                onPressed: () => unawaited(
+                  showRefundSheet(
+                    context,
+                    originalExpense: tx,
+                    existingRefunds: linkedRefunds,
+                  ),
+                ),
+              )
+            else
+              Text(
+                'This expense has been fully refunded.',
+                style: KText.secondary.copyWith(color: p.textSecondary),
+              ),
+            const SizedBox(height: KSpace.sm),
+          ],
+          if (canVoidOrUnvoid) ...[
+            KButton(
+              label: tx.isVoided
+                  ? 'Undo failed / reversed'
+                  : 'Mark as failed / reversed',
+              variant: KButtonVariant.secondary,
+              fullWidth: true,
+              disabledReason: (!tx.isVoided && hasActiveRefunds)
+                  ? 'Remove or delete its refunds before marking this expense as failed.'
+                  : null,
+              onPressed: (!tx.isVoided && hasActiveRefunds)
+                  ? null
+                  : () => unawaited(toggleVoided()),
+            ),
+            const SizedBox(height: KSpace.sm),
+          ],
           Row(
             children: [
               if (canEdit) ...[
@@ -349,11 +523,18 @@ class TransactionDetailScreen extends ConsumerWidget {
                     variant: KButtonVariant.secondary,
                     leadingIcon: const KIcon('pencil', size: KSpace.lg + 2),
                     onPressed: () => unawaited(
-                      showAddTransactionSheet(
-                        context,
-                        editingTransaction: tx,
-                        editingCategory: cat,
-                      ),
+                      isRefund
+                          ? showRefundSheet(
+                              context,
+                              originalExpense: linkedExpense!,
+                              existingRefunds: siblingsForRefund,
+                              editingRefund: tx,
+                            )
+                          : showAddTransactionSheet(
+                              context,
+                              editingTransaction: tx,
+                              editingCategory: cat,
+                            ),
                     ),
                   ),
                 ),
@@ -364,7 +545,12 @@ class TransactionDetailScreen extends ConsumerWidget {
                   label: 'Delete',
                   variant: KButtonVariant.destructive,
                   leadingIcon: const KIcon('trash', size: KSpace.lg + 2),
-                  onPressed: () => unawaited(deleteTransaction()),
+                  disabledReason: hasActiveRefunds
+                      ? 'Remove or delete its refunds before deleting this expense.'
+                      : null,
+                  onPressed: hasActiveRefunds
+                      ? null
+                      : () => unawaited(deleteTransaction()),
                 ),
               ),
             ],

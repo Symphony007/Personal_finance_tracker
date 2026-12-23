@@ -630,7 +630,7 @@ void runRepositoryContractTests({
         TransactionDraft(
           type: TransactionType.refund,
           amount: Money.fromRupees(100),
-          occurredOn: LocalDate(2026, 12, 17),
+          occurredOn: LocalDate(2026, 12, 18),
           occurredTime: LocalTime(12, 0),
           accountId: upi.id,
           categoryId: foodId,
@@ -638,6 +638,7 @@ void runRepositoryContractTests({
           note: 'Cafe refund',
         ),
       );
+      expect(txRefund, isA<SaveTransactionSuccess>());
       final txTransfer = await repos.transactions.saveTransaction(
         TransactionDraft(
           type: TransactionType.transfer,
@@ -680,11 +681,12 @@ void runRepositoryContractTests({
 
       // 1) Ordering + soft-deleted excluded + voided/refund kept + paging.
       final page1 = await repos.transactions
-          .watchActivity(const ActivityQuery(), limit: 4)
+          .watchActivity(const ActivityQuery(), limit: 5)
           .first;
       expect(page1.hasMore, isTrue);
       expect(page1.items.map((t) => t.id).toList(), [
         (txEvening as SaveTransactionSuccess).transaction.id,
+        (txRefund as SaveTransactionSuccess).transaction.id,
         txMorning.transaction.id,
         (txNoTimeNewer as SaveTransactionSuccess).transaction.id,
         (txNoTimeOlder as SaveTransactionSuccess).transaction.id,
@@ -698,7 +700,7 @@ void runRepositoryContractTests({
       expect(
         allActive.items.map((t) => t.id),
         containsAll([
-          (txRefund as SaveTransactionSuccess).transaction.id,
+          txRefund.transaction.id,
           (txTransfer as SaveTransactionSuccess).transaction.id,
           txVoided.transaction.id,
         ]),

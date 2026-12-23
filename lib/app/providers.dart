@@ -83,14 +83,47 @@ final allAccountsStreamProvider = StreamProvider<List<Account>>((ref) {
       .watchAccounts(includeArchived: true);
 });
 
+/// Reactive stream of ALL transactions including soft-deleted and voided rows.
+/// Used by `accountsOverviewProvider` so accounts whose only records are
+/// soft-deleted or voided never offer unsafe deletion.
+final allTransactionsIncludingDeletedProvider =
+    StreamProvider<List<Transaction>>((ref) {
+      return ref
+          .watch(transactionRepositoryProvider)
+          .watchTransactions(
+            const TransactionQueryFilter(includeDeleted: true),
+          );
+    });
+
 /// Computed account balances (integer paise only) via pure-Dart domain helper.
+/// Balances exclude soft-deleted and voided rows, while `transactionCount`
+/// includes all rows referencing an account to guard deletion accurately.
 final accountsOverviewProvider = Provider<AccountsOverview>((ref) {
   final accounts =
       ref.watch(allAccountsStreamProvider).asData?.value ?? const <Account>[];
-  final transactions =
+  final allTransactions =
+      ref.watch(allTransactionsIncludingDeletedProvider).asData?.value ??
       ref.watch(transactionsStreamProvider).asData?.value ??
       const <Transaction>[];
-  return computeAccountBalances(accounts: accounts, transactions: transactions);
+  return computeAccountBalances(
+    accounts: accounts,
+    transactions: allTransactions,
+  );
+});
+
+/// Active (non-deleted) refunds linked to [expenseId], newest first.
+final linkedRefundsProvider = Provider.family<List<Transaction>, String>((
+  ref,
+  expenseId,
+) {
+  final txs =
+      ref.watch(transactionsStreamProvider).asData?.value ??
+      const <Transaction>[];
+  return txs
+      .where(
+        (t) => t.type == TransactionType.refund && t.refundOfId == expenseId,
+      )
+      .toList(growable: false);
 });
 
 /// Reactive stream of non-archived categories.
