@@ -24,16 +24,28 @@ class AddTransactionSheetResult {
   final AddTransactionKind kind;
 }
 
-/// Opens the Add transaction modal bottom sheet and handles the post-save
-/// Undo toast and focus restoration.
+/// Opens the Add/Edit transaction modal bottom sheet and handles the post-save
+/// toast and focus restoration.
 Future<void> showAddTransactionSheet(
   BuildContext context, {
   FocusNode? returnFocusTo,
   AddTransactionKind initialKind = AddTransactionKind.spent,
+  Transaction? editingTransaction,
+  Category? editingCategory,
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final txRepo = container.read(transactionRepositoryProvider);
   final reduceMotion = MediaQuery.disableAnimationsOf(context);
+  final isEditing = editingTransaction != null;
+  final seed = AddTransactionSeed(
+    initialKind: isEditing
+        ? (editingTransaction.type == TransactionType.income
+              ? AddTransactionKind.received
+              : AddTransactionKind.spent)
+        : initialKind,
+    editingTransaction: editingTransaction,
+    editingCategory: editingCategory,
+  );
 
   final result = await showModalBottomSheet<AddTransactionSheetResult>(
     context: context,
@@ -51,8 +63,17 @@ Future<void> showAddTransactionSheet(
       curve: reduceMotion ? Curves.linear : KMotion.apple,
       reverseCurve: reduceMotion ? Curves.linear : KMotion.exit,
     ),
-    builder: (sheetContext) =>
-        _AddTransactionSheetBody(initialKind: initialKind),
+    builder: (sheetContext) => ProviderScope(
+      overrides: [
+        addTransactionSeedProvider.overrideWithValue(seed),
+        addTransactionControllerProvider.overrideWith(
+          AddTransactionController.new,
+        ),
+      ],
+      child: _AddTransactionSheetBody(
+        initialNote: editingTransaction?.note ?? '',
+      ),
+    ),
   );
 
   if (returnFocusTo != null && returnFocusTo.canRequestFocus) {
@@ -60,22 +81,26 @@ Future<void> showAddTransactionSheet(
   }
 
   if (result != null && context.mounted) {
-    final amountLabel = result.transaction.amount.format();
-    KToast.show(
-      context,
-      message: 'Added $amountLabel · ${result.kind.label}',
-      undoLabel: 'Undo',
-      onUndo: () {
-        unawaited(txRepo.softDelete(result.transaction.id));
-      },
-    );
+    if (isEditing) {
+      KToast.show(context, message: 'Saved');
+    } else {
+      final amountLabel = result.transaction.amount.format();
+      KToast.show(
+        context,
+        message: 'Added $amountLabel · ${result.kind.label}',
+        undoLabel: 'Undo',
+        onUndo: () {
+          unawaited(txRepo.softDelete(result.transaction.id));
+        },
+      );
+    }
   }
 }
 
 class _AddTransactionSheetBody extends ConsumerStatefulWidget {
-  const _AddTransactionSheetBody({required this.initialKind});
+  const _AddTransactionSheetBody({this.initialNote = ''});
 
-  final AddTransactionKind initialKind;
+  final String initialNote;
 
   @override
   ConsumerState<_AddTransactionSheetBody> createState() =>
@@ -89,7 +114,9 @@ class _AddTransactionSheetBodyState
 
   final FocusNode _closeFocusNode = FocusNode();
   final FocusNode _noteFocusNode = FocusNode();
-  final TextEditingController _noteController = TextEditingController();
+  late final TextEditingController _noteController = TextEditingController(
+    text: widget.initialNote,
+  );
   late final AnimationController _keypadController;
   late final Animation<double> _keypadFactor;
 
@@ -117,11 +144,6 @@ class _AddTransactionSheetBodyState
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (widget.initialKind != AddTransactionKind.spent) {
-        ref
-            .read(addTransactionControllerProvider.notifier)
-            .setKind(widget.initialKind);
-      }
       if (_closeFocusNode.canRequestFocus) {
         _closeFocusNode.requestFocus();
       }
@@ -345,7 +367,7 @@ class _AddTransactionSheetBodyState
         curve: reduceMotion ? Curves.linear : KMotion.apple,
         reverseCurve: reduceMotion ? Curves.linear : KMotion.exit,
       ),
-      builder: (_) => const _DiscardEntrySheet(),
+      builder: (_) => _DiscardEntrySheet(isEditing: state.isEditing),
     );
     _isConfirmingDiscard = false;
 
@@ -425,7 +447,7 @@ class _AddTransactionSheetBodyState
               child: Semantics(
                 header: true,
                 child: Text(
-                  'Add transaction',
+                  state.isEditing ? 'Edit transaction' : 'Add transaction',
                   style: KText.sectionTitle.copyWith(
                     color: context.kColors.ink,
                   ),
@@ -1122,7 +1144,9 @@ class _AddTransactionSheetBodyState
 }
 
 class _DiscardEntrySheet extends StatelessWidget {
-  const _DiscardEntrySheet();
+  const _DiscardEntrySheet({required this.isEditing});
+
+  final bool isEditing;
 
   @override
   Widget build(BuildContext context) {
@@ -1151,7 +1175,7 @@ class _DiscardEntrySheet extends StatelessWidget {
               Semantics(
                 header: true,
                 child: Text(
-                  'Discard this entry?',
+                  isEditing ? 'Discard changes?' : 'Discard this entry?',
                   style: KText.sectionTitle.copyWith(
                     color: context.kColors.ink,
                   ),
@@ -1159,7 +1183,9 @@ class _DiscardEntrySheet extends StatelessWidget {
               ),
               const SizedBox(height: KSpace.sm),
               Text(
-                'The amount or note you entered will not be saved.',
+                isEditing
+                    ? 'The changes you made will not be saved.'
+                    : 'The amount or note you entered will not be saved.',
                 style: KText.secondary.copyWith(
                   color: context.kColors.textSecondary,
                 ),

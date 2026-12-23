@@ -3,12 +3,13 @@ import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:koshya/app/navigation_state.dart';
 import 'package:koshya/app/providers.dart';
+import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/domain/reporting/monthly_summary.dart';
 import 'package:koshya/features/transactions/activity_formatters.dart';
-import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/features/transactions/add_transaction_sheet.dart';
 import 'package:koshya/features/transactions/category_picker_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
@@ -16,7 +17,7 @@ import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Transaction Detail screen ported from `Detail` in `figma_src/screens.tsx`
-/// lines 173–198.
+/// lines 173–198, wired to real repository data by ID.
 ///
 /// Intentional rule-forced differences recorded in `PORT_MAP.md`:
 /// - Amount omits trailing `.00` (`Money.formatSigned()`, guideline F3).
@@ -24,44 +25,72 @@ import 'package:material_ui/material_ui.dart';
 ///   `DeleteSheet` confirmation, guideline U3).
 /// - Dark destructive button uses `onInk` (`#000`, `7.45:1`) instead of white
 ///   (`2.82:1`, guideline C2).
+/// - Controls for unbuilt Phase 4 features (editing transfers, refunds, or
+///   voided records; refund/void actions) are hidden.
 class TransactionDetailScreen extends ConsumerWidget {
   const TransactionDetailScreen({super.key, required this.transactionId});
 
   final String transactionId;
 
+  void _goBack(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(KoshyaTab.activity.routePath);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.kColors;
     final today = ref.watch(clockProvider).today();
-    final txs =
-        ref.watch(transactionsStreamProvider).asData?.value ??
-        const <Transaction>[];
+    final txAsync = ref.watch(transactionByIdProvider(transactionId));
     final accounts =
         ref.watch(accountsStreamProvider).asData?.value ?? const <Account>[];
     final categories =
         ref.watch(categoriesStreamProvider).asData?.value ?? const <Category>[];
 
-    final tx = txs.where((t) => t.id == transactionId).firstOrNull;
-    if (tx == null) {
+    final media = MediaQuery.of(context);
+    final topPad = math.max(
+      KGlassMetrics.screenTopPad,
+      media.padding.top + KSpace.md,
+    );
+    final bottomPad =
+        KGlassMetrics.scrollBottomPadTsx + media.viewPadding.bottom;
+
+    if (txAsync.isLoading && !txAsync.hasValue) {
       return Padding(
-        padding: EdgeInsets.fromLTRB(
-          KSpace.xl,
-          math.max(
-            KGlassMetrics.screenTopPad,
-            MediaQuery.paddingOf(context).top,
-          ),
-          KSpace.xl,
-          KSpace.xl,
+        padding: EdgeInsets.fromLTRB(KSpace.xl, topPad, KSpace.xl, bottomPad),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            KBackBar(title: 'Transaction', onBack: () => _goBack(context)),
+            const SizedBox(height: KSpace.xxl),
+            const KSkeletonRow(showDivider: true),
+            const KSkeletonRow(showDivider: true),
+            const KSkeletonRow(),
+          ],
         ),
+      );
+    }
+
+    final tx = txAsync.asData?.value;
+    if (txAsync.hasError || tx == null) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(KSpace.xl, topPad, KSpace.xl, KSpace.xl),
         child: Column(
           children: [
-            KBackBar(title: 'Transaction', onBack: () => context.pop()),
-            const Expanded(
+            KBackBar(title: 'Transaction', onBack: () => _goBack(context)),
+            Expanded(
               child: Center(
                 child: KEmptyState(
-                  icon: KIcon('tag', size: KSpace.xxl),
-                  title: 'Transaction not found',
-                  message: 'This record may have been removed.',
+                  icon: const KIcon('tag', size: KSpace.xxl),
+                  title: txAsync.hasError
+                      ? 'Could not load transaction'
+                      : 'Transaction not found',
+                  message: txAsync.hasError
+                      ? 'Please go back and try again.'
+                      : 'This record may have been removed.',
                 ),
               ),
             ),
@@ -73,6 +102,10 @@ class TransactionDetailScreen extends ConsumerWidget {
     final accountsById = {for (final a in accounts) a.id: a};
     final categoriesById = {for (final c in categories) c.id: c};
     final cat = tx.categoryId == null ? null : categoriesById[tx.categoryId!];
+    final canEdit =
+        !tx.isVoided &&
+        (tx.type == TransactionType.expense ||
+            tx.type == TransactionType.income);
     final kindLabel = switch (tx.type) {
       TransactionType.expense => 'Spent',
       TransactionType.income => 'Received',
@@ -102,14 +135,6 @@ class TransactionDetailScreen extends ConsumerWidget {
         ? 'Yesterday, ${tx.occurredOn.day} ${monthShortName(tx.occurredOn.month)}'
         : formatActivityDateHeader(tx.occurredOn, today);
 
-    final media = MediaQuery.of(context);
-    final topPad = math.max(
-      KGlassMetrics.screenTopPad,
-      media.padding.top + KSpace.md,
-    );
-    final bottomPad =
-        KGlassMetrics.scrollBottomPadTsx + media.viewPadding.bottom;
-
     Future<void> pickCategory() async {
       final kind = tx.type == TransactionType.income
           ? CategoryKind.income
@@ -130,6 +155,7 @@ class TransactionDetailScreen extends ConsumerWidget {
       final draft = TransactionDraft(
         id: tx.id,
         type: tx.type,
+        status: tx.status,
         amount: tx.amount,
         occurredOn: tx.occurredOn,
         occurredTime: tx.occurredTime,
@@ -138,18 +164,29 @@ class TransactionDetailScreen extends ConsumerWidget {
         categoryId: nextCatId,
         refundOfId: tx.refundOfId,
         note: tx.note,
+        source: tx.source,
+        rejectedCategoryId: tx.categoryId,
       );
-      await ref.read(transactionRepositoryProvider).saveTransaction(draft);
-      if (context.mounted) {
+      final result = await ref
+          .read(transactionRepositoryProvider)
+          .saveTransaction(draft, rejectedCategoryId: tx.categoryId);
+      if (!context.mounted) return;
+      if (result is SaveTransactionSuccess) {
         KToast.show(context, message: 'Saved');
+      } else if (result is SaveTransactionFailure) {
+        KToast.show(context, message: result.message);
       }
     }
 
     Future<void> deleteTransaction() async {
       final txRepo = ref.read(transactionRepositoryProvider);
-      await txRepo.softDelete(tx.id);
+      final result = await txRepo.softDelete(tx.id);
       if (!context.mounted) return;
-      context.pop();
+      if (result is TransactionActionFailure) {
+        KToast.show(context, message: result.message);
+        return;
+      }
+      _goBack(context);
       KToast.show(
         context,
         message: 'Deleted',
@@ -186,7 +223,7 @@ class TransactionDetailScreen extends ConsumerWidget {
             ),
           ),
         ),
-      if (tx.type != TransactionType.transfer)
+      if (canEdit)
         (
           label: 'Category',
           value: KChip(
@@ -195,6 +232,17 @@ class TransactionDetailScreen extends ConsumerWidget {
                 ? KChipVariant.selected
                 : KChipVariant.standard,
             onPressed: () => unawaited(pickCategory()),
+          ),
+        )
+      else if (tx.type != TransactionType.transfer)
+        (
+          label: 'Category',
+          value: Text(
+            cat?.name ?? 'Needs category',
+            style: KText.body.copyWith(
+              fontWeight: FontWeight.w500,
+              color: p.ink,
+            ),
           ),
         ),
       (
@@ -212,7 +260,7 @@ class TransactionDetailScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          KBackBar(title: 'Transaction', onBack: () => context.pop()),
+          KBackBar(title: 'Transaction', onBack: () => _goBack(context)),
           const SizedBox(height: KSpace.xxl),
           Text(
             '$kindLabel · $title',
@@ -289,22 +337,23 @@ class TransactionDetailScreen extends ConsumerWidget {
           const SizedBox(height: KSpace.xxl),
           Row(
             children: [
-              Expanded(
-                child: KButton(
-                  label: 'Edit',
-                  variant: KButtonVariant.secondary,
-                  leadingIcon: const KIcon('pencil', size: KSpace.lg + 2),
-                  onPressed: () => unawaited(
-                    showAddTransactionSheet(
-                      context,
-                      initialKind: tx.type == TransactionType.income
-                          ? AddTransactionKind.received
-                          : AddTransactionKind.spent,
+              if (canEdit) ...[
+                Expanded(
+                  child: KButton(
+                    label: 'Edit',
+                    variant: KButtonVariant.secondary,
+                    leadingIcon: const KIcon('pencil', size: KSpace.lg + 2),
+                    onPressed: () => unawaited(
+                      showAddTransactionSheet(
+                        context,
+                        editingTransaction: tx,
+                        editingCategory: cat,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: KSpace.md),
+                const SizedBox(width: KSpace.md),
+              ],
               Expanded(
                 child: KButton(
                   label: 'Delete',
