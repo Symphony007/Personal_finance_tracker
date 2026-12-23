@@ -12,6 +12,7 @@ import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/id_generator.dart';
 import 'package:koshya/domain/models/models.dart';
+import 'package:koshya/domain/reporting/account_balances.dart';
 import 'package:koshya/domain/reporting/monthly_summary.dart';
 import 'package:koshya/domain/suggester/suggester.dart';
 
@@ -73,6 +74,23 @@ final databaseStatusProvider = Provider<DatabaseStatusInfo?>((ref) => null);
 /// Reactive stream of active accounts.
 final accountsStreamProvider = StreamProvider<List<Account>>((ref) {
   return ref.watch(accountRepositoryProvider).watchAccounts();
+});
+
+/// Reactive stream of all accounts (active and archived) for management UI.
+final allAccountsStreamProvider = StreamProvider<List<Account>>((ref) {
+  return ref
+      .watch(accountRepositoryProvider)
+      .watchAccounts(includeArchived: true);
+});
+
+/// Computed account balances (integer paise only) via pure-Dart domain helper.
+final accountsOverviewProvider = Provider<AccountsOverview>((ref) {
+  final accounts =
+      ref.watch(allAccountsStreamProvider).asData?.value ?? const <Account>[];
+  final transactions =
+      ref.watch(transactionsStreamProvider).asData?.value ??
+      const <Transaction>[];
+  return computeAccountBalances(accounts: accounts, transactions: transactions);
 });
 
 /// Reactive stream of non-archived categories.

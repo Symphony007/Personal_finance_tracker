@@ -59,6 +59,13 @@ class MoreScreen extends ConsumerWidget {
     final p = context.kColors;
     final appearance = ref.watch(appearanceControllerProvider);
     final profileName = ref.watch(profileNameProvider).trim();
+    final activeAccountCount = ref
+        .watch(accountsOverviewProvider)
+        .active
+        .length;
+    final accountsSubtitle = activeAccountCount == 0
+        ? 'Cash & UPI'
+        : '$activeAccountCount active';
     final lastBackupAt = ref.watch(lastBackupAtProvider);
     final lastBackupLabel = lastBackupAt == null
         ? 'No backup yet'
@@ -182,10 +189,12 @@ class MoreScreen extends ConsumerWidget {
                 showDivider: true,
                 onTap: () => context.push('/more/categories'),
               ),
-              const _MoreRow(
+              _MoreRow(
                 iconName: 'bank',
                 label: 'Accounts',
-                trailingText: 'Cash & UPI',
+                trailingText: accountsSubtitle,
+                showChevron: true,
+                onTap: () => context.push('/more/accounts'),
               ),
             ],
           ),

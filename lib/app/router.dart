@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/navigation_state.dart';
 import 'package:koshya/app/shell.dart';
+import 'package:koshya/features/accounts/accounts_screen.dart';
 import 'package:koshya/features/categories/categories_screen.dart';
 import 'package:koshya/features/home/home_screen.dart';
 import 'package:koshya/features/insights/insights_screen.dart';
@@ -218,6 +219,11 @@ GoRouter createKoshyaRouter({
                 path: 'categories',
                 pageBuilder: (context, state) =>
                     shellPage(state, const CategoriesScreen(), isPush: true),
+              ),
+              GoRoute(
+                path: 'accounts',
+                pageBuilder: (context, state) =>
+                    shellPage(state, const AccountsScreen(), isPush: true),
               ),
               if (kDebugMode)
                 for (final tool in devTools)

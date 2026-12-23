@@ -86,7 +86,7 @@ Steps
 **Effort:** L
 
 Steps
-1. **Accounts and transfers.** Cash and UPI accounts, balances, transfer sheet, transfers excluded from Spent and Received.
+1. **Accounts and transfers.** Cash and UPI accounts, balances, transfer sheet, transfers excluded from Spent and Received. *(Done 2026-12-23 — pending owner phone test)*
 2. **Refunds and voiding.** Link a refund to its expense; mark a payment as failed or reversed.
 3. **Category management.** Rename, archive, merge, safe delete (HLD 7.2).
 4. **Onboarding and profile.** Splash, 3 slides, create profile. *(Done — persisted name and `onboarding_completed` in `koshya_prefs.json` before `runApp` with existing-install skip)*

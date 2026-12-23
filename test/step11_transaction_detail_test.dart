@@ -455,14 +455,14 @@ void main() {
     );
 
     testWidgets(
-      'missing ID shows safe state; transfer detail hides Edit and category chip',
+      'missing ID shows safe state; transfer detail shows Edit and hides category chip',
       (tester) async {
         final ctx = await pumpApp(tester);
         final accounts = await ctx.repos.accounts.ensureDefaults();
         final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
         final upi = accounts.firstWhere((a) => a.kind == AccountKind.upi);
 
-        // Transfer row hides Edit and Category chip.
+        // Transfer row now supports Edit (Phase 4 Step 1) and still hides Category.
         await ctx.repos.transactions.saveTransaction(
           TransactionDraft(
             type: TransactionType.transfer,
@@ -478,7 +478,7 @@ void main() {
         await tester.tap(find.text('ATM move'));
         await tester.pumpAndSettle();
         expect(find.text('Transaction'), findsOneWidget);
-        expect(find.text('Edit'), findsNothing);
+        expect(find.text('Edit'), findsOneWidget);
         expect(find.text('Category'), findsNothing);
         expect(find.text('Delete'), findsOneWidget);
 
