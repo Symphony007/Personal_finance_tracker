@@ -588,8 +588,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     super.dispose();
   }
 
-  void _finish() {
-    ref.read(profileNameProvider.notifier).setName(_nameController.text.trim());
+  Future<void> _finish() async {
+    final name = _nameController.text.trim();
+    await ref.read(profileNameProvider.notifier).completeOnboarding(name);
+    if (!mounted) return;
     if (widget.onDone != null) {
       widget.onDone!();
     } else {
