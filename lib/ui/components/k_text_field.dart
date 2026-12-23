@@ -31,6 +31,7 @@ class KTextField extends StatefulWidget {
     this.suffixIcon,
     this.hideLabel = false,
     this.compactHeight = false,
+    this.obscureText = false,
   });
 
   final String label;
@@ -52,6 +53,7 @@ class KTextField extends StatefulWidget {
   final Widget? suffixIcon;
   final bool hideLabel;
   final bool compactHeight;
+  final bool obscureText;
 
   @override
   State<KTextField> createState() => _KTextFieldState();
@@ -208,7 +210,10 @@ class _KTextFieldState extends State<KTextField> {
                     controller: _controller,
                     focusNode: _focusNode,
                     enabled: widget.enabled,
-                    maxLines: widget.maxLines,
+                    obscureText: widget.obscureText,
+                    enableSuggestions: !widget.obscureText,
+                    autocorrect: !widget.obscureText,
+                    maxLines: widget.obscureText ? 1 : widget.maxLines,
                     inputFormatters: widget.maxLength == null
                         ? null
                         : [LengthLimitingTextInputFormatter(widget.maxLength!)],

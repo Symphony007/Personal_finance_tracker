@@ -91,7 +91,7 @@ Steps
 3. **Category management.** Rename, archive, merge, safe delete (HLD 7.2).
 4. **Onboarding and profile.** Splash, 3 slides, create profile. *(Done — persisted name and `onboarding_completed` in `koshya_prefs.json` before `runApp` with existing-install skip)*
 5. **App lock.** PIN (salted hash), biometrics, auto-lock, lockout delay.
-6. **Backup and restore.** Encrypted export and import with a preview and atomic restore.
+6. **Backup and restore.** Encrypted export and import with a preview and atomic restore. *(Done 2026-12-23 — moved to front of Phase 4; Argon2id + AES-256-GCM `.koshya`, pending owner phone test & timing)*
 7. **Privacy and About screens** with the honest limits.
 
 **Done when:** a backup from one install restores correctly on another; deleting a used category never loses a transaction.

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koshya/app/navigation_state.dart';
 import 'package:koshya/app/providers.dart';
+import 'package:koshya/features/backup/backup_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -127,16 +128,16 @@ class _SplashScreenState extends State<SplashScreen>
 
 /// 3-slide Onboarding ported from `Onboarding` in `figma_src/screens.tsx`
 /// lines 36–74.
-class OnboardingScreen extends StatefulWidget {
+class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key, this.onDone});
 
   final VoidCallback? onDone;
 
   @override
-  State<OnboardingScreen> createState() => _OnboardingScreenState();
+  ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   static const List<({String title, String body})> _slides = [
     (
       title: 'Record in seconds',
@@ -208,34 +209,77 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
                 child: SizedBox(
                   height: KSize.touchMin,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Semantics(
-                      button: true,
-                      label: 'Skip',
-                      excludeSemantics: true,
-                      child: KInteractiveSurface(
-                        onTap: _done,
-                        minWidth: KSize.touchMin,
-                        minHeight: KSize.touchMin,
-                        borderRadius: BorderRadius.circular(KRadius.pill),
-                        builder: (context, state) => Center(
-                          widthFactor: 1.0,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: KSpace.sm,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Semantics(
+                          button: true,
+                          label: 'Restore backup',
+                          excludeSemantics: true,
+                          child: KInteractiveSurface(
+                            onTap: () => unawaited(
+                              showRestoreBackupFlow(
+                                context,
+                                ref,
+                                fromOnboarding: true,
+                              ),
                             ),
-                            child: Text(
-                              'Skip',
-                              style: KText.body.copyWith(
-                                color: state.pressed ? p.ink : p.textSecondary,
-                                fontWeight: FontWeight.w500,
+                            minWidth: KSize.touchMin,
+                            minHeight: KSize.touchMin,
+                            borderRadius: BorderRadius.circular(KRadius.pill),
+                            builder: (context, state) => Center(
+                              widthFactor: 1.0,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: KSpace.sm,
+                                ),
+                                child: Text(
+                                  'Restore backup',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: KText.body.copyWith(
+                                    color: state.pressed
+                                        ? p.ink
+                                        : p.textSecondary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+                      const SizedBox(width: KSpace.sm),
+                      Semantics(
+                        button: true,
+                        label: 'Skip',
+                        excludeSemantics: true,
+                        child: KInteractiveSurface(
+                          onTap: _done,
+                          minWidth: KSize.touchMin,
+                          minHeight: KSize.touchMin,
+                          borderRadius: BorderRadius.circular(KRadius.pill),
+                          builder: (context, state) => Center(
+                            widthFactor: 1.0,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: KSpace.sm,
+                              ),
+                              child: Text(
+                                'Skip',
+                                style: KText.body.copyWith(
+                                  color: state.pressed
+                                      ? p.ink
+                                      : p.textSecondary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

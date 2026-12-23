@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/domain/appearance.dart';
+import 'package:koshya/features/backup/backup_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,6 +59,10 @@ class MoreScreen extends ConsumerWidget {
     final p = context.kColors;
     final appearance = ref.watch(appearanceControllerProvider);
     final profileName = ref.watch(profileNameProvider).trim();
+    final lastBackupAt = ref.watch(lastBackupAtProvider);
+    final lastBackupLabel = lastBackupAt == null
+        ? 'No backup yet'
+        : 'Last: ${formatBackupDate(lastBackupAt)}';
     final effectiveDark =
         appearance == KAppearanceMode.dark ||
         (appearance == KAppearanceMode.system &&
@@ -226,10 +231,19 @@ class MoreScreen extends ConsumerWidget {
                   },
                 ),
               ),
-              const _MoreRow(
+              _MoreRow(
                 iconName: 'download',
                 label: 'Export my data',
-                trailingText: 'Soon',
+                trailingText: lastBackupLabel,
+                showChevron: true,
+                showDivider: true,
+                onTap: () => unawaited(showExportBackupFlow(context, ref)),
+              ),
+              _MoreRow(
+                iconName: 'shield',
+                label: 'Restore backup',
+                showChevron: true,
+                onTap: () => unawaited(showRestoreBackupFlow(context, ref)),
               ),
             ],
           ),

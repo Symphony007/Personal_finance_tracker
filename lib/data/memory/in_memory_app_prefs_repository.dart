@@ -30,4 +30,22 @@ class InMemoryAppPrefsRepository implements AppPrefsRepository {
       onboardingCompleted: true,
     );
   }
+
+  @override
+  Future<void> saveLastBackupAt(DateTime timestampUtc) async {
+    _prefs = _prefs.copyWith(lastBackupAt: () => timestampUtc.toUtc());
+  }
+
+  @override
+  Future<void> applyRestoredPrefs({
+    required KAppearanceMode appearance,
+    required String profileName,
+    required bool onboardingCompleted,
+  }) async {
+    _prefs = _prefs.copyWith(
+      appearance: appearance,
+      profileName: profileName.trim(),
+      onboardingCompleted: onboardingCompleted,
+    );
+  }
 }
