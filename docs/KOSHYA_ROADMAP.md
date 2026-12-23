@@ -65,7 +65,7 @@ Steps
 
 ---
 
-## Phase 3 — Insights *(Done 2026-12-23, pending owner phone check)*
+## Phase 3 — Insights *(Done & approved 2026-12-23)*
 **Goal:** clear daily, monthly and category understanding.
 **Effort:** M
 
