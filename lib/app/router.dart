@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/navigation_state.dart';
 import 'package:koshya/app/shell.dart';
+import 'package:koshya/features/about/about_screen.dart';
+import 'package:koshya/features/about/privacy_screen.dart';
 import 'package:koshya/features/accounts/accounts_screen.dart';
 import 'package:koshya/features/app_lock/app_lock_settings_screen.dart';
 import 'package:koshya/features/categories/categories_screen.dart';
@@ -244,6 +246,16 @@ GoRouter createKoshyaRouter({
                   const AppLockSettingsScreen(),
                   isPush: true,
                 ),
+              ),
+              GoRoute(
+                path: 'privacy',
+                pageBuilder: (context, state) =>
+                    shellPage(state, const PrivacyScreen(), isPush: true),
+              ),
+              GoRoute(
+                path: 'about',
+                pageBuilder: (context, state) =>
+                    shellPage(state, const AboutScreen(), isPush: true),
               ),
               if (kDebugMode)
                 for (final tool in devTools)

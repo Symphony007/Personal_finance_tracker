@@ -12,6 +12,7 @@ import 'package:koshya/data/drift/database_safety.dart';
 import 'package:koshya/data/drift/drift_backup_service.dart';
 import 'package:koshya/data/drift/drift_repositories.dart';
 import 'package:koshya/data/local/file_app_prefs_repository.dart';
+import 'package:koshya/features/about/app_info_client.dart';
 import 'package:koshya/features/app_lock/android_screen_privacy_client.dart';
 import 'package:koshya/data/platform/file_picker_backup_io.dart';
 import 'package:koshya/data/platform/local_auth_biometric_client.dart';
@@ -249,6 +250,7 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
         screenPrivacyClientProvider.overrideWithValue(
           widget.screenPrivacyClient,
         ),
+        appInfoClientProvider.overrideWithValue(const AndroidAppInfoClient()),
         initialAppLockSnapshotProvider.overrideWithValue(_appLockSnapshot),
         initialAppLockUnlockedAfterSwapProvider.overrideWithValue(
           _unlockedAfterSwap,

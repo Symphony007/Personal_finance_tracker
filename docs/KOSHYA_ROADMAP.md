@@ -81,7 +81,7 @@ Steps
 
 ---
 
-## Phase 4 — Completeness
+## Phase 4 — Completeness *(awaiting owner test on Step 7: Privacy & About)*
 **Goal:** everything in v1's scope, safely.
 **Effort:** L
 
@@ -90,9 +90,9 @@ Steps
 2. **Refunds and voiding.** Link a refund to its expense; mark a payment as failed or reversed. *(Done & approved 2026-12-23)*
 3. **Category management.** Rename, archive, merge, safe delete (HLD 7.2). *(Done & approved 2026-12-24 — merged to `main`)*
 4. **Onboarding and profile.** Splash, 3 slides, create profile. *(Done — persisted name and `onboarding_completed` in `koshya_prefs.json` before `runApp` with existing-install skip)*
-5. **App lock.** PIN (salted hash), biometrics, auto-lock, lockout delay. *(Built on `feat/phase4-step5-tabs-and-app-lock` pending phone check)*
+5. **App lock.** PIN (salted hash), biometrics, auto-lock, lockout delay. *(Done & approved 2026-12-24 — merged to `main`)*
 6. **Backup and restore.** Encrypted export and import with a preview and atomic restore. *(Done & approved 2026-12-23 — moved to front of Phase 4; Argon2id + AES-256-GCM `.koshya`)*
-7. **Privacy and About screens** with the honest limits.
+7. **Privacy and About screens** with the honest limits. *(Built on `feat/phase4-step7-privacy-about` awaiting owner test)*
 
 **Done when:** a backup from one install restores correctly on another; deleting a used category never loses a transaction.
 **You approve:** refund and transfer behaviour on realistic examples.

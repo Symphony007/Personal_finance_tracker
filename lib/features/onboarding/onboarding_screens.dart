@@ -701,41 +701,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               const SizedBox(height: KSpace.lg),
               Row(
                 children: [
-                  Container(
-                    width: KSize.txTile,
-                    height: KSize.txTile,
-                    decoration: BoxDecoration(
-                      color: p.surfaceMuted,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: KIcon('lock', size: KSpace.xl, color: p.ink),
-                  ),
-                  const SizedBox(width: KSpace.md),
+                  KIcon('lock', size: KSpace.lg, color: p.textSecondary),
+                  const SizedBox(width: KSpace.sm),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Lock Koshya with biometrics or PIN',
-                          style: KText.body.copyWith(
-                            fontWeight: FontWeight.w500,
-                            color: p.ink,
-                          ),
-                        ),
-                        Text(
-                          'Optional · Coming soon',
-                          style: KText.secondary.copyWith(
-                            color: p.textSecondary,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      'You can add a PIN or fingerprint lock later in More → App lock.',
+                      style: KText.secondary.copyWith(color: p.textSecondary),
                     ),
-                  ),
-                  const KToggle(
-                    value: false,
-                    onChanged: null,
-                    semanticLabel: 'App lock coming soon',
                   ),
                 ],
               ),
