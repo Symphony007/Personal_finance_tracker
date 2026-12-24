@@ -81,7 +81,7 @@ Steps
 
 ---
 
-## Phase 4 — Completeness *(awaiting owner test on Step 7: Privacy & About)*
+## Phase 4 — Completeness *(Done & approved 2026-12-24)*
 **Goal:** everything in v1's scope, safely.
 **Effort:** L
 
@@ -92,7 +92,7 @@ Steps
 4. **Onboarding and profile.** Splash, 3 slides, create profile. *(Done — persisted name and `onboarding_completed` in `koshya_prefs.json` before `runApp` with existing-install skip)*
 5. **App lock.** PIN (salted hash), biometrics, auto-lock, lockout delay. *(Done & approved 2026-12-24 — merged to `main`)*
 6. **Backup and restore.** Encrypted export and import with a preview and atomic restore. *(Done & approved 2026-12-23 — moved to front of Phase 4; Argon2id + AES-256-GCM `.koshya`)*
-7. **Privacy and About screens** with the honest limits. *(Built on `feat/phase4-step7-privacy-about` awaiting owner test)*
+7. **Privacy and About screens** with the honest limits. *(Done & approved 2026-12-24 — merged to `main`)*
 
 **Done when:** a backup from one install restores correctly on another; deleting a used category never loses a transaction.
 **You approve:** refund and transfer behaviour on realistic examples.
