@@ -274,7 +274,7 @@ class KMonthSwitcher extends StatelessWidget {
           child: Text(
             title,
             textAlign: TextAlign.center,
-            style: KText.serifMonth.copyWith(color: p.ink),
+            style: KText.monthTitle.copyWith(color: p.ink),
           ),
         ),
         navButton(

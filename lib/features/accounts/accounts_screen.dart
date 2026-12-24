@@ -111,13 +111,19 @@ class AccountsScreen extends ConsumerWidget {
           const SizedBox(height: KSpace.xs),
           Align(
             alignment: Alignment.centerLeft,
-            child: KAmountText(
-              amount: total.format(),
-              tone: total.isNegative ? KAmountTone.spent : KAmountTone.transfer,
-              colorOverride: total.isNegative ? p.destructive : p.ink,
-              style: KAmountStyle.addHero,
-              textAlign: TextAlign.left,
-              animateChanges: false,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: KAmountText(
+                amount: total.format(),
+                tone: total.isNegative
+                    ? KAmountTone.spent
+                    : KAmountTone.transfer,
+                colorOverride: total.isNegative ? p.destructive : p.ink,
+                style: KAmountStyle.addHero,
+                textAlign: TextAlign.left,
+                animateChanges: false,
+              ),
             ),
           ),
           const SizedBox(height: KSpace.xs),

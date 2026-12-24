@@ -312,6 +312,12 @@ void main() {
         expect(find.text('Food & Dining'), findsOneWidget);
 
         // 2) Open Edit and immediately close -> no discard prompt.
+        // Scroll clear of floating tab bar (Ahem test glyphs wrap the chip row).
+        await tester.drag(
+          find.byType(SingleChildScrollView).first,
+          const Offset(0, -160),
+        );
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Edit'));
         await tester.pumpAndSettle();
         expect(find.text('Edit transaction'), findsOneWidget);
@@ -411,6 +417,11 @@ void main() {
         await tester.tap(find.text('Evening espresso'));
         await tester.pumpAndSettle();
 
+        await tester.drag(
+          find.byType(SingleChildScrollView).first,
+          const Offset(0, -160),
+        );
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Delete'));
         await tester.pumpAndSettle();
         // No confirmation dialog; record is already soft-deleted and Undo toast shows.

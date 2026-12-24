@@ -33,9 +33,6 @@ Future<void> _loadFonts() async {
         ..addFont(readFont('assets/fonts/Geist-Medium.ttf'))
         ..addFont(readFont('assets/fonts/Geist-SemiBold.ttf')))
       .load();
-  await (FontLoader(
-    'InstrumentSerif',
-  )..addFont(readFont('assets/fonts/InstrumentSerif-Regular.ttf'))).load();
 }
 
 Future<void> _savePng(

@@ -72,41 +72,60 @@ void main() {
   });
 
   group('Typography tokens', () {
-    test(
-      'serif styles declare Geist fallback and tabular figures on amounts',
-      () {
-        expect(KText.serifDisplay.fontFamily, 'InstrumentSerif');
-        expect(KText.serifDisplay.fontFamilyFallback, contains('Geist'));
-        expect(KText.serifMonth.fontFamily, 'InstrumentSerif');
-        expect(KText.serifMonth.fontFamilyFallback, contains('Geist'));
+    test('all KText styles use Geist only, amounts use tabular figures, and tight tracking is on large sizes only', () {
+      const tabular = FontFeature.tabularFigures();
+      for (final style in KText.values) {
+        expect(style.fontFamily, 'Geist');
+        expect(style.fontFamilyFallback, isNull);
+        expect(style.fontSize, greaterThanOrEqualTo(12));
+        if (style.letterSpacing != null && style.letterSpacing! < 0) {
+          expect(
+            style.fontSize,
+            greaterThanOrEqualTo(28),
+            reason:
+                'Tight negative letter spacing is only allowed on large sizes (>= 28): $style',
+          );
+        }
+      }
 
+      const semiBoldDisplayStyles = [
+        KText.hero,
+        KText.addHero,
+        KText.displayHero,
+        KText.splashWordmark,
+        KText.onboardingTitle,
+        KText.greetingName,
+        KText.display,
+        KText.monthTitle,
+        KText.detailAmount,
+      ];
+      for (final style in semiBoldDisplayStyles) {
+        expect(style.fontWeight, FontWeight.w600);
+      }
+
+      const amountStyles = [
+        KText.hero,
+        KText.addHero,
+        KText.displayHero,
+        KText.titleAmount,
+        KText.rowAmount,
+        KText.keypadKey,
+        KText.homeStat,
+        KText.detailAmount,
+        KText.tooltip,
+      ];
+      for (final style in amountStyles) {
         expect(
-          KText.hero.fontFeatures,
-          contains(const FontFeature.tabularFigures()),
+          style.fontFeatures,
+          contains(tabular),
+          reason: 'Amount style missing tabular figures: $style',
         );
-        expect(
-          KText.rowAmount.fontFeatures,
-          contains(const FontFeature.tabularFigures()),
-        );
-        expect(KText.heroMaxScale, 1.3);
-      },
-    );
+      }
+      expect(KText.heroMaxScale, 1.3);
+    });
 
     test('minimum text size is 12', () {
-      const styles = [
-        KText.hero,
-        KText.serifDisplay,
-        KText.serifMonth,
-        KText.title,
-        KText.sectionTitle,
-        KText.rowTitle,
-        KText.rowAmount,
-        KText.body,
-        KText.secondary,
-        KText.caption,
-        KText.keypadKey,
-      ];
-      for (final style in styles) {
+      for (final style in KText.values) {
         expect(style.fontSize, greaterThanOrEqualTo(12));
       }
     });

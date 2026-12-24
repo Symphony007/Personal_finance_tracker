@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// About screen (`More -> About Koshya`) displaying real OS-reported version
 /// and build metadata, the origin of the name Koshya, and open-source licences
-/// including bundled Geist and Instrument Serif fonts.
+/// including the bundled Geist font.
 class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
@@ -64,7 +64,7 @@ class AboutScreen extends ConsumerWidget {
                 const SizedBox(height: KSpace.lg),
                 Text(
                   'Koshya',
-                  style: KText.serifDisplay.copyWith(color: p.ink),
+                  style: KText.display.copyWith(color: p.ink),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: KSpace.xs),
@@ -98,8 +98,7 @@ class AboutScreen extends ConsumerWidget {
                 _AboutActionRow(
                   iconName: 'book',
                   label: 'Open-source licences',
-                  subtitle:
-                      'Packages and bundled Geist & Instrument Serif fonts',
+                  subtitle: 'Packages and bundled Geist font',
                   onTap: () => _openLicenses(context, info),
                 ),
                 Divider(

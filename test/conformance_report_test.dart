@@ -46,9 +46,6 @@ Future<void> _loadFonts() async {
         ..addFont(readFont('assets/fonts/Geist-Medium.ttf'))
         ..addFont(readFont('assets/fonts/Geist-SemiBold.ttf')))
       .load();
-  await (FontLoader(
-    'InstrumentSerif',
-  )..addFont(readFont('assets/fonts/InstrumentSerif-Regular.ttf'))).load();
 }
 
 String _normText(String s) {
@@ -358,7 +355,7 @@ String? _documentedReason(String screen, String label, String kind) {
   }
   if (screen.contains('home') || screen.contains('insights')) {
     if (label.contains('vs Oct') || label.contains('₹')) {
-      return 'Bundled static Geist / InstrumentSerif metrics or live repository reporting order';
+      return 'Bundled static Geist metrics or live repository reporting order';
     }
   }
   if (kind == 'box') {
@@ -830,7 +827,7 @@ void main() {
         ..writeln('# Koshya v5 Spec Conformance Report (TEXT + BOX)')
         ..writeln()
         ..writeln(
-          'Viewport `393×852`, bundled `Geist` + `InstrumentSerif`, pinned clock `2026-11-14`. '
+          'Viewport `393×852`, bundled `Geist` only, pinned clock `2026-11-14`. '
           'Text tolerance: `±2 dp` pos, exact size/weight, RGB `±2/255`. '
           'Box tolerance: `±1 dp` (`±2 dp` for small boxes), radius `±1 dp`, fill `±2/255` (incl. `oklab()` -> sRGB).',
         )

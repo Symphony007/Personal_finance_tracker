@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 
 bool _koshyaLicensesRegistered = false;
 
-/// Registers the bundled font licences (SIL OFL 1.1) with Flutter's
-/// [LicenseRegistry] so they appear inside the About screen's licence viewer.
+/// Registers the bundled Geist font licence (SIL OFL 1.1) with Flutter's
+/// [LicenseRegistry] so it appears inside the About screen's licence viewer.
 ///
 /// Safe to call multiple times (registers once per process).
 void registerKoshyaLicenses() {
@@ -15,13 +15,6 @@ void registerKoshyaLicenses() {
       'assets/fonts/licenses/Geist-OFL.txt',
     );
     yield LicenseEntryWithLineBreaks(const <String>['Geist'], geist);
-
-    final instrumentSerif = await rootBundle.loadString(
-      'assets/fonts/licenses/InstrumentSerif-OFL.txt',
-    );
-    yield LicenseEntryWithLineBreaks(const <String>[
-      'Instrument Serif',
-    ], instrumentSerif);
   });
 }
 

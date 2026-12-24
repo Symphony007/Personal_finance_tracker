@@ -44,8 +44,8 @@ abstract final class KoshyaTheme {
 
     final textTheme = TextTheme(
       displayLarge: KText.hero.copyWith(color: p.ink),
-      displayMedium: KText.serifDisplay.copyWith(color: p.ink),
-      displaySmall: KText.serifMonth.copyWith(color: p.ink),
+      displayMedium: KText.display.copyWith(color: p.ink),
+      displaySmall: KText.monthTitle.copyWith(color: p.ink),
       headlineLarge: KText.title.copyWith(color: p.ink),
       headlineMedium: KText.title.copyWith(color: p.ink),
       headlineSmall: KText.sectionTitle.copyWith(color: p.ink),

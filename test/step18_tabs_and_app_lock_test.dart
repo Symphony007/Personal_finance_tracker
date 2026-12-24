@@ -140,7 +140,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(container.read(selectedTabProvider), KoshyaTab.insights);
 
-        await tester.drag(pager, const Offset(300, 0));
+        // Drag from header region (above KDailyBars scrubber) to swipe back right -> Activity.
+        await tester.drag(find.text('Insights').first, const Offset(300, 0));
         await tester.pumpAndSettle();
         expect(container.read(selectedTabProvider), KoshyaTab.activity);
         expect(

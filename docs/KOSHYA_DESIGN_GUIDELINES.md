@@ -112,7 +112,7 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 
 ## 4. Typography
 
-- **T1 (MUST).** At most **two font families**: one UI sans-serif (`Geist`) and one serif (`InstrumentSerif`, with `Geist` fallback so `₹` always renders crisply) used for display wordmarks, onboarding/profile headlines, month title, greeting name, and the Home hero total *(amended 2026-12-23, v5)*. All fonts are bundled (never downloaded at runtime) and open-licensed.
+- **T1 (MUST).** Single bundled font family: `Geist` (weights 400, 500, 600; open-licensed SIL OFL 1.1, never downloaded at runtime) *(updated 2026-12-25, owner decision — Instrument Serif permanently removed)*. Hero amounts, names, headings, splash wordmark, and month titles use `Geist` SemiBold (`w600`).
 - **T2 (MUST).** A **closed type scale** of named styles (hero, display, title, section title, row title, body, secondary, caption). Screens use named styles only; no one-off sizes. The scale has no more than about ten styles.
 - **T3 (MUST).** Sizes are in logical pixels that **scale with the system font size**. Minimum text size **12**. Body text is 14 or larger, 15–16 preferred.
 - **T4 (MUST).** Layouts survive **200% text scaling** without clipped text, overlapping elements or unreachable controls. Test at 100%, 130% and 200%. Large display amounts may be capped at a stated maximum scale (in Koshya: only the hero amount, capped at 130%) so they fit, but body and secondary text are never capped.

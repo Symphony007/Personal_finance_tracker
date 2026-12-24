@@ -61,19 +61,20 @@ Every category icon container (and account icon container) uses `KCategoryTile` 
 
 ## 2. Typography (`lib/ui/tokens/text.dart`)
 
-- **UI font:** `Geist` (`400`, `500`, `600`, bundled in `assets/fonts/`). **Display serif:** `InstrumentSerif` (`400`, bundled in `assets/fonts/`, `fontFamilyFallback: ['Geist']` so `₹` always renders crisply). No remote font downloads.
-- All monetary values use `FontFeature.tabularFigures()`.
+- **Single font family (updated 2026-12-25, owner decision):** `Geist` (`400`, `500`, `600`, bundled in `assets/fonts/`). `Instrument Serif` and its font/licence files are permanently removed. No remote font downloads and no per-screen font overrides.
+- Hero amounts, names, headings, splash wordmark, and month titles use `Geist` SemiBold (`w600`). All amount styles use `FontFeature.tabularFigures()`, and slightly tight negative letter spacing is applied only on large sizes (`>= 28 dp`).
 
 | Token | Font / Size / LH | Weight / Tracking | Use |
 |---|---|---|---|
-| `serifHero` | `InstrumentSerif` `76 / 76` | `400`, `-2.28`, `tnum` | Home hero total (capped at `130%` text scale) |
-| `serifSplash` | `InstrumentSerif` `60 / 60` | `400`, `-0.6` | Splash wordmark |
-| `serifOnboarding` | `InstrumentSerif` `44 / 46.2` | `400` | Onboarding & Profile headlines |
-| `serifMonth` | `InstrumentSerif` `34 / 34` | `400` | Insights month switcher title |
-| `serifGreeting` | `InstrumentSerif` `32 / 33.6` | `400` | Home greeting name |
+| `displayHero` | `Geist` `56 / 58.8` | `600`, `-1.68`, `tnum` | Home hero total (capped at `130%` text scale) |
+| `splashWordmark` | `Geist` `52 / 54.6` | `600`, `-1.3` | Splash wordmark |
+| `display` | `Geist` `40 / 44` | `600`, `-1.0` | About wordmark / `displayMedium` |
+| `onboardingTitle` | `Geist` `38 / 41.8` | `600`, `-0.95` | Onboarding & Profile headlines |
+| `monthTitle` | `Geist` `30 / 33` | `600`, `-0.75` | Insights month switcher title / `displaySmall` |
+| `greetingName` | `Geist` `30 / 33` | `600`, `-0.75` | Home greeting name (wraps; never truncated) |
 | `hero` | `Geist` `48 / 56` | `600`, `-0.72`, `tnum` | Sans hero token |
-| `addHero` / `detailAmount` | `Geist` `48 / 72` | `600`, `-1.2` (`addHero`), `tnum` | Add sheet & Detail hero amounts |
-| `title` | `Geist` `34 / 40` | `600`, `-0.85` | Tab screen titles (`Activity`, `Insights`, `More`) |
+| `addHero` / `detailAmount` | `Geist` `48 / 72` | `600`, `-1.2`, `tnum` | Add sheet, Accounts total & Detail hero amounts |
+| `title` / `titleAmount` | `Geist` `34 / 40` | `600`, `-0.85` (`tnum` on `titleAmount`) | Tab screen titles & Insights selected-day figure |
 | `keypadKey` | `Geist` `24 / 36` | `500`, `tnum` | Amount keypad keys |
 | `sectionTitle` | `Geist` `20 / 30` | `600` | Section & sheet headers |
 | `emptyTitle` / `homeStat` | `Geist` `18 / 24`–`27` | `600` / `500 tnum` | Empty-state titles; Home Received/Net stats |

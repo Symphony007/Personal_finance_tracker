@@ -256,11 +256,14 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                     style: KText.secondary.copyWith(color: p.textSecondary),
                   ),
                   const SizedBox(height: KSpace.xs),
-                  Text(
-                    dayAmountText,
-                    style: KText.title.copyWith(
-                      color: !isSpent && dayVal > 0 ? p.received : p.ink,
-                      fontFeatures: KText.rowAmount.fontFeatures,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      dayAmountText,
+                      style: KText.titleAmount.copyWith(
+                        color: !isSpent && dayVal > 0 ? p.received : p.ink,
+                      ),
                     ),
                   ),
                   KDailyBars(

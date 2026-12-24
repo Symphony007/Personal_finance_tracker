@@ -13,7 +13,7 @@ import 'test_helpers.dart';
 
 void main() {
   test(
-    'bundled Geist and Instrument Serif OFL licences register cleanly',
+    'bundled Geist OFL licence registers cleanly without Instrument Serif',
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       resetKoshyaLicensesGuardForTesting();
@@ -22,20 +22,14 @@ void main() {
       final entries = await LicenseRegistry.licenses.toList();
       final packages = entries.expand((e) => e.packages).toSet();
       expect(packages, contains('Geist'));
-      expect(packages, contains('Instrument Serif'));
+      expect(packages, isNot(contains('Instrument Serif')));
 
       final geistText = entries
           .firstWhere((e) => e.packages.contains('Geist'))
           .paragraphs
           .map((p) => p.text)
           .join('\n');
-      final serifText = entries
-          .firstWhere((e) => e.packages.contains('Instrument Serif'))
-          .paragraphs
-          .map((p) => p.text)
-          .join('\n');
       expect(geistText, contains('SIL OPEN FONT LICENSE'));
-      expect(serifText, contains('SIL OPEN FONT LICENSE'));
     },
   );
 

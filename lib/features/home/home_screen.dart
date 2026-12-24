@@ -137,8 +137,8 @@ final _homeDataProvider =
 /// lines 138–171.
 ///
 /// Uses live repository transactions via [computeMonthlySummary] (integer
-/// paise only). Zero cards around Recent rows; `InstrumentSerif` hero total
-/// falls back to `Geist` for `₹` and is capped at `130%` text scaling (`T4`).
+/// paise only). Zero cards around Recent rows; `Geist` SemiBold hero total
+/// is capped at `130%` text scaling (`T4`).
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -215,9 +215,7 @@ class HomeScreen extends ConsumerWidget {
                         ),
                         Text(
                           name.isEmpty ? 'there' : name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: KText.serifGreeting.copyWith(color: p.ink),
+                          style: KText.greetingName.copyWith(color: p.ink),
                         ),
                       ],
                     ),
@@ -290,7 +288,7 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(height: KSpace.xs),
                 KCountUp(
                   value: Money.fromPaise(spentPaise),
-                  style: KText.serifHero,
+                  style: KText.displayHero,
                   color: p.ink,
                 ),
                 const SizedBox(height: KSpace.md),

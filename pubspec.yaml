@@ -94,10 +94,6 @@ flutter:
           weight: 500
         - asset: assets/fonts/Geist-SemiBold.ttf
           weight: 600
-    - family: InstrumentSerif
-      fonts:
-        - asset: assets/fonts/InstrumentSerif-Regular.ttf
-          weight: 400
 
 hooks:
   user_defines:

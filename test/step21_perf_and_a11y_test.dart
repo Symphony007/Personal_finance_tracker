@@ -381,19 +381,24 @@ void main() {
         ),
         newCategory: const NewCategoryInput(name: 'Food & Dining'),
       );
-      await repos.transactions.saveTransaction(
+      final salarySave = await repos.transactions.saveTransaction(
         TransactionDraft(
           type: TransactionType.income,
-          amount: Money.fromRupees(50000),
+          amount: Money.fromRupees(99999999, 99),
           occurredOn: LocalDate(2026, 12, 1),
           accountId: upi.id,
           note: 'Salary',
         ),
-      );
+      ) as SaveTransactionSuccess;
+      final detailId = salarySave.transaction.id;
 
-      const routes = <String>[
+      final routes = <String>[
+        '/splash',
+        '/onboarding',
+        '/profile',
         '/home',
         '/activity',
+        '/activity/detail/$detailId',
         '/insights',
         '/more',
         '/more/categories',
@@ -418,6 +423,9 @@ void main() {
                   StaticAmbientEffectsController.new,
                 ),
                 clockProvider.overrideWithValue(clock),
+                initialProfileNameProvider.overrideWithValue(
+                  'Deepmalya Bhattacharjee',
+                ),
                 accountRepositoryProvider.overrideWithValue(repos.accounts),
                 categoryRepositoryProvider.overrideWithValue(repos.categories),
                 transactionRepositoryProvider.overrideWithValue(
@@ -431,12 +439,27 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        if (route == '/splash') {
+          await tester.pump(const Duration(milliseconds: 950));
+        } else {
+          await tester.pumpAndSettle();
+        }
         expect(
           tester.takeException(),
           isNull,
           reason: 'Route $route threw/overflowed at 320x640 @ 2.0x',
         );
+        if (route == '/home') {
+          await tester.tap(find.bySemanticsLabel('Add transaction'));
+          await tester.pumpAndSettle();
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'Add sheet threw/overflowed at 320x640 @ 2.0x',
+          );
+          await tester.tap(find.bySemanticsLabel('Close'));
+          await tester.pumpAndSettle();
+        }
       }
     },
   );
