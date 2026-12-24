@@ -31,6 +31,11 @@ class InMemoryAppPrefsRepository implements AppPrefsRepository {
   }
 
   @override
+  Future<void> saveHideInRecents(bool enabled) async {
+    _prefs = _prefs.copyWith(hideInRecents: enabled);
+  }
+
+  @override
   Future<void> applyRestoredPrefs({
     required String profileName,
     required bool onboardingCompleted,

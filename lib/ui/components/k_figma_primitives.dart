@@ -330,70 +330,89 @@ class KDailyBars extends StatelessWidget {
         ),
         SizedBox(
           height: KGlassMetrics.dailyBarsHeight,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (var i = 0; i < n; i++)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: i == safeIndex,
-                    label: i >= futureStartIndex
-                        ? '${i + 1} $monthLabel, upcoming'
-                        : '${i + 1} $monthLabel, ${Money.fromPaise(valuesPaise[i]).format()}',
-                    excludeSemantics: true,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onSelect(i),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          child: TweenAnimationBuilder<double>(
-                            key: ValueKey<String>('$monthLabel-$i'),
-                            tween: Tween<double>(begin: 0, end: 1),
-                            duration: growDuration,
-                            curve: reduceMotion
-                                ? Curves.linear
-                                : Interval(
-                                    ((i * 12) / 850).clamp(0.0, 0.35),
-                                    1.0,
-                                    curve: KMotion.snap,
-                                  ),
-                            builder: (context, t, _) {
-                              final isFuture = i >= futureStartIndex;
-                              final targetH = isFuture && valuesPaise[i] == 0
-                                  ? 2.0
-                                  : math.max(
-                                      5.0,
-                                      (valuesPaise[i] / maxVal) *
-                                          KGlassMetrics.dailyBarsMaxBar,
-                                    );
-                              return Transform.scale(
-                                scaleY: t,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              void selectAtX(double dx) {
+                final w = constraints.maxWidth;
+                if (w <= 0 || n <= 0) return;
+                final idx = ((dx / w) * n).floor().clamp(0, n - 1);
+                if (idx != safeIndex) onSelect(idx);
+              }
+
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragStart: (d) => selectAtX(d.localPosition.dx),
+                onHorizontalDragUpdate: (d) => selectAtX(d.localPosition.dx),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (var i = 0; i < n; i++)
+                      Expanded(
+                        child: Semantics(
+                          button: true,
+                          selected: i == safeIndex,
+                          label: i >= futureStartIndex
+                              ? '${i + 1} $monthLabel, upcoming'
+                              : '${i + 1} $monthLabel, ${Money.fromPaise(valuesPaise[i]).format()}',
+                          excludeSemantics: true,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => onSelect(i),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 1.5,
+                              ),
+                              child: Align(
                                 alignment: Alignment.bottomCenter,
-                                child: Container(
-                                  height: targetH,
-                                  decoration: BoxDecoration(
-                                    color: i == safeIndex
-                                        ? p.ink
-                                        : (isFuture
-                                              ? p.surfaceMuted
-                                              : p.silver),
-                                    borderRadius: BorderRadius.circular(
-                                      KRadius.pill,
-                                    ),
-                                  ),
+                                child: TweenAnimationBuilder<double>(
+                                  key: ValueKey<String>('$monthLabel-$i'),
+                                  tween: Tween<double>(begin: 0, end: 1),
+                                  duration: growDuration,
+                                  curve: reduceMotion
+                                      ? Curves.linear
+                                      : Interval(
+                                          ((i * 12) / 850).clamp(0.0, 0.35),
+                                          1.0,
+                                          curve: KMotion.snap,
+                                        ),
+                                  builder: (context, t, _) {
+                                    final isFuture = i >= futureStartIndex;
+                                    final targetH =
+                                        isFuture && valuesPaise[i] == 0
+                                        ? 2.0
+                                        : math.max(
+                                            5.0,
+                                            (valuesPaise[i] / maxVal) *
+                                                KGlassMetrics.dailyBarsMaxBar,
+                                          );
+                                    return Transform.scale(
+                                      scaleY: t,
+                                      alignment: Alignment.bottomCenter,
+                                      child: Container(
+                                        height: targetH,
+                                        decoration: BoxDecoration(
+                                          color: i == safeIndex
+                                              ? p.ink
+                                              : (isFuture
+                                                    ? p.surfaceMuted
+                                                    : p.silver),
+                                          borderRadius: BorderRadius.circular(
+                                            KRadius.pill,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
-                              );
-                            },
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
-            ],
+              );
+            },
           ),
         ),
         const SizedBox(height: KSpace.sm),

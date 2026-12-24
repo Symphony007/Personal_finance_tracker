@@ -4,6 +4,7 @@ import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/navigation_state.dart';
 import 'package:koshya/app/shell.dart';
 import 'package:koshya/features/accounts/accounts_screen.dart';
+import 'package:koshya/features/app_lock/app_lock_settings_screen.dart';
 import 'package:koshya/features/categories/categories_screen.dart';
 import 'package:koshya/features/home/home_screen.dart';
 import 'package:koshya/features/insights/insights_screen.dart';
@@ -170,13 +171,21 @@ GoRouter createKoshyaRouter({
         builder: (context, state, child) => KoshyaShell(
           popupRouteCount: popupNotifier,
           routeKey: state.uri.path,
+          tabPages: [
+            const HomeScreen(),
+            const ActivityScreen(),
+            const InsightsScreen(),
+            MoreScreen(devTools: kDebugMode ? devTools : const []),
+          ],
           child: child,
         ),
         routes: [
           GoRoute(
             path: KoshyaTab.home.routePath,
-            pageBuilder: (context, state) =>
-                shellPage(state, const HomeScreen(), tabIdx: 0),
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              key: state.pageKey,
+              child: const SizedBox.shrink(),
+            ),
             routes: [
               GoRoute(
                 path: 'review',
@@ -187,8 +196,10 @@ GoRouter createKoshyaRouter({
           ),
           GoRoute(
             path: KoshyaTab.activity.routePath,
-            pageBuilder: (context, state) =>
-                shellPage(state, const ActivityScreen(), tabIdx: 1),
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              key: state.pageKey,
+              child: const SizedBox.shrink(),
+            ),
             routes: [
               GoRoute(
                 path: 'detail/:id',
@@ -204,15 +215,16 @@ GoRouter createKoshyaRouter({
           ),
           GoRoute(
             path: KoshyaTab.insights.routePath,
-            pageBuilder: (context, state) =>
-                shellPage(state, const InsightsScreen(), tabIdx: 2),
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              key: state.pageKey,
+              child: const SizedBox.shrink(),
+            ),
           ),
           GoRoute(
             path: KoshyaTab.more.routePath,
-            pageBuilder: (context, state) => shellPage(
-              state,
-              MoreScreen(devTools: kDebugMode ? devTools : const []),
-              tabIdx: 3,
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              key: state.pageKey,
+              child: const SizedBox.shrink(),
             ),
             routes: [
               GoRoute(
@@ -224,6 +236,14 @@ GoRouter createKoshyaRouter({
                 path: 'accounts',
                 pageBuilder: (context, state) =>
                     shellPage(state, const AccountsScreen(), isPush: true),
+              ),
+              GoRoute(
+                path: 'app-lock',
+                pageBuilder: (context, state) => shellPage(
+                  state,
+                  const AppLockSettingsScreen(),
+                  isPush: true,
+                ),
               ),
               if (kDebugMode)
                 for (final tool in devTools)

@@ -4,12 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/router.dart';
 import 'package:koshya/app/theme.dart';
+import 'package:koshya/features/app_lock/app_lock_controller.dart';
+import 'package:koshya/features/app_lock/app_lock_screen.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Root widget for Koshya configured with dark-only theming, edge-to-edge
-/// light-icon system bars, and router.
+/// light-icon system bars, lifecycle-aware app lock gate, and router.
 class KoshyaApp extends ConsumerStatefulWidget {
   const KoshyaApp({
     super.key,
@@ -32,14 +34,33 @@ class KoshyaApp extends ConsumerStatefulWidget {
   ConsumerState<KoshyaApp> createState() => _KoshyaAppState();
 }
 
-class _KoshyaAppState extends ConsumerState<KoshyaApp> {
+class _KoshyaAppState extends ConsumerState<KoshyaApp>
+    with WidgetsBindingObserver {
   late final GoRouter _router = createKoshyaRouter(
     devTools: widget.devTools,
     initialLocation: widget.initialLocation,
   );
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final lockController = ref.read(appLockControllerProvider.notifier);
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      lockController.onAppBackgrounded();
+    } else if (state == AppLifecycleState.resumed) {
+      lockController.onAppResumed();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _router.dispose();
     super.dispose();
   }
@@ -47,6 +68,7 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp> {
   @override
   Widget build(BuildContext context) {
     final effects = ref.watch(kEffectsProvider);
+    final isLocked = ref.watch(appLockControllerProvider).isLocked;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -70,7 +92,18 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp> {
               widget.builder?.call(appContext, child) ??
               child ??
               const SizedBox.shrink();
-          return KEffectsScope(config: effects, child: wrapped);
+          return KEffectsScope(
+            config: effects,
+            child: isLocked
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Offstage(offstage: true, child: wrapped),
+                      const AppLockScreen(),
+                    ],
+                  )
+                : wrapped,
+          );
         },
       ),
     );

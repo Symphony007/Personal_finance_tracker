@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/providers.dart';
+import 'package:koshya/features/app_lock/app_lock_controller.dart';
 import 'package:koshya/features/backup/backup_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -49,6 +50,7 @@ class MoreScreen extends ConsumerWidget {
         ? 'Cash & UPI'
         : '$activeAccountCount active';
     final lastBackupAt = ref.watch(lastBackupAtProvider);
+    final appLockEnabled = ref.watch(appLockControllerProvider).isEnabled;
     final lastBackupLabel = lastBackupAt == null
         ? 'No backup yet'
         : 'Last: ${formatBackupDate(lastBackupAt)}';
@@ -190,11 +192,13 @@ class MoreScreen extends ConsumerWidget {
                   style: KText.dateHeader.copyWith(color: p.textSecondary),
                 ),
               ),
-              const _MoreRow(
+              _MoreRow(
                 iconName: 'lock',
                 label: 'App lock',
-                trailingText: 'Soon',
+                trailingText: appLockEnabled ? 'On' : 'Off',
+                showChevron: true,
                 showDivider: true,
+                onTap: () => context.push('/more/app-lock'),
               ),
               _MoreRow(
                 iconName: 'download',

@@ -6,6 +6,7 @@ abstract interface class AppPrefsRepository {
   Future<void> saveProfileName(String name);
   Future<void> markOnboardingCompleted({String? profileName});
   Future<void> saveLastBackupAt(DateTime timestampUtc);
+  Future<void> saveHideInRecents(bool enabled);
   Future<void> applyRestoredPrefs({
     required String profileName,
     required bool onboardingCompleted,

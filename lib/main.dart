@@ -12,15 +12,21 @@ import 'package:koshya/data/drift/database_safety.dart';
 import 'package:koshya/data/drift/drift_backup_service.dart';
 import 'package:koshya/data/drift/drift_repositories.dart';
 import 'package:koshya/data/local/file_app_prefs_repository.dart';
+import 'package:koshya/features/app_lock/android_screen_privacy_client.dart';
 import 'package:koshya/data/platform/file_picker_backup_io.dart';
+import 'package:koshya/data/platform/local_auth_biometric_client.dart';
+import 'package:koshya/data/platform/secure_app_lock_store.dart';
+import 'package:koshya/data/repositories/app_lock_repository.dart';
 import 'package:koshya/data/repositories/app_prefs_repository.dart';
 import 'package:koshya/data/repositories/backup_service.dart';
 import 'package:koshya/dev/database_check_screen.dart';
 import 'package:koshya/dev/shared/effects_debug_screen.dart';
 import 'package:koshya/dev/shared/showpiece_screen.dart';
+import 'package:koshya/domain/app_lock/app_lock.dart';
 import 'package:koshya/domain/app_prefs.dart';
 import 'package:koshya/domain/backup/backup.dart';
 import 'package:koshya/domain/clock.dart';
+import 'package:koshya/features/app_lock/app_lock_controller.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/design_system_gallery_screen.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -29,7 +35,23 @@ import 'package:material_ui/material_ui.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefsRepo = FileAppPrefsRepository();
+  final appLockStore = SecureAppLockStore();
+  final biometricClient = LocalAuthBiometricClient();
+  const screenPrivacyClient = AndroidScreenPrivacyClient();
+
   final loadedPrefs = await prefsRepo.load();
+  await screenPrivacyClient.setHideInRecents(loadedPrefs.hideInRecents);
+
+  // Load app lock config + persistent wrong-PIN cooldown BEFORE runApp() so
+  // locked cold starts never flash financial data.
+  final lockConfig = await appLockStore.loadConfig();
+  final lockAttempts = await appLockStore.loadAttempts();
+  final bioAvailable = await biometricClient.canUseBiometrics();
+  final initialAppLock = AppLockStartupSnapshot(
+    config: lockConfig,
+    attempts: lockAttempts,
+    biometricAvailable: bioAvailable,
+  );
 
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
@@ -59,6 +81,10 @@ Future<void> main() async {
         initialDb: openedDb,
         prefsRepo: prefsRepo,
         initialPrefs: effectivePrefs,
+        appLockStore: appLockStore,
+        biometricClient: biometricClient,
+        screenPrivacyClient: screenPrivacyClient,
+        initialAppLock: initialAppLock,
       ),
     );
   } on DatabaseOpenException catch (error) {
@@ -73,11 +99,19 @@ class _KoshyaDbHost extends StatefulWidget {
     required this.initialDb,
     required this.prefsRepo,
     required this.initialPrefs,
+    required this.appLockStore,
+    required this.biometricClient,
+    required this.screenPrivacyClient,
+    required this.initialAppLock,
   });
 
   final OpenedKoshyaDatabase initialDb;
   final AppPrefsRepository prefsRepo;
   final AppPrefs initialPrefs;
+  final AppLockStore appLockStore;
+  final BiometricAuthClient biometricClient;
+  final ScreenPrivacyClient screenPrivacyClient;
+  final AppLockStartupSnapshot initialAppLock;
 
   @override
   State<_KoshyaDbHost> createState() => _KoshyaDbHostState();
@@ -86,6 +120,8 @@ class _KoshyaDbHost extends StatefulWidget {
 class _KoshyaDbHostState extends State<_KoshyaDbHost> {
   late OpenedKoshyaDatabase _openedDb = widget.initialDb;
   late AppPrefs _currentPrefs = widget.initialPrefs;
+  late AppLockStartupSnapshot _appLockSnapshot = widget.initialAppLock;
+  bool _unlockedAfterSwap = false;
   final DatabaseKeyStore _keyStore = SecureDatabaseKeyStore();
   final BackupFilePicker _backupFilePicker = const NativeBackupFilePicker();
   String? _postRestoreInitialLocation;
@@ -108,6 +144,10 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
       restoredPrefs: restoredPrefs,
     );
     final refreshedPrefs = await widget.prefsRepo.load();
+    // Preserve the device-local app lock exactly as set on this phone.
+    final lockConfig = await widget.appLockStore.loadConfig();
+    final lockAttempts = await widget.appLockStore.loadAttempts();
+    final bioAvailable = await widget.biometricClient.canUseBiometrics();
     if (!mounted) {
       await swapped.opened.repositories.dispose();
       return swapped.result;
@@ -115,6 +155,12 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
     setState(() {
       _openedDb = swapped.opened;
       _currentPrefs = refreshedPrefs;
+      _appLockSnapshot = AppLockStartupSnapshot(
+        config: lockConfig,
+        attempts: lockAttempts,
+        biometricAvailable: bioAvailable,
+      );
+      _unlockedAfterSwap = true;
       if (swapped.result is BackupOperationSuccess<void>) {
         _postRestoreInitialLocation = '/home';
       }
@@ -146,6 +192,7 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
     setState(() {
       _openedDb = reopened;
       _postRestoreInitialLocation = null;
+      _unlockedAfterSwap = true;
     });
   }
 
@@ -193,6 +240,18 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
         ),
         initialLastBackupAtProvider.overrideWithValue(
           _currentPrefs.lastBackupAt,
+        ),
+        initialHideInRecentsProvider.overrideWithValue(
+          _currentPrefs.hideInRecents,
+        ),
+        appLockStoreProvider.overrideWithValue(widget.appLockStore),
+        biometricAuthClientProvider.overrideWithValue(widget.biometricClient),
+        screenPrivacyClientProvider.overrideWithValue(
+          widget.screenPrivacyClient,
+        ),
+        initialAppLockSnapshotProvider.overrideWithValue(_appLockSnapshot),
+        initialAppLockUnlockedAfterSwapProvider.overrideWithValue(
+          _unlockedAfterSwap,
         ),
         appPrefsRepositoryProvider.overrideWithValue(widget.prefsRepo),
         backupServiceProvider.overrideWithValue(backupService),

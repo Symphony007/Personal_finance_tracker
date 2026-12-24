@@ -171,68 +171,83 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
             final width = constraints.maxWidth.isFinite
                 ? constraints.maxWidth
                 : KGlassMetrics.sparklineWidth;
-            return Listener(
-              behavior: HitTestBehavior.translucent,
-              onPointerDown: (e) =>
-                  _updateScrub(e.localPosition.dx, width, last),
-              onPointerMove: (e) =>
-                  _updateScrub(e.localPosition.dx, width, last),
-              onPointerUp: (_) {
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragDown: (d) =>
+                  _updateScrub(d.localPosition.dx, width, last),
+              onHorizontalDragStart: (d) =>
+                  _updateScrub(d.localPosition.dx, width, last),
+              onHorizontalDragUpdate: (d) =>
+                  _updateScrub(d.localPosition.dx, width, last),
+              onHorizontalDragEnd: (_) {
                 if (_scrubIndex != null) setState(() => _scrubIndex = null);
               },
-              onPointerCancel: (_) {
+              onHorizontalDragCancel: () {
                 if (_scrubIndex != null) setState(() => _scrubIndex = null);
               },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: KSpace.lg,
-                    child: Align(
-                      alignment: Alignment(alignX, 0),
-                      child: AnimatedOpacity(
-                        opacity: _scrubIndex == null ? 0.0 : 1.0,
-                        duration: reduceMotion
-                            ? KMotion.reduceMotion
-                            : KMotion.tabExpand,
-                        child: Text(
-                          tooltipText,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: KText.tooltip.copyWith(color: p.textSecondary),
+              child: Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (e) =>
+                    _updateScrub(e.localPosition.dx, width, last),
+                onPointerUp: (_) {
+                  if (_scrubIndex != null) setState(() => _scrubIndex = null);
+                },
+                onPointerCancel: (_) {
+                  if (_scrubIndex != null) setState(() => _scrubIndex = null);
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: KSpace.lg,
+                      child: Align(
+                        alignment: Alignment(alignX, 0),
+                        child: AnimatedOpacity(
+                          opacity: _scrubIndex == null ? 0.0 : 1.0,
+                          duration: reduceMotion
+                              ? KMotion.reduceMotion
+                              : KMotion.tabExpand,
+                          child: Text(
+                            tooltipText,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: KText.tooltip.copyWith(
+                              color: p.textSecondary,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  SizedBox(
-                    height: widget.height,
-                    width: double.infinity,
-                    child: AnimatedBuilder(
-                      animation: Listenable.merge([
-                        _drawController,
-                        _pingController,
-                      ]),
-                      builder: (context, _) {
-                        return CustomPaint(
-                          painter: _SparklinePainter(
-                            cumulative: cum,
-                            lastIndex: last,
-                            selectedIndex: activeIdx,
-                            scrubbing: _scrubIndex != null,
-                            color: widget.color ?? p.ink,
-                            progress: KMotion.apple.transform(
-                              _drawController.value,
+                    SizedBox(
+                      height: widget.height,
+                      width: double.infinity,
+                      child: AnimatedBuilder(
+                        animation: Listenable.merge([
+                          _drawController,
+                          _pingController,
+                        ]),
+                        builder: (context, _) {
+                          return CustomPaint(
+                            painter: _SparklinePainter(
+                              cumulative: cum,
+                              lastIndex: last,
+                              selectedIndex: activeIdx,
+                              scrubbing: _scrubIndex != null,
+                              color: widget.color ?? p.ink,
+                              progress: KMotion.apple.transform(
+                                _drawController.value,
+                              ),
+                              pingValue: showPing ? _pingController.value : 0,
+                              showPing: showPing,
+                              showProjection: widget.showProjection,
                             ),
-                            pingValue: showPing ? _pingController.value : 0,
-                            showPing: showPing,
-                            showProjection: widget.showProjection,
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },

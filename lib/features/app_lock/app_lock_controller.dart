@@ -1,0 +1,391 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:koshya/app/providers.dart';
+import 'package:koshya/data/memory/in_memory_app_lock.dart';
+import 'package:koshya/data/repositories/app_lock_repository.dart';
+import 'package:koshya/domain/app_lock/app_lock.dart';
+
+/// Persistence boundary for app lock settings & persistent delay state.
+final appLockStoreProvider = Provider<AppLockStore>(
+  (ref) => InMemoryAppLockStore(),
+);
+
+/// Platform biometric prompt client (`local_auth` in `lib/main.dart`).
+final biometricAuthClientProvider = Provider<BiometricAuthClient>(
+  (ref) => FakeBiometricAuthClient(),
+);
+
+/// Platform `FLAG_SECURE` screen privacy client (Android `MainActivity`).
+final screenPrivacyClientProvider = Provider<ScreenPrivacyClient>(
+  (ref) => const NoopScreenPrivacyClient(),
+);
+
+/// Startup snapshot loaded before `runApp()` so locked cold starts never flash
+/// financial screens.
+final initialAppLockSnapshotProvider = Provider<AppLockStartupSnapshot>(
+  (ref) => const AppLockStartupSnapshot(),
+);
+
+/// When `true` (e.g. immediately after an atomic backup restore swap while
+/// already unlocked), the controller keeps the lock enabled without abruptly
+/// slamming the lock screen shut mid-toast.
+final initialAppLockUnlockedAfterSwapProvider = Provider<bool>((ref) => false);
+
+/// Pre-loaded device-local `"Hide in recent apps"` flag.
+final initialHideInRecentsProvider = Provider<bool>((ref) => false);
+
+/// Device-local `"Hide in recent apps"` toggle persisted in `koshya_prefs.json`
+/// (excluded from `.koshya` backups).
+class HideInRecentsController extends Notifier<bool> {
+  @override
+  bool build() => ref.watch(initialHideInRecentsProvider);
+
+  Future<void> setEnabled(bool enabled) async {
+    state = enabled;
+    await ref.read(screenPrivacyClientProvider).setHideInRecents(enabled);
+    await ref.read(appPrefsRepositoryProvider).saveHideInRecents(enabled);
+  }
+}
+
+final hideInRecentsProvider = NotifierProvider<HideInRecentsController, bool>(
+  HideInRecentsController.new,
+);
+
+/// Immutable view state for Koshya's app lock.
+class AppLockState {
+  const AppLockState({
+    required this.config,
+    required this.attempts,
+    required this.isLocked,
+    required this.biometricAvailable,
+    this.isVerifying = false,
+  });
+
+  final AppLockConfig config;
+  final AppLockAttemptState attempts;
+  final bool isLocked;
+  final bool biometricAvailable;
+  final bool isVerifying;
+
+  bool get isEnabled => config.enabled && config.hasPinHash;
+  bool get isBiometricEnabled => isEnabled && config.biometricEnabled;
+
+  AppLockState copyWith({
+    AppLockConfig? config,
+    AppLockAttemptState? attempts,
+    bool? isLocked,
+    bool? biometricAvailable,
+    bool? isVerifying,
+  }) {
+    return AppLockState(
+      config: config ?? this.config,
+      attempts: attempts ?? this.attempts,
+      isLocked: isLocked ?? this.isLocked,
+      biometricAvailable: biometricAvailable ?? this.biometricAvailable,
+      isVerifying: isVerifying ?? this.isVerifying,
+    );
+  }
+}
+
+/// Outcome returned by PIN verification / unlock attempts.
+sealed class PinCheckResult {
+  const PinCheckResult();
+}
+
+final class PinCheckSuccess extends PinCheckResult {
+  const PinCheckSuccess();
+}
+
+final class PinCheckFailure extends PinCheckResult {
+  const PinCheckFailure({
+    required this.message,
+    required this.cooldownSeconds,
+    required this.failedAttempts,
+  });
+
+  final String message;
+  final int cooldownSeconds;
+  final int failedAttempts;
+}
+
+/// App lock controller managing cold-start lock, 30-second background lock,
+/// external overlay suppression (file picker / biometric dialog), salted
+/// Argon2id PIN hashing, and persistent increasing wrong-PIN cooldowns.
+class AppLockController extends Notifier<AppLockState> {
+  DateTime? _backgroundedAtUtc;
+  int _suspendedDepth = 0;
+  DateTime? _lastSuspendedExitUtc;
+  bool _runCryptoInIsolate = true;
+
+  /// Configurable for deterministic unit tests (runs Argon2id inline with
+  /// small parameters in tests; defaults to isolate + full parameters).
+  int _kdfMemoryKib = kPinArgon2MemoryKib;
+  int _kdfIterations = kPinArgon2Iterations;
+  int _kdfParallelism = kPinArgon2Parallelism;
+
+  @override
+  AppLockState build() {
+    final snapshot = ref.watch(initialAppLockSnapshotProvider);
+    final unlockedAfterSwap = ref.watch(
+      initialAppLockUnlockedAfterSwapProvider,
+    );
+    final enabled = snapshot.config.enabled && snapshot.config.hasPinHash;
+    return AppLockState(
+      config: snapshot.config,
+      attempts: snapshot.attempts,
+      isLocked: enabled && !unlockedAfterSwap,
+      biometricAvailable: snapshot.biometricAvailable,
+    );
+  }
+
+  /// Overrides KDF cost / isolate usage in fast unit tests.
+  void configureCryptoForTesting({
+    bool runInIsolate = false,
+    int memoryKib = 128,
+    int iterations = 1,
+    int parallelism = 1,
+  }) {
+    _runCryptoInIsolate = runInIsolate;
+    _kdfMemoryKib = memoryKib;
+    _kdfIterations = iterations;
+    _kdfParallelism = parallelism;
+  }
+
+  /// Runs [action] (such as Android SAF file picker or biometric prompt)
+  /// without counting time away as backgrounding Koshya.
+  Future<T> runWithLockSuspended<T>(Future<T> Function() action) async {
+    _suspendedDepth++;
+    _backgroundedAtUtc = null;
+    try {
+      return await action();
+    } finally {
+      _suspendedDepth = (_suspendedDepth - 1).clamp(0, 100);
+      _backgroundedAtUtc = null;
+      _lastSuspendedExitUtc = ref.read(clockProvider).nowUtc();
+    }
+  }
+
+  /// Called when the app moves to `paused` or `hidden`.
+  void onAppBackgrounded() {
+    if (!state.isEnabled || _suspendedDepth > 0) return;
+    _backgroundedAtUtc ??= ref.read(clockProvider).nowUtc();
+  }
+
+  /// Called when the app returns to `resumed`. Locks only after `>= 30 s` in
+  /// the background and never right after returning from the app's own file
+  /// picker or biometric dialog.
+  void onAppResumed() {
+    final now = ref.read(clockProvider).nowUtc();
+    if (_suspendedDepth > 0) {
+      _backgroundedAtUtc = null;
+      return;
+    }
+    final lastExit = _lastSuspendedExitUtc;
+    if (lastExit != null &&
+        now.difference(lastExit).inMilliseconds <
+            kAppLockOverlayGraceSeconds * 1000) {
+      _backgroundedAtUtc = null;
+      return;
+    }
+    final bgAt = _backgroundedAtUtc;
+    _backgroundedAtUtc = null;
+    if (shouldLockAfterBackground(
+      lockEnabled: state.isEnabled,
+      backgroundedAtUtc: bgAt,
+      resumedAtUtc: now,
+    )) {
+      state = state.copyWith(isLocked: true);
+    }
+  }
+
+  /// Refreshes whether biometrics are currently available on the device.
+  Future<void> refreshBiometricAvailability() async {
+    final available = await ref
+        .read(biometricAuthClientProvider)
+        .canUseBiometrics();
+    if (state.biometricAvailable != available) {
+      state = state.copyWith(biometricAvailable: available);
+    }
+  }
+
+  /// Enables app lock with a new 6-digit PIN (never stored in plaintext).
+  Future<void> enableLock({
+    required String pin,
+    required bool biometricEnabled,
+  }) async {
+    if (!isValidSixDigitPin(pin)) {
+      throw ArgumentError('PIN must be exactly 6 digits.');
+    }
+    final config = await hashAppLockPin(
+      pin: pin,
+      biometricEnabled: biometricEnabled,
+      memoryKib: _kdfMemoryKib,
+      iterations: _kdfIterations,
+      parallelism: _kdfParallelism,
+      runInIsolate: _runCryptoInIsolate,
+    );
+    await ref.read(appLockStoreProvider).saveConfig(config);
+    await ref
+        .read(appLockStoreProvider)
+        .saveAttempts(AppLockAttemptState.clean);
+    state = state.copyWith(
+      config: config,
+      attempts: AppLockAttemptState.clean,
+      isLocked: false,
+    );
+  }
+
+  /// Returns whole seconds left in any active wrong-PIN cooldown.
+  int currentCooldownSeconds() => remainingCooldownSeconds(
+    state.attempts,
+    ref.read(clockProvider).nowUtc(),
+  );
+
+  /// Verifies [pin] against the stored salted Argon2id hash, enforcing and
+  /// persisting increasing cooldowns across restarts on wrong entries.
+  /// If [unlockOnSuccess] is `true`, also unlocks the app gate.
+  Future<PinCheckResult> verifyPin(
+    String pin, {
+    bool unlockOnSuccess = false,
+  }) async {
+    final now = ref.read(clockProvider).nowUtc();
+    final waitSecs = remainingCooldownSeconds(state.attempts, now);
+    if (waitSecs > 0) {
+      return PinCheckFailure(
+        message:
+            'Too many wrong attempts. Try again in ${formatCooldownRemaining(waitSecs)}.',
+        cooldownSeconds: waitSecs,
+        failedAttempts: state.attempts.failedAttempts,
+      );
+    }
+    if (!isValidSixDigitPin(pin)) {
+      return PinCheckFailure(
+        message: 'Enter all 6 digits.',
+        cooldownSeconds: 0,
+        failedAttempts: state.attempts.failedAttempts,
+      );
+    }
+
+    state = state.copyWith(isVerifying: true);
+    final ok = await verifyAppLockPin(
+      pin: pin,
+      config: state.config,
+      runInIsolate: _runCryptoInIsolate,
+    );
+    if (ok) {
+      await ref
+          .read(appLockStoreProvider)
+          .saveAttempts(AppLockAttemptState.clean);
+      state = state.copyWith(
+        attempts: AppLockAttemptState.clean,
+        isLocked: unlockOnSuccess ? false : state.isLocked,
+        isVerifying: false,
+      );
+      return const PinCheckSuccess();
+    }
+
+    final nextAttempts = recordFailedPinAttempt(
+      state.attempts,
+      ref.read(clockProvider).nowUtc(),
+    );
+    await ref.read(appLockStoreProvider).saveAttempts(nextAttempts);
+    final cooldown = remainingCooldownSeconds(
+      nextAttempts,
+      ref.read(clockProvider).nowUtc(),
+    );
+    state = state.copyWith(attempts: nextAttempts, isVerifying: false);
+
+    final String message;
+    if (cooldown > 0) {
+      message =
+          'Incorrect PIN. Try again in ${formatCooldownRemaining(cooldown)}.';
+    } else {
+      final left = kFreePinAttemptsBeforeCooldown - nextAttempts.failedAttempts;
+      message = left == 0
+          ? 'Incorrect PIN. Next wrong attempt starts a short delay.'
+          : 'Incorrect PIN. $left ${left == 1 ? 'try' : 'tries'} before a delay.';
+    }
+    return PinCheckFailure(
+      message: message,
+      cooldownSeconds: cooldown,
+      failedAttempts: nextAttempts.failedAttempts,
+    );
+  }
+
+  /// Triggers biometric unlock while suspending the 30-second background timer.
+  Future<BiometricAuthOutcome> unlockWithBiometrics() async {
+    if (!state.isBiometricEnabled) {
+      return BiometricAuthOutcome.unavailable;
+    }
+    final outcome = await runWithLockSuspended(
+      () => ref
+          .read(biometricAuthClientProvider)
+          .authenticate(reason: 'Unlock Koshya'),
+    );
+    if (outcome == BiometricAuthOutcome.success) {
+      await ref
+          .read(appLockStoreProvider)
+          .saveAttempts(AppLockAttemptState.clean);
+      state = state.copyWith(
+        attempts: AppLockAttemptState.clean,
+        isLocked: false,
+      );
+    }
+    return outcome;
+  }
+
+  /// Changes the stored PIN after verifying [currentPin].
+  Future<PinCheckResult> changePin({
+    required String currentPin,
+    required String newPin,
+  }) async {
+    final verified = await verifyPin(currentPin);
+    if (verified is PinCheckFailure) return verified;
+    await enableLock(
+      pin: newPin,
+      biometricEnabled: state.config.biometricEnabled,
+    );
+    return const PinCheckSuccess();
+  }
+
+  /// Toggles biometric unlock (prompts biometric check before enabling).
+  Future<BiometricAuthOutcome> setBiometricEnabled(bool enabled) async {
+    if (!state.isEnabled) return BiometricAuthOutcome.unavailable;
+    if (enabled) {
+      final canUse = await ref
+          .read(biometricAuthClientProvider)
+          .canUseBiometrics();
+      if (!canUse) {
+        state = state.copyWith(biometricAvailable: false);
+        return BiometricAuthOutcome.unavailable;
+      }
+      final outcome = await runWithLockSuspended(
+        () => ref
+            .read(biometricAuthClientProvider)
+            .authenticate(reason: 'Confirm biometric unlock for Koshya'),
+      );
+      if (outcome != BiometricAuthOutcome.success) return outcome;
+      state = state.copyWith(biometricAvailable: true);
+    }
+    final nextConfig = state.config.copyWith(biometricEnabled: enabled);
+    await ref.read(appLockStoreProvider).saveConfig(nextConfig);
+    state = state.copyWith(config: nextConfig);
+    return BiometricAuthOutcome.success;
+  }
+
+  /// Disables app lock after verifying [currentPin] and clears the stored hash.
+  Future<PinCheckResult> disableLock({required String currentPin}) async {
+    final verified = await verifyPin(currentPin);
+    if (verified is PinCheckFailure) return verified;
+    await ref.read(appLockStoreProvider).clearConfig();
+    _backgroundedAtUtc = null;
+    state = state.copyWith(
+      config: AppLockConfig.disabled,
+      attempts: AppLockAttemptState.clean,
+      isLocked: false,
+    );
+    return const PinCheckSuccess();
+  }
+}
+
+final appLockControllerProvider =
+    NotifierProvider<AppLockController, AppLockState>(AppLockController.new);
