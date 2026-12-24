@@ -273,11 +273,11 @@ String? resolveCustomCategoryIconForName(String? name) =>
     matchCategoryPresetByName(name)?.iconKey;
 
 /// Returns the ready-made Spent choices that are not already represented by an
-/// existing non-archived expense category in [existingCategories].
+/// existing expense category (active OR archived) in [existingCategories].
 List<CategoryPreset> availableSpentPresets(List<Category> existingCategories) {
   final existingExpenseKeys = <String>{
     for (final c in existingCategories)
-      if (!c.isArchived && c.kind == CategoryKind.expense) c.nameKey,
+      if (c.kind == CategoryKind.expense) c.nameKey,
   };
   return kSpentCategoryPresets
       .where((preset) {
@@ -289,19 +289,27 @@ List<CategoryPreset> availableSpentPresets(List<Category> existingCategories) {
       .toList(growable: false);
 }
 
-/// Checks whether [rawName] duplicates an existing non-archived category of
-/// [kind] by exact normalized `nameKey` or by matching the same ready-made
-/// preset/alias group (for `expense` only).
+/// Checks whether [rawName] duplicates an existing category of [kind] by exact
+/// normalized `nameKey` or by matching the same ready-made preset/alias group
+/// (for `expense` only).
+///
+/// When [includeArchived] is `true`, archived categories are checked too
+/// (used by rename/merge duplicate detection and preset suppression).
+/// When [excludeCategoryId] is supplied, that category is ignored.
 Category? findDuplicateCategoryForName({
   required String rawName,
   required CategoryKind kind,
   required List<Category> categories,
+  bool includeArchived = false,
+  String? excludeCategoryId,
 }) {
   final nameKey = normalizeCategoryNameKey(rawName);
   if (nameKey.isEmpty) return null;
 
   for (final c in categories) {
-    if (!c.isArchived && c.kind == kind && c.nameKey == nameKey) {
+    if (c.id == excludeCategoryId) continue;
+    if (!includeArchived && c.isArchived) continue;
+    if (c.kind == kind && c.nameKey == nameKey) {
       return c;
     }
   }
@@ -309,11 +317,32 @@ Category? findDuplicateCategoryForName({
     final targetPreset = matchCategoryPresetByName(rawName);
     if (targetPreset != null) {
       for (final c in categories) {
-        if (c.isArchived || c.kind != kind) continue;
+        if (c.id == excludeCategoryId) continue;
+        if (!includeArchived && c.isArchived) continue;
+        if (c.kind != kind) continue;
         if (targetPreset.matchesNormalizedKey(c.nameKey)) {
           return c;
         }
       }
+    }
+  }
+  return null;
+}
+
+/// Checks for an exact normalized `nameKey` collision within [kind] (including
+/// archived rows), optionally excluding [excludeCategoryId].
+Category? findExactCategoryByNameKey({
+  required String rawName,
+  required CategoryKind kind,
+  required List<Category> categories,
+  String? excludeCategoryId,
+}) {
+  final nameKey = normalizeCategoryNameKey(rawName);
+  if (nameKey.isEmpty) return null;
+  for (final c in categories) {
+    if (c.id == excludeCategoryId) continue;
+    if (c.kind == kind && c.nameKey == nameKey) {
+      return c;
     }
   }
   return null;

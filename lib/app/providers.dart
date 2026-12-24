@@ -125,6 +125,14 @@ final categoriesStreamProvider = StreamProvider<List<Category>>((ref) {
   return ref.watch(categoryRepositoryProvider).watchCategories();
 });
 
+/// Reactive stream of ALL categories (active and archived) for historical
+/// transaction labels, management UI, and "Archived" picker sections.
+final allCategoriesStreamProvider = StreamProvider<List<Category>>((ref) {
+  return ref
+      .watch(categoryRepositoryProvider)
+      .watchCategories(includeArchived: true);
+});
+
 /// Reactive usage-ordered non-archived categories for a given [CategoryKind].
 final categoryUsageStreamProvider =
     StreamProvider.family<List<CategoryUsage>, CategoryKind>((ref, kind) {

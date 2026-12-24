@@ -49,7 +49,8 @@ class TransactionDetailScreen extends ConsumerWidget {
         ref.watch(accountsStreamProvider).asData?.value ??
         const <Account>[];
     final categories =
-        ref.watch(categoriesStreamProvider).asData?.value ?? const <Category>[];
+        ref.watch(allCategoriesStreamProvider).asData?.value ??
+        const <Category>[];
 
     final media = MediaQuery.of(context);
     final topPad = math.max(

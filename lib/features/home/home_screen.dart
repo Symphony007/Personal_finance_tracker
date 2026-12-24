@@ -30,7 +30,7 @@ class HomeScreen extends ConsumerWidget {
     final name = ref.watch(profileNameProvider).trim();
     final txsAsync = ref.watch(transactionsStreamProvider);
     final accountsAsync = ref.watch(accountsStreamProvider);
-    final categoriesAsync = ref.watch(categoriesStreamProvider);
+    final categoriesAsync = ref.watch(allCategoriesStreamProvider);
     final reviewItems = ref.watch(pendingReviewItemsProvider);
     final selectedMonth = ref.watch(selectedMonthProvider);
     final refSeries = ref.watch(referenceMonthSeriesProvider);
