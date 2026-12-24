@@ -8,6 +8,7 @@ import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
+import 'package:koshya/domain/storage_error.dart';
 import 'package:koshya/domain/reporting/monthly_summary.dart';
 import 'package:koshya/features/transactions/activity_formatters.dart';
 import 'package:koshya/features/transactions/add_transaction_sheet.dart';
@@ -222,9 +223,22 @@ class TransactionDetailScreen extends ConsumerWidget {
         note: tx.note,
         source: tx.source,
       );
-      final result = await ref
-          .read(transactionRepositoryProvider)
-          .saveTransaction(draft, newCategory: change.newCategory);
+      final SaveTransactionResult result;
+      try {
+        result = await ref
+            .read(transactionRepositoryProvider)
+            .saveTransaction(draft, newCategory: change.newCategory);
+      } catch (error) {
+        if (!context.mounted) return;
+        KToast.show(
+          context,
+          message: describeStorageWriteError(
+            error,
+            fallback: 'Could not save change. Your entry is unchanged.',
+          ),
+        );
+        return;
+      }
       if (!context.mounted) return;
       if (result is SaveTransactionSuccess) {
         KToast.show(context, message: 'Saved');

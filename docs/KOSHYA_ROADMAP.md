@@ -104,7 +104,7 @@ Steps
 **Effort:** M
 
 Steps
-1. **Data integrity pass.** Database health check, migration test from every earlier schema, kill the app mid-save.
+1. **Data integrity pass.** Database health check, migration test from every earlier schema, kill the app mid-save. *(Built on `feat/phase5-step1-data-integrity` awaiting owner test)*
 2. **Performance pass** on the weakest phone: add-sheet open time, list scrolling, chart.
 3. **Accessibility pass:** TalkBack, large font, contrast check.
 4. **Privacy audit:** list the APK's permissions, confirm no network access, Auto Backup off, no sensitive logs.

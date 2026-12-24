@@ -235,6 +235,7 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
       path.startsWith('/more/categories') ||
       path.startsWith('/more/accounts') ||
       path.startsWith('/more/app-lock') ||
+      path.startsWith('/more/database-health') ||
       path.startsWith('/more/privacy') ||
       path.startsWith('/more/about');
 

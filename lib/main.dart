@@ -10,6 +10,7 @@ import 'package:koshya/app/providers.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/data/drift/database_safety.dart';
 import 'package:koshya/data/drift/drift_backup_service.dart';
+import 'package:koshya/data/drift/drift_health_checker.dart';
 import 'package:koshya/data/drift/drift_repositories.dart';
 import 'package:koshya/data/local/file_app_prefs_repository.dart';
 import 'package:koshya/features/about/app_info_client.dart';
@@ -28,10 +29,14 @@ import 'package:koshya/domain/app_prefs.dart';
 import 'package:koshya/domain/backup/backup.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/features/app_lock/app_lock_controller.dart';
+import 'package:koshya/features/backup/backup_sheets.dart';
+import 'package:koshya/features/integrity/database_health_screen.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/design_system_gallery_screen.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -89,9 +94,38 @@ Future<void> main() async {
       ),
     );
   } on DatabaseOpenException catch (error) {
-    runApp(DatabaseErrorApp(message: error.message));
+    final dir = await getApplicationDocumentsDirectory();
+    final dbPath = p.join(
+      dir.path,
+      databaseFileNameForBuild(isReleaseMode: kReleaseMode),
+    );
+    runApp(
+      DatabaseErrorApp(
+        message: error.message,
+        databasePath: dbPath,
+        prefsRepo: prefsRepo,
+        appLockStore: appLockStore,
+        biometricClient: biometricClient,
+        screenPrivacyClient: screenPrivacyClient,
+        initialAppLock: initialAppLock,
+      ),
+    );
   } catch (_) {
-    runApp(const DatabaseErrorApp());
+    final dir = await getApplicationDocumentsDirectory();
+    final dbPath = p.join(
+      dir.path,
+      databaseFileNameForBuild(isReleaseMode: kReleaseMode),
+    );
+    runApp(
+      DatabaseErrorApp(
+        databasePath: dbPath,
+        prefsRepo: prefsRepo,
+        appLockStore: appLockStore,
+        biometricClient: biometricClient,
+        screenPrivacyClient: screenPrivacyClient,
+        initialAppLock: initialAppLock,
+      ),
+    );
   }
 }
 
@@ -251,6 +285,9 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
           widget.screenPrivacyClient,
         ),
         appInfoClientProvider.overrideWithValue(const AndroidAppInfoClient()),
+        databaseHealthCheckerProvider.overrideWithValue(
+          DriftDatabaseHealthChecker(db.database),
+        ),
         initialAppLockSnapshotProvider.overrideWithValue(_appLockSnapshot),
         initialAppLockUnlockedAfterSwapProvider.overrideWithValue(
           _unlockedAfterSwap,
@@ -284,43 +321,238 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
   }
 }
 
-/// Plain full-screen error state shown when the encrypted database cannot be
-/// unlocked. Contains no destructive reset or wipe button.
-class DatabaseErrorApp extends StatelessWidget {
-  const DatabaseErrorApp({super.key, this.message = 'Cannot open your data'});
+/// Plain full-screen recovery state shown when the encrypted database cannot be
+/// unlocked (missing/wrong key or damaged file). Contains no wipe/reset button
+/// and never creates an empty database; offers **Restore backup** preserving
+/// the unreadable file as `.unreadable.bak.<timestamp>`.
+class DatabaseErrorApp extends StatefulWidget {
+  const DatabaseErrorApp({
+    super.key,
+    this.message = 'Cannot open your data',
+    this.databasePath,
+    this.prefsRepo,
+    this.appLockStore,
+    this.biometricClient,
+    this.screenPrivacyClient,
+    this.initialAppLock,
+    this.backupFilePicker,
+  });
 
   final String message;
+  final String? databasePath;
+  final AppPrefsRepository? prefsRepo;
+  final AppLockStore? appLockStore;
+  final BiometricAuthClient? biometricClient;
+  final ScreenPrivacyClient? screenPrivacyClient;
+  final AppLockStartupSnapshot? initialAppLock;
+  final BackupFilePicker? backupFilePicker;
+
+  @override
+  State<DatabaseErrorApp> createState() => _DatabaseErrorAppState();
+}
+
+class _DatabaseErrorAppState extends State<DatabaseErrorApp> {
+  OpenedKoshyaDatabase? _recoveredDb;
+  AppPrefs? _recoveredPrefs;
 
   @override
   Widget build(BuildContext context) {
+    final recoveredDb = _recoveredDb;
+    final recoveredPrefs = _recoveredPrefs;
+    if (recoveredDb != null &&
+        recoveredPrefs != null &&
+        widget.prefsRepo != null &&
+        widget.appLockStore != null &&
+        widget.biometricClient != null &&
+        widget.screenPrivacyClient != null &&
+        widget.initialAppLock != null) {
+      return _KoshyaDbHost(
+        initialDb: recoveredDb,
+        prefsRepo: widget.prefsRepo!,
+        initialPrefs: recoveredPrefs,
+        appLockStore: widget.appLockStore!,
+        biometricClient: widget.biometricClient!,
+        screenPrivacyClient: widget.screenPrivacyClient!,
+        initialAppLock: widget.initialAppLock!,
+      );
+    }
+
+    final dbPath = widget.databasePath;
+    final prefsRepo = widget.prefsRepo;
+    final canRestore = dbPath != null && prefsRepo != null;
+    final recoveryService = canRestore
+        ? _RecoveryBackupService(
+            dbFile: File(dbPath),
+            keyStore: SecureDatabaseKeyStore(),
+            prefsRepo: prefsRepo,
+            clock: const SystemClock(),
+            onRecovered: (opened) async {
+              final refreshed = await prefsRepo.load();
+              if (!mounted) {
+                await opened.repositories.dispose();
+                return;
+              }
+              setState(() {
+                _recoveredDb = opened;
+                _recoveredPrefs = refreshed;
+              });
+            },
+          )
+        : null;
+
     const p = KColors.dark;
-    return MaterialApp(
-      title: 'Koshya',
-      debugShowCheckedModeBanner: false,
-      theme: KoshyaTheme.dark,
-      darkTheme: KoshyaTheme.dark,
-      themeMode: ThemeMode.dark,
-      home: Scaffold(
-        backgroundColor: p.canvas,
-        body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(KSpace.xl),
-              child: KCard(
-                child: KEmptyState(
+    return ProviderScope(
+      overrides: [
+        if (recoveryService != null)
+          backupServiceProvider.overrideWithValue(recoveryService),
+        backupFilePickerProvider.overrideWithValue(
+          widget.backupFilePicker ?? const NativeBackupFilePicker(),
+        ),
+      ],
+      child: MaterialApp(
+        title: 'Koshya',
+        debugShowCheckedModeBanner: false,
+        theme: KoshyaTheme.dark,
+        darkTheme: KoshyaTheme.dark,
+        themeMode: ThemeMode.dark,
+        home: _DatabaseErrorScaffold(
+          message: widget.message,
+          canRestore: canRestore,
+          palette: p,
+        ),
+      ),
+    );
+  }
+}
+
+class _DatabaseErrorScaffold extends ConsumerWidget {
+  const _DatabaseErrorScaffold({
+    required this.message,
+    required this.canRestore,
+    required this.palette,
+  });
+
+  final String message;
+  final bool canRestore;
+  final KPalette palette;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      backgroundColor: palette.canvas,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(KSpace.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                KEmptyState(
                   icon: const KIcon('lock', size: KSpace.xxl),
                   title: message,
                   message:
-                      'Your encryption key is missing or could not be read from '
-                      'Android Keystore. Your existing database file was left '
-                      'untouched. Restore from your encrypted backup file if '
-                      'app data was cleared.',
+                      'Your existing database file could not be opened safely '
+                      'and was left untouched. Koshya did not create a new '
+                      'empty file. If you have an encrypted .koshya backup, '
+                      'you can restore it below (the unreadable file will be '
+                      'kept aside as a backup copy).',
                 ),
-              ),
+                if (canRestore) ...[
+                  const SizedBox(height: KSpace.xl),
+                  KButton(
+                    label: 'Restore backup',
+                    fullWidth: true,
+                    leadingIcon: const KIcon('shield', size: KSpace.lg),
+                    onPressed: () => unawaited(
+                      showRestoreBackupFlow(context, ref, fromOnboarding: true),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),
       ),
     );
+  }
+}
+
+class _RecoveryBackupService implements BackupService {
+  const _RecoveryBackupService({
+    required this.dbFile,
+    required this.keyStore,
+    required this.prefsRepo,
+    required this.clock,
+    required this.onRecovered,
+  });
+
+  final File dbFile;
+  final DatabaseKeyStore keyStore;
+  final AppPrefsRepository prefsRepo;
+  final Clock clock;
+  final Future<void> Function(OpenedKoshyaDatabase opened) onRecovered;
+
+  @override
+  Future<BackupOperationResult<ExportBackupArtifact>> createEncryptedBackup({
+    required String passphrase,
+  }) async {
+    return const BackupOperationFailure(
+      BackupErrorKind.ioFailed,
+      'Cannot export while the database cannot be opened.',
+    );
+  }
+
+  @override
+  Future<BackupOperationResult<PreparedRestore>> prepareRestore({
+    required Uint8List fileBytes,
+    required String passphrase,
+  }) async {
+    final decrypted = await decryptBackupBytes(
+      fileBytes: fileBytes,
+      passphrase: passphrase,
+    );
+    if (decrypted is BackupOperationFailure<Uint8List>) {
+      return BackupOperationFailure(decrypted.kind, decrypted.message);
+    }
+    final okBytes = decrypted as BackupOperationSuccess<Uint8List>;
+    final validated = parseAndValidateBackupPayload(okBytes.value);
+    if (validated
+        is BackupOperationFailure<
+          ({BackupPayload payload, BackupSummary summary})
+        >) {
+      return BackupOperationFailure(validated.kind, validated.message);
+    }
+    final okPayload =
+        validated
+            as BackupOperationSuccess<
+              ({BackupPayload payload, BackupSummary summary})
+            >;
+    return BackupOperationSuccess(
+      PreparedRestore(
+        payload: okPayload.value.payload,
+        summary: okPayload.value.summary,
+        elapsedMs: okBytes.elapsedMs,
+      ),
+      elapsedMs: okBytes.elapsedMs,
+    );
+  }
+
+  @override
+  Future<BackupOperationResult<void>> applyRestore(
+    PreparedRestore prepared,
+  ) async {
+    final recovered = await recoverFromUnreadableDatabase(
+      dbFile: dbFile,
+      prepared: prepared,
+      keyStore: keyStore,
+      prefsRepo: prefsRepo,
+      clock: clock,
+    );
+    if (recovered.opened != null &&
+        recovered.result is BackupOperationSuccess<void>) {
+      await onRecovered(recovered.opened!);
+    }
+    return recovered.result;
   }
 }

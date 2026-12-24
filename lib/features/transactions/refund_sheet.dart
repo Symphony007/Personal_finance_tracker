@@ -5,6 +5,7 @@ import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
+import 'package:koshya/domain/storage_error.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -218,7 +219,20 @@ class _RefundSheetState extends State<_RefundSheet> {
       note: _noteController.text.trim(),
       source: edit?.source ?? TransactionSource.manual,
     );
-    final res = await widget.txRepo.saveTransaction(draft);
+    final SaveTransactionResult res;
+    try {
+      res = await widget.txRepo.saveTransaction(draft);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = describeStorageWriteError(
+          error,
+          fallback: 'Could not save refund. Your entry is still here.',
+        );
+      });
+      return;
+    }
     if (!mounted) return;
     if (res case SaveTransactionFailure(:final message)) {
       setState(() {

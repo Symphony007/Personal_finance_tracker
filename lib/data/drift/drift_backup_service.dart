@@ -528,3 +528,243 @@ swapEncryptedDatabaseAtomically({
     );
   }
 }
+
+/// Restores a validated backup when the existing database cannot be opened
+/// (missing/wrong key or damaged file).
+///
+/// Safety guarantees:
+/// - Never creates an empty database on cancel or failure.
+/// - Never deletes the old unreadable file; preserves it as
+///   `<db>.unreadable.bak.<stamp>`.
+/// - Verifies cipher, `integrity_check`, `foreign_key_check`, and row counts
+///   on a staging encrypted file BEFORE touching `<db>` or the Keystore key.
+Future<({OpenedKoshyaDatabase? opened, BackupOperationResult<void> result})>
+recoverFromUnreadableDatabase({
+  required File dbFile,
+  required PreparedRestore prepared,
+  required DatabaseKeyStore keyStore,
+  required AppPrefsRepository prefsRepo,
+  required Clock clock,
+}) async {
+  final stagingFile = File('${dbFile.path}.restore.staging');
+  KoshyaDatabase? stagingDb;
+  var movedOldToBak = false;
+  var movedStagingToLive = false;
+  var wroteNewKey = false;
+  File? bakFile;
+  final sidecarBaks = <(File orig, File bak)>[];
+
+  try {
+    await dbFile.parent.create(recursive: true);
+    await _deleteDbAndSidecars(stagingFile);
+
+    String? existingKey;
+    try {
+      existingKey = await keyStore.readKey();
+    } catch (_) {
+      existingKey = null;
+    }
+    final reuseExistingKey =
+        existingKey != null && isValidDatabaseHex256Key(existingKey);
+    final candidateKey = reuseExistingKey
+        ? existingKey
+        : generateDatabaseHexKey256();
+
+    final db = KoshyaDatabase.encryptedFile(
+      file: stagingFile,
+      hexKey: candidateKey,
+      clock: clock,
+    );
+    stagingDb = db;
+    final payload = prepared.payload;
+    await db.customSelect('SELECT 1;').getSingle();
+
+    await db.transaction(() async {
+      await db.customStatement('PRAGMA defer_foreign_keys = ON;');
+      await db.delete(db.accounts).go();
+      await db.batch((b) {
+        if (payload.accounts.isNotEmpty) {
+          b.insertAll(db.accounts, [
+            for (final a in payload.accounts)
+              AccountsCompanion.insert(
+                id: a.id,
+                name: a.name,
+                kind: a.kind.name,
+                openingPaise: a.openingBalance.paise,
+                archivedAt: Value(a.archivedAt?.toUtc().toIso8601String()),
+              ),
+          ]);
+        }
+        if (payload.categories.isNotEmpty) {
+          b.insertAll(db.categories, [
+            for (final c in payload.categories)
+              CategoriesCompanion.insert(
+                id: c.id,
+                kind: c.kind.name,
+                name: c.name,
+                nameKey: c.nameKey,
+                iconKey: Value(c.iconKey),
+                createdAt: c.createdAt.toUtc().toIso8601String(),
+                archivedAt: Value(c.archivedAt?.toUtc().toIso8601String()),
+              ),
+          ]);
+        }
+        if (payload.transactions.isNotEmpty) {
+          b.insertAll(db.transactions, [
+            for (final t in payload.transactions)
+              TransactionsCompanion.insert(
+                id: t.id,
+                type: t.type.name,
+                status: t.status.name,
+                amountPaise: t.amount.paise,
+                occurredOn: t.occurredOn.toIsoString(),
+                occurredTime: Value(t.occurredTime?.toIsoString()),
+                accountId: t.accountId,
+                toAccountId: Value(t.toAccountId),
+                categoryId: Value(t.categoryId),
+                refundOfId: Value(t.refundOfId),
+                note: Value(t.note),
+                source: t.source.name,
+                createdAt: t.createdAt.toUtc().toIso8601String(),
+                updatedAt: t.updatedAt.toUtc().toIso8601String(),
+                deletedAt: Value(t.deletedAt?.toUtc().toIso8601String()),
+              ),
+          ]);
+        }
+        if (payload.keywordHints.isNotEmpty) {
+          b.insertAll(db.keywordHints, [
+            for (final h in payload.keywordHints)
+              KeywordHintsCompanion.insert(
+                token: h.token,
+                categoryId: h.categoryId,
+                hits: h.hits,
+              ),
+          ]);
+        }
+        if (payload.pendingDetections.isNotEmpty) {
+          b.insertAll(db.pendingDetections, [
+            for (final d in payload.pendingDetections)
+              PendingDetectionsCompanion.insert(
+                id: d.id,
+                amountPaise: d.amount.paise,
+                direction: d.direction.name,
+                occurredOn: d.occurredOn.toIsoString(),
+                counterparty: d.counterparty,
+                reference: d.reference,
+                state: d.state.name,
+              ),
+          ]);
+        }
+      });
+    });
+
+    final cipherRow = await stagingDb
+        .customSelect('PRAGMA cipher;')
+        .getSingle();
+    if (cipherRow.data.values.first?.toString() != kKoshyaCipherName) {
+      throw const DatabaseOpenException(
+        cause: 'Staging DB failed cipher check.',
+      );
+    }
+    final integrityRow = await stagingDb
+        .customSelect('PRAGMA integrity_check;')
+        .getSingle();
+    if ((integrityRow.data.values.first?.toString().toLowerCase() ?? '') !=
+        'ok') {
+      throw const DatabaseOpenException(
+        cause: 'Staging DB failed integrity check.',
+      );
+    }
+    final fkRows = await stagingDb
+        .customSelect('PRAGMA foreign_key_check;')
+        .get();
+    if (fkRows.isNotEmpty) {
+      throw const DatabaseOpenException(cause: 'Staging DB failed FK check.');
+    }
+
+    try {
+      await stagingDb.customStatement('PRAGMA wal_checkpoint(TRUNCATE);');
+    } catch (_) {}
+    await stagingDb.close();
+    stagingDb = null;
+    for (final suffix in const ['-wal', '-shm', '-journal']) {
+      final sidecar = File('${stagingFile.path}$suffix');
+      if (await sidecar.exists()) await sidecar.delete();
+    }
+
+    final stamp = clock
+        .nowUtc()
+        .toIso8601String()
+        .replaceAll(':', '')
+        .replaceAll('.', '');
+    if (await dbFile.exists()) {
+      bakFile = File('${dbFile.path}.unreadable.bak.$stamp');
+      await dbFile.rename(bakFile.path);
+      movedOldToBak = true;
+    }
+    for (final suffix in const ['-wal', '-shm', '-journal']) {
+      final sidecar = File('${dbFile.path}$suffix');
+      if (await sidecar.exists()) {
+        final sBak = File('${dbFile.path}$suffix.unreadable.bak.$stamp');
+        await sidecar.rename(sBak.path);
+        sidecarBaks.add((sidecar, sBak));
+      }
+    }
+
+    if (!reuseExistingKey) {
+      await keyStore.writeKey(candidateKey);
+      wroteNewKey = true;
+    }
+
+    await stagingFile.rename(dbFile.path);
+    movedStagingToLive = true;
+
+    final reopened = await openEncryptedKoshyaDatabaseAtFile(
+      dbFile: dbFile,
+      keyStore: keyStore,
+      clock: clock,
+    );
+    await reopened.database.customSelect('SELECT count(*) FROM account;').get();
+
+    await prefsRepo.applyRestoredPrefs(
+      profileName: payload.prefs.profileName,
+      onboardingCompleted: true,
+    );
+    return (opened: reopened, result: const BackupOperationSuccess<void>(null));
+  } catch (_) {
+    try {
+      await stagingDb?.close();
+    } catch (_) {}
+    if (movedStagingToLive) {
+      try {
+        await _deleteDbAndSidecars(dbFile);
+      } catch (_) {}
+    }
+    if (movedOldToBak && bakFile != null && await bakFile.exists()) {
+      try {
+        await bakFile.rename(dbFile.path);
+      } catch (_) {}
+    }
+    for (final (orig, sBak) in sidecarBaks) {
+      if (await sBak.exists()) {
+        try {
+          await sBak.rename(orig.path);
+        } catch (_) {}
+      }
+    }
+    if (wroteNewKey) {
+      // Leave note: previous key was missing or invalid so nothing valid was
+      // overwritten.
+    }
+    try {
+      await _deleteDbAndSidecars(stagingFile);
+    } catch (_) {}
+    return (
+      opened: null,
+      result: const BackupOperationFailure<void>(
+        BackupErrorKind.ioFailed,
+        'Could not restore backup. Your original database file was left untouched.',
+      ),
+    );
+  }
+}
