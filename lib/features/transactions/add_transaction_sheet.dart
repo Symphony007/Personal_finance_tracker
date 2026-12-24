@@ -4,8 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/repositories/repositories.dart';
+import 'package:koshya/domain/category_name.dart';
+import 'package:koshya/domain/category_presets.dart';
 import 'package:koshya/domain/models/models.dart';
-import 'package:koshya/domain/suggester/suggester.dart';
 import 'package:koshya/features/transactions/add_transaction_controller.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/features/transactions/category_picker_sheets.dart';
@@ -254,50 +255,17 @@ class _AddTransactionSheetBodyState
     FocusManager.instance.primaryFocus?.unfocus();
     final categories =
         ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
-    final suggester = ref.read(categorySuggesterProvider).asData?.value;
 
     final entered = await showCategoryNameSheet(
       context,
       title: 'New category',
       kind: categoryKind,
       existingCategories: categories,
-      suggester: suggester,
     );
     if (entered != null && mounted) {
       ref
           .read(addTransactionControllerProvider.notifier)
-          .applyCustomOrEditedNewCategory(entered);
-    }
-  }
-
-  Future<void> _openEditSuggestedNameSheet(
-    AddTransactionState state,
-    NewCategorySuggestion suggestion,
-  ) async {
-    final categoryKind = state.kind.categoryKind;
-    if (categoryKind == null) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    final categories =
-        ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
-    final suggester = ref.read(categorySuggesterProvider).asData?.value;
-    final initial = state.editedSuggestedNewName ?? suggestion.name;
-
-    final entered = await showCategoryNameSheet(
-      context,
-      title: 'Edit category name',
-      initialName: initial,
-      kind: categoryKind,
-      existingCategories: categories,
-      suggester: suggester,
-    );
-    if (entered != null && mounted) {
-      ref
-          .read(addTransactionControllerProvider.notifier)
-          .applyCustomOrEditedNewCategory(
-            entered,
-            iconKey: suggestion.iconKey,
-            fromSuggestedEdit: true,
-          );
+          .applyCustomNewCategory(entered.name, iconKey: entered.iconKey);
     }
   }
 
@@ -312,12 +280,18 @@ class _AddTransactionSheetBodyState
       ExistingCategorySelected(:final categoryId) => categoryId,
       _ => null,
     };
+    final selectedPresetName = switch (state.selectedCategory) {
+      PendingNewCategorySelected(:final name) => name,
+      _ => null,
+    };
 
     final choice = await showAllCategoriesPickerSheet(
       context,
       categories: sameKindCategories,
       selectedCategoryId: selectedId,
+      selectedPresetName: selectedPresetName,
       kind: categoryKind,
+      includePresets: categoryKind == CategoryKind.expense,
     );
     if (choice == null || !mounted) return;
     final controller = ref.read(addTransactionControllerProvider.notifier);
@@ -328,6 +302,8 @@ class _AddTransactionSheetBodyState
         controller.clearCategorySelection();
       case PickerCategoryChoice(:final category):
         controller.selectExistingCategory(category);
+      case PickerPresetChoice(:final preset):
+        controller.selectPresetCategory(preset);
     }
   }
 
@@ -1032,7 +1008,6 @@ class _AddTransactionSheetBodyState
     required AddTransactionController controller,
     required List<Category> activeCategories,
   }) {
-    final suggestion = state.suggestion;
     final selected = state.selectedCategory;
     final selectedExistingId = selected is ExistingCategorySelected
         ? selected.categoryId
@@ -1040,153 +1015,52 @@ class _AddTransactionSheetBodyState
     final selectedPending = selected is PendingNewCategorySelected
         ? selected
         : null;
-
-    Category? suggestedExistingCat;
-    if (suggestion is ExistingCategorySuggestion) {
-      suggestedExistingCat = activeCategories
-          .where((c) => c.id == suggestion.categoryId)
-          .firstOrNull;
-    }
-    final suggestedNew = suggestion is NewCategorySuggestion
-        ? suggestion
-        : null;
-    final suggestedNewName = state.effectiveSuggestedNewName;
-    final hasVisibleSuggestion =
-        suggestedExistingCat != null || suggestedNew != null;
-
-    // State A: zero saved categories for this kind and no suggestion.
-    final isStateA =
-        activeCategories.isEmpty &&
-        !hasVisibleSuggestion &&
-        selectedPending == null;
-    // State C (uncategorised): saved categories exist, user typed a note, and
-    // no category/suggestion is selected (matches `dark_07_add_sheet_C`).
-    final showNeedsChip =
-        activeCategories.isNotEmpty &&
-        !hasVisibleSuggestion &&
-        selected is NoCategorySelected &&
-        state.note.trim().isNotEmpty;
+    final isSpent = state.kind == AddTransactionKind.spent;
+    final remainingPresets = isSpent
+        ? availableSpentPresets(activeCategories)
+        : const <CategoryPreset>[];
 
     final chips = <Widget>[];
     final shownIds = <String>{};
+    final shownPresetKeys = <String>{};
 
-    if (showNeedsChip) {
-      chips.add(
-        KChip(
-          label: 'Needs category',
-          dashed: true,
-          onPressed: state.isSaving ? null : controller.clearCategorySelection,
-        ),
-      );
-    }
-
-    // State C (suggested): suggestion chip goes first with icon + text cue.
-    if (suggestedExistingCat != null) {
-      final isSelected = selectedExistingId == suggestedExistingCat.id;
-      shownIds.add(suggestedExistingCat.id);
-      chips.add(
-        KChip(
-          label: suggestedExistingCat.name,
-          variant: KChipVariant.suggested,
-          selected: isSelected,
-          onPressed: state.isSaving
-              ? null
-              : () => controller.toggleExistingCategory(suggestedExistingCat!),
-        ),
-      );
-    } else if (suggestedNew != null && suggestedNewName != null) {
-      final isSelected =
-          selectedPending != null &&
-          selectedPending.name.toLowerCase() == suggestedNewName.toLowerCase();
-      chips.add(
-        KChip(
-          label: suggestedNewName,
-          variant: KChipVariant.suggested,
-          selected: isSelected,
-          onPressed: state.isSaving
-              ? null
-              : () => controller.toggleSuggestedNewCategory(suggestedNew),
-          onLongPress: state.isSaving
-              ? null
-              : () =>
-                    unawaited(_openEditSuggestedNameSheet(state, suggestedNew)),
-        ),
-      );
-      chips.add(
-        Semantics(
-          button: true,
-          enabled: !state.isSaving,
-          label: 'Edit suggested category name',
-          excludeSemantics: true,
-          child: KInteractiveSurface(
-            onTap: state.isSaving
-                ? null
-                : () => unawaited(
-                    _openEditSuggestedNameSheet(state, suggestedNew),
-                  ),
-            minWidth: KSize.touchMin,
-            minHeight: KSize.touchMin,
-            borderRadius: BorderRadius.circular(KRadius.pill),
-            builder: (context, interactive) {
-              final bg = interactive.pressed
-                  ? context.kColors.silver
-                  : context.kColors.surfaceMuted;
-              return Center(
-                child: Container(
-                  width: KGlassMetrics.chipVisualHeight,
-                  height: KGlassMetrics.chipVisualHeight,
-                  decoration: BoxDecoration(
-                    color: bg,
-                    borderRadius: BorderRadius.circular(KRadius.pill),
-                    border: interactive.focused
-                        ? Border.all(
-                            color: context.kColors.ink,
-                            width: KStroke.focus,
-                          )
-                        : null,
-                  ),
-                  alignment: Alignment.center,
-                  child: ExcludeSemantics(
-                    child: KIcon(
-                      'pencil',
-                      size: KSpace.lg,
-                      color: context.kColors.ink,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      );
-    }
-
-    // If user entered a custom pending new category distinct from any suggestion.
-    if (selectedPending != null &&
-        (suggestedNewName == null ||
-            selectedPending.name.toLowerCase() !=
-                suggestedNewName.toLowerCase())) {
+    // Pending custom category or preset chosen by the user.
+    if (selectedPending != null) {
+      final pendingKey = normalizeCategoryNameKey(selectedPending.name);
+      shownPresetKeys.add(pendingKey);
       chips.add(
         KChip(
           label: selectedPending.name,
           variant: KChipVariant.selected,
+          leadingIcon: ExcludeSemantics(
+            child: KIcon(
+              iconNameForCategoryKey(
+                selectedPending.iconKey,
+                name: selectedPending.name,
+              ),
+              size: KSpace.lg,
+            ),
+          ),
           onPressed: state.isSaving ? null : controller.clearCategorySelection,
         ),
       );
     }
 
-    // State B chips: up to 5 recent/frequent non-archived categories of current kind.
+    // Most recent and frequent saved categories (up to 5 quick chips).
     for (final cat in activeCategories) {
-      if (shownIds.length >=
-          _maxQuickCategoryChips + (suggestedExistingCat != null ? 1 : 0)) {
-        break;
-      }
+      if (shownIds.length >= _maxQuickCategoryChips) break;
       if (!shownIds.add(cat.id)) continue;
       final isSelected = selectedExistingId == cat.id;
       chips.add(
         KChip(
           label: cat.name,
           variant: isSelected ? KChipVariant.selected : KChipVariant.standard,
+          leadingIcon: ExcludeSemantics(
+            child: KIcon(
+              iconNameForCategoryKey(cat.iconKey, name: cat.name),
+              size: KSpace.lg,
+            ),
+          ),
           onPressed: state.isSaving
               ? null
               : () => controller.toggleExistingCategory(cat),
@@ -1194,7 +1068,7 @@ class _AddTransactionSheetBodyState
       );
     }
 
-    // Ensure a selected category picked from "All categories" stays visible as a chip.
+    // Ensure a selected category picked from "All categories" stays visible.
     if (selectedExistingId != null && !shownIds.contains(selectedExistingId)) {
       final selectedCat = activeCategories
           .where((c) => c.id == selectedExistingId)
@@ -1204,6 +1078,15 @@ class _AddTransactionSheetBodyState
           KChip(
             label: selectedCat.name,
             variant: KChipVariant.selected,
+            leadingIcon: ExcludeSemantics(
+              child: KIcon(
+                iconNameForCategoryKey(
+                  selectedCat.iconKey,
+                  name: selectedCat.name,
+                ),
+                size: KSpace.lg,
+              ),
+            ),
             onPressed: state.isSaving
                 ? null
                 : () => controller.toggleExistingCategory(selectedCat),
@@ -1212,9 +1095,33 @@ class _AddTransactionSheetBodyState
       }
     }
 
-    // Show "All categories" chip whenever categories exist (honest empty state
-    // when zero categories exist; deviation noted in CONFORMANCE_REPORT.md).
-    if (activeCategories.isNotEmpty) {
+    // Ready-made Spent choices (created only when Save is tapped).
+    if (isSpent) {
+      for (final preset in remainingPresets) {
+        if (shownPresetKeys.contains(preset.nameKey)) continue;
+        if (shownIds.length + shownPresetKeys.length >=
+                _maxQuickCategoryChips &&
+            activeCategories.isNotEmpty) {
+          break;
+        }
+        shownPresetKeys.add(preset.nameKey);
+        chips.add(
+          KChip(
+            label: preset.name,
+            leadingIcon: ExcludeSemantics(
+              child: KIcon(preset.iconKey, size: KSpace.lg),
+            ),
+            onPressed: state.isSaving
+                ? null
+                : () => controller.togglePresetCategory(preset),
+          ),
+        );
+      }
+    }
+
+    // "All categories" chip: always shown on Spent (exposes all 15 ready-made
+    // choices + search), and on Received once any income category exists.
+    if (isSpent || activeCategories.isNotEmpty) {
       chips.add(
         KChip(
           label: 'All categories',
@@ -1238,11 +1145,9 @@ class _AddTransactionSheetBodyState
       ),
     );
 
-    final helperLine = isStateA
-        ? (state.kind == AddTransactionKind.spent
-              ? 'Categories appear as you add expenses'
-              : 'Categories appear as you add income')
-        : (showNeedsChip ? 'You can categorise this later' : null);
+    final helperLine = selected is NoCategorySelected
+        ? 'Optional · Leave unselected for Needs category'
+        : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1263,25 +1168,11 @@ class _AddTransactionSheetBodyState
             padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
             child: Semantics(
               liveRegion: true,
-              child: Row(
-                children: [
-                  ExcludeSemantics(
-                    child: KIcon(
-                      'sparkle',
-                      size: KSpace.lg,
-                      color: context.kColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(width: KSpace.xs),
-                  Expanded(
-                    child: Text(
-                      state.categoryNotice!,
-                      style: KText.caption.copyWith(
-                        color: context.kColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
+              child: Text(
+                state.categoryNotice!,
+                style: KText.caption.copyWith(
+                  color: context.kColors.textSecondary,
+                ),
               ),
             ),
           ),

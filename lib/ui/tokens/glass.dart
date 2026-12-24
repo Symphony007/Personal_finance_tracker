@@ -60,4 +60,10 @@ abstract final class KGlassMetrics {
   static const double toastBottomOffset = 112.0; // bottom-[112px]
   static const double paperGrainTileSize = 160.0;
   static const double paperGrainOpacityDark = 0.35;
+
+  /// Category icon circle proportions (`28 dp` icon box inside a `44 dp` circle).
+  static const double categoryIconBoxRatio = 28.0 / 44.0;
+  static const double categoryTileVectorStrokeWidth = 1.05;
+  static const double categoryCheckBadgeSize = 18.0;
+  static const double categoryCheckIconSize = 11.0;
 }

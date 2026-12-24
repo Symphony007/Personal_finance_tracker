@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:ui' show Tristate;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +8,6 @@ import 'package:koshya/app/theme.dart';
 import 'package:koshya/data/memory/demo_data.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
-import 'package:koshya/domain/suggester/suggester.dart';
 import 'package:koshya/features/transactions/category_picker_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
@@ -19,15 +17,6 @@ import 'package:material_ui/material_ui.dart';
 import 'test_helpers.dart';
 
 void main() {
-  late KeywordCategorySuggester suggester;
-
-  setUpAll(() {
-    final vocab = Vocabulary.parseJson(
-      File('assets/data/vocabulary.json').readAsStringSync(),
-    );
-    suggester = KeywordCategorySuggester(vocab);
-  });
-
   group('Dark smoke tests at 320x640 @ 2.0x text scale', () {
     testWidgets(
       'Activity, More, AddSheet, and CategoryPicker render cleanly (dark)',
@@ -60,7 +49,6 @@ void main() {
               keywordHintRepositoryProvider.overrideWithValue(
                 repos.keywordHints,
               ),
-              categorySuggesterProvider.overrideWith((_) async => suggester),
             ],
             child: const KoshyaApp(),
           ),
@@ -325,7 +313,6 @@ void main() {
           categoryRepositoryProvider.overrideWithValue(repos.categories),
           transactionRepositoryProvider.overrideWithValue(repos.transactions),
           keywordHintRepositoryProvider.overrideWithValue(repos.keywordHints),
-          categorySuggesterProvider.overrideWith((_) async => suggester),
         ],
         child: const KoshyaApp(),
       ),

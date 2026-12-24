@@ -10,7 +10,6 @@ import 'package:koshya/data/memory/demo_data.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/dev/shared/effects_debug_screen.dart';
 import 'package:koshya/dev/shared/showpiece_screen.dart';
-import 'package:koshya/dev/shared/suggester_playground_screen.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/design_system_gallery_screen.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -183,11 +182,6 @@ class _KoshyaPreviewShell extends ConsumerWidget {
         label: 'Design system gallery',
         routeSegment: 'gallery',
         builder: (_) => const DesignSystemGalleryScreen(),
-      ),
-      KoshyaDevTool(
-        label: 'Suggester playground',
-        routeSegment: 'suggester',
-        builder: (_) => const SuggesterPlaygroundScreen(),
       ),
       KoshyaDevTool(
         label: 'Effects',

@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart';
-import 'package:koshya/data/drift/drift_keyword_hint_repository.dart';
 import 'package:koshya/data/drift/drift_mappers.dart';
 import 'package:koshya/data/drift/koshya_database.dart';
 import 'package:koshya/data/repositories/transaction_filters.dart';
@@ -24,7 +23,6 @@ class DriftTransactionRepository implements TransactionRepository {
     NewCategoryInput? newCategory,
     String? rejectedCategoryId,
   }) async {
-    final effectiveRejectedId = rejectedCategoryId ?? draft.rejectedCategoryId;
     return _db.transaction(() async {
       final accountRow = await (_db.select(
         _db.accounts,
@@ -188,55 +186,6 @@ class DriftTransactionRepository implements TransactionRepository {
       );
 
       await _db.into(_db.transactions).insertOnConflictUpdate(companion);
-
-      if (existingTxRow == null) {
-        if (resolvedCategory != null || effectiveRejectedId != null) {
-          final tokens = extractHintTokens(savedTx.note);
-          if (tokens.isNotEmpty) {
-            await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
-              _db,
-              categoryId: resolvedCategory?.id,
-              tokens: tokens,
-              rejectedCategoryId: effectiveRejectedId,
-            );
-          }
-        }
-      } else {
-        final oldCategoryId = existingTxRow.categoryId;
-        final categoryChanged = oldCategoryId != resolvedCategory?.id;
-        if (categoryChanged) {
-          if (oldCategoryId != null) {
-            final oldTokens = extractHintTokens(existingTxRow.note);
-            if (oldTokens.isNotEmpty) {
-              await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
-                _db,
-                tokens: oldTokens,
-                rejectedCategoryId: oldCategoryId,
-              );
-            }
-          }
-          if (resolvedCategory != null) {
-            final newTokens = extractHintTokens(savedTx.note);
-            if (newTokens.isNotEmpty) {
-              await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
-                _db,
-                categoryId: resolvedCategory.id,
-                tokens: newTokens,
-              );
-            }
-          }
-        } else if (effectiveRejectedId != null &&
-            effectiveRejectedId != resolvedCategory?.id) {
-          final tokens = extractHintTokens(savedTx.note);
-          if (tokens.isNotEmpty) {
-            await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
-              _db,
-              tokens: tokens,
-              rejectedCategoryId: effectiveRejectedId,
-            );
-          }
-        }
-      }
 
       _db.beforeCommitHookForTesting?.call();
 
@@ -580,16 +529,6 @@ class DriftTransactionRepository implements TransactionRepository {
           updatedAt: Value(now.toIso8601String()),
         ),
       );
-      if (tx.categoryId != null) {
-        final tokens = extractHintTokens(tx.note);
-        if (tokens.isNotEmpty) {
-          await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
-            _db,
-            tokens: tokens,
-            rejectedCategoryId: tx.categoryId,
-          );
-        }
-      }
       return TransactionActionSuccess(
         tx.copyWith(status: TransactionStatus.voided, updatedAt: now),
       );
@@ -623,16 +562,6 @@ class DriftTransactionRepository implements TransactionRepository {
           updatedAt: Value(now.toIso8601String()),
         ),
       );
-      if (tx.categoryId != null) {
-        final tokens = extractHintTokens(tx.note);
-        if (tokens.isNotEmpty) {
-          await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
-            _db,
-            categoryId: tx.categoryId,
-            tokens: tokens,
-          );
-        }
-      }
       return TransactionActionSuccess(
         tx.copyWith(status: TransactionStatus.confirmed, updatedAt: now),
       );

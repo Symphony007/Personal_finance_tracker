@@ -451,10 +451,7 @@ class KCategoryBar extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    IconTheme(
-                      data: IconThemeData(color: p.ink, size: KSpace.lg),
-                      child: icon,
-                    ),
+                    icon,
                     const SizedBox(width: KSpace.sm),
                     Expanded(
                       child: Text(
@@ -489,10 +486,7 @@ class KCategoryBar extends StatelessWidget {
             )
           : Row(
               children: [
-                IconTheme(
-                  data: IconThemeData(color: p.ink, size: KSpace.lg),
-                  child: icon,
-                ),
+                icon,
                 const SizedBox(width: KSpace.sm),
                 Expanded(
                   child: Text(

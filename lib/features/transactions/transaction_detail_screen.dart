@@ -184,14 +184,29 @@ class TransactionDetailScreen extends ConsumerWidget {
         categories: categories,
         selectedCategoryId: tx.categoryId,
         kind: kind,
+        includePresets: kind == CategoryKind.expense,
       );
       if (choice == null || !context.mounted) return;
-      final nextCatId = switch (choice) {
-        PickerCategoryChoice(:final category) => category.id,
-        PickerNoneChoice() => null,
-        PickerAllCategoriesChoice() => tx.categoryId,
-      };
-      if (nextCatId == tx.categoryId) return;
+      final ({String? categoryId, NewCategoryInput? newCategory})? change =
+          switch (choice) {
+            PickerCategoryChoice(:final category) => (
+              categoryId: category.id,
+              newCategory: null,
+            ),
+            PickerPresetChoice(:final preset) => (
+              categoryId: null,
+              newCategory: NewCategoryInput(
+                name: preset.name,
+                iconKey: preset.iconKey,
+              ),
+            ),
+            PickerNoneChoice() => (categoryId: null, newCategory: null),
+            PickerAllCategoriesChoice() => null,
+          };
+      if (change == null) return;
+      if (change.newCategory == null && change.categoryId == tx.categoryId) {
+        return;
+      }
       final draft = TransactionDraft(
         id: tx.id,
         type: tx.type,
@@ -201,15 +216,14 @@ class TransactionDetailScreen extends ConsumerWidget {
         occurredTime: tx.occurredTime,
         accountId: tx.accountId,
         toAccountId: tx.toAccountId,
-        categoryId: nextCatId,
+        categoryId: change.categoryId,
         refundOfId: tx.refundOfId,
         note: tx.note,
         source: tx.source,
-        rejectedCategoryId: tx.categoryId,
       );
       final result = await ref
           .read(transactionRepositoryProvider)
-          .saveTransaction(draft, rejectedCategoryId: tx.categoryId);
+          .saveTransaction(draft, newCategory: change.newCategory);
       if (!context.mounted) return;
       if (result is SaveTransactionSuccess) {
         KToast.show(context, message: 'Saved');
@@ -320,23 +334,53 @@ class TransactionDetailScreen extends ConsumerWidget {
       if (canEditCategory)
         (
           label: 'Category',
-          value: KChip(
-            label: cat?.name ?? 'Needs category',
-            variant: cat != null
-                ? KChipVariant.selected
-                : KChipVariant.standard,
-            onPressed: () => unawaited(pickCategory()),
+          value: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              KCategoryTile(
+                iconName: cat == null
+                    ? 'tag'
+                    : iconNameForCategoryKey(cat.iconKey, name: cat.name),
+                size: KSize.iconCircle,
+                isMuted: cat == null,
+              ),
+              const SizedBox(width: KSpace.sm),
+              Flexible(
+                child: KChip(
+                  label: cat?.name ?? 'Needs category',
+                  variant: cat != null
+                      ? KChipVariant.selected
+                      : KChipVariant.standard,
+                  onPressed: () => unawaited(pickCategory()),
+                ),
+              ),
+            ],
           ),
         )
       else if (!isTransfer)
         (
           label: 'Category',
-          value: Text(
-            cat?.name ?? 'Needs category',
-            style: KText.body.copyWith(
-              fontWeight: FontWeight.w500,
-              color: p.ink,
-            ),
+          value: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              KCategoryTile(
+                iconName: cat == null
+                    ? 'tag'
+                    : iconNameForCategoryKey(cat.iconKey, name: cat.name),
+                size: KSize.iconCircle,
+                isMuted: cat == null,
+              ),
+              const SizedBox(width: KSpace.sm),
+              Flexible(
+                child: Text(
+                  cat?.name ?? 'Needs category',
+                  style: KText.body.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       (

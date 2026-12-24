@@ -79,7 +79,7 @@ class DriftCategoryRepository implements CategoryRepository {
        AND t.status = 'confirmed'
       $whereSql
       GROUP BY c.id
-      ORDER BY use_count DESC, last_used_on DESC, lower(c.name) ASC
+      ORDER BY last_used_on DESC, use_count DESC, lower(c.name) ASC
     ''';
 
     return _db

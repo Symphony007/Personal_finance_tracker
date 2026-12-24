@@ -1,103 +1,136 @@
+import 'package:koshya/ui/components/k_icon.dart';
+import 'package:koshya/ui/components/k_surfaces.dart';
+import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Computes a deterministic 32-bit FNV-1a hash of [value] and returns a stable
-/// palette index in `[0, paletteLength)`.
+/// Shared circular category icon container styled to match the floating tab
+/// bar's glass surface (`glassFillTop -> glassFillBottom`, `glassBorder`, and
+/// `tabBarInsetTop` highlight) without `BackdropFilter` or live blur so lists
+/// and grids stay fast on low-end phones.
 ///
-/// Used instead of [String.hashCode] so the same `category.id` always maps to
-/// the same hue across restarts, Dart versions, and platforms.
-int stableCategoryHueIndex(String value, {int? paletteLength}) {
-  final mod = paletteLength ?? KColors.dark.categoryHues.length;
-  var hash = 0x811c9dc5;
-  for (var i = 0; i < value.length; i++) {
-    hash ^= value.codeUnitAt(i);
-    hash = (hash * 0x01000193) & 0xFFFFFFFF;
-  }
-  return hash % mod;
-}
-
-/// Returns the deterministic category hue for [categoryId] in [palette].
-Color categoryHueForId(String categoryId, {KPalette? palette}) {
-  final p = palette ?? KColors.dark;
-  return p.categoryHues[stableCategoryHueIndex(
-    categoryId,
-    paletteLength: p.categoryHues.length,
-  )];
-}
-
-/// Returns the visual hue for a category by [categoryName] first (exact TSX
-/// `CAT_HUE` map), falling back deterministically to FNV-1a hash of
-/// [categoryId] for custom names.
-Color categoryHueForNameOrId({
-  String? categoryName,
-  String? categoryId,
-  KPalette? palette,
-}) {
-  final p = palette ?? KColors.dark;
-  if (categoryName != null) {
-    final mapped = p.namedCategoryHues[categoryName.trim()];
-    if (mapped != null) return mapped;
-  }
-  return categoryHueForId(categoryId ?? categoryName ?? '', palette: p);
-}
-
-/// Rounded-square category icon tile with a concentric radius (`S8`).
-///
-/// When [categoryId] or [categoryName] is non-null (and not [disabled]),
-/// renders a 15% tinted background of the category's hue from the active
-/// [KPalette] with the icon in the full hue. When both are null
-/// (`"Needs category"`, transfers, or plain rows), renders a neutral
-/// `surfaceMuted` / `#7A7F87` tinted tile matching TSX `TxRow`.
+/// - Always circular (`BorderRadius.circular(size / 2)`).
+/// - All icons render in primary `ink` (white); `"Needs category"` and disabled
+///   states render muted (`textSecondary`).
+/// - Icon box scales proportionally at `28 / 44` (`28 dp` in a `44 dp` circle).
+/// - Picker selected state adds a `2 dp` `ink` ring and optional top-right
+///   check badge so selection never relies on colour alone.
 class KCategoryTile extends StatelessWidget {
   const KCategoryTile({
     super.key,
-    required this.icon,
-    this.categoryId,
-    this.categoryName,
-    this.size = KSize.iconCircle,
+    this.iconName,
+    this.icon,
+    this.size = KSize.txTile,
+    this.isMuted = false,
+    this.selected = false,
+    this.showCheckBadge = false,
     this.disabled = false,
-  });
+  }) : assert(iconName != null || icon != null);
 
-  final Widget icon;
-  final String? categoryId;
-  final String? categoryName;
+  final String? iconName;
+  final Widget? icon;
   final double size;
+  final bool isMuted;
+  final bool selected;
+  final bool showCheckBadge;
   final bool disabled;
+
+  /// Returns the proportional icon box dimension for a given circle [tileSize].
+  static double iconSizeFor(double tileSize) =>
+      tileSize * KGlassMetrics.categoryIconBoxRatio;
 
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
-    final Color background;
-    final Color iconColor;
-    if (disabled) {
-      background = p.silver;
-      iconColor = p.textSecondary;
-    } else if ((categoryId != null && categoryId!.isNotEmpty) ||
-        (categoryName != null && categoryName!.isNotEmpty)) {
-      final hue = categoryHueForNameOrId(
-        categoryName: categoryName,
-        categoryId: categoryId,
-        palette: p,
-      );
-      background = hue.withValues(alpha: KPalette.categoryTileFillAlpha);
-      iconColor = hue;
-    } else {
-      final fallback = p.namedCategoryHues['Other'] ?? p.textSecondary;
-      background = fallback.withValues(alpha: KPalette.categoryTileFillAlpha);
-      iconColor = fallback;
-    }
+    final useGlassStyle = KEffectsScope.effectiveOf(context).glass;
+    final radius = BorderRadius.circular(size / 2);
+    final iconSize = iconSizeFor(size);
+    final iconColor = (isMuted || disabled) ? p.textSecondary : p.ink;
 
-    return Container(
+    final innerIcon = iconName != null
+        ? KIcon(
+            iconName!,
+            size: iconSize,
+            color: iconColor,
+            strokeWidth: KGlassMetrics.categoryTileVectorStrokeWidth,
+          )
+        : IconTheme(
+            data: IconThemeData(color: iconColor, size: iconSize),
+            child: icon!,
+          );
+
+    final border = selected
+        ? Border.all(color: p.ink, width: KStroke.focus)
+        : Border.all(
+            color: useGlassStyle ? p.glassBorder : p.borderStrong,
+            width: useGlassStyle ? KStroke.thin : KStroke.hairline,
+          );
+
+    final Decoration decoration = useGlassStyle
+        ? BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [p.glassFillTop, p.glassFillBottom],
+            ),
+            borderRadius: radius,
+            border: border,
+          )
+        : BoxDecoration(
+            color: p.surfaceMuted,
+            borderRadius: radius,
+            border: border,
+          );
+
+    final circle = SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(KRadius.tile),
+      child: DecoratedBox(
+        decoration: decoration,
+        child: useGlassStyle
+            ? KInsetHighlight(
+                borderRadius: radius,
+                topColor: p.tabBarInsetTop,
+                bottomColor: p.tabBarInsetBottom,
+                child: Center(child: innerIcon),
+              )
+            : Center(child: innerIcon),
       ),
-      alignment: Alignment.center,
-      child: IconTheme(
-        data: IconThemeData(color: iconColor, size: KSpace.xl),
-        child: icon,
+    );
+
+    if (!selected || !showCheckBadge) return circle;
+
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          circle,
+          Positioned(
+            top: -2,
+            right: -2,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: p.ink,
+                shape: BoxShape.circle,
+                border: Border.all(color: p.canvas, width: KStroke.hairline),
+              ),
+              child: SizedBox(
+                width: KGlassMetrics.categoryCheckBadgeSize,
+                height: KGlassMetrics.categoryCheckBadgeSize,
+                child: Center(
+                  child: KIcon(
+                    'check',
+                    size: KGlassMetrics.categoryCheckIconSize,
+                    color: p.onInk,
+                    strokeWidth: 2.2,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

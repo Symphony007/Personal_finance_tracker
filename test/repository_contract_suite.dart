@@ -144,11 +144,9 @@ void runRepositoryContractTests({
         isNull,
       );
 
-      // Keyword hints updated from transaction notes.
+      // Keyword-hint learning is removed: hints table remains empty.
       final hints = await repos.keywordHints.getHintsForTokens(['biryani']);
-      expect(hints, hasLength(1));
-      expect(hints.single.categoryId, createdCategory.id);
-      expect(hints.single.hits, 2);
+      expect(hints, isEmpty);
     });
 
     test(
@@ -494,31 +492,23 @@ void runRepositoryContractTests({
       expect(search.single.amount, Money.fromRupees(350));
     });
 
-    test('saveTransaction rejectedCategoryId decrements rejected hints atomically and removes row at zero', () async {
+    test('saveTransaction never writes keyword hints even when changing category or saving Needs category', () async {
       final accounts = await repos.accounts.ensureDefaults();
       final upi = accounts.firstWhere((a) => a.kind == AccountKind.upi);
 
-      // Save "chai" twice under Snacks so hits = 2 for "chai".
-      for (var i = 0; i < 2; i++) {
-        await repos.transactions.saveTransaction(
-          TransactionDraft(
-            type: TransactionType.expense,
-            amount: Money.fromRupees(20),
-            occurredOn: LocalDate(2026, 12, 10),
-            accountId: upi.id,
-            note: 'Evening chai',
-          ),
-          newCategory: const NewCategoryInput(name: 'Snacks'),
-        );
-      }
+      await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(20),
+          occurredOn: LocalDate(2026, 12, 10),
+          accountId: upi.id,
+          note: 'Evening chai',
+        ),
+        newCategory: const NewCategoryInput(name: 'Snacks'),
+      );
+      final cats = await repos.categories.watchCategories().first;
+      final snacksId = cats.single.id;
 
-      final catsAfterSeed = await repos.categories.watchCategories().first;
-      final snacksId = catsAfterSeed.single.id;
-      var hints = await repos.keywordHints.getHintsForTokens(['chai']);
-      expect(hints.single.categoryId, snacksId);
-      expect(hints.single.hits, 2);
-
-      // User overrides suggested Snacks -> Food & Dining via saveTransaction(..., rejectedCategoryId: snacksId).
       final overrideResult = await repos.transactions.saveTransaction(
         TransactionDraft(
           type: TransactionType.expense,
@@ -531,48 +521,7 @@ void runRepositoryContractTests({
         rejectedCategoryId: snacksId,
       );
       expect(overrideResult, isA<SaveTransactionSuccess>());
-      final foodId =
-          (overrideResult as SaveTransactionSuccess).resolvedCategory!.id;
-
-      hints = await repos.keywordHints.getHintsForTokens(['chai']);
-      final snacksHintAfterFirstReject = hints.singleWhere(
-        (h) => h.categoryId == snacksId,
-      );
-      final foodHint = hints.singleWhere((h) => h.categoryId == foodId);
-      expect(snacksHintAfterFirstReject.hits, 1);
-      expect(foodHint.hits, 1);
-
-      // User rejects Snacks again while saving as "Needs category" (categoryId: null).
-      final needsCatResult = await repos.transactions.saveTransaction(
-        TransactionDraft(
-          type: TransactionType.expense,
-          amount: Money.fromRupees(15),
-          occurredOn: LocalDate(2026, 12, 12),
-          accountId: upi.id,
-          note: 'Evening chai',
-        ),
-        rejectedCategoryId: snacksId,
-      );
-      expect(needsCatResult, isA<SaveTransactionSuccess>());
-
-      // Hits reached 0 so Snacks row is removed cleanly (never negative).
-      hints = await repos.keywordHints.getHintsForTokens(['chai']);
-      expect(hints.where((h) => h.categoryId == snacksId), isEmpty);
-
-      // Rejecting again when hits are already zero remains a safe no-op.
-      final extraReject = await repos.transactions.saveTransaction(
-        TransactionDraft(
-          type: TransactionType.expense,
-          amount: Money.fromRupees(15),
-          occurredOn: LocalDate(2026, 12, 13),
-          accountId: upi.id,
-          note: 'Evening chai',
-        ),
-        rejectedCategoryId: snacksId,
-      );
-      expect(extraReject, isA<SaveTransactionSuccess>());
-      hints = await repos.keywordHints.getHintsForTokens(['chai']);
-      expect(hints.where((h) => h.categoryId == snacksId), isEmpty);
+      expect(await repos.keywordHints.getHintsForTokens(['chai']), isEmpty);
     });
 
     test('watchActivity supports kind, category, date range, search (note/category/amount), stable ordering, paging, and soft-delete exclusion', () async {

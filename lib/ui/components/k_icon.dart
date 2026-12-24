@@ -1,11 +1,10 @@
+import 'package:koshya/domain/category_presets.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Exact SVG path icon set ported verbatim from `figma_src/ui.tsx` lines 3–45.
-///
-/// Drawn via [CustomPainter] on a `24x24` viewBox with rounded line caps and
-/// joins, zero external icon font dependency. Supports optional [duo] fill
-/// (`0.16` opacity of the resolved colour) for active tab icons.
+/// Unified icon renderer supporting the 15 custom monochrome PNG category
+/// icons (`assets/category_icons/*.png`, tinted at runtime and decoded at
+/// display size) and the 40 ported SVG vector paths from `figma_src/ui.tsx`.
 class KIcon extends StatelessWidget {
   const KIcon(
     this.name, {
@@ -21,6 +20,9 @@ class KIcon extends StatelessWidget {
   final Color? color;
   final double strokeWidth;
   final bool duo;
+
+  /// The 15 custom monochrome PNG category icon keys.
+  static const List<String> customCategoryNames = kCustomCategoryIconKeys;
 
   static const Set<String> allNames = <String>{
     'plus',
@@ -72,6 +74,23 @@ class KIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final resolvedColor =
         color ?? IconTheme.of(context).color ?? context.kColors.ink;
+    if (kCustomCategoryIconKeySet.contains(name)) {
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      final cachePx = (size * dpr).round().clamp(16, 512);
+      return ExcludeSemantics(
+        child: Image.asset(
+          'assets/category_icons/$name.png',
+          width: size,
+          height: size,
+          cacheWidth: cachePx,
+          cacheHeight: cachePx,
+          color: resolvedColor,
+          colorBlendMode: BlendMode.srcIn,
+          filterQuality: FilterQuality.medium,
+          excludeFromSemantics: true,
+        ),
+      );
+    }
     return ExcludeSemantics(
       child: SizedBox(
         width: size,
@@ -135,19 +154,11 @@ class _KIconPainter extends CustomPainter {
   }
 }
 
-/// Visual icon lookup ported from `CAT_ICON` in `figma_src/ui.tsx`.
+/// Non-preset fallback icon lookup by display name (income/legacy categories).
 /// Visual lookup only — never creates or seeds categories.
-const Map<String, String> kTsxCategoryIconByName = <String, String>{
-  'Food & Dining': 'utensils',
-  'Groceries': 'cart',
-  'Transport': 'car',
-  'Shopping': 'bag',
-  'Bills': 'bolt',
-  'Bills & Utilities': 'bolt',
-  'Health': 'heart',
-  'Entertainment': 'play',
+const Map<String, String> kLegacyCategoryIconByName = <String, String>{
   'Travel': 'plane',
-  'Education': 'book',
+  'Entertainment': 'social',
   'Gifts': 'gift',
   'Gifts Received': 'gift',
   'Salary': 'coin',
@@ -155,32 +166,32 @@ const Map<String, String> kTsxCategoryIconByName = <String, String>{
   'Interest': 'bank',
 };
 
-/// Returns the TSX icon name for a category [name] or domain [iconKey].
+/// Resolves the rendered icon key for a category.
+///
+/// Precedence:
+/// 1. User-selected [iconKey] always wins (when it matches one of the 15
+///    custom PNG icons, a valid vector icon, or a legacy domain icon key).
+/// 2. Otherwise, matches [name] against the 15 custom presets and their clear
+///    equivalents without renaming user data.
+/// 3. Otherwise, checks legacy non-preset names (`Travel`, `Salary`, etc.).
+/// 4. Falls back to `'tag'`.
 String kIconNameForCategory({String? name, String? iconKey}) {
+  final trimmedKey = iconKey?.trim();
+  if (trimmedKey != null && trimmedKey.isNotEmpty) {
+    if (kCustomCategoryIconKeySet.contains(trimmedKey)) return trimmedKey;
+    if (KIcon.allNames.contains(trimmedKey)) return trimmedKey;
+    final legacy = kLegacyDomainIconKeyMap[trimmedKey];
+    if (legacy != null) return legacy;
+  }
+
+  final customByName = resolveCustomCategoryIconForName(name);
+  if (customByName != null) return customByName;
+
   if (name != null) {
-    final mapped = kTsxCategoryIconByName[name.trim()];
+    final mapped = kLegacyCategoryIconByName[name.trim()];
     if (mapped != null) return mapped;
   }
-  return switch (iconKey) {
-    'utensils' || 'coffee' => 'utensils',
-    'shopping-basket' => 'cart',
-    'car' || 'train' || 'fuel' => 'car',
-    'receipt' => 'bolt',
-    'home' => 'home',
-    'shopping-bag' => 'bag',
-    'film' => 'play',
-    'heart-pulse' || 'hand-heart' => 'heart',
-    'graduation-cap' => 'book',
-    'plane' => 'plane',
-    'sparkles' => 'sparkle',
-    'repeat' => 'repeat',
-    'gift' => 'gift',
-    'landmark' => 'bank',
-    'coins' => 'coin',
-    'wallet' => 'wallet',
-    'tag' => 'tag',
-    _ => 'tag',
-  };
+  return kDefaultCustomCategoryIconKey;
 }
 
 String _circle(num x, num y, num r) =>

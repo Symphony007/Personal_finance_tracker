@@ -53,15 +53,15 @@ Steps
 
 Steps
 1. **Add transaction (Spent and Received).** Amount keypad, date, Cash or UPI, description, Save, toast. *(Done)*
-2. **Suggester v1.** Domain code plus tests (HLD 7.3), vocabulary file, learning hints, duplicate check. *(Done)*
-3. **Category row in the Add sheet.** Zero-category state, quick chips (recent and frequent first), "All categories" picker with search, "+ New", Needs category state. *(Done)*
+2. **Category selection (replaces removed suggester).** Manual-only category selection (no suggestions, vocabulary, or hint learning; overrides HLD D8/7.3); 15 Spent-only ready-made choices (created only on Save) + 15 custom tinted PNG icons. *(Updated 2026-12-24)*
+3. **Category row in the Add sheet.** Ready-made Spent choices, quick chips (most recent and frequent first), "All categories" picker with search, "+ New" with icon picker (default `'tag'`), Needs category state. *(Updated 2026-12-24)*
 4. **Activity.** Grouped flat list (`KTxRow`), search, filters, empty and static loading states, sticky `"12 Nov"` headers. *(Done)*
 5. **Transaction detail.** View, category edit, Edit button, immediate soft delete with 6 s Undo toast (no DeleteSheet). *(Done — merged to `main`)*
 6. **Home.** Greeting, month switcher, serif hero amount (`InstrumentSerif 76` w/ `Geist` fallback for `₹`), sparkline w/ projection & scrub, Received/Net `KCountUp`, quick actions, conditional `"N to review"`, flat `Recent` 5 rows. *(Done)*
 7. **Reporting domain (`MonthlySummary`)** with integer-paise HLD 7.1 rules. *(Done — verified HLD 7.1, edge cases, and InMemory/Drift parity)*
 
-**Done when:** from a fresh install you add an expense with "Dinner with friends", the category is suggested, saved and reused next time; vague text becomes "Needs category"; nothing is lost on app restart.
-**You approve:** the Add flow feel (the most important screen), the suggester behaviour on your own real descriptions.
+**Done when:** from a fresh install you add an expense, optionally pick one of the 15 ready-made Spent choices (or create a custom one with an icon) and it saves atomically; leaving no category saves as "Needs category"; nothing is lost on app restart.
+**You approve:** the Add flow feel (the most important screen) and the custom category icons.
 
 ---
 
@@ -87,7 +87,7 @@ Steps
 
 Steps
 1. **Accounts and transfers.** Cash and UPI accounts, balances, transfer sheet, transfers excluded from Spent and Received. *(Done & approved 2026-12-23)*
-2. **Refunds and voiding.** Link a refund to its expense; mark a payment as failed or reversed. *(Done 2026-12-23 — pending owner phone test)*
+2. **Refunds and voiding.** Link a refund to its expense; mark a payment as failed or reversed. *(Done & approved 2026-12-23)*
 3. **Category management.** Rename, archive, merge, safe delete (HLD 7.2).
 4. **Onboarding and profile.** Splash, 3 slides, create profile. *(Done — persisted name and `onboarding_completed` in `koshya_prefs.json` before `runApp` with existing-install skip)*
 5. **App lock.** PIN (salted hash), biometrics, auto-lock, lockout delay.

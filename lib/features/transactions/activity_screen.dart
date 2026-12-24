@@ -602,6 +602,8 @@ class _ActivityFiltersSheet extends ConsumerWidget {
         controller.setCategoryFilter(const NeedsCategoryFilter());
       case PickerCategoryChoice(:final category):
         controller.setCategoryFilter(SpecificCategoryFilter(category.id));
+      case PickerPresetChoice():
+        break;
     }
   }
 
@@ -942,8 +944,7 @@ class _ActivityTransactionRow extends StatelessWidget {
         amountText: amountText,
         amountTone: tone,
         iconName: iconName,
-        categoryId: isTransfer ? null : category?.id,
-        categoryName: isTransfer ? null : category?.name,
+        isMutedIcon: !isTransfer && !isRefund && category == null,
         badgeText: statusPill,
         isTransfer: isTransfer,
         showDivider: entry.showDivider,

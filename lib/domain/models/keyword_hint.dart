@@ -1,6 +1,5 @@
-import 'package:koshya/domain/suggester/text_normalizer.dart';
-
-/// Learned token -> category frequency (`KEYWORD_HINT` in HLD section 6).
+/// Legacy learned token -> category record kept solely for DB schema v1 and
+/// `.koshya` v1 backup compatibility. Automatic hint learning was removed.
 class KeywordHint {
   const KeywordHint({
     required this.token,
@@ -31,8 +30,3 @@ class KeywordHint {
   @override
   int get hashCode => Object.hash(token, categoryId, hits);
 }
-
-/// Normalises a transaction description into distinct meaningful hint tokens
-/// per HLD section 7.3 (step 1), sharing exact tokenisation with the suggester.
-List<String> extractHintTokens(String text) =>
-    normalizeDescription(text).tokens;

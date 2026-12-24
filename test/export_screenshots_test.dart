@@ -12,7 +12,6 @@ import 'package:koshya/data/memory/demo_data.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/models/models.dart';
-import 'package:koshya/domain/suggester/suggester.dart';
 import 'package:koshya/features/onboarding/onboarding_screens.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
@@ -206,11 +205,6 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final vocab = Vocabulary.parseJson(
-        File('assets/data/vocabulary.json').readAsStringSync(),
-      );
-      final suggester = KeywordCategorySuggester(vocab);
-
       for (final s in ['dark']) {
         final theme = KoshyaTheme.dark;
 
@@ -294,9 +288,6 @@ void main() {
                   ),
                   keywordHintRepositoryProvider.overrideWithValue(
                     repos.keywordHints,
-                  ),
-                  categorySuggesterProvider.overrideWith(
-                    (_) async => suggester,
                   ),
                   if (figmaMode) ...[
                     initialProfileNameProvider.overrideWithValue('Aarav'),

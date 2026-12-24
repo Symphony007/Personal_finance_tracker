@@ -36,10 +36,13 @@ Only `lib/ui/tokens/colors.dart` may contain raw `Color(...)` literals.
 | `glassBorder` | `#17FFFFFF` (`9%` white, newest TSX) | `#B3FFFFFF` (`70%` white) | `KGlass` hairline edge |
 | `ambient1` / `2` / `3` | `#59465AA0` / `#38286E78` / `#475A4696` | `#8096AAD2` / `#73E1CDB4` / `#66AAB9D7` | App-wide `KAmbientGlow` radial ellipses |
 
-**Category hues (`namedCategoryHues`, `15%` tile fill via `categoryTileFillAlpha = 0.15`):**
-Visual lookup by category name first (`CAT_HUE` from `figma_src/ui.tsx`), falling back deterministically to FNV-1a hash of `category.id` (`categoryHues` 12-hue palette). Never creates or seeds categories.
-- **Dark (exact TSX hexes, all `≥ 4.21:1` on `#000`):** `Food & Dining #E8743B`, `Groceries #2FA85A`, `Transport #3B82F6`, `Shopping #D6559B`, `Bills #D9A000`, `Health #EE4B4B`, `Entertainment #8B5CF6`, `Travel #0EA5B7`, `Education #6366F1`, `Gifts #EC4899`, `Salary #14924F`, `Refund #14924F`, `Interest #0EA5B7`, fallback `#7A7F87`.
-- **Light (contrast-safe darkened equivalents):** `Food & Dining #B84919`, `Groceries #1E7E42`, `Transport #2563C9`, `Shopping #B03578`, `Bills #8C6600`, `Health #C42D2D`, `Entertainment #6D3FD6`, `Travel #0A7888`, `Education #4F46C5`, `Gifts #B82B71`, `Salary #147E44`, `Refund #147E44`, `Interest #0A7888`, fallback `#5A6270`.
+**Category icon containers (updated 2026-12-24 — overrides TSX):**
+Every category icon container uses the single shared circular glass-style component `KCategoryTile` (`BoxShape` circle via `BorderRadius.circular(size / 2)`):
+- Matches the floating tab bar's glass tokens (`glassFillTop -> glassFillBottom`, `glassBorder` at `0.5 dp`, `tabBarInsetTop` / `tabBarInsetBottom` via `KInsetHighlight`) with **zero `BackdropFilter` or live blur** inside lists or grids. Solid `surfaceMuted` fallback on `highContrast` / `KEffects.glass = false`.
+- **Plain white (`ink`) monochrome icons everywhere** — all per-category colours/tints (`categoryHues`, `namedCategoryHues`, `categoryTileFillAlpha`) are removed. Amount colours (`received` green for income/refunds) stay unchanged.
+- **`"Needs category"`** uses the same glass circle with a muted `textSecondary` icon.
+- **Icon proportions:** `28 dp` icon box inside a `44 dp` circle (`categoryIconBoxRatio = 28 / 44`), scaling proportionally for all circle sizes (`40 -> 25.5`, `48 -> 30.5`). Vector `KIcon`s inside `KCategoryTile` use `strokeWidth = 1.05` to match the custom PNG line weight.
+- **Selected state in pickers:** `2 dp` `ink` outer ring plus a check mark (trailing check in rows; `18 dp` check badge in the icon picker grid) so selection never relies on colour alone.
 
 **Money rules**
 - Spent: `ink`, true minus (`U+2212`). Received / Refund: `received` green, `+`. Transfer: `textSecondary`, inline `swap` icon.
@@ -90,9 +93,9 @@ Visual lookup by category name first (`CAT_HUE` from `figma_src/ui.tsx`), fallin
 
 ---
 
-## 4. Iconography (`KIcon`)
+## 4. Iconography (`KIcon` & `KCategoryTile`)
 
-Zero external icon package (`lucide_icons_flutter` removed 2026-12-23). All 40 rounded-stroke SVG paths from `figma_src/ui.tsx` are drawn via `CustomPainter` (`lib/ui/components/k_icon.dart`) on a `24×24` viewBox (`strokeCap/Join: round`, default `1.75`, active tab `1.9` with `duo: true` `16%` fill, inactive tab `1.5`).
+15 custom monochrome `512×512` PNG category icons (`assets/category_icons/*.png`, decoded at display size × device pixel ratio and tinted via `BlendMode.srcIn`) plus 40 ported rounded-stroke SVG paths (`KIcon`, zero external icon dependency). Category icons always render inside `KCategoryTile` circles in plain `ink` (or `textSecondary` for `"Needs category"`), with `28 dp` icon boxes inside `44 dp` circles (`28 / 44` ratio) and `1.05` stroke width for vector icons inside circles. Tab bar keeps `1.9` active (`duo` fill) / `1.5` inactive.
 
 ---
 

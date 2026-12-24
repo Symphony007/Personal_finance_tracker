@@ -1,13 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/repositories/repositories.dart';
+import 'package:koshya/domain/category_presets.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
-import 'package:koshya/domain/suggester/suggester.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
-import 'package:koshya/ui/tokens/tokens.dart';
 
 /// Optional launch seed passed into an open Add/Edit transaction sheet.
 class AddTransactionSeed {
@@ -27,18 +24,14 @@ final addTransactionSeedProvider = Provider<AddTransactionSeed?>((ref) => null);
 
 /// Riverpod adapter around [AddTransactionLogic] for the Add/Edit sheet.
 ///
-/// Debounces description suggestions at ~150 ms ([KMotion.fastIn]) and calls
-/// strictly through the [CategorySuggester] abstraction.
+/// Category choice is strictly manual — no suggestions or keyword hints run.
 class AddTransactionController extends Notifier<AddTransactionState> {
   AddTransactionLogic? _logic;
-  Timer? _suggestDebounce;
-  int _suggestSeq = 0;
 
   AddTransactionLogic get logic => _logic!;
 
   @override
   AddTransactionState build() {
-    _suggestDebounce?.cancel();
     _logic?.dispose();
 
     final clock = ref.read(clockProvider);
@@ -78,15 +71,6 @@ class AddTransactionController extends Notifier<AddTransactionState> {
       recentTransactionsProvider(1),
       (_, _) => syncDefaults(),
     );
-    // Keep categories and suggester subscribed while the sheet is open.
-    ref.listen<AsyncValue<List<Category>>>(
-      categoriesStreamProvider,
-      (_, _) => _scheduleSuggestionRefresh(),
-    );
-    ref.listen<AsyncValue<CategorySuggester>>(
-      categorySuggesterProvider,
-      (_, _) => _scheduleSuggestionRefresh(),
-    );
 
     void onLogicChanged(AddTransactionState next) {
       state = next;
@@ -94,7 +78,6 @@ class AddTransactionController extends Notifier<AddTransactionState> {
 
     logic.addListener(onLogicChanged);
     ref.onDispose(() {
-      _suggestDebounce?.cancel();
       logic.removeListener(onLogicChanged);
       logic.dispose();
     });
@@ -102,81 +85,12 @@ class AddTransactionController extends Notifier<AddTransactionState> {
     return logic.state;
   }
 
-  void _scheduleSuggestionRefresh() {
-    _suggestDebounce?.cancel();
-    // 150 ms debounce using the existing fast-in motion token.
-    _suggestDebounce = Timer(KMotion.fastIn, () {
-      unawaited(refreshSuggestionNow());
-    });
-  }
-
-  /// Immediately runs the configured [CategorySuggester] for the current note
-  /// and kind against real saved categories and learned keyword hints.
-  Future<void> refreshSuggestionNow() async {
-    final activeLogic = _logic;
-    if (activeLogic == null) return;
-
-    final requestId = ++_suggestSeq;
-    final note = activeLogic.state.note;
-    final kind = activeLogic.state.kind.categoryKind;
-    if (kind == null) return;
-    final tokens = normalizeDescription(note).tokens;
-    final categories =
-        ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
-
-    if (tokens.isEmpty) {
-      if (_suggestSeq == requestId) {
-        activeLogic.applySuggestion(
-          suggestion: const NoSuggestion(),
-          categories: categories,
-        );
-      }
-      return;
-    }
-
-    final CategorySuggester suggester;
-    try {
-      suggester = await ref.read(categorySuggesterProvider.future);
-    } catch (_) {
-      return;
-    }
-
-    final hints = await ref
-        .read(keywordHintRepositoryProvider)
-        .getHintsForTokens(tokens);
-
-    if (_suggestSeq != requestId || _logic != activeLogic) return;
-    final latestCategories =
-        ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
-    final latestNote = activeLogic.state.note;
-    final latestKind = activeLogic.state.kind.categoryKind;
-    if (latestNote != note || latestKind != kind) return;
-
-    final suggestion = suggester.suggest(
-      description: latestNote,
-      kind: kind,
-      categories: latestCategories,
-      hints: hints,
-    );
-    activeLogic.applySuggestion(
-      suggestion: suggestion,
-      categories: latestCategories,
-    );
-  }
-
   void pressKey(AmountKeypadKey key) => logic.pressKey(key);
 
   void setKind(AddTransactionKind kind) {
-    final changed = logic.state.kind != kind;
     final accounts =
         ref.read(accountsStreamProvider).asData?.value ?? const <Account>[];
     logic.setKind(kind, accounts: accounts);
-    if (changed) {
-      _suggestDebounce?.cancel();
-      if (kind.categoryKind != null) {
-        unawaited(refreshSuggestionNow());
-      }
-    }
   }
 
   bool setDate(LocalDate date) => logic.setDate(date);
@@ -187,13 +101,7 @@ class AddTransactionController extends Notifier<AddTransactionState> {
 
   void swapTransferAccounts() => logic.swapTransferAccounts();
 
-  void setNote(String note) {
-    final previous = logic.state.note;
-    logic.setNote(note);
-    if (logic.state.note != previous) {
-      _scheduleSuggestionRefresh();
-    }
-  }
+  void setNote(String note) => logic.setNote(note);
 
   void toggleExistingCategory(Category category) =>
       logic.toggleExistingCategory(category);
@@ -201,34 +109,28 @@ class AddTransactionController extends Notifier<AddTransactionState> {
   void selectExistingCategory(Category category) =>
       logic.selectExistingCategory(category);
 
-  void toggleSuggestedNewCategory(NewCategorySuggestion suggestion) {
+  void togglePresetCategory(CategoryPreset preset) {
     final categories =
         ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
-    final suggester = ref.read(categorySuggesterProvider).asData?.value;
-    logic.toggleSuggestedNewCategory(
-      suggestion,
-      categories: categories,
-      suggester: suggester,
-    );
+    logic.togglePresetCategory(preset, categories: categories);
+  }
+
+  void selectPresetCategory(CategoryPreset preset) {
+    final categories =
+        ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
+    logic.selectPresetCategory(preset, categories: categories);
   }
 
   void clearCategorySelection() => logic.clearCategorySelection();
 
   ({bool ok, String? error, Category? reusedExisting, String? notice})
-  applyCustomOrEditedNewCategory(
-    String rawName, {
-    String? iconKey,
-    bool fromSuggestedEdit = false,
-  }) {
+  applyCustomNewCategory(String rawName, {String? iconKey}) {
     final categories =
         ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
-    final suggester = ref.read(categorySuggesterProvider).asData?.value;
-    return logic.setCustomOrEditedNewCategory(
+    return logic.setCustomNewCategory(
       rawName: rawName,
       categories: categories,
-      suggester: suggester,
       iconKey: iconKey,
-      fromSuggestedEdit: fromSuggestedEdit,
     );
   }
 

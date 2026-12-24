@@ -14,7 +14,6 @@ import 'package:koshya/domain/id_generator.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/domain/reporting/monthly_summary.dart';
-import 'package:koshya/domain/suggester/suggester.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/features/transactions/transaction_detail_screen.dart';
 import 'package:koshya/ui/components/components.dart';
@@ -53,19 +52,10 @@ Future<KoshyaRepositories> _openDriftAt(
 }
 
 void main() {
-  late KeywordCategorySuggester suggester;
-
-  setUpAll(() {
-    final vocab = Vocabulary.parseJson(
-      File('assets/data/vocabulary.json').readAsStringSync(),
-    );
-    suggester = KeywordCategorySuggester(vocab);
-  });
-
-  group('Edit, keyword hints, & soft delete parity (InMemory vs Drift)', () {
+  group('Edit, zero keyword hints, & soft delete parity (InMemory vs Drift)', () {
     for (final mode in ['in_memory', 'drift']) {
       test(
-        '[$mode] edits each field, updates updatedAt, updates hints only on category change, never creates duplicate/Other',
+        '[$mode] edits each field, updates updatedAt, never writes hints, never creates duplicate/Other',
         () async {
           final clock = _MutableClock(
             currentUtc: DateTime.utc(2026, 11, 14, 9, 0),
@@ -114,11 +104,10 @@ void main() {
           var coffeeHints = await repos.keywordHints.getHintsForTokens([
             'coffee',
           ]);
-          expect(coffeeHints.single.categoryId, foodCat.id);
-          expect(coffeeHints.single.hits, 1);
+          expect(coffeeHints, isEmpty);
 
           // Edit amount, date, account, note (SAME category) -> updatedAt advances,
-          // createdAt preserved, hint hits do NOT double-increment.
+          // createdAt preserved, hints stay empty.
           clock.currentUtc = DateTime.utc(2026, 11, 14, 11, 0);
           final editedSameCat = await repos.transactions.saveTransaction(
             TransactionDraft(
@@ -141,11 +130,9 @@ void main() {
           expect(editedSameCat.transaction.occurredTime, LocalTime(10, 15));
 
           coffeeHints = await repos.keywordHints.getHintsForTokens(['coffee']);
-          expect(coffeeHints.single.hits, 1);
+          expect(coffeeHints, isEmpty);
 
-          // Edit category to a NEW category ("Cafe") and change note -> old
-          // category hint for "coffee" is decremented to 0 (removed) and new
-          // category hint for "espresso" is raised to 1 in the SAME transaction.
+          // Edit category to a NEW category ("Cafe") and change note.
           clock.currentUtc = DateTime.utc(2026, 11, 14, 12, 0);
           final editedNewCat = await repos.transactions.saveTransaction(
             TransactionDraft(
@@ -169,11 +156,10 @@ void main() {
             await repos.keywordHints.getHintsForTokens(['coffee']),
             isEmpty,
           );
-          final espressoHints = await repos.keywordHints.getHintsForTokens([
-            'espresso',
-          ]);
-          expect(espressoHints.single.categoryId, cafeCat.id);
-          expect(espressoHints.single.hits, 1);
+          expect(
+            await repos.keywordHints.getHintsForTokens(['espresso']),
+            isEmpty,
+          );
 
           // Switching from Spent -> Received clears category in AddTransactionLogic.
           final logic = AddTransactionLogic(
@@ -187,7 +173,6 @@ void main() {
           logic.setKind(AddTransactionKind.received);
           expect(logic.state.selectedCategory, const NoCategorySelected());
           expect(logic.state.hasUnsavedChanges, isTrue);
-          expect(logic.state.rejectedCategoryIdForSave, cafeCat.id);
 
           final switchedRes = await logic.save() as SaveTransactionSuccess;
           expect(switchedRes.transaction.type, TransactionType.income);
@@ -289,7 +274,6 @@ void main() {
             categoryRepositoryProvider.overrideWithValue(repos.categories),
             transactionRepositoryProvider.overrideWithValue(repos.transactions),
             keywordHintRepositoryProvider.overrideWithValue(repos.keywordHints),
-            categorySuggesterProvider.overrideWith((_) async => suggester),
           ],
           child: const KoshyaApp(),
         ),
@@ -400,7 +384,7 @@ void main() {
         expect(find.text('Cafe'), findsOneWidget);
 
         // 4b) Quick-change category chip on Detail back to Food & Dining ->
-        // lowers Cafe hint and raises Food & Dining hint immediately.
+        // updates category without writing any keyword hints.
         ctx.clock.currentUtc = DateTime.utc(2026, 11, 14, 16, 0);
         await tester.tap(find.text('Cafe'));
         await tester.pumpAndSettle();
@@ -408,15 +392,10 @@ void main() {
         await tester.pumpAndSettle();
         final afterQuickCat = await ctx.repos.transactions.getById(txId);
         expect(afterQuickCat!.updatedAt, ctx.clock.currentUtc);
+        expect(afterQuickCat.categoryId, saved.resolvedCategory!.id);
         expect(
           await ctx.repos.keywordHints.getHintsForTokens(['espresso']),
-          isNotEmpty,
-        );
-        expect(
-          (await ctx.repos.keywordHints.getHintsForTokens(['espresso']))
-              .single
-              .categoryId,
-          saved.resolvedCategory!.id,
+          isEmpty,
         );
 
         // 5) Go back, open Activity, tap the edited row, then Delete + Undo.

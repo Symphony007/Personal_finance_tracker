@@ -352,7 +352,11 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
             for (final row in categoryRows)
               KCategoryBar(
                 name: row.name,
-                icon: KIcon(row.iconName, size: KSpace.lg + 2, color: p.ink),
+                icon: KCategoryTile(
+                  iconName: row.iconName,
+                  size: KSize.iconCircle,
+                  isMuted: row.id == null && row.name == 'Needs category',
+                ),
                 amount: row.amount,
                 percent: row.pct,
                 onTap: refMatch != null

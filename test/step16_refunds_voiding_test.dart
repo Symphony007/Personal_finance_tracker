@@ -221,7 +221,7 @@ void main() {
         reason: label,
       );
 
-      // Voiding a standalone categorized expense excludes hints; unvoiding restores them
+      // Voiding and unvoiding never writes keyword hints (learning removed)
       final standalone = (await r.transactions.saveTransaction(
         TransactionDraft(
           type: TransactionType.expense,
@@ -232,28 +232,31 @@ void main() {
           note: 'Backpack',
         ),
       ) as SaveTransactionSuccess).transaction;
-      final hintsBeforeVoid = await r.keywordHints.getHintsForTokens([
-        'backpack',
-      ]);
-      expect(hintsBeforeVoid.single.hits, 1, reason: label);
+      expect(
+        await r.keywordHints.getHintsForTokens(['backpack']),
+        isEmpty,
+        reason: label,
+      );
 
       expect(
         (await r.transactions.markVoided(standalone.id)).isSuccess,
         isTrue,
       );
-      final hintsWhileVoided = await r.keywordHints.getHintsForTokens([
-        'backpack',
-      ]);
-      expect(hintsWhileVoided, isEmpty, reason: label);
+      expect(
+        await r.keywordHints.getHintsForTokens(['backpack']),
+        isEmpty,
+        reason: label,
+      );
 
       expect(
         (await r.transactions.unmarkVoided(standalone.id)).isSuccess,
         isTrue,
       );
-      final hintsRestored = await r.keywordHints.getHintsForTokens([
-        'backpack',
-      ]);
-      expect(hintsRestored.single.hits, 1, reason: label);
+      expect(
+        await r.keywordHints.getHintsForTokens(['backpack']),
+        isEmpty,
+        reason: label,
+      );
 
       // Once both refunds are removed, expense can be voided
       await r.transactions.softDelete(ref1.id);

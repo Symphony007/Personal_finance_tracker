@@ -154,7 +154,7 @@ Page flips and cubes, fade-through-black screen changes, flying hero images, par
 
 ## 7. Iconography and imagery
 
-- **I1 (MUST).** One icon family (`KIcon`, zero-dependency custom SVG path painter ported verbatim from `figma_src/ui.tsx`) with rounded cap/join stroke (`1.75` default; tab bar `1.9` active with `duo` fill vs `1.5` inactive, *amended 2026-12-23, v5*). Never mix outline and filled icons from different sets, and never use emoji as interface icons.
+- **I1 (MUST).** Category icons always sit inside the shared circular glass-style `KCategoryTile` (`glassFillTop -> glassFillBottom`, `glassBorder`, `tabBarInsetTop`, zero `BackdropFilter` inside lists/grids) in plain primary `ink` (white) — muted `textSecondary` for `"Needs category"`. No per-category hues or rounded squares *(owner decision 2026-12-24, overrides TSX)*. Icon boxes scale at `28 / 44` with `1.05` vector stroke inside circles to match custom PNG icons. Outside category circles, `KIcon` uses rounded cap/join stroke (`1.75` default; tab bar `1.9` active with `duo` fill vs `1.5` inactive). Never use emoji as interface icons.
 - **I2 (MUST).** Icon-only buttons have an accessibility label. An icon that is only decoration is hidden from TalkBack.
 - **I3 (SHOULD).** Icons support text; they do not replace it for important actions. Prefer icon plus label for primary navigation. Documented exception: the centre Add button is icon-only with an accessibility label.
 - **I4 (MUST).** Provide a proper **Android adaptive app icon** (foreground and background layers) and a **monochrome layer** for Android's themed icons. The launcher icon must read clearly at small sizes.

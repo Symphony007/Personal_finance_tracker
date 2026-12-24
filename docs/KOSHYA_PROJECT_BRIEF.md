@@ -53,9 +53,9 @@ Users should be able to:
 - Select a payment method, initially Cash or UPI.
 - Select an existing category when one is available.
 - Add an optional description or note.
-- When the category collection is still empty, add the first expense without being forced to choose from a preloaded category list. Koshya should use the expense details and the user's description to suggest an appropriate reusable category.
-- Show the suggested category as part of the transaction form and make it easy to change or create/name one manually. When the match is clear, do not add an unnecessary separate confirmation step: saving the transaction should also save and reuse the selected category.
-- If there is not enough information to determine a category, allow the transaction to be saved as needing categorisation rather than silently assigning it to a generic category.
+- When the category collection is still empty, add the first expense without being forced to choose from a preloaded database list. Koshya offers 15 ready-made **Spent** choices (never seeded until saved) alongside "+ New" with a custom icon picker; nothing is suggested or preselected automatically. *(Updated 2026-12-24 — owner decision removes category suggestions.)*
+- Saving a transaction creates or reuses the selected category atomically with no extra confirmation step.
+- Leaving category unselected saves as "Needs category" rather than assigning a generic category.
 - View recent transactions.
 - Expand the recent transaction section to see the full history.
 - Edit and delete transactions.
@@ -112,17 +112,14 @@ Koshya must start with no preloaded categories. On first launch, the category co
 
 Categories should emerge naturally from the user's actual spending activity.
 
-#### How categories grow
+#### How categories grow *(updated 2026-12-24 — manual only, no suggestions)*
 
 When a user adds an expense:
-1. Koshya considers the transaction details, merchant information when available, and the user's description or note.
-2. It checks whether one of the user's already-saved categories is an appropriate match.
-3. If a suitable category exists, Koshya suggests and reuses it rather than creating another category.
-4. If no suitable category exists, Koshya proposes a new, reusable category based on what the expense represents.
-5. Show the proposed category in the transaction form so the user can change it before saving. When the match is clear, saving the transaction should also create or reuse the category; do not add a separate confirmation step just for the category.
-6. Once saved with a transaction, the category remains permanent and becomes available as a quick choice for future transactions.
-
-For example, when the user records Dinner with friends, Koshya might suggest Food & Dining. The suggested category appears selected in the transaction form and the user can change it. When the user saves the transaction, Koshya creates Food & Dining if it does not already exist, saves it permanently, and makes it available for future transactions. Dinner with friends is the transaction description; Food & Dining is the reusable category. Do not create a separate category for every individual purchase.
+1. The user types an optional note and manually picks a category below it (no automatic suggestion, sparkle, preselection, or keyword-hint learning).
+2. Saved categories appear first (most recent and frequent first), with search inside "All categories".
+3. For **Spent** entries only, the picker also offers 15 ready-made choices (`Food & Dining`, `Groceries`, `Transport`, `Shopping & Clothing`, `Household`, `Bills & Utilities`, `Internet & Subscriptions`, `Health (Medicines)`, `Personal Care`, `Fitness & Sports`, `Social`, `Games`, `Education`, `Tech & Gadgets`, `Repairs & Services`) with custom monochrome icons. Duplicates of existing categories (including clear equivalent aliases) are hidden.
+4. A category row is written to the database **only** when a transaction using it is saved. Dismissing the sheet creates nothing, and `"Other"` is never created.
+5. Choosing a category is optional; leaving none selected saves as **Needs category**. Custom categories default to the `tag` icon and can pick any of the 15 custom icons first or existing design icons.
 
 #### Fast access during transaction entry
 
@@ -244,16 +241,8 @@ Do not promise identical automatic detection on every platform.
 
 AI should improve the product, not become a dependency that makes basic features expensive or unreliable.
 
-For transaction categorisation:
-1. The category collection starts empty; no generic categories are preloaded.
-2. The user enters an expense description or provides context for a detected transaction.
-3. Koshya checks the user's saved categories for a suitable match.
-4. If a suitable category exists, Koshya suggests and reuses it.
-5. If no suitable category exists, Koshya proposes a new reusable category.
-6. The suggested category is shown in the transaction form and can be edited. When the match is clear, saving the transaction should create or reuse the category as part of the normal save flow, without a separate category-confirmation step.
-7. Saved categories become quick-select choices during future transaction entry, with recently used and/or frequently used categories easy to access.
-8. If there is not enough information, the transaction can remain uncategorised until the user assigns a category.
-9. Category decisions should remain consistent over time; do not create near-duplicates or a new category for every individual expense.
+For transaction categorisation *(updated 2026-12-24 — owner decision)*:
+- Automatic keyword/AI suggestions and keyword-hint learning were **removed** from v1 in favour of manual selection with 15 ready-made **Spent** choices (created only on Save) and custom icons. Reintroducing automatic categorisation later requires explicit owner approval.
 
 For spending analysis, the application may analyse locally stored transaction history to identify patterns and generate useful insights.
 
