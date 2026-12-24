@@ -87,7 +87,6 @@ class _IconPickerSheetBody extends StatelessWidget {
   final String selectedIconKey;
 
   Widget _buildGrid(BuildContext context, List<String> keys) {
-    final p = context.kColors;
     return Wrap(
       spacing: KSpace.sm,
       runSpacing: KSpace.sm,
@@ -102,27 +101,16 @@ class _IconPickerSheetBody extends StatelessWidget {
               onTap: () => Navigator.of(context).pop(key),
               minWidth: KSize.touchMin,
               minHeight: KSize.touchMin,
-              borderRadius: BorderRadius.circular(KRadius.tile),
+              borderRadius: BorderRadius.circular(KRadius.pill),
               builder: (context, state) {
                 final isSelected = key == selectedIconKey;
-                final bg = isSelected
-                    ? p.ink.withValues(alpha: KPalette.categoryTileFillAlpha)
-                    : (state.pressed ? p.silver : p.surfaceMuted);
-                return Container(
-                  width: KSize.touchMin,
-                  height: KSize.touchMin,
-                  decoration: BoxDecoration(
-                    color: bg,
-                    borderRadius: BorderRadius.circular(KRadius.tile),
-                    border: isSelected || state.focused
-                        ? Border.all(color: p.ink, width: KStroke.focus)
-                        : null,
-                  ),
-                  alignment: Alignment.center,
-                  child: KIcon(
-                    key,
-                    size: KGlassMetrics.tileIconSize,
-                    color: p.ink,
+                return Opacity(
+                  opacity: state.pressed ? 0.72 : 1.0,
+                  child: KCategoryTile(
+                    iconName: key,
+                    size: KSize.touchMin,
+                    selected: isSelected || state.focused,
+                    showCheckBadge: isSelected,
                   ),
                 );
               },
@@ -375,19 +363,9 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            width: KSize.iconCircle,
-                            height: KSize.iconCircle,
-                            decoration: BoxDecoration(
-                              color: p.silver.withValues(alpha: 0.6),
-                              borderRadius: BorderRadius.circular(KRadius.tile),
-                            ),
-                            alignment: Alignment.center,
-                            child: KIcon(
-                              _iconKey,
-                              size: KGlassMetrics.tileIconSize,
-                              color: p.ink,
-                            ),
+                          KCategoryTile(
+                            iconName: _iconKey,
+                            size: KSize.iconCircle,
                           ),
                           const SizedBox(width: KSpace.md),
                           Expanded(
@@ -631,6 +609,7 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                       _PickerCategoryRow(
                         title: widget.noneLabel,
                         iconName: 'tag',
+                        isMuted: true,
                         selected: noneSelected,
                         showDivider: filtered.isNotEmpty,
                         onTap: () =>
@@ -647,11 +626,6 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                           iconName: iconNameForCategoryKey(
                             filtered[i].iconKey,
                             name: filtered[i].name,
-                          ),
-                          hue: categoryHueForNameOrId(
-                            categoryName: filtered[i].name,
-                            categoryId: filtered[i].id,
-                            palette: p,
                           ),
                           selected: widget.selectedCategoryId == filtered[i].id,
                           showDivider: i < filtered.length - 1,
@@ -676,11 +650,6 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                           _PickerCategoryRow(
                             title: presets[i].name,
                             iconName: presets[i].iconKey,
-                            hue: categoryHueForNameOrId(
-                              categoryName: presets[i].name,
-                              categoryId: presets[i].iconKey,
-                              palette: p,
-                            ),
                             selected:
                                 selectedPresetKey != null &&
                                 presets[i].nameKey == selectedPresetKey,
@@ -720,7 +689,7 @@ class _PickerCategoryRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     required this.iconName,
-    this.hue,
+    this.isMuted = false,
     required this.selected,
     required this.showDivider,
     required this.onTap,
@@ -729,7 +698,7 @@ class _PickerCategoryRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final String iconName;
-  final Color? hue;
+  final bool isMuted;
   final bool selected;
   final bool showDivider;
   final VoidCallback onTap;
@@ -738,10 +707,6 @@ class _PickerCategoryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.kColors;
     final label = subtitle == null ? title : '$title, $subtitle';
-    final tileBg = hue != null
-        ? hue!.withValues(alpha: KPalette.categoryTileFillAlpha)
-        : p.silver.withValues(alpha: 0.6);
-    final iconColor = hue ?? p.ink;
     return Semantics(
       button: true,
       selected: selected,
@@ -767,19 +732,11 @@ class _PickerCategoryRow extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Container(
-                      width: KSize.iconCircle,
-                      height: KSize.iconCircle,
-                      decoration: BoxDecoration(
-                        color: tileBg,
-                        borderRadius: BorderRadius.circular(KRadius.tile),
-                      ),
-                      alignment: Alignment.center,
-                      child: KIcon(
-                        iconName,
-                        size: KGlassMetrics.searchIconSize,
-                        color: iconColor,
-                      ),
+                    KCategoryTile(
+                      iconName: iconName,
+                      size: KSize.iconCircle,
+                      isMuted: isMuted,
+                      selected: selected,
                     ),
                     const SizedBox(width: KSpace.md),
                     Expanded(

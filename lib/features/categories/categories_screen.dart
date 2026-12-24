@@ -60,14 +60,10 @@ class CategoriesScreen extends ConsumerWidget {
                 child: Row(
                   children: [
                     KCategoryTile(
-                      categoryId: active[i].id,
-                      categoryName: active[i].name,
-                      icon: KIcon(
-                        iconNameForCategoryKey(
-                          active[i].iconKey,
-                          name: active[i].name,
-                        ),
-                        size: KGlassMetrics.searchIconSize,
+                      size: KSize.txTile,
+                      iconName: iconNameForCategoryKey(
+                        active[i].iconKey,
+                        name: active[i].name,
                       ),
                     ),
                     const SizedBox(width: KSpace.md),

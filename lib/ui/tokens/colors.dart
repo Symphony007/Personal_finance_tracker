@@ -58,12 +58,7 @@ class KPalette extends ThemeExtension<KPalette> {
     required this.ambient1,
     required this.ambient2,
     required this.ambient3,
-    required this.categoryHues,
-    required this.namedCategoryHues,
   });
-
-  /// Fill opacity for rounded-square category icon tiles (`15%`).
-  static const double categoryTileFillAlpha = 0.15;
 
   final Color canvas;
   final Color canvasSticky;
@@ -116,8 +111,6 @@ class KPalette extends ThemeExtension<KPalette> {
   final Color ambient1;
   final Color ambient2;
   final Color ambient3;
-  final List<Color> categoryHues;
-  final Map<String, Color> namedCategoryHues;
 
   /// Resolves the active [KPalette] from [BuildContext].
   static KPalette of(BuildContext context) {
@@ -177,8 +170,6 @@ class KPalette extends ThemeExtension<KPalette> {
     Color? ambient1,
     Color? ambient2,
     Color? ambient3,
-    List<Color>? categoryHues,
-    Map<String, Color>? namedCategoryHues,
   }) {
     return KPalette(
       canvas: canvas ?? this.canvas,
@@ -233,8 +224,6 @@ class KPalette extends ThemeExtension<KPalette> {
       ambient1: ambient1 ?? this.ambient1,
       ambient2: ambient2 ?? this.ambient2,
       ambient3: ambient3 ?? this.ambient3,
-      categoryHues: categoryHues ?? this.categoryHues,
-      namedCategoryHues: namedCategoryHues ?? this.namedCategoryHues,
     );
   }
 
@@ -242,10 +231,6 @@ class KPalette extends ThemeExtension<KPalette> {
   KPalette lerp(covariant ThemeExtension<KPalette>? other, double t) {
     if (other is! KPalette) return this;
     Color l(Color a, Color b) => Color.lerp(a, b, t) ?? b;
-    final hues = <Color>[
-      for (var i = 0; i < categoryHues.length; i++)
-        l(categoryHues[i], other.categoryHues[i]),
-    ];
     return KPalette(
       canvas: l(canvas, other.canvas),
       canvasSticky: l(canvasSticky, other.canvasSticky),
@@ -301,8 +286,6 @@ class KPalette extends ThemeExtension<KPalette> {
       ambient1: l(ambient1, other.ambient1),
       ambient2: l(ambient2, other.ambient2),
       ambient3: l(ambient3, other.ambient3),
-      categoryHues: hues,
-      namedCategoryHues: t < 0.5 ? namedCategoryHues : other.namedCategoryHues,
     );
   }
 }
@@ -378,49 +361,5 @@ abstract final class KColors {
     ambient1: Color(0x59465AA0), // rgba(70,90,160,.35)
     ambient2: Color(0x38286E78), // rgba(40,110,120,.22)
     ambient3: Color(0x475A4696), // rgba(90,70,150,.28)
-    // Dark-tuned 12-hue palette: every hue >= 4.73:1 over 15% tint on #1C1C1E.
-    categoryHues: <Color>[
-      Color(0xFFF08A5D), // terracotta
-      Color(0xFFE5B53A), // ochre
-      Color(0xFFC99B6B), // bronze
-      Color(0xFFB5C44F), // olive
-      Color(0xFF3CC2C5), // teal
-      Color(0xFF38B6DB), // cyan
-      Color(0xFF64A0FF), // blue
-      Color(0xFF938BFF), // indigo
-      Color(0xFFB286FF), // violet
-      Color(0xFFE07BC7), // plum
-      Color(0xFFF078AD), // rose
-      Color(0xFF9FA7B5), // slate
-    ],
-    // Exact TSX CAT_HUE values plus the 15 Spent preset names (all >= 3.0:1 on
-    // #000 and 15%-tinted #1C1C1E).
-    namedCategoryHues: <String, Color>{
-      'Food & Dining': Color(0xFFE8743B),
-      'Groceries': Color(0xFF2FA85A),
-      'Transport': Color(0xFF3B82F6),
-      'Shopping & Clothing': Color(0xFFD6559B),
-      'Shopping': Color(0xFFD6559B),
-      'Household': Color(0xFFC99B6B),
-      'Bills & Utilities': Color(0xFFD9A000),
-      'Bills': Color(0xFFD9A000),
-      'Internet & Subscriptions': Color(0xFF38B6DB),
-      'Health (Medicines)': Color(0xFFEE4B4B),
-      'Health': Color(0xFFEE4B4B),
-      'Personal Care': Color(0xFFF078AD),
-      'Fitness & Sports': Color(0xFF3CC2C5),
-      'Social': Color(0xFF8B5CF6),
-      'Entertainment': Color(0xFF8B5CF6),
-      'Games': Color(0xFFB286FF),
-      'Travel': Color(0xFF0EA5B7),
-      'Education': Color(0xFF6366F1),
-      'Tech & Gadgets': Color(0xFF64A0FF),
-      'Repairs & Services': Color(0xFFE5B53A),
-      'Gifts': Color(0xFFEC4899),
-      'Salary': Color(0xFF14924F),
-      'Refund': Color(0xFF14924F),
-      'Interest': Color(0xFF0EA5B7),
-      'Other': Color(0xFF7A7F87),
-    },
   );
 }

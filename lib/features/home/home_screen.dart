@@ -604,8 +604,7 @@ class HomeScreen extends ConsumerWidget {
       amountText: amountText,
       amountTone: tone,
       iconName: iconName,
-      categoryId: isTransfer ? null : cat?.id,
-      categoryName: isTransfer ? null : cat?.name,
+      isMutedIcon: !isTransfer && !isRefund && cat == null,
       badgeText: tx.isVoided
           ? 'Voided'
           : (!isTransfer && cat == null ? 'Needs category' : null),

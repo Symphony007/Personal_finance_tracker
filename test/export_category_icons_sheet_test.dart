@@ -25,11 +25,11 @@ void main() {
   const runExport = bool.fromEnvironment('RUN_ICON_SHEET');
 
   testWidgets(
-    'Exports docs/design_reference/compare/icons.png at real app sizes (dark-only)',
+    'Exports docs/design_reference/compare/icons.png showing all 15 in rows, picker, and selected states',
     skip: !runExport,
     (WidgetTester tester) async {
       await _loadBundledFonts();
-      tester.view.physicalSize = const Size(920, 2360);
+      tester.view.physicalSize = const Size(1240, 2900);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -53,110 +53,122 @@ void main() {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Custom category icons (dark-only)',
+                      'Circular glass monochrome category icons',
                       style: KText.sectionTitle.copyWith(color: p.ink),
                     ),
                     const SizedBox(height: KSpace.xs),
                     Text(
-                      'Real app sizes: 44x44 tile (20 px icon) on canvas and 40x40 tile (18 px icon) on surface. Light mode permanently removed (4c6e499).',
+                      'Columns: Row (44 dp circle, 28 dp icon) · Picker (40 dp circle) · Selected row (ring + check) · Selected icon grid (48 dp circle, ring + check)',
                       style: KText.caption.copyWith(color: p.textSecondary),
                     ),
                     const SizedBox(height: KSpace.lg),
-                    for (final preset in kSpentCategoryPresets) ...[
-                      Builder(
-                        builder: (context) {
-                          final hue = categoryHueForNameOrId(
-                            categoryName: preset.name,
-                            categoryId: preset.iconKey,
-                            palette: p,
-                          );
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: KSpace.sm,
+                    for (final preset in kSpentCategoryPresets)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: KSpace.sm,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: p.hairline,
+                              width: KStroke.thin,
                             ),
-                            decoration: BoxDecoration(
-                              border: Border(
-                                bottom: BorderSide(
-                                  color: p.hairline,
-                                  width: KStroke.thin,
-                                ),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            // Row state (44 dp circle, 28 dp white icon)
+                            KCategoryTile(
+                              iconName: preset.iconKey,
+                              size: KSize.txTile,
+                            ),
+                            const SizedBox(width: KSpace.lg),
+                            // Picker state (40 dp circle on surface backdrop)
+                            Container(
+                              color: p.surface,
+                              padding: const EdgeInsets.all(KSpace.xs),
+                              child: KCategoryTile(
+                                iconName: preset.iconKey,
+                                size: KSize.iconCircle,
                               ),
                             ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: KSize.txTile,
-                                  height: KSize.txTile,
-                                  decoration: BoxDecoration(
-                                    color: hue.withValues(
-                                      alpha: KPalette.categoryTileFillAlpha,
-                                    ),
-                                    borderRadius: BorderRadius.circular(
-                                      KRadius.tile,
-                                    ),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: KIcon(
-                                    preset.iconKey,
-                                    size: KGlassMetrics.tileIconSize,
-                                    color: hue,
-                                  ),
-                                ),
-                                const SizedBox(width: KSpace.md),
-                                Container(
-                                  color: p.surface,
-                                  padding: const EdgeInsets.all(KSpace.xs),
-                                  child: Container(
-                                    width: KSize.iconCircle,
-                                    height: KSize.iconCircle,
-                                    decoration: BoxDecoration(
-                                      color: hue.withValues(
-                                        alpha: KPalette.categoryTileFillAlpha,
-                                      ),
-                                      borderRadius: BorderRadius.circular(
-                                        KRadius.tile,
-                                      ),
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: KIcon(
-                                      preset.iconKey,
-                                      size: KGlassMetrics.searchIconSize,
-                                      color: hue,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: KSpace.lg),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        preset.name,
-                                        style: KText.rowTitle.copyWith(
-                                          color: p.ink,
-                                        ),
-                                      ),
-                                      Text(
-                                        preset.iconKey,
-                                        style: KText.caption.copyWith(
-                                          color: p.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                KIcon(
-                                  preset.iconKey,
-                                  size: KGlassMetrics.tileIconSize,
-                                  color: p.ink,
-                                ),
-                              ],
+                            const SizedBox(width: KSpace.lg),
+                            // Selected row state (40 dp ring + trailing check)
+                            KCategoryTile(
+                              iconName: preset.iconKey,
+                              size: KSize.iconCircle,
+                              selected: true,
                             ),
-                          );
-                        },
+                            const SizedBox(width: KSpace.xs),
+                            KIcon('check', size: KSpace.lg, color: p.ink),
+                            const SizedBox(width: KSpace.lg),
+                            // Selected icon grid state (48 dp ring + check badge)
+                            KCategoryTile(
+                              iconName: preset.iconKey,
+                              size: KSize.touchMin,
+                              selected: true,
+                              showCheckBadge: true,
+                            ),
+                            const SizedBox(width: KSpace.lg),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    preset.name,
+                                    style: KText.rowTitle.copyWith(
+                                      color: p.ink,
+                                    ),
+                                  ),
+                                  Text(
+                                    preset.iconKey,
+                                    style: KText.caption.copyWith(
+                                      color: p.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
+                    const SizedBox(height: KSpace.lg),
+                    Text(
+                      'States & vector weight parity',
+                      style: KText.dateHeader.copyWith(color: p.textSecondary),
+                    ),
+                    const SizedBox(height: KSpace.sm),
+                    Row(
+                      children: [
+                        const KCategoryTile(
+                          iconName: 'tag',
+                          size: KSize.txTile,
+                          isMuted: true,
+                        ),
+                        const SizedBox(width: KSpace.sm),
+                        Text(
+                          'Needs category (muted)',
+                          style: KText.secondary.copyWith(
+                            color: p.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(width: KSpace.xl),
+                        for (final vec in ['plane', 'gift', 'repeat', 'swap'])
+                          Padding(
+                            padding: const EdgeInsets.only(right: KSpace.sm),
+                            child: KCategoryTile(
+                              iconName: vec,
+                              size: KSize.txTile,
+                            ),
+                          ),
+                        Text(
+                          'Design vectors',
+                          style: KText.secondary.copyWith(
+                            color: p.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -165,7 +177,6 @@ void main() {
         ),
       );
 
-      // Allow Image.asset PNG decoding to complete.
       await tester.runAsync(() async {
         final ctx = tester.element(find.byType(Scaffold));
         for (final preset in kSpentCategoryPresets) {

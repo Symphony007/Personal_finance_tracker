@@ -5,11 +5,9 @@ import 'package:koshya/ui/components/k_interactive_surface.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Flat editorial transaction row ported 1:1 from `TxRow` in
-/// `figma_src/ui.tsx` lines 201–214.
-///
-/// Zero horizontal padding (`px-0`, sits flush with screen margin `20 dp`),
-/// `44x44` `rounded-[14px]` `15%`-tinted category tile, `min-h-[68px]`,
+/// Flat editorial transaction row with a circular glass-style [KCategoryTile]
+/// (`44x44` circle, `28 dp` monochrome icon, zero live blur), zero horizontal
+/// padding (`px-0`, sits flush with screen margin `20 dp`), `min-h-[68px]`,
 /// single optional badge (`"Needs category"` / `"Voided"`), `.lift` press
 /// feedback (`scale 0.985` + tint), and `.hairline-in` (`left: 58px`, `0.5px`).
 class KTxRow extends StatelessWidget {
@@ -20,8 +18,7 @@ class KTxRow extends StatelessWidget {
     required this.amountText,
     required this.amountTone,
     required this.iconName,
-    this.categoryId,
-    this.categoryName,
+    this.isMutedIcon = false,
     this.badgeText,
     this.isTransfer = false,
     this.showDivider = true,
@@ -34,8 +31,7 @@ class KTxRow extends StatelessWidget {
   final String amountText;
   final KAmountTone amountTone;
   final String iconName;
-  final String? categoryId;
-  final String? categoryName;
+  final bool isMutedIcon;
   final String? badgeText;
   final bool isTransfer;
   final bool showDivider;
@@ -48,15 +44,6 @@ class KTxRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
-    final Color hue = isTransfer
-        ? (p.namedCategoryHues['Other'] ?? p.textSecondary)
-        : (categoryName != null || categoryId != null)
-        ? categoryHueForNameOrId(
-            categoryName: categoryName,
-            categoryId: categoryId,
-            palette: p,
-          )
-        : (p.namedCategoryHues['Other'] ?? p.textSecondary);
 
     final amountWidget = isTransfer
         ? Row(
@@ -159,21 +146,10 @@ class KTxRow extends StatelessWidget {
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Container(
-                          width: KSize.txTile,
-                          height: KSize.txTile,
-                          decoration: BoxDecoration(
-                            color: hue.withValues(
-                              alpha: KPalette.categoryTileFillAlpha,
-                            ),
-                            borderRadius: BorderRadius.circular(KRadius.tile),
-                          ),
-                          alignment: Alignment.center,
-                          child: KIcon(
-                            iconName,
-                            size: KGlassMetrics.tileIconSize,
-                            color: hue,
-                          ),
+                        KCategoryTile(
+                          iconName: iconName,
+                          size: KSize.txTile,
+                          isMuted: isMutedIcon,
                         ),
                         const SizedBox(width: KSpace.md),
                         Expanded(

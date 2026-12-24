@@ -190,24 +190,36 @@ void _verifyPalette(
     }
   }
 
-  // Category hue palette: each icon on its 15% tint >= 3.0:1 over surface & canvas.
-  expect(p.categoryHues, hasLength(12));
-  for (var i = 0; i < p.categoryHues.length; i++) {
-    final hue = p.categoryHues[i];
-    final tint = hue.withValues(alpha: KPalette.categoryTileFillAlpha);
-    for (final base in [('surface', p.surface), ('canvas', p.canvas)]) {
-      final effectiveBg = Color.alphaBlend(tint, base.$2);
-      final ratio = _contrastRatio(hue, effectiveBg);
+  // Monochrome circular glass category tile: ink (>= 4.5:1) and muted
+  // textSecondary icon (>= 3.0:1 UI contrast) over tab-bar glass fills.
+  for (final backdrop in glassBackdrops.entries) {
+    for (final stop in <String, Color>{
+      'glassFillTop': p.glassFillTop,
+      'glassFillBottom': p.glassFillBottom,
+    }.entries) {
+      final effectiveBg = Color.alphaBlend(stop.value, backdrop.value);
+      final inkRatio = _contrastRatio(p.ink, effectiveBg);
+      final mutedRatio = _contrastRatio(p.textSecondary, effectiveBg);
+      // ignore: avoid_print
+      print(
+        '[$themeName] tile ink/muted on ${stop.key} over ${backdrop.key}: '
+        '${inkRatio.toStringAsFixed(2)}:1 / ${mutedRatio.toStringAsFixed(2)}:1',
+      );
       expect(
-        ratio,
+        inkRatio,
+        greaterThanOrEqualTo(4.5),
+        reason:
+            '[$themeName] tile ink on ${stop.key} over ${backdrop.key}: '
+            '${inkRatio.toStringAsFixed(2)}:1 < 4.5:1',
+      );
+      expect(
+        mutedRatio,
         greaterThanOrEqualTo(3.0),
         reason:
-            '[$themeName] categoryHues[$i] on 15% tint over ${base.$1}: '
-            '${ratio.toStringAsFixed(2)}:1 < 3.0:1',
+            '[$themeName] tile muted icon on ${stop.key} over ${backdrop.key}: '
+            '${mutedRatio.toStringAsFixed(2)}:1 < 3.0:1',
       );
     }
-    expect(hue, isNot(p.received));
-    expect(hue, isNot(p.destructive));
   }
 }
 

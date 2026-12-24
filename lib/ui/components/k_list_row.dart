@@ -128,9 +128,10 @@ class KListRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 KCategoryTile(
-                  categoryId: categoryId,
+                  size: KSize.iconCircle,
+                  isMuted: categoryId == null,
                   disabled: state.disabled,
-                  icon: leadingIcon ?? const KIcon('tag', size: KSpace.xl),
+                  icon: leadingIcon ?? const KIcon('tag'),
                 ),
                 const SizedBox(width: KSpace.md),
                 Expanded(

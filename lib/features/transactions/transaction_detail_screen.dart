@@ -334,23 +334,53 @@ class TransactionDetailScreen extends ConsumerWidget {
       if (canEditCategory)
         (
           label: 'Category',
-          value: KChip(
-            label: cat?.name ?? 'Needs category',
-            variant: cat != null
-                ? KChipVariant.selected
-                : KChipVariant.standard,
-            onPressed: () => unawaited(pickCategory()),
+          value: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              KCategoryTile(
+                iconName: cat == null
+                    ? 'tag'
+                    : iconNameForCategoryKey(cat.iconKey, name: cat.name),
+                size: KSize.iconCircle,
+                isMuted: cat == null,
+              ),
+              const SizedBox(width: KSpace.sm),
+              Flexible(
+                child: KChip(
+                  label: cat?.name ?? 'Needs category',
+                  variant: cat != null
+                      ? KChipVariant.selected
+                      : KChipVariant.standard,
+                  onPressed: () => unawaited(pickCategory()),
+                ),
+              ),
+            ],
           ),
         )
       else if (!isTransfer)
         (
           label: 'Category',
-          value: Text(
-            cat?.name ?? 'Needs category',
-            style: KText.body.copyWith(
-              fontWeight: FontWeight.w500,
-              color: p.ink,
-            ),
+          value: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              KCategoryTile(
+                iconName: cat == null
+                    ? 'tag'
+                    : iconNameForCategoryKey(cat.iconKey, name: cat.name),
+                size: KSize.iconCircle,
+                isMuted: cat == null,
+              ),
+              const SizedBox(width: KSpace.sm),
+              Flexible(
+                child: Text(
+                  cat?.name ?? 'Needs category',
+                  style: KText.body.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       (
