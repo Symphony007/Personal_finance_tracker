@@ -24,7 +24,6 @@ class KChip extends StatefulWidget {
     this.leadingIcon,
     this.disabledReason,
     this.dashed = false,
-    this.compact = false,
   });
 
   final String label;
@@ -41,10 +40,6 @@ class KChip extends StatefulWidget {
   /// Renders a subtle dashed `silver` border with secondary text (used by the
   /// State C `"Needs category"` chip in the Add sheet).
   final bool dashed;
-
-  /// Reduces visual horizontal padding and pill height (`40 dp`) while keeping
-  /// the full `48×48 dp` minimum touch target.
-  final bool compact;
 
   @override
   State<KChip> createState() => _KChipState();
@@ -183,14 +178,12 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
                 }
 
                 final innerContent = ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: widget.compact
-                        ? KSize.iconCircle
-                        : KGlassMetrics.chipVisualHeight,
+                  constraints: const BoxConstraints(
+                    minHeight: KGlassMetrics.chipVisualHeight,
                   ),
                   child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: widget.compact ? KSpace.md : KSpace.lg,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: KSpace.lg,
                       vertical: KSpace.xs,
                     ),
                     child: Row(

@@ -39,6 +39,11 @@ class KButton extends StatelessWidget {
   ) {
     if (state.disabled) {
       return switch (variant) {
+        KButtonVariant.primary => (
+          bg: Color.lerp(p.ink, p.surface, 0.42)!,
+          fg: p.onInk,
+          border: KColors.transparent,
+        ),
         KButtonVariant.ghost => (
           bg: KColors.transparent,
           fg: p.textSecondary,
@@ -149,7 +154,9 @@ class KButton extends StatelessWidget {
                           variant == KButtonVariant.primary && !state.disabled;
                       final useGlassSurface =
                           (variant == KButtonVariant.secondary) ||
-                          (state.disabled && variant != KButtonVariant.ghost);
+                          (state.disabled &&
+                              variant != KButtonVariant.ghost &&
+                              variant != KButtonVariant.primary);
                       final pillRadius = BorderRadius.circular(KRadius.pill);
                       final contentBox = Container(
                         width: fullWidth ? double.infinity : null,

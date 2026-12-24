@@ -434,7 +434,8 @@ class _AddTransactionSheetBodyState
     );
 
     final maxSheetHeight = media.size.height * 0.94;
-    final targetSheetHeight = maxSheetHeight;
+    final targetSheetHeight =
+        media.size.height * KGlassMetrics.sheetHeightFraction;
     final verticalPadding =
         KGlassMetrics.handleBarHeight +
         KGlassMetrics.bottomHomePad +
@@ -455,8 +456,11 @@ class _AddTransactionSheetBodyState
         _allowForcePop || (!state.hasUnsavedChanges && !state.isSaving);
 
     final bottomPad = keyboardOpen
-        ? KSpace.sm + keyboardInset
-        : math.max(KSpace.xxl, media.viewPadding.bottom + KSpace.xs);
+        ? KSpace.lg + keyboardInset
+        : math.max(
+            KGlassMetrics.bottomHomePad,
+            media.viewPadding.bottom + KSpace.md,
+          );
 
     final headerRow = Padding(
       padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
@@ -596,7 +600,10 @@ class _AddTransactionSheetBodyState
         const _SheetDragHandle(),
 
         // 2. Title & close (pinned above scrollable body unless viewport is very tight)
-        if (!scrollHeaderWithForm) ...[headerRow],
+        if (!scrollHeaderWithForm) ...[
+          headerRow,
+          const SizedBox(height: KSpace.md - 2),
+        ],
 
         // Scrollable form body (keeps Save pinned above keyboard on short screens)
         Flexible(
@@ -608,7 +615,7 @@ class _AddTransactionSheetBodyState
               children: [
                 if (scrollHeaderWithForm) ...[
                   headerRow,
-                  const SizedBox(height: KSpace.xs),
+                  const SizedBox(height: KSpace.md - 2),
                 ],
                 Column(
                   key: const ValueKey<String>('add_tx_form_body'),
@@ -640,33 +647,36 @@ class _AddTransactionSheetBodyState
                       ),
                     ),
 
-                    // 4. Amount in hero style (instant update, no count-up)
+                    // 4. Amount in 48/72 hero style (instant update, no count-up)
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: KSpace.xl,
                       ),
-                      child: SizedBox(
-                        height: KSize.button,
-                        child: Center(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: KAmountText(
-                              prefix: heroPrefix,
-                              amount: bareAmount,
-                              semanticLabel: heroSemantic,
-                              style: KAmountStyle.addHero,
-                              tone: switch (state.kind) {
-                                AddTransactionKind.spent => KAmountTone.spent,
-                                AddTransactionKind.received =>
-                                  KAmountTone.received,
-                                AddTransactionKind.transfer =>
-                                  KAmountTone.transfer,
-                              },
-                              colorOverride: state.validPositiveAmount == null
-                                  ? context.kColors.silver
-                                  : null,
-                              textAlign: TextAlign.center,
-                              animateChanges: false,
+                      child: Transform.translate(
+                        offset: const Offset(0, -2),
+                        child: SizedBox(
+                          height: KGlassMetrics.addHeroHeight,
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: KAmountText(
+                                prefix: heroPrefix,
+                                amount: bareAmount,
+                                semanticLabel: heroSemantic,
+                                style: KAmountStyle.addHero,
+                                tone: switch (state.kind) {
+                                  AddTransactionKind.spent => KAmountTone.spent,
+                                  AddTransactionKind.received =>
+                                    KAmountTone.received,
+                                  AddTransactionKind.transfer =>
+                                    KAmountTone.transfer,
+                                },
+                                colorOverride: state.validPositiveAmount == null
+                                    ? context.kColors.silver
+                                    : null,
+                                textAlign: TextAlign.center,
+                                animateChanges: false,
+                              ),
                             ),
                           ),
                         ),
@@ -685,7 +695,7 @@ class _AddTransactionSheetBodyState
                       ),
 
                     // 6. Date and account chips (single horizontal row)
-                    if (!useCompactOrder) const SizedBox(height: KSpace.xs),
+                    if (!useCompactOrder) const SizedBox(height: KSpace.md - 2),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(
@@ -870,7 +880,7 @@ class _AddTransactionSheetBodyState
                         ],
                       ),
                     ),
-                    const SizedBox(height: KSpace.xs),
+                    const SizedBox(height: KSpace.md - 2),
 
                     // 7. Description field (placeholder-only per owner v4 override)
                     Padding(
@@ -894,7 +904,7 @@ class _AddTransactionSheetBodyState
                         },
                       ),
                     ),
-                    const SizedBox(height: KSpace.sm),
+                    const SizedBox(height: KSpace.lg),
 
                     // 8. Category row (hidden for transfers)
                     if (state.kind != AddTransactionKind.transfer)
@@ -915,7 +925,7 @@ class _AddTransactionSheetBodyState
                         ),
                         child: keypadWidget,
                       ),
-                    const SizedBox(height: KSpace.xs),
+                    const SizedBox(height: KSpace.md),
                   ],
                 ),
               ],
@@ -1041,7 +1051,6 @@ class _AddTransactionSheetBodyState
         switch (item) {
           QuickExistingCategoryChip(:final category) => KChip(
             label: category.name,
-            compact: true,
             variant: selectedExistingId == category.id
                 ? KChipVariant.selected
                 : KChipVariant.standard,
@@ -1057,7 +1066,6 @@ class _AddTransactionSheetBodyState
           ),
           QuickPresetCategoryChip(:final preset) => KChip(
             label: preset.name,
-            compact: true,
             variant: selectedPendingKey == preset.nameKey
                 ? KChipVariant.selected
                 : KChipVariant.standard,
@@ -1070,7 +1078,6 @@ class _AddTransactionSheetBodyState
           ),
           QuickPendingCustomCategoryChip(:final name, :final iconKey) => KChip(
             label: name,
-            compact: true,
             variant: KChipVariant.selected,
             leadingIcon: ExcludeSemantics(
               child: KIcon(
@@ -1086,7 +1093,6 @@ class _AddTransactionSheetBodyState
       if (isSpent || activeCategories.isNotEmpty || hasArchivedOfKind)
         KChip(
           label: 'All categories',
-          compact: true,
           onPressed: state.isSaving
               ? null
               : () => unawaited(
@@ -1095,7 +1101,6 @@ class _AddTransactionSheetBodyState
         ),
       KChip(
         label: 'New',
-        compact: true,
         leadingIcon: const ExcludeSemantics(
           child: KIcon('plus', size: KSpace.lg),
         ),
@@ -1137,13 +1142,17 @@ class _AddTransactionSheetBodyState
             ),
           ),
         ],
-        const SizedBox(height: KSpace.xs),
+        const SizedBox(height: KSpace.sm - 2),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
-          child: Wrap(spacing: KSpace.sm, runSpacing: 0, children: chips),
+          child: Wrap(
+            spacing: KSpace.sm,
+            runSpacing: KSpace.sm,
+            children: chips,
+          ),
         ),
         if (helperLine != null) ...[
-          const SizedBox(height: KSpace.xs),
+          const SizedBox(height: KSpace.sm - 2),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
             child: Text(

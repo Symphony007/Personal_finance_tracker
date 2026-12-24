@@ -200,7 +200,7 @@ class AccountsScreen extends ConsumerWidget {
           const SizedBox(height: KSpace.xxl),
           KButton(
             label: 'Add account',
-            variant: KButtonVariant.secondary,
+            variant: KButtonVariant.primary,
             leadingIcon: const KIcon('plus', size: KSpace.lg),
             fullWidth: true,
             onPressed: () => unawaited(_openAddSheet(context, ref)),

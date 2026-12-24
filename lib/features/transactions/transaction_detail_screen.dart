@@ -533,7 +533,7 @@ class TransactionDetailScreen extends ConsumerWidget {
             if (remainingRefundablePaise > 0)
               KButton(
                 label: 'Add refund',
-                variant: KButtonVariant.secondary,
+                variant: KButtonVariant.primary,
                 leadingIcon: const KIcon('repeat', size: KSpace.lg + 2),
                 fullWidth: true,
                 onPressed: () => unawaited(
