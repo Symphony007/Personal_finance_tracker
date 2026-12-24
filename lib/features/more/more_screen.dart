@@ -17,8 +17,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Intentional differences recorded in `PORT_MAP.md`:
 /// - Footer omits hard-coded version: `"Koshya · Private, local-first"`.
-/// - Unbuilt actions (`App lock`) are disabled with honest trailing labels
-///   (no fake toasts).
+///   Real OS-reported version and build number live inside `About Koshya`.
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key, this.devTools = const []});
 
@@ -229,6 +228,20 @@ class MoreScreen extends ConsumerWidget {
                   'About',
                   style: KText.dateHeader.copyWith(color: p.textSecondary),
                 ),
+              ),
+              _MoreRow(
+                iconName: 'shield',
+                label: 'Privacy & honest limits',
+                showChevron: true,
+                showDivider: true,
+                onTap: () => context.push('/more/privacy'),
+              ),
+              _MoreRow(
+                iconName: 'book',
+                label: 'About Koshya',
+                showChevron: true,
+                showDivider: true,
+                onTap: () => context.push('/more/about'),
               ),
               _MoreRow(
                 iconName: 'sparkle',

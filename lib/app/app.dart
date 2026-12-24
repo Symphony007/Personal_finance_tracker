@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:koshya/app/app_licenses.dart';
 import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/router.dart';
 import 'package:koshya/app/theme.dart';
@@ -44,6 +45,7 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp>
   @override
   void initState() {
     super.initState();
+    registerKoshyaLicenses();
     WidgetsBinding.instance.addObserver(this);
   }
 
