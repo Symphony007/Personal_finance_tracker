@@ -8,6 +8,7 @@ import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/repositories/category_repository.dart';
 import 'package:koshya/domain/category_name.dart';
 import 'package:koshya/domain/category_presets.dart';
+import 'package:koshya/domain/storage_error.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/features/transactions/category_picker_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
@@ -654,18 +655,32 @@ class _RenameCategorySheetState extends State<_RenameCategorySheet> {
       _busy = true;
       _error = null;
     });
-    final res = await widget.categoryRepo.renameCategory(
-      id: widget.category.id,
-      newName: trimmed,
-    );
-    if (!mounted) return;
-    if (res is CategoryActionFailure) {
+    final CategoryActionResult res;
+    try {
+      res = await widget.categoryRepo.renameCategory(
+        id: widget.category.id,
+        newName: trimmed,
+      );
+    } catch (error) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = res.message;
-        if (res.kind == CategoryErrorKind.duplicateName &&
-            res.conflictingCategory != null) {
-          _exactConflict = res.conflictingCategory;
+        _error = describeStorageWriteError(
+          error,
+          fallback: 'Could not rename category. Your name is still here.',
+        );
+      });
+      return;
+    }
+    if (!mounted) return;
+    if (res is CategoryActionFailure) {
+      final failure = res;
+      setState(() {
+        _busy = false;
+        _error = failure.message;
+        if (failure.kind == CategoryErrorKind.duplicateName &&
+            failure.conflictingCategory != null) {
+          _exactConflict = failure.conflictingCategory;
         }
       });
       return;
@@ -838,15 +853,29 @@ class _MergeCategorySheetState extends State<_MergeCategorySheet> {
       _busy = true;
       _error = null;
     });
-    final res = await widget.categoryRepo.mergeCategories(
-      sourceId: widget.source.id,
-      targetId: target.id,
-    );
-    if (!mounted) return;
-    if (res is CategoryActionFailure) {
+    final CategoryActionResult res;
+    try {
+      res = await widget.categoryRepo.mergeCategories(
+        sourceId: widget.source.id,
+        targetId: target.id,
+      );
+    } catch (error) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = res.message;
+        _error = describeStorageWriteError(
+          error,
+          fallback: 'Could not merge categories. Nothing was changed.',
+        );
+      });
+      return;
+    }
+    if (!mounted) return;
+    if (res is CategoryActionFailure) {
+      final failure = res;
+      setState(() {
+        _busy = false;
+        _error = failure.message;
       });
       return;
     }
@@ -994,15 +1023,29 @@ class _DeleteCategorySheetState extends State<_DeleteCategorySheet> {
       _busy = true;
       _error = null;
     });
-    final res = await widget.categoryRepo.deleteCategory(
-      id: widget.category.id,
-      moveToCategoryId: widget.totalCount == 0 ? null : _moveToCategoryId,
-    );
-    if (!mounted) return;
-    if (res is CategoryActionFailure) {
+    final CategoryActionResult res;
+    try {
+      res = await widget.categoryRepo.deleteCategory(
+        id: widget.category.id,
+        moveToCategoryId: widget.totalCount == 0 ? null : _moveToCategoryId,
+      );
+    } catch (error) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = res.message;
+        _error = describeStorageWriteError(
+          error,
+          fallback: 'Could not delete category. Nothing was changed.',
+        );
+      });
+      return;
+    }
+    if (!mounted) return;
+    if (res is CategoryActionFailure) {
+      final failure = res;
+      setState(() {
+        _busy = false;
+        _error = failure.message;
       });
       return;
     }

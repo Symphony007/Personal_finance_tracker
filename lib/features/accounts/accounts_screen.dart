@@ -9,6 +9,7 @@ import 'package:koshya/data/repositories/account_repository.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/domain/reporting/account_balances.dart';
+import 'package:koshya/domain/storage_error.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -381,18 +382,30 @@ class _AccountEditorSheetState extends State<_AccountEditorSheet> {
       _error = null;
     });
     final AccountActionResult res;
-    if (_isEditing) {
-      res = await widget.accountRepo.updateAccount(
-        id: widget.existing!.account.id,
-        name: name,
-        openingBalance: opening,
-      );
-    } else {
-      res = await widget.accountRepo.createAccount(
-        name: name,
-        kind: _kind,
-        openingBalance: opening,
-      );
+    try {
+      if (_isEditing) {
+        res = await widget.accountRepo.updateAccount(
+          id: widget.existing!.account.id,
+          name: name,
+          openingBalance: opening,
+        );
+      } else {
+        res = await widget.accountRepo.createAccount(
+          name: name,
+          kind: _kind,
+          openingBalance: opening,
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = describeStorageWriteError(
+          error,
+          fallback: 'Could not save account. Your details are still here.',
+        );
+      });
+      return;
     }
     if (!mounted) return;
     if (res case AccountActionFailure(:final message)) {
@@ -416,9 +429,22 @@ class _AccountEditorSheetState extends State<_AccountEditorSheet> {
       _busy = true;
       _error = null;
     });
-    final res = existing.isArchived
-        ? await widget.accountRepo.unarchiveAccount(existing.id)
-        : await widget.accountRepo.archiveAccount(existing.id);
+    final AccountActionResult res;
+    try {
+      res = existing.isArchived
+          ? await widget.accountRepo.unarchiveAccount(existing.id)
+          : await widget.accountRepo.archiveAccount(existing.id);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = describeStorageWriteError(
+          error,
+          fallback: 'Could not update account. Nothing was changed.',
+        );
+      });
+      return;
+    }
     if (!mounted) return;
     if (res case AccountActionFailure(:final message)) {
       setState(() {
@@ -441,7 +467,20 @@ class _AccountEditorSheetState extends State<_AccountEditorSheet> {
       _busy = true;
       _error = null;
     });
-    final res = await widget.accountRepo.deleteAccountIfUnused(existing.id);
+    final AccountActionResult res;
+    try {
+      res = await widget.accountRepo.deleteAccountIfUnused(existing.id);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = describeStorageWriteError(
+          error,
+          fallback: 'Could not delete account. Nothing was changed.',
+        );
+      });
+      return;
+    }
     if (!mounted) return;
     if (res case AccountActionFailure(:final message)) {
       setState(() {

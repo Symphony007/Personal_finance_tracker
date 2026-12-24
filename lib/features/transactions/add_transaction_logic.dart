@@ -5,6 +5,7 @@ import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/domain/rules/transaction_validator.dart';
+import 'package:koshya/domain/storage_error.dart';
 
 /// Entry direction supported by the Add/Edit transaction sheet.
 enum AddTransactionKind {
@@ -1044,10 +1045,13 @@ class AddTransactionLogic {
         _emit(_state.copyWith(isSaving: false, errorMessage: () => null));
       }
       return result;
-    } catch (_) {
-      const msg = 'Could not save transaction. Your entry is still here.';
+    } catch (error) {
+      final msg = describeStorageWriteError(
+        error,
+        fallback: 'Could not save transaction. Your entry is still here.',
+      );
       _emit(_state.copyWith(isSaving: false, errorMessage: () => msg));
-      return const SaveTransactionFailure([], message: msg);
+      return SaveTransactionFailure(const [], message: msg);
     }
   }
 

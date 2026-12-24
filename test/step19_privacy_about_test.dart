@@ -72,7 +72,9 @@ void main() {
     await tester.tap(find.bySemanticsLabel('More'));
     await tester.pumpAndSettle();
 
-    // Open Privacy from More.
+    // Open Privacy from More (scroll clear of the floating tab bar).
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Privacy & honest limits'));
     await tester.pumpAndSettle();
     expect(find.text('Stays on this phone'), findsOneWidget);

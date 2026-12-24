@@ -51,7 +51,7 @@ class PrivacyScreen extends StatelessWidget {
               'Its random 256-bit key is stored in Android Keystore via secure storage, separate from any PIN.',
               'There are no accounts, no Koshya servers, no analytics, no crash-reporting SDKs, no ads, and no INTERNET permission in release builds. Fonts and icons are bundled inside the app.',
               'Basic non-financial settings (your profile name, onboarding status, last backup date, and Hide in recent apps) are kept separately as plain JSON in Koshya\'s private app folder.',
-              'Android Auto Backup is turned off (allowBackup="false"), so Android does not upload app data to your Google account. A separate Android 12+ device-transfer exclusion file is not configured yet, so use encrypted backups when moving phones.',
+              'Android cloud backup and device-to-device transfer are both disabled (allowBackup="false", dataExtractionRules, and fullBackupContent exclude every storage domain). Use encrypted .koshya backups when moving phones.',
             ],
           ),
           const _PrivacyDivider(),

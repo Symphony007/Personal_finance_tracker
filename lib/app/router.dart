@@ -6,6 +6,7 @@ import 'package:koshya/app/shell.dart';
 import 'package:koshya/features/about/about_screen.dart';
 import 'package:koshya/features/about/privacy_screen.dart';
 import 'package:koshya/features/accounts/accounts_screen.dart';
+import 'package:koshya/features/integrity/database_health_screen.dart';
 import 'package:koshya/features/app_lock/app_lock_settings_screen.dart';
 import 'package:koshya/features/categories/categories_screen.dart';
 import 'package:koshya/features/home/home_screen.dart';
@@ -244,6 +245,14 @@ GoRouter createKoshyaRouter({
                 pageBuilder: (context, state) => shellPage(
                   state,
                   const AppLockSettingsScreen(),
+                  isPush: true,
+                ),
+              ),
+              GoRoute(
+                path: 'database-health',
+                pageBuilder: (context, state) => shellPage(
+                  state,
+                  const DatabaseHealthScreen(),
                   isPush: true,
                 ),
               ),
