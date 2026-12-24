@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/category_name.dart';
-import 'package:koshya/domain/category_presets.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/features/transactions/add_transaction_controller.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
@@ -113,8 +112,6 @@ class _AddTransactionSheetBody extends ConsumerStatefulWidget {
 class _AddTransactionSheetBodyState
     extends ConsumerState<_AddTransactionSheetBody>
     with SingleTickerProviderStateMixin {
-  static const int _maxQuickCategoryChips = 5;
-
   final FocusNode _closeFocusNode = FocusNode();
   final FocusNode _noteFocusNode = FocusNode();
   late final TextEditingController _noteController = TextEditingController(
@@ -254,7 +251,9 @@ class _AddTransactionSheetBodyState
     if (categoryKind == null) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final categories =
-        ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
+        ref.read(allCategoriesStreamProvider).asData?.value ??
+        ref.read(categoriesStreamProvider).asData?.value ??
+        const <Category>[];
 
     final entered = await showCategoryNameSheet(
       context,
@@ -394,7 +393,7 @@ class _AddTransactionSheetBodyState
         ? const <CategoryUsage>[]
         : (ref.watch(categoryUsageStreamProvider(categoryKind)).asData?.value ??
               const <CategoryUsage>[]);
-    final allCategoriesAsync = ref.watch(categoriesStreamProvider);
+    final allCategoriesAsync = ref.watch(allCategoriesStreamProvider);
 
     final accounts = accountsAsync.asData?.value ?? const <Account>[];
     final allAccounts = allAccountsAsync.asData?.value ?? accounts;
@@ -407,10 +406,17 @@ class _AddTransactionSheetBodyState
         .where((a) => a.kind == AccountKind.upi)
         .toList(growable: false);
 
+    final allCategories =
+        allCategoriesAsync.asData?.value ?? const <Category>[];
+    final sameKindAllCategories = categoryKind == null
+        ? const <Category>[]
+        : allCategories
+              .where((c) => c.kind == categoryKind)
+              .toList(growable: false);
     final fallbackCategories = categoryKind == null
         ? const <Category>[]
-        : (allCategoriesAsync.asData?.value ?? const <Category>[])
-              .where((c) => !c.isArchived && c.kind == categoryKind)
+        : sameKindAllCategories
+              .where((c) => !c.isArchived)
               .toList(growable: false);
     final activeCategories = usageList.isNotEmpty
         ? usageList.map((u) => u.category).toList(growable: false)
@@ -902,6 +908,7 @@ class _AddTransactionSheetBodyState
                         state: state,
                         controller: controller,
                         activeCategories: activeCategories,
+                        allSameKindCategories: sameKindAllCategories,
                       ),
 
                     // Compact fallback order (e.g. 320x640 at 2.0x): keypad
@@ -1007,107 +1014,48 @@ class _AddTransactionSheetBodyState
     required AddTransactionState state,
     required AddTransactionController controller,
     required List<Category> activeCategories,
+    required List<Category> allSameKindCategories,
   }) {
     final selected = state.selectedCategory;
     final selectedExistingId = selected is ExistingCategorySelected
         ? selected.categoryId
         : null;
-    final selectedPending = selected is PendingNewCategorySelected
-        ? selected
+    final selectedPendingKey = selected is PendingNewCategorySelected
+        ? normalizeCategoryNameKey(selected.name)
         : null;
     final isSpent = state.kind == AddTransactionKind.spent;
-    final remainingPresets = isSpent
-        ? availableSpentPresets(activeCategories)
-        : const <CategoryPreset>[];
+    final hasArchivedOfKind = allSameKindCategories.any((c) => c.isArchived);
 
-    final chips = <Widget>[];
-    final shownIds = <String>{};
-    final shownPresetKeys = <String>{};
+    final quickItems = buildQuickCategoryChips(
+      kind: state.kind,
+      activeCategories: activeCategories,
+      allCategories: allSameKindCategories,
+      selected: selected,
+    );
 
-    // Pending custom category or preset chosen by the user.
-    if (selectedPending != null) {
-      final pendingKey = normalizeCategoryNameKey(selectedPending.name);
-      shownPresetKeys.add(pendingKey);
-      chips.add(
-        KChip(
-          label: selectedPending.name,
-          variant: KChipVariant.selected,
-          leadingIcon: ExcludeSemantics(
-            child: KIcon(
-              iconNameForCategoryKey(
-                selectedPending.iconKey,
-                name: selectedPending.name,
-              ),
-              size: KSpace.lg,
-            ),
-          ),
-          onPressed: state.isSaving ? null : controller.clearCategorySelection,
-        ),
-      );
-    }
-
-    // Most recent and frequent saved categories (up to 5 quick chips).
-    for (final cat in activeCategories) {
-      if (shownIds.length >= _maxQuickCategoryChips) break;
-      if (!shownIds.add(cat.id)) continue;
-      final isSelected = selectedExistingId == cat.id;
-      chips.add(
-        KChip(
-          label: cat.name,
-          variant: isSelected ? KChipVariant.selected : KChipVariant.standard,
-          leadingIcon: ExcludeSemantics(
-            child: KIcon(
-              iconNameForCategoryKey(cat.iconKey, name: cat.name),
-              size: KSpace.lg,
-            ),
-          ),
-          onPressed: state.isSaving
-              ? null
-              : () => controller.toggleExistingCategory(cat),
-        ),
-      );
-    }
-
-    // Ensure a selected category picked from "All categories" stays visible.
-    if (selectedExistingId != null && !shownIds.contains(selectedExistingId)) {
-      final selectedCat = activeCategories
-          .where((c) => c.id == selectedExistingId)
-          .firstOrNull;
-      if (selectedCat != null) {
-        chips.add(
-          KChip(
-            label: selectedCat.name,
-            variant: KChipVariant.selected,
+    final chips = <Widget>[
+      for (final item in quickItems)
+        switch (item) {
+          QuickExistingCategoryChip(:final category) => KChip(
+            label: category.name,
+            variant: selectedExistingId == category.id
+                ? KChipVariant.selected
+                : KChipVariant.standard,
             leadingIcon: ExcludeSemantics(
               child: KIcon(
-                iconNameForCategoryKey(
-                  selectedCat.iconKey,
-                  name: selectedCat.name,
-                ),
+                iconNameForCategoryKey(category.iconKey, name: category.name),
                 size: KSpace.lg,
               ),
             ),
             onPressed: state.isSaving
                 ? null
-                : () => controller.toggleExistingCategory(selectedCat),
+                : () => controller.toggleExistingCategory(category),
           ),
-        );
-      }
-    }
-
-    // Ready-made Spent choices (created only when Save is tapped).
-    if (isSpent) {
-      for (final preset in remainingPresets) {
-        if (shownPresetKeys.contains(preset.nameKey)) continue;
-        if (shownIds.length + shownPresetKeys.length >=
-                _maxQuickCategoryChips &&
-            activeCategories.isNotEmpty) {
-          break;
-        }
-        shownPresetKeys.add(preset.nameKey);
-        chips.add(
-          KChip(
+          QuickPresetCategoryChip(:final preset) => KChip(
             label: preset.name,
+            variant: selectedPendingKey == preset.nameKey
+                ? KChipVariant.selected
+                : KChipVariant.standard,
             leadingIcon: ExcludeSemantics(
               child: KIcon(preset.iconKey, size: KSpace.lg),
             ),
@@ -1115,25 +1063,29 @@ class _AddTransactionSheetBodyState
                 ? null
                 : () => controller.togglePresetCategory(preset),
           ),
-        );
-      }
-    }
-
-    // "All categories" chip: always shown on Spent (exposes all 15 ready-made
-    // choices + search), and on Received once any income category exists.
-    if (isSpent || activeCategories.isNotEmpty) {
-      chips.add(
+          QuickPendingCustomCategoryChip(:final name, :final iconKey) => KChip(
+            label: name,
+            variant: KChipVariant.selected,
+            leadingIcon: ExcludeSemantics(
+              child: KIcon(
+                iconNameForCategoryKey(iconKey, name: name),
+                size: KSpace.lg,
+              ),
+            ),
+            onPressed: state.isSaving
+                ? null
+                : controller.clearCategorySelection,
+          ),
+        },
+      if (isSpent || activeCategories.isNotEmpty || hasArchivedOfKind)
         KChip(
           label: 'All categories',
           onPressed: state.isSaving
               ? null
-              : () =>
-                    unawaited(_openAllCategoriesSheet(state, activeCategories)),
+              : () => unawaited(
+                  _openAllCategoriesSheet(state, allSameKindCategories),
+                ),
         ),
-      );
-    }
-
-    chips.add(
       KChip(
         label: 'New',
         leadingIcon: const ExcludeSemantics(
@@ -1143,7 +1095,7 @@ class _AddTransactionSheetBodyState
             ? null
             : () => unawaited(_openNewCategorySheet(state)),
       ),
-    );
+    ];
 
     final helperLine = selected is NoCategorySelected
         ? 'Optional · Leave unselected for Needs category'
@@ -1178,16 +1130,12 @@ class _AddTransactionSheetBodyState
           ),
         ],
         const SizedBox(height: KSpace.sm - 2),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
-          child: Row(
-            children: [
-              for (var i = 0; i < chips.length; i++) ...[
-                if (i > 0) const SizedBox(width: KSpace.sm),
-                chips[i],
-              ],
-            ],
+          child: Wrap(
+            spacing: KSpace.sm,
+            runSpacing: KSpace.sm,
+            children: chips,
           ),
         ),
         if (helperLine != null) ...[

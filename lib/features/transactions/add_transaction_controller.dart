@@ -111,13 +111,17 @@ class AddTransactionController extends Notifier<AddTransactionState> {
 
   void togglePresetCategory(CategoryPreset preset) {
     final categories =
-        ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
+        ref.read(allCategoriesStreamProvider).asData?.value ??
+        ref.read(categoriesStreamProvider).asData?.value ??
+        const <Category>[];
     logic.togglePresetCategory(preset, categories: categories);
   }
 
   void selectPresetCategory(CategoryPreset preset) {
     final categories =
-        ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
+        ref.read(allCategoriesStreamProvider).asData?.value ??
+        ref.read(categoriesStreamProvider).asData?.value ??
+        const <Category>[];
     logic.selectPresetCategory(preset, categories: categories);
   }
 
@@ -126,7 +130,9 @@ class AddTransactionController extends Notifier<AddTransactionState> {
   ({bool ok, String? error, Category? reusedExisting, String? notice})
   applyCustomNewCategory(String rawName, {String? iconKey}) {
     final categories =
-        ref.read(categoriesStreamProvider).asData?.value ?? const <Category>[];
+        ref.read(allCategoriesStreamProvider).asData?.value ??
+        ref.read(categoriesStreamProvider).asData?.value ??
+        const <Category>[];
     return logic.setCustomNewCategory(
       rawName: rawName,
       categories: categories,

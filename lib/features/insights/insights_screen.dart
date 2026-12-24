@@ -61,7 +61,8 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     final today = ref.watch(clockProvider).today();
     final snapshot = ref.watch(insightsSnapshotProvider);
     final categories =
-        ref.watch(categoriesStreamProvider).asData?.value ?? const <Category>[];
+        ref.watch(allCategoriesStreamProvider).asData?.value ??
+        const <Category>[];
     final categoriesById = {for (final c in categories) c.id: c};
     final refSeries = ref.watch(referenceMonthSeriesProvider);
 

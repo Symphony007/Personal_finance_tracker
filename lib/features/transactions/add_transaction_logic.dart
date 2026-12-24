@@ -100,6 +100,123 @@ final class PendingNewCategorySelected extends SelectedCategory {
   int get hashCode => Object.hash(name, kind, iconKey);
 }
 
+/// Maximum number of category chips shown directly under the note before
+/// `"All categories"`.
+const int kMaxQuickCategoryChips = 5;
+
+/// Number of quick category chips filled from ready-made **Spent** choices on
+/// a new install (or while fewer than 4 active Spent categories exist).
+const int kInitialSpentPresetChips = 4;
+
+/// Single item displayed in the quick category chip strip under the note.
+sealed class QuickCategoryChipItem {
+  const QuickCategoryChipItem();
+}
+
+final class QuickExistingCategoryChip extends QuickCategoryChipItem {
+  const QuickExistingCategoryChip(this.category);
+
+  final Category category;
+}
+
+final class QuickPresetCategoryChip extends QuickCategoryChipItem {
+  const QuickPresetCategoryChip(this.preset);
+
+  final CategoryPreset preset;
+}
+
+final class QuickPendingCustomCategoryChip extends QuickCategoryChipItem {
+  const QuickPendingCustomCategoryChip({required this.name, this.iconKey});
+
+  final String name;
+  final String? iconKey;
+}
+
+/// Computes the quick category chips shown under the note (at most
+/// [kMaxQuickCategoryChips]):
+/// - Active categories of the current kind come first (in usage order: recent
+///   then frequent then alphabetical).
+/// - For **Spent** only, fills up to [kInitialSpentPresetChips] total chips
+///   from ready-made choices not already matching an existing or archived
+///   expense category. **Received** shows only the user's own categories.
+/// - Ensures the currently selected category (including one picked from
+///   `"All categories"`, an archived category on an edited record, or a custom
+///   `+ New` category) always appears selected within the 5-chip cap.
+List<QuickCategoryChipItem> buildQuickCategoryChips({
+  required AddTransactionKind kind,
+  required List<Category> activeCategories,
+  required List<Category> allCategories,
+  required SelectedCategory selected,
+}) {
+  final targetKind = kind.categoryKind;
+  if (targetKind == null) return const <QuickCategoryChipItem>[];
+
+  final isSpent = kind == AddTransactionKind.spent;
+  final sameKindActive = activeCategories
+      .where((c) => !c.isArchived && c.kind == targetKind)
+      .toList(growable: false);
+  final sameKindAll = allCategories
+      .where((c) => c.kind == targetKind)
+      .toList(growable: false);
+
+  final items = <QuickCategoryChipItem>[];
+  final shownCategoryIds = <String>{};
+  final shownPresetKeys = <String>{};
+
+  for (final cat in sameKindActive) {
+    if (items.length >= kMaxQuickCategoryChips) break;
+    if (shownCategoryIds.add(cat.id)) {
+      items.add(QuickExistingCategoryChip(cat));
+    }
+  }
+
+  if (isSpent && items.length < kInitialSpentPresetChips) {
+    final presets = availableSpentPresets(sameKindAll);
+    for (final preset in presets) {
+      if (items.length >= kInitialSpentPresetChips) break;
+      if (shownPresetKeys.add(preset.nameKey)) {
+        items.add(QuickPresetCategoryChip(preset));
+      }
+    }
+  }
+
+  // Ensure whatever is currently selected stays visible among the <= 5 chips.
+  switch (selected) {
+    case NoCategorySelected():
+      break;
+    case ExistingCategorySelected(:final categoryId):
+      if (!shownCategoryIds.contains(categoryId)) {
+        final match = sameKindAll.where((c) => c.id == categoryId).firstOrNull;
+        if (match != null) {
+          if (items.length >= kMaxQuickCategoryChips) {
+            items[items.length - 1] = QuickExistingCategoryChip(match);
+          } else {
+            items.add(QuickExistingCategoryChip(match));
+          }
+        }
+      }
+    case PendingNewCategorySelected(:final name, :final iconKey):
+      final pendingKey = normalizeCategoryNameKey(name);
+      if (!shownPresetKeys.contains(pendingKey)) {
+        final matchingPreset = isSpent
+            ? kSpentCategoryPresets
+                  .where((p) => p.nameKey == pendingKey)
+                  .firstOrNull
+            : null;
+        final chipItem = matchingPreset != null
+            ? QuickPresetCategoryChip(matchingPreset)
+            : QuickPendingCustomCategoryChip(name: name, iconKey: iconKey);
+        if (items.length >= kMaxQuickCategoryChips) {
+          items[items.length - 1] = chipItem;
+        } else {
+          items.add(chipItem);
+        }
+      }
+  }
+
+  return List.unmodifiable(items);
+}
+
 /// Earliest date accepted by the transaction date picker and validator.
 final LocalDate kMinTransactionDate = LocalDate(2000, 1, 1);
 
@@ -722,9 +839,10 @@ class AddTransactionLogic {
   }
 
   /// Validates a user-entered new category name, reusing an existing
-  /// non-archived same-kind category if it matches by exact normalized key or
-  /// clear equivalent alias. Custom categories default to `'tag'` unless the
-  /// user explicitly chose another [iconKey].
+  /// same-kind category (including archived, with an explicit notice) if it
+  /// matches by exact normalized key or clear equivalent alias. Custom
+  /// categories default to `'tag'` unless the user explicitly chose another
+  /// [iconKey].
   ({bool ok, String? error, Category? reusedExisting, String? notice})
   setCustomNewCategory({
     required String rawName,
@@ -756,10 +874,13 @@ class AddTransactionLogic {
       rawName: trimmed,
       kind: targetKind,
       categories: categories,
+      includeArchived: true,
     );
 
     if (existing != null) {
-      final notice = "Using existing '${existing.name}'";
+      final notice = existing.isArchived
+          ? "Matches archived '${existing.name}' (will restore on Save)"
+          : "Using existing '${existing.name}'";
       _emit(
         _state.copyWith(
           selectedCategory: ExistingCategorySelected(

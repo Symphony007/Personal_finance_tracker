@@ -760,5 +760,588 @@ void runRepositoryContractTests({
           .first;
       expect(byGrouped.items.map((t) => t.id), [txEvening.transaction.id]);
     });
+
+    test('category management: rename preserves icon, detects active & archived duplicates, icon update, archive/restore', () async {
+      final accounts = await repos.accounts.ensureDefaults();
+      final upi = accounts.firstWhere((a) => a.kind == AccountKind.upi);
+
+      final foodRes = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(200),
+          occurredOn: LocalDate(2026, 12, 10),
+          accountId: upi.id,
+          note: 'Lunch',
+        ),
+        newCategory: const NewCategoryInput(
+          name: 'Food',
+          iconKey: 'food_dining',
+        ),
+      ) as SaveTransactionSuccess;
+      final food = foodRes.resolvedCategory!;
+
+      final snacksRes = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(80),
+          occurredOn: LocalDate(2026, 12, 11),
+          accountId: upi.id,
+          note: 'Samosa',
+        ),
+        newCategory: const NewCategoryInput(name: 'Snacks', iconKey: 'tag'),
+      ) as SaveTransactionSuccess;
+      final snacks = snacksRes.resolvedCategory!;
+
+      // Same name under income is independent (no collision across kinds).
+      final incomeFoodRes = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.income,
+          amount: Money.fromRupees(500),
+          occurredOn: LocalDate(2026, 12, 12),
+          accountId: upi.id,
+          note: 'Meal stipend',
+        ),
+        newCategory: const NewCategoryInput(name: 'Food', iconKey: 'coin'),
+      ) as SaveTransactionSuccess;
+      expect(incomeFoodRes.resolvedCategory!.kind, CategoryKind.income);
+
+      // Rename preserves iconKey and updates nameKey.
+      final renamed = await repos.categories.renameCategory(
+        id: food.id,
+        newName: '  Meals & Dining! ',
+      ) as CategoryActionSuccess;
+      expect(renamed.category!.name, 'Meals & Dining!');
+      expect(renamed.category!.nameKey, 'meals and dining');
+      expect(renamed.category!.iconKey, 'food_dining');
+
+      // Empty rename fails.
+      final emptyRename = await repos.categories.renameCategory(
+        id: food.id,
+        newName: '  ! ',
+      ) as CategoryActionFailure;
+      expect(emptyRename.kind, CategoryErrorKind.emptyName);
+
+      // Duplicate rename (active same-kind) returns conflictingCategory.
+      final dupActive = await repos.categories.renameCategory(
+        id: snacks.id,
+        newName: 'meals & dining',
+      ) as CategoryActionFailure;
+      expect(dupActive.kind, CategoryErrorKind.duplicateName);
+      expect(dupActive.conflictingCategory?.id, food.id);
+
+      // Change icon updates iconKey only.
+      final iconUpdated = await repos.categories.updateCategoryIcon(
+        id: snacks.id,
+        iconKey: 'games',
+      ) as CategoryActionSuccess;
+      expect(iconUpdated.category!.iconKey, 'games');
+      expect(iconUpdated.category!.name, 'Snacks');
+
+      // Archive hides from default watchCategories / watchUsage but keeps in includeArchived.
+      await repos.categories.archiveCategory(food.id);
+      final activeCats = await repos.categories
+          .watchCategories(kind: CategoryKind.expense)
+          .first;
+      expect(activeCats.map((c) => c.id), [snacks.id]);
+      final allCats = await repos.categories
+          .watchCategories(kind: CategoryKind.expense, includeArchived: true)
+          .first;
+      expect(allCats.map((c) => c.id).toSet(), {food.id, snacks.id});
+      final activeUsage = await repos.categories
+          .watchUsage(kind: CategoryKind.expense)
+          .first;
+      expect(activeUsage.map((u) => u.category.id), [snacks.id]);
+
+      // Duplicate rename against an ARCHIVED same-kind category is also caught.
+      final dupArchived = await repos.categories.renameCategory(
+        id: snacks.id,
+        newName: 'Meals and Dining',
+      ) as CategoryActionFailure;
+      expect(dupArchived.kind, CategoryErrorKind.duplicateName);
+      expect(dupArchived.conflictingCategory?.id, food.id);
+      expect(dupArchived.conflictingCategory?.isArchived, isTrue);
+
+      // Restore brings it back to active lists.
+      await repos.categories.unarchiveCategory(food.id);
+      final restoredCats = await repos.categories
+          .watchCategories(kind: CategoryKind.expense)
+          .first;
+      expect(restoredCats.map((c) => c.id).toSet(), {food.id, snacks.id});
+    });
+
+    test('category merge and delete move ALL rows (active, voided, soft-deleted, refunds) atomically with rollback', () async {
+      final accounts = await repos.accounts.ensureDefaults();
+      final upi = accounts.firstWhere((a) => a.kind == AccountKind.upi);
+
+      final srcRes = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(300),
+          occurredOn: LocalDate(2026, 12, 10),
+          accountId: upi.id,
+          note: 'Active expense',
+        ),
+        newCategory: const NewCategoryInput(name: 'SrcCat'),
+      ) as SaveTransactionSuccess;
+      final src = srcRes.resolvedCategory!;
+
+      final dstRes = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(100),
+          occurredOn: LocalDate(2026, 12, 11),
+          accountId: upi.id,
+          note: 'Target expense',
+        ),
+        newCategory: const NewCategoryInput(name: 'DstCat'),
+      ) as SaveTransactionSuccess;
+      final dst = dstRes.resolvedCategory!;
+
+      final incomeRes = await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.income,
+          amount: Money.fromRupees(1000),
+          occurredOn: LocalDate(2026, 12, 11),
+          accountId: upi.id,
+          note: 'Pay',
+        ),
+        newCategory: const NewCategoryInput(name: 'Salary'),
+      ) as SaveTransactionSuccess;
+      final salary = incomeRes.resolvedCategory!;
+
+      // Add refund (with explicit categoryId), voided, and soft-deleted rows in src.
+      await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.refund,
+          amount: Money.fromRupees(50),
+          occurredOn: LocalDate(2026, 12, 12),
+          accountId: upi.id,
+          categoryId: src.id,
+          refundOfId: srcRes.transaction.id,
+          note: 'Partial refund',
+        ),
+      );
+      final voidedTx = (await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(40),
+          occurredOn: LocalDate(2026, 12, 12),
+          accountId: upi.id,
+          categoryId: src.id,
+          note: 'Voided',
+        ),
+      ) as SaveTransactionSuccess).transaction;
+      await repos.transactions.markVoided(voidedTx.id);
+
+      final deletedTx = (await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(60),
+          occurredOn: LocalDate(2026, 12, 12),
+          accountId: upi.id,
+          categoryId: src.id,
+          note: 'Deleted',
+        ),
+      ) as SaveTransactionSuccess).transaction;
+      await repos.transactions.softDelete(deletedTx.id);
+
+      // countAllTransactions counts ALL 4 rows in src (active, refund, voided, deleted).
+      expect(await repos.categories.countAllTransactions(src.id), 4);
+
+      // Cross-kind and self merge rejected.
+      expect(
+        ((await repos.categories.mergeCategories(
+          sourceId: src.id,
+          targetId: src.id,
+        )) as CategoryActionFailure).kind,
+        CategoryErrorKind.invalidMergeTarget,
+      );
+      expect(
+        ((await repos.categories.mergeCategories(
+          sourceId: src.id,
+          targetId: salary.id,
+        )) as CategoryActionFailure).kind,
+        CategoryErrorKind.kindMismatch,
+      );
+
+      // Rollback proof on merge if hook is available.
+      if (installBeforeCommitHook != null) {
+        installBeforeCommitHook(repos, () {
+          throw StateError('Simulated merge failure');
+        });
+        await expectLater(
+          () => repos.categories.mergeCategories(
+            sourceId: src.id,
+            targetId: dst.id,
+          ),
+          throwsStateError,
+        );
+        installBeforeCommitHook(repos, null);
+        expect(await repos.categories.getById(src.id), isNotNull);
+        expect(await repos.categories.countAllTransactions(src.id), 4);
+      }
+
+      // Real atomic merge moves all 4 rows and removes src.
+      final mergeRes = await repos.categories.mergeCategories(
+        sourceId: src.id,
+        targetId: dst.id,
+      ) as CategoryActionSuccess;
+      expect(mergeRes.movedCount, 4);
+      expect(await repos.categories.getById(src.id), isNull);
+      expect(await repos.categories.countAllTransactions(dst.id), 5);
+
+      final allIncludingDeleted = await repos.transactions
+          .watchTransactions(const TransactionQueryFilter(includeDeleted: true))
+          .first;
+      expect(
+        allIncludingDeleted.where((t) => t.categoryId == dst.id),
+        hasLength(5),
+      );
+
+      // Delete with move to "Needs category" (null) moves all 5 rows and rolls back cleanly.
+      if (installBeforeCommitHook != null) {
+        installBeforeCommitHook(repos, () {
+          throw StateError('Simulated delete failure');
+        });
+        await expectLater(
+          () => repos.categories.deleteCategory(id: dst.id),
+          throwsStateError,
+        );
+        installBeforeCommitHook(repos, null);
+        expect(await repos.categories.getById(dst.id), isNotNull);
+        expect(await repos.categories.countAllTransactions(dst.id), 5);
+      }
+
+      final delRes = await repos.categories.deleteCategory(
+        id: dst.id,
+      ) as CategoryActionSuccess;
+      expect(delRes.movedCount, 5);
+      expect(await repos.categories.getById(dst.id), isNull);
+
+      final afterDelete = await repos.transactions
+          .watchTransactions(const TransactionQueryFilter(includeDeleted: true))
+          .first;
+      expect(
+        afterDelete.where((t) => t.type != TransactionType.income),
+        everyElement(
+          isA<Transaction>().having((t) => t.categoryId, 'categoryId', isNull),
+        ),
+      );
+    });
+
+    test(
+      'category management: rename preserves icon, detects active & archived duplicates, icon update, archive/restore',
+      () async {
+        final accounts = await repos.accounts.ensureDefaults();
+        final upi = accounts.firstWhere((a) => a.kind == AccountKind.upi);
+
+        final foodRes =
+            await repos.transactions.saveTransaction(
+                  TransactionDraft(
+                    type: TransactionType.expense,
+                    amount: Money.fromRupees(200),
+                    occurredOn: LocalDate(2026, 12, 10),
+                    accountId: upi.id,
+                    note: 'Lunch',
+                  ),
+                  newCategory: const NewCategoryInput(
+                    name: 'Food',
+                    iconKey: 'food_dining',
+                  ),
+                )
+                as SaveTransactionSuccess;
+        final food = foodRes.resolvedCategory!;
+
+        final snacksRes =
+            await repos.transactions.saveTransaction(
+                  TransactionDraft(
+                    type: TransactionType.expense,
+                    amount: Money.fromRupees(80),
+                    occurredOn: LocalDate(2026, 12, 11),
+                    accountId: upi.id,
+                    note: 'Samosa',
+                  ),
+                  newCategory: const NewCategoryInput(
+                    name: 'Snacks',
+                    iconKey: 'tag',
+                  ),
+                )
+                as SaveTransactionSuccess;
+        final snacks = snacksRes.resolvedCategory!;
+
+        // Same name under income is independent (no collision across kinds).
+        final incomeFoodRes =
+            await repos.transactions.saveTransaction(
+                  TransactionDraft(
+                    type: TransactionType.income,
+                    amount: Money.fromRupees(500),
+                    occurredOn: LocalDate(2026, 12, 12),
+                    accountId: upi.id,
+                    note: 'Meal stipend',
+                  ),
+                  newCategory: const NewCategoryInput(
+                    name: 'Food',
+                    iconKey: 'coin',
+                  ),
+                )
+                as SaveTransactionSuccess;
+        expect(incomeFoodRes.resolvedCategory!.kind, CategoryKind.income);
+
+        // Rename preserves iconKey and updates nameKey.
+        final renamed =
+            await repos.categories.renameCategory(
+                  id: food.id,
+                  newName: '  Meals & Dining! ',
+                )
+                as CategoryActionSuccess;
+        expect(renamed.category!.name, 'Meals & Dining!');
+        expect(renamed.category!.nameKey, 'meals and dining');
+        expect(renamed.category!.iconKey, 'food_dining');
+
+        // Empty rename fails.
+        final emptyRename =
+            await repos.categories.renameCategory(id: food.id, newName: '  ! ')
+                as CategoryActionFailure;
+        expect(emptyRename.kind, CategoryErrorKind.emptyName);
+
+        // Duplicate rename (active same-kind) returns conflictingCategory.
+        final dupActive =
+            await repos.categories.renameCategory(
+                  id: snacks.id,
+                  newName: 'meals & dining',
+                )
+                as CategoryActionFailure;
+        expect(dupActive.kind, CategoryErrorKind.duplicateName);
+        expect(dupActive.conflictingCategory?.id, food.id);
+
+        // Change icon updates iconKey only.
+        final iconUpdated =
+            await repos.categories.updateCategoryIcon(
+                  id: snacks.id,
+                  iconKey: 'games',
+                )
+                as CategoryActionSuccess;
+        expect(iconUpdated.category!.iconKey, 'games');
+        expect(iconUpdated.category!.name, 'Snacks');
+
+        // Archive hides from default watchCategories / watchUsage but keeps in includeArchived.
+        await repos.categories.archiveCategory(food.id);
+        final activeCats = await repos.categories
+            .watchCategories(kind: CategoryKind.expense)
+            .first;
+        expect(activeCats.map((c) => c.id), [snacks.id]);
+        final allCats = await repos.categories
+            .watchCategories(kind: CategoryKind.expense, includeArchived: true)
+            .first;
+        expect(allCats.map((c) => c.id).toSet(), {food.id, snacks.id});
+        final activeUsage = await repos.categories
+            .watchUsage(kind: CategoryKind.expense)
+            .first;
+        expect(activeUsage.map((u) => u.category.id), [snacks.id]);
+
+        // Duplicate rename against an ARCHIVED same-kind category is also caught.
+        final dupArchived =
+            await repos.categories.renameCategory(
+                  id: snacks.id,
+                  newName: 'Meals and Dining',
+                )
+                as CategoryActionFailure;
+        expect(dupArchived.kind, CategoryErrorKind.duplicateName);
+        expect(dupArchived.conflictingCategory?.id, food.id);
+        expect(dupArchived.conflictingCategory?.isArchived, isTrue);
+
+        // Restore brings it back to active lists.
+        await repos.categories.unarchiveCategory(food.id);
+        final restoredCats = await repos.categories
+            .watchCategories(kind: CategoryKind.expense)
+            .first;
+        expect(restoredCats.map((c) => c.id).toSet(), {food.id, snacks.id});
+      },
+    );
+
+    test(
+      'category merge and delete move ALL rows (active, voided, soft-deleted, refunds) atomically with rollback',
+      () async {
+        final accounts = await repos.accounts.ensureDefaults();
+        final upi = accounts.firstWhere((a) => a.kind == AccountKind.upi);
+
+        final srcRes =
+            await repos.transactions.saveTransaction(
+                  TransactionDraft(
+                    type: TransactionType.expense,
+                    amount: Money.fromRupees(300),
+                    occurredOn: LocalDate(2026, 12, 10),
+                    accountId: upi.id,
+                    note: 'Active expense',
+                  ),
+                  newCategory: const NewCategoryInput(name: 'SrcCat'),
+                )
+                as SaveTransactionSuccess;
+        final src = srcRes.resolvedCategory!;
+
+        final dstRes =
+            await repos.transactions.saveTransaction(
+                  TransactionDraft(
+                    type: TransactionType.expense,
+                    amount: Money.fromRupees(100),
+                    occurredOn: LocalDate(2026, 12, 11),
+                    accountId: upi.id,
+                    note: 'Target expense',
+                  ),
+                  newCategory: const NewCategoryInput(name: 'DstCat'),
+                )
+                as SaveTransactionSuccess;
+        final dst = dstRes.resolvedCategory!;
+
+        final incomeRes =
+            await repos.transactions.saveTransaction(
+                  TransactionDraft(
+                    type: TransactionType.income,
+                    amount: Money.fromRupees(1000),
+                    occurredOn: LocalDate(2026, 12, 11),
+                    accountId: upi.id,
+                    note: 'Pay',
+                  ),
+                  newCategory: const NewCategoryInput(name: 'Salary'),
+                )
+                as SaveTransactionSuccess;
+        final salary = incomeRes.resolvedCategory!;
+
+        // Add refund (with explicit categoryId), voided, and soft-deleted rows in src.
+        await repos.transactions.saveTransaction(
+          TransactionDraft(
+            type: TransactionType.refund,
+            amount: Money.fromRupees(50),
+            occurredOn: LocalDate(2026, 12, 12),
+            accountId: upi.id,
+            categoryId: src.id,
+            refundOfId: srcRes.transaction.id,
+            note: 'Partial refund',
+          ),
+        );
+        final voidedTx =
+            (await repos.transactions.saveTransaction(
+                      TransactionDraft(
+                        type: TransactionType.expense,
+                        amount: Money.fromRupees(40),
+                        occurredOn: LocalDate(2026, 12, 12),
+                        accountId: upi.id,
+                        categoryId: src.id,
+                        note: 'Voided',
+                      ),
+                    )
+                    as SaveTransactionSuccess)
+                .transaction;
+        await repos.transactions.markVoided(voidedTx.id);
+
+        final deletedTx =
+            (await repos.transactions.saveTransaction(
+                      TransactionDraft(
+                        type: TransactionType.expense,
+                        amount: Money.fromRupees(60),
+                        occurredOn: LocalDate(2026, 12, 12),
+                        accountId: upi.id,
+                        categoryId: src.id,
+                        note: 'Deleted',
+                      ),
+                    )
+                    as SaveTransactionSuccess)
+                .transaction;
+        await repos.transactions.softDelete(deletedTx.id);
+
+        // countAllTransactions counts ALL 4 rows in src (active, refund, voided, deleted).
+        expect(await repos.categories.countAllTransactions(src.id), 4);
+
+        // Cross-kind and self merge rejected.
+        expect(
+          ((await repos.categories.mergeCategories(
+                    sourceId: src.id,
+                    targetId: src.id,
+                  ))
+                  as CategoryActionFailure)
+              .kind,
+          CategoryErrorKind.invalidMergeTarget,
+        );
+        expect(
+          ((await repos.categories.mergeCategories(
+                    sourceId: src.id,
+                    targetId: salary.id,
+                  ))
+                  as CategoryActionFailure)
+              .kind,
+          CategoryErrorKind.kindMismatch,
+        );
+
+        // Rollback proof on merge if hook is available.
+        if (installBeforeCommitHook != null) {
+          installBeforeCommitHook(repos, () {
+            throw StateError('Simulated merge failure');
+          });
+          await expectLater(
+            () => repos.categories.mergeCategories(
+              sourceId: src.id,
+              targetId: dst.id,
+            ),
+            throwsStateError,
+          );
+          installBeforeCommitHook(repos, null);
+          expect(await repos.categories.getById(src.id), isNotNull);
+          expect(await repos.categories.countAllTransactions(src.id), 4);
+        }
+
+        // Real atomic merge moves all 4 rows and removes src.
+        final mergeRes =
+            await repos.categories.mergeCategories(
+                  sourceId: src.id,
+                  targetId: dst.id,
+                )
+                as CategoryActionSuccess;
+        expect(mergeRes.movedCount, 4);
+        expect(await repos.categories.getById(src.id), isNull);
+        expect(await repos.categories.countAllTransactions(dst.id), 5);
+
+        final allIncludingDeleted = await repos.transactions
+            .watchTransactions(
+              const TransactionQueryFilter(includeDeleted: true),
+            )
+            .first;
+        expect(
+          allIncludingDeleted.where((t) => t.categoryId == dst.id),
+          hasLength(5),
+        );
+
+        // Delete with move to "Needs category" (null) moves all 5 rows and rolls back cleanly.
+        if (installBeforeCommitHook != null) {
+          installBeforeCommitHook(repos, () {
+            throw StateError('Simulated delete failure');
+          });
+          await expectLater(
+            () => repos.categories.deleteCategory(id: dst.id),
+            throwsStateError,
+          );
+          installBeforeCommitHook(repos, null);
+          expect(await repos.categories.getById(dst.id), isNotNull);
+          expect(await repos.categories.countAllTransactions(dst.id), 5);
+        }
+
+        final delRes =
+            await repos.categories.deleteCategory(id: dst.id)
+                as CategoryActionSuccess;
+        expect(delRes.movedCount, 5);
+        expect(await repos.categories.getById(dst.id), isNull);
+
+        final afterDelete = await repos.transactions
+            .watchTransactions(
+              const TransactionQueryFilter(includeDeleted: true),
+            )
+            .first;
+        expect(
+          afterDelete.where((t) => t.type != TransactionType.income),
+          everyElement(
+            isA<Transaction>().having((t) => t.categoryId, 'categoryId', isNull),
+          ),
+        );
+      },
+    );
   });
 }

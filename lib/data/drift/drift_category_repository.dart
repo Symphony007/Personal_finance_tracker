@@ -2,9 +2,10 @@ import 'package:drift/drift.dart';
 import 'package:koshya/data/drift/drift_mappers.dart';
 import 'package:koshya/data/drift/koshya_database.dart';
 import 'package:koshya/data/repositories/category_repository.dart';
+import 'package:koshya/domain/category_name.dart';
 import 'package:koshya/domain/models/models.dart';
 
-/// Drift-backed read-only implementation of [CategoryRepository].
+/// Drift-backed implementation of [CategoryRepository].
 class DriftCategoryRepository implements CategoryRepository {
   DriftCategoryRepository(this._db);
 
@@ -116,5 +117,265 @@ class DriftCategoryRepository implements CategoryRepository {
             }),
           );
         });
+  }
+
+  @override
+  Future<int> countAllTransactions(String categoryId) async {
+    final row = await _db
+        .customSelect(
+          'SELECT COUNT(*) AS cnt FROM transactions WHERE category_id = ?',
+          variables: [Variable.withString(categoryId)],
+          readsFrom: {_db.transactions},
+        )
+        .getSingle();
+    return row.read<int>('cnt');
+  }
+
+  @override
+  Future<CategoryActionResult> renameCategory({
+    required String id,
+    required String newName,
+  }) async {
+    final trimmed = newName.trim();
+    final nameKey = normalizeCategoryNameKey(trimmed);
+    if (trimmed.isEmpty || nameKey.isEmpty) {
+      return const CategoryActionFailure(
+        CategoryErrorKind.emptyName,
+        'Enter a category name.',
+      );
+    }
+
+    return _db.transaction(() async {
+      final existingRow = await (_db.select(
+        _db.categories,
+      )..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (existingRow == null) {
+        return const CategoryActionFailure(
+          CategoryErrorKind.notFound,
+          'Category not found.',
+        );
+      }
+
+      final conflictRow =
+          await (_db.select(_db.categories)..where(
+                (t) =>
+                    t.id.equals(id).not() &
+                    t.kind.equals(existingRow.kind) &
+                    t.nameKey.equals(nameKey),
+              ))
+              .getSingleOrNull();
+      if (conflictRow != null) {
+        final conflict = categoryFromRow(conflictRow);
+        return CategoryActionFailure(
+          CategoryErrorKind.duplicateName,
+          "A category named '${conflict.name}' already exists.",
+          conflictingCategory: conflict,
+        );
+      }
+
+      // Never modifies iconKey or archivedAt.
+      await (_db.update(_db.categories)..where((t) => t.id.equals(id))).write(
+        CategoriesCompanion(name: Value(trimmed), nameKey: Value(nameKey)),
+      );
+      _db.beforeCommitHookForTesting?.call();
+      return CategoryActionSuccess(
+        categoryFromRow(existingRow).copyWith(name: trimmed, nameKey: nameKey),
+      );
+    });
+  }
+
+  @override
+  Future<CategoryActionResult> updateCategoryIcon({
+    required String id,
+    required String iconKey,
+  }) async {
+    return _db.transaction(() async {
+      final existingRow = await (_db.select(
+        _db.categories,
+      )..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (existingRow == null) {
+        return const CategoryActionFailure(
+          CategoryErrorKind.notFound,
+          'Category not found.',
+        );
+      }
+      await (_db.update(_db.categories)..where((t) => t.id.equals(id))).write(
+        CategoriesCompanion(iconKey: Value(iconKey)),
+      );
+      _db.beforeCommitHookForTesting?.call();
+      return CategoryActionSuccess(
+        categoryFromRow(existingRow).copyWith(iconKey: () => iconKey),
+      );
+    });
+  }
+
+  @override
+  Future<CategoryActionResult> archiveCategory(String id) async {
+    return _db.transaction(() async {
+      final existingRow = await (_db.select(
+        _db.categories,
+      )..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (existingRow == null) {
+        return const CategoryActionFailure(
+          CategoryErrorKind.notFound,
+          'Category not found.',
+        );
+      }
+      if (existingRow.archivedAt != null) {
+        return CategoryActionSuccess(categoryFromRow(existingRow));
+      }
+      final now = _db.clock.nowUtc();
+      await (_db.update(_db.categories)..where((t) => t.id.equals(id))).write(
+        CategoriesCompanion(archivedAt: Value(now.toIso8601String())),
+      );
+      _db.beforeCommitHookForTesting?.call();
+      return CategoryActionSuccess(
+        categoryFromRow(existingRow).copyWith(archivedAt: () => now),
+      );
+    });
+  }
+
+  @override
+  Future<CategoryActionResult> unarchiveCategory(String id) async {
+    return _db.transaction(() async {
+      final existingRow = await (_db.select(
+        _db.categories,
+      )..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (existingRow == null) {
+        return const CategoryActionFailure(
+          CategoryErrorKind.notFound,
+          'Category not found.',
+        );
+      }
+      if (existingRow.archivedAt == null) {
+        return CategoryActionSuccess(categoryFromRow(existingRow));
+      }
+      await (_db.update(_db.categories)..where((t) => t.id.equals(id))).write(
+        const CategoriesCompanion(archivedAt: Value(null)),
+      );
+      _db.beforeCommitHookForTesting?.call();
+      return CategoryActionSuccess(
+        categoryFromRow(existingRow).copyWith(archivedAt: () => null),
+      );
+    });
+  }
+
+  @override
+  Future<CategoryActionResult> mergeCategories({
+    required String sourceId,
+    required String targetId,
+  }) async {
+    if (sourceId == targetId) {
+      return const CategoryActionFailure(
+        CategoryErrorKind.invalidMergeTarget,
+        'Choose a different category to merge into.',
+      );
+    }
+
+    return _db.transaction(() async {
+      final sourceRow = await (_db.select(
+        _db.categories,
+      )..where((t) => t.id.equals(sourceId))).getSingleOrNull();
+      final targetRow = await (_db.select(
+        _db.categories,
+      )..where((t) => t.id.equals(targetId))).getSingleOrNull();
+      if (sourceRow == null || targetRow == null) {
+        return const CategoryActionFailure(
+          CategoryErrorKind.notFound,
+          'Category not found.',
+        );
+      }
+      if (sourceRow.kind != targetRow.kind) {
+        return const CategoryActionFailure(
+          CategoryErrorKind.kindMismatch,
+          'Cannot merge spending and income categories.',
+        );
+      }
+
+      final nowIso = _db.clock.nowUtc().toIso8601String();
+      // Moves ALL transactions referencing sourceId, including soft-deleted and voided.
+      final movedCount =
+          await (_db.update(
+            _db.transactions,
+          )..where((t) => t.categoryId.equals(sourceId))).write(
+            TransactionsCompanion(
+              categoryId: Value(targetId),
+              updatedAt: Value(nowIso),
+            ),
+          );
+
+      // Foreign key ON DELETE CASCADE removes any legacy keyword_hint rows for sourceId.
+      await (_db.delete(
+        _db.categories,
+      )..where((t) => t.id.equals(sourceId))).go();
+
+      _db.beforeCommitHookForTesting?.call();
+      return CategoryActionSuccess(
+        categoryFromRow(targetRow),
+        movedCount: movedCount,
+      );
+    });
+  }
+
+  @override
+  Future<CategoryActionResult> deleteCategory({
+    required String id,
+    String? moveToCategoryId,
+  }) async {
+    if (moveToCategoryId == id) {
+      return const CategoryActionFailure(
+        CategoryErrorKind.invalidMergeTarget,
+        'Choose a different category to move records into.',
+      );
+    }
+
+    return _db.transaction(() async {
+      final existingRow = await (_db.select(
+        _db.categories,
+      )..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (existingRow == null) {
+        return const CategoryActionFailure(
+          CategoryErrorKind.notFound,
+          'Category not found.',
+        );
+      }
+
+      if (moveToCategoryId != null) {
+        final targetRow = await (_db.select(
+          _db.categories,
+        )..where((t) => t.id.equals(moveToCategoryId))).getSingleOrNull();
+        if (targetRow == null) {
+          return const CategoryActionFailure(
+            CategoryErrorKind.notFound,
+            'Destination category not found.',
+          );
+        }
+        if (targetRow.kind != existingRow.kind) {
+          return const CategoryActionFailure(
+            CategoryErrorKind.kindMismatch,
+            'Cannot move records to a different category kind.',
+          );
+        }
+      }
+
+      final nowIso = _db.clock.nowUtc().toIso8601String();
+      // Reassigns ALL transactions referencing id (active, voided, soft-deleted)
+      // to moveToCategoryId (or NULL = "Needs category").
+      final movedCount =
+          await (_db.update(
+            _db.transactions,
+          )..where((t) => t.categoryId.equals(id))).write(
+            TransactionsCompanion(
+              categoryId: Value(moveToCategoryId),
+              updatedAt: Value(nowIso),
+            ),
+          );
+
+      // Foreign key ON DELETE CASCADE removes any legacy keyword_hint rows for id.
+      await (_db.delete(_db.categories)..where((t) => t.id.equals(id))).go();
+
+      _db.beforeCommitHookForTesting?.call();
+      return CategoryActionSuccess(null, movedCount: movedCount);
+    });
   }
 }

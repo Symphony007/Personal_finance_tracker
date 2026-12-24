@@ -260,6 +260,7 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
       rawName: raw,
       kind: widget.kind,
       categories: widget.existingCategories,
+      includeArchived: true,
     );
   }
 
@@ -389,7 +390,9 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
                 Semantics(
                   liveRegion: true,
                   child: Text(
-                    "Using existing '${duplicate.name}'",
+                    duplicate.isArchived
+                        ? "Matches archived '${duplicate.name}' (will restore on Save)"
+                        : "Using existing '${duplicate.name}'",
                     style: KText.secondary.copyWith(color: p.textSecondary),
                   ),
                 ),
@@ -526,6 +529,16 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
         })
         .toList(growable: false);
 
+    final archived = widget.categories
+        .where((c) {
+          if (!c.isArchived) return false;
+          if (widget.kind != null && c.kind != widget.kind) return false;
+          if (needle.isEmpty && rawNeedle.isEmpty) return true;
+          return c.nameKey.contains(needle) ||
+              c.name.toLowerCase().contains(rawNeedle);
+        })
+        .toList(growable: false);
+
     final presets = widget.includePresets && widget.kind == CategoryKind.expense
         ? availableSpentPresets(widget.categories)
               .where((preset) {
@@ -544,7 +557,7 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
         widget.selectedPresetName == null &&
         !widget.allCategoriesSelected;
     final hasAnySourceCategories = widget.categories.any(
-      (c) => !c.isArchived && (widget.kind == null || c.kind == widget.kind),
+      (c) => widget.kind == null || c.kind == widget.kind,
     );
     final selectedPresetKey = widget.selectedPresetName == null
         ? null
@@ -659,7 +672,41 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                                     .pop(PickerPresetChoice(presets[i])),
                           ),
                       ],
-                      if (filtered.isEmpty && presets.isEmpty)
+                      if (archived.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: KSpace.lg,
+                            bottom: KSpace.xs,
+                          ),
+                          child: Text(
+                            'Archived',
+                            style: KText.dateHeader.copyWith(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                        ),
+                        for (var i = 0; i < archived.length; i++)
+                          _PickerCategoryRow(
+                            title: archived[i].name,
+                            subtitle: widget.kind == null
+                                ? '${archived[i].kind == CategoryKind.expense ? 'Spent' : 'Received'} \u00B7 Archived'
+                                : 'Archived',
+                            iconName: iconNameForCategoryKey(
+                              archived[i].iconKey,
+                              name: archived[i].name,
+                            ),
+                            isMuted: true,
+                            selected:
+                                widget.selectedCategoryId == archived[i].id,
+                            showDivider: i < archived.length - 1,
+                            onTap: () =>
+                                Navigator.of(context)
+                                    .pop(PickerCategoryChoice(archived[i])),
+                          ),
+                      ],
+                      if (filtered.isEmpty &&
+                          presets.isEmpty &&
+                          archived.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(
                             vertical: KSpace.xxl + KSpace.lg,
