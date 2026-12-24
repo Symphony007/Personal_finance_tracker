@@ -6,6 +6,7 @@ import 'package:koshya/data/repositories/backup_service.dart';
 import 'package:koshya/domain/backup/backup.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/reporting/monthly_summary.dart';
+import 'package:koshya/features/app_lock/app_lock_controller.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,10 +39,14 @@ Future<void> showExportBackupFlow(BuildContext context, WidgetRef ref) async {
 
   final bool saved;
   try {
-    saved = await filePicker.saveEncryptedFile(
-      fileName: artifact.fileName,
-      bytes: artifact.bytes,
-    );
+    saved = await ref
+        .read(appLockControllerProvider.notifier)
+        .runWithLockSuspended(
+          () => filePicker.saveEncryptedFile(
+            fileName: artifact.fileName,
+            bytes: artifact.bytes,
+          ),
+        );
   } catch (_) {
     if (!context.mounted) return;
     KToast.show(context, message: 'Could not save backup file.');
@@ -76,7 +81,9 @@ Future<bool> showRestoreBackupFlow(
 
   final Uint8List? pickedBytes;
   try {
-    pickedBytes = await filePicker.pickEncryptedFile();
+    pickedBytes = await ref
+        .read(appLockControllerProvider.notifier)
+        .runWithLockSuspended(filePicker.pickEncryptedFile);
   } catch (_) {
     if (context.mounted) {
       KToast.show(context, message: 'Could not open backup file.');

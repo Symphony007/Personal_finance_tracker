@@ -28,12 +28,17 @@ class KFloatingTabBar extends StatefulWidget {
     required this.onSelectTab,
     required this.onAddPressed,
     this.addButtonFocusNode,
+    this.swipePage,
   });
 
   final KoshyaTab selectedTab;
   final ValueChanged<KoshyaTab> onSelectTab;
   final VoidCallback onAddPressed;
   final FocusNode? addButtonFocusNode;
+
+  /// Optional continuous tab index (`0.0 .. 3.0`) provided while the user is
+  /// actively swiping between tabs so the pill and indicator follow 1:1.
+  final double? swipePage;
 
   @override
   State<KFloatingTabBar> createState() => _KFloatingTabBarState();
@@ -81,6 +86,20 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
     final nextIdx = _tabs
         .indexOf(widget.selectedTab)
         .clamp(0, _tabs.length - 1);
+    if (oldWidget.swipePage != null && widget.swipePage == null) {
+      // Coming off a live finger swipe: snap directly to the settled tab
+      // without replaying an extra transition animation.
+      _fromIndex = nextIdx;
+      _toIndex = nextIdx;
+      _expandController.value = 1.0;
+      return;
+    }
+    if (widget.swipePage != null) {
+      _fromIndex = nextIdx;
+      _toIndex = nextIdx;
+      _expandController.value = 1.0;
+      return;
+    }
     if (nextIdx != _toIndex) {
       _reduceMotion = MediaQuery.disableAnimationsOf(context);
       if (_reduceMotion) {
@@ -228,6 +247,76 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
                   child: AnimatedBuilder(
                     animation: _expandController,
                     builder: (context, _) {
+                      final dragPage = widget.swipePage;
+                      if (dragPage != null) {
+                        final clamped = dragPage.clamp(
+                          0.0,
+                          (_tabs.length - 1).toDouble(),
+                        );
+                        final floorIdx = clamped.floor().clamp(
+                          0,
+                          _tabs.length - 1,
+                        );
+                        final ceilIdx = clamped.ceil().clamp(
+                          0,
+                          _tabs.length - 1,
+                        );
+                        final frac = (clamped - floorIdx).clamp(0.0, 1.0);
+                        final activeIdx = clamped.round().clamp(
+                          0,
+                          _tabs.length - 1,
+                        );
+
+                        double weightFor(int i) {
+                          if (floorIdx == ceilIdx) {
+                            return i == floorIdx ? 1.0 : 0.0;
+                          }
+                          if (i == floorIdx) return 1.0 - frac;
+                          if (i == ceilIdx) return frac;
+                          return 0.0;
+                        }
+
+                        double dragLabelOpacity(int i) {
+                          if (floorIdx == ceilIdx) {
+                            return i == floorIdx ? 1.0 : 0.0;
+                          }
+                          if (i == floorIdx) {
+                            return frac <= 0.45 ? 1.0 - (frac / 0.45) : 0.0;
+                          }
+                          if (i == ceilIdx) {
+                            return frac >= 0.55 ? (frac - 0.55) / 0.45 : 0.0;
+                          }
+                          return 0.0;
+                        }
+
+                        return Row(
+                          children: [
+                            for (var i = 0; i < _tabs.length; i++) ...[
+                              if (i > 0 && innerGap > 0)
+                                SizedBox(width: innerGap),
+                              SizedBox(
+                                width:
+                                    inactiveWidth +
+                                    (activeWidth - inactiveWidth) *
+                                        weightFor(i),
+                                height: KSize.touchMin,
+                                child: _ExpandingTabItem(
+                                  tab: _tabs[i],
+                                  iconName: _iconNameFor(_tabs[i]),
+                                  selected: i == activeIdx,
+                                  beadProgress: weightFor(i),
+                                  labelOpacity: dragLabelOpacity(i),
+                                  showLabelSlot: dragLabelOpacity(i) > 0.0,
+                                  reduceMotion: true,
+                                  pressScale: _pressScale,
+                                  onTap: () => widget.onSelectTab(_tabs[i]),
+                                ),
+                              ),
+                            ],
+                          ],
+                        );
+                      }
+
                       final raw = _reduceMotion ? 1.0 : _expandController.value;
                       final widthT = _reduceMotion
                           ? 1.0
@@ -321,6 +410,9 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
   }
 
   Widget _buildAlwaysLabelledFallback({required double bottomInset}) {
+    final activeTab = widget.swipePage != null
+        ? _tabs[widget.swipePage!.round().clamp(0, _tabs.length - 1)]
+        : widget.selectedTab;
     return Padding(
       key: const ValueKey<String>('k_tabbar_fallback'),
       padding: EdgeInsets.only(
@@ -343,7 +435,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
                 child: _FallbackTabItem(
                   label: KoshyaTab.home.label,
                   iconName: _iconNameFor(KoshyaTab.home),
-                  selected: widget.selectedTab == KoshyaTab.home,
+                  selected: activeTab == KoshyaTab.home,
                   pressScale: _pressScale,
                   onTap: () => widget.onSelectTab(KoshyaTab.home),
                 ),
@@ -353,7 +445,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
                 child: _FallbackTabItem(
                   label: KoshyaTab.activity.label,
                   iconName: _iconNameFor(KoshyaTab.activity),
-                  selected: widget.selectedTab == KoshyaTab.activity,
+                  selected: activeTab == KoshyaTab.activity,
                   pressScale: _pressScale,
                   onTap: () => widget.onSelectTab(KoshyaTab.activity),
                 ),
@@ -371,7 +463,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
                 child: _FallbackTabItem(
                   label: KoshyaTab.insights.label,
                   iconName: _iconNameFor(KoshyaTab.insights),
-                  selected: widget.selectedTab == KoshyaTab.insights,
+                  selected: activeTab == KoshyaTab.insights,
                   pressScale: _pressScale,
                   onTap: () => widget.onSelectTab(KoshyaTab.insights),
                 ),
@@ -381,7 +473,7 @@ class _KFloatingTabBarState extends State<KFloatingTabBar>
                 child: _FallbackTabItem(
                   label: KoshyaTab.more.label,
                   iconName: _iconNameFor(KoshyaTab.more),
-                  selected: widget.selectedTab == KoshyaTab.more,
+                  selected: activeTab == KoshyaTab.more,
                   pressScale: _pressScale,
                   onTap: () => widget.onSelectTab(KoshyaTab.more),
                 ),

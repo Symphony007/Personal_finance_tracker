@@ -19,6 +19,7 @@ class FileAppPrefsRepository implements AppPrefsRepository {
   static const String _keyProfileName = 'profile_name';
   static const String _keyOnboardingCompleted = 'onboarding_completed';
   static const String _keyLastBackupAt = 'last_backup_at';
+  static const String _keyHideInRecents = 'hide_in_recents';
 
   final Future<Directory> Function() _directoryProvider;
   Future<void> _writeQueue = Future<void>.value();
@@ -72,12 +73,14 @@ class FileAppPrefsRepository implements AppPrefsRepository {
       final rawName = data[_keyProfileName];
       final rawDone = data[_keyOnboardingCompleted];
       final rawLastBackup = data[_keyLastBackupAt];
+      final rawHide = data[_keyHideInRecents];
       return AppPrefs(
         profileName: rawName is String ? rawName.trim() : '',
         onboardingCompleted: rawDone is bool ? rawDone : false,
         lastBackupAt: rawLastBackup is String
             ? DateTime.tryParse(rawLastBackup)?.toUtc()
             : null,
+        hideInRecents: rawHide is bool ? rawHide : false,
       );
     } catch (_) {
       return const AppPrefs();
@@ -101,6 +104,11 @@ class FileAppPrefsRepository implements AppPrefsRepository {
   @override
   Future<void> saveLastBackupAt(DateTime timestampUtc) => _update((data) {
     data[_keyLastBackupAt] = timestampUtc.toUtc().toIso8601String();
+  });
+
+  @override
+  Future<void> saveHideInRecents(bool enabled) => _update((data) {
+    data[_keyHideInRecents] = enabled;
   });
 
   @override

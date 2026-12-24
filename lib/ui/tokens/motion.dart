@@ -45,6 +45,7 @@ abstract final class KMotion {
   /// Auto-dismiss and splash display lifetimes (not animation durations).
   static const toastDisplay = Duration(seconds: 4);
   static const toastUndoDisplay = Duration(seconds: 6);
+  static const appLockCooldownTick = Duration(seconds: 1);
   static const splashAutoAdvance = Duration(milliseconds: 2600);
   static const sheetDragSettle = Duration(milliseconds: 250);
 
