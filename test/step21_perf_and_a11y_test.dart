@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koshya/app/app.dart';
 import 'package:koshya/app/providers.dart';
+import 'package:koshya/app/router.dart';
 import 'package:koshya/data/memory/in_memory_repositories.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/clock.dart';
@@ -9,6 +10,7 @@ import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
+import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'test_helpers.dart';
@@ -139,6 +141,126 @@ void main() {
         ),
         findsNWidgets(2),
       );
+    },
+  );
+
+  testWidgets(
+    'KSparkline pulses 3 times then stops with no timer, and replays when visible again',
+    (WidgetTester tester) async {
+      final tickerEnabled = ValueNotifier<bool>(true);
+      addTearDown(tickerEnabled.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: tickerEnabled,
+              builder: (context, enabled, _) => TickerMode(
+                enabled: enabled,
+                child: const KSparkline(
+                  values: [100, 250, 400, 600, 900],
+                  monthLabel: 'Dec',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final pingFinder = find.descendant(
+        of: find.byType(KSparkline),
+        matching: find.byType(CustomPaint),
+      );
+
+      // Finish the one-time 900 ms path draw.
+      await tester.pump();
+      await tester.pump(KMotion.sparklineDraw + KMotion.fastOut);
+      expect(pingFinder, findsNWidgets(2));
+
+      // Advance through all 3 pulses (2200 ms each, stepping in 66 ms ticks).
+      final stepMs = KMotion.liveDotStep.inMilliseconds;
+      final totalSteps =
+          ((KMotion.liveDotPing.inMilliseconds * KMotion.liveDotMaxPulses) /
+                  stepMs)
+              .ceil() +
+          5;
+      for (var i = 0; i < totalSteps; i++) {
+        await tester.pump(KMotion.liveDotStep);
+      }
+
+      // Ping layer is gone, static dot remains, zero frames scheduled afterwards.
+      expect(pingFinder, findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      // Hiding and showing Home again replays the 3-pulse sequence.
+      tickerEnabled.value = false;
+      await tester.pump();
+      tickerEnabled.value = true;
+      await tester.pump();
+      expect(pingFinder, findsNWidgets(2));
+
+      for (var i = 0; i < totalSteps; i++) {
+        await tester.pump(KMotion.liveDotStep);
+      }
+      expect(pingFinder, findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Nested preview MaterialApp with shared KPopupRouteTracker pauses ambient and sparkline under Add sheet',
+    (WidgetTester tester) async {
+      final repos = await createInMemoryRepositories();
+      addTearDown(repos.dispose);
+      final tracker = KPopupRouteTracker();
+      addTearDown(tracker.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            accountRepositoryProvider.overrideWithValue(repos.accounts),
+            categoryRepositoryProvider.overrideWithValue(repos.categories),
+            transactionRepositoryProvider.overrideWithValue(repos.transactions),
+            keywordHintRepositoryProvider.overrideWithValue(repos.keywordHints),
+          ],
+          child: MaterialApp(
+            navigatorObservers: [
+              KPopupRouteObserver(tracker.count, tracker: tracker),
+            ],
+            home: Scaffold(body: KoshyaApp(popupRouteTracker: tracker)),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(KMotion.sparklineDraw + KMotion.fastOut);
+
+      final sparkCtx = tester.element(find.byType(KSparkline));
+      expect(
+        tester.widget<KAmbientGlow>(find.byType(KAmbientGlow)).paused,
+        isFalse,
+      );
+      expect(TickerMode.valuesOf(sparkCtx).enabled, isTrue);
+
+      await tester.tap(find.bySemanticsLabel('Add transaction'));
+      await tester.pump();
+      await tester.pump(KMotion.sheetIn + KMotion.fastOut);
+
+      expect(
+        tester.widget<KAmbientGlow>(find.byType(KAmbientGlow)).paused,
+        isTrue,
+      );
+      expect(TickerMode.valuesOf(sparkCtx).enabled, isFalse);
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      await tester.tap(find.bySemanticsLabel('Close'));
+      await tester.pump();
+      await tester.pump(KMotion.sheetOut + KMotion.fastOut);
+      expect(
+        tester.widget<KAmbientGlow>(find.byType(KAmbientGlow)).paused,
+        isFalse,
+      );
+      expect(TickerMode.valuesOf(sparkCtx).enabled, isTrue);
     },
   );
 

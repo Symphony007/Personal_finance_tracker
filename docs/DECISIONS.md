@@ -362,3 +362,15 @@ Ground truth generated locally (Option B approved) from `docs/design_reference/f
   - `KSheet` drag handle marked `button: true` with tap-to-close fallback (`'Drag handle, swipe down or tap to close'`).
   - All 10 primary routes and sub-routes render cleanly with zero overflow/exceptions at `320×640 @ 2.0×` text scale.
   - All `[DARK]` contrast pairs pass (`>= 4.5:1` text, `>= 3.0:1` `borderStrong`), including glass/navBead over `ambient1` (`11.46:1` / `7.35:1` top, `15.11:1` / `9.72:1` bottom) and glass sheet over `silver` (`>= 4.68:1`).
+
+## 2026-12-24 — Owner Decision: Bounded 3-Pulse Live Dot & Preview Popup Observer Fix (`feat/phase5-step2-3-perf-a11y`)
+
+- **Sparkline live dot (owner decision, overrides continuous loop):** Changed `KSparkline` to pulse `KMotion.liveDotMaxPulses = 3` times (`2200 ms` each at `15 Hz` after the `900 ms` draw finishes) whenever Home becomes visible, then remove its ping layer and cancel its timer completely, resting as a still dot with zero background timer afterwards.
+- **Root cause of Add-sheet-over-Home (`15–18 FPS`, `35.7% CPU`):** Live diagnostic logging (`KOSHYA_DIAG`) on `RMX5061` proved `KoshyaPreviewApp` wraps `KoshyaApp` in an outer `MaterialApp`, so every `showModalBottomSheet(..., useRootNavigator: true)` climbed past `GoRouter`'s `KPopupRouteObserver` (`0` `didPush` events fired). That left `KAmbientGlow` running (`paused=false`) and `Home`'s `TickerMode` enabled (`tm=true`) behind the Add sheet's `BackdropFilter` in preview builds (the real `main.dart` only has one `MaterialApp.router`).
+- **Fixes:** Added reference-counted `KPopupRouteTracker` shared between `KoshyaPreviewApp`'s outer `MaterialApp.navigatorObservers` and `KoshyaApp`'s `GoRouter` (tested directly by a nested-`MaterialApp` regression test). Narrowed `KEffectsScope.effectiveOf` from `MediaQuery.maybeOf` to `MediaQuery.maybeHighContrastOf` + `MediaQuery.maybeDisableAnimationsOf` to stop per-frame `didChangeDependencies` churn during sheet close.
+- **Re-measured on `RMX5061` (`--profile`, `5,000` demo rows in `main_preview.dart`, post 3 pulses):**
+  - Home idle: `1–2 FPS`, `activeTickers=0`, **`7.0–8.0% CPU`** (avg `7.3%`; down from `117–131 FPS / 107%` baseline and `17–19 FPS / 32.1%` pre-3-pulse).
+  - Add sheet over Home (idle, settled): **`0 FPS`**, `activeTickers=0`, **`0.0–1.0% CPU`** (avg `0.3%`; open `20 ms`; down from `116–117 FPS / 100%` original and `15–18 FPS / 35.7%` pre-fix).
+  - Save over Home (`5,000` rows): `saveMs=22 ms`, exit peak `18.5 ms` (`15` frames `≥ 12 ms`).
+  - Activity search (`'coffee'`, incl. soft-keyboard open): `16` frames `≥ 12 ms`, peak `37.0 ms` (`build=29.4 ms` debounced search frame), settled at `3 FPS`.
+  - Insights month switching (`5,000` rows): `4` frames `≥ 12 ms`, peak `25.7 ms` (`build=13.2 ms`), settled at `4 FPS`.

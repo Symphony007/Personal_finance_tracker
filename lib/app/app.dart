@@ -19,6 +19,7 @@ class KoshyaApp extends ConsumerStatefulWidget {
     this.builder,
     this.devTools = const [],
     this.initialLocation,
+    this.popupRouteTracker,
   });
 
   /// Optional wrapper around the router navigator (for example, to inject
@@ -31,6 +32,10 @@ class KoshyaApp extends ConsumerStatefulWidget {
   /// Optional initial route (e.g. `/onboarding` on first launch before `runApp`).
   final String? initialLocation;
 
+  /// Optional shared popup tracker when [KoshyaApp] is hosted inside an outer
+  /// `MaterialApp` (such as `lib/main_preview.dart`).
+  final KPopupRouteTracker? popupRouteTracker;
+
   @override
   ConsumerState<KoshyaApp> createState() => _KoshyaAppState();
 }
@@ -40,6 +45,7 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp>
   late final GoRouter _router = createKoshyaRouter(
     devTools: widget.devTools,
     initialLocation: widget.initialLocation,
+    popupRouteTracker: widget.popupRouteTracker,
   );
 
   bool _appVisible = true;

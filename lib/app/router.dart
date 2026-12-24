@@ -20,12 +20,49 @@ import 'package:koshya/ui/components/k_screen_transition.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Shared reference-counted popup route tracker so nested navigators
+/// (for example `main_preview.dart`'s outer frame `MaterialApp` plus
+/// `GoRouter`'s root navigator) report into a single [count] notifier.
+class KPopupRouteTracker {
+  final ValueNotifier<int> count = ValueNotifier<int>(0);
+  int _activeCount = 0;
+  bool _disposed = false;
+
+  void _sync() {
+    final next = _activeCount < 0 ? 0 : _activeCount;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_disposed) return;
+      if (count.value != next) {
+        count.value = next;
+      }
+    });
+  }
+
+  void pushed() {
+    _activeCount++;
+    _sync();
+  }
+
+  void popped() {
+    if (_activeCount > 0) {
+      _activeCount--;
+      _sync();
+    }
+  }
+
+  void dispose() {
+    _disposed = true;
+    count.dispose();
+  }
+}
+
 /// Tracks active [PopupRoute] overlays (modal sheets, dialogs, pickers) so the
 /// shell can pause [KAmbientGlow] drift while any sheet is visible.
 class KPopupRouteObserver extends NavigatorObserver {
-  KPopupRouteObserver(this.countNotifier);
+  KPopupRouteObserver(this.countNotifier, {this.tracker});
 
   final ValueNotifier<int> countNotifier;
+  final KPopupRouteTracker? tracker;
   int _activeCount = 0;
 
   void _sync() {
@@ -40,29 +77,46 @@ class KPopupRouteObserver extends NavigatorObserver {
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (route is PopupRoute) {
-      _activeCount++;
-      _sync();
+      if (tracker != null) {
+        tracker!.pushed();
+      } else {
+        _activeCount++;
+        _sync();
+      }
     }
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (route is PopupRoute && _activeCount > 0) {
-      _activeCount--;
-      _sync();
+    if (route is PopupRoute) {
+      if (tracker != null) {
+        tracker!.popped();
+      } else if (_activeCount > 0) {
+        _activeCount--;
+        _sync();
+      }
     }
   }
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (route is PopupRoute && _activeCount > 0) {
-      _activeCount--;
-      _sync();
+    if (route is PopupRoute) {
+      if (tracker != null) {
+        tracker!.popped();
+      } else if (_activeCount > 0) {
+        _activeCount--;
+        _sync();
+      }
     }
   }
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (tracker != null) {
+      if (oldRoute is PopupRoute) tracker!.popped();
+      if (newRoute is PopupRoute) tracker!.pushed();
+      return;
+    }
     if (oldRoute is PopupRoute && _activeCount > 0) {
       _activeCount--;
     }
@@ -80,11 +134,13 @@ class KPopupRouteObserver extends NavigatorObserver {
 GoRouter createKoshyaRouter({
   List<KoshyaDevTool> devTools = const [],
   ValueNotifier<int>? popupRouteCount,
+  KPopupRouteTracker? popupRouteTracker,
   String? initialLocation,
 }) {
   final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
   final shellNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'shell');
-  final popupNotifier = popupRouteCount ?? ValueNotifier<int>(0);
+  final popupNotifier =
+      popupRouteTracker?.count ?? popupRouteCount ?? ValueNotifier<int>(0);
 
   var lastTabIdx = 0;
   KNavTransitionKind lastKind = KNavTransitionKind.right;
@@ -152,7 +208,7 @@ GoRouter createKoshyaRouter({
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: initialLocation ?? KoshyaTab.home.routePath,
-    observers: [KPopupRouteObserver(popupNotifier)],
+    observers: [KPopupRouteObserver(popupNotifier, tracker: popupRouteTracker)],
     routes: [
       GoRoute(
         path: '/splash',

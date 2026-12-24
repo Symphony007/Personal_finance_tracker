@@ -57,6 +57,7 @@ abstract final class KMotion {
   static const ambientResumeDelay = Duration(milliseconds: 1000);
   static const liveDotPing = Duration(milliseconds: 2200);
   static const liveDotStep = Duration(milliseconds: 66);
+  static const int liveDotMaxPulses = 3;
   static const liveDotDelay = Duration(milliseconds: 1200);
 
   static const enter = Cubic(0.05, 0.7, 0.1, 1);

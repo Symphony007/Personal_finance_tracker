@@ -77,10 +77,9 @@ class KEffectsScope extends InheritedWidget {
 
   static KEffectsConfig effectiveOf(BuildContext context) {
     final configured = of(context);
-    final media = MediaQuery.maybeOf(context);
     return configured.resolve(
-      highContrast: media?.highContrast ?? false,
-      disableAnimations: media?.disableAnimations ?? false,
+      highContrast: MediaQuery.maybeHighContrastOf(context) ?? false,
+      disableAnimations: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
     );
   }
 

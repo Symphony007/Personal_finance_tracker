@@ -17,8 +17,9 @@ import 'package:material_ui/material_ui.dart';
 /// - Dotted projection line (`1.5 / 5` dashes, `0.35` alpha) when
 ///   `lastNonZeroIndex < values.length - 1`.
 /// - Live endpoint dot (`r=4`) + ping ring (`r=9`, `0.6 -> 2.2` scale,
-///   `0.5 -> 0` opacity over `2200 ms`, gated by `KEffects.ambient`,
-///   `TickerMode`, and `!disableAnimations`).
+///   `0.5 -> 0` opacity over `2200 ms`, pulsing [KMotion.liveDotMaxPulses]
+///   times when visible then resting as a still dot with zero timer; gated by
+///   `KEffects.ambientDrift`, `TickerMode`, and `!disableAnimations`).
 /// - Interactive pointer scrubbing showing a vertical dashed line and floating
 ///   readout (`"14 Nov · ₹15,660"`).
 class KSparkline extends StatefulWidget {
@@ -53,6 +54,9 @@ class _KSparklineState extends State<KSparkline>
   final ValueNotifier<double> _pingValue = ValueNotifier<double>(0.0);
   Timer? _pingTimer;
   int _pingElapsedMs = 0;
+  int _completedPulses = 0;
+  bool _pingFinished = false;
+  bool _wasTickerEnabled = false;
   bool _initialized = false;
   int? _scrubIndex;
 
@@ -62,29 +66,53 @@ class _KSparklineState extends State<KSparkline>
     _drawController = AnimationController(
       vsync: this,
       duration: KMotion.sparklineDraw,
-    );
+    )..addStatusListener(_handleDrawStatus);
+  }
+
+  void _handleDrawStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted) {
+      _syncPingTimer();
+    }
+  }
+
+  void _stopPingTimer({bool resetProgress = true}) {
+    if (_pingTimer != null) {
+      _pingTimer!.cancel();
+      _pingTimer = null;
+    }
+    if (resetProgress) {
+      _pingElapsedMs = 0;
+      _pingValue.value = 0.0;
+    }
   }
 
   void _syncPingTimer() {
+    final tm = TickerMode.valuesOf(context).enabled;
+    final drift = KEffectsScope.effectiveOf(context).ambientDrift;
+    final drawDone = _drawController.value >= 0.99;
     final ambientActive =
-        KEffectsScope.effectiveOf(context).ambientDrift &&
-        TickerMode.valuesOf(context).enabled &&
-        _scrubIndex == null;
+        drift && tm && _scrubIndex == null && !_pingFinished && drawDone;
     if (ambientActive) {
       if (_pingTimer == null) {
         final periodMs = KMotion.liveDotPing.inMilliseconds;
+        final stepMs = KMotion.liveDotStep.inMilliseconds;
         _pingTimer = Timer.periodic(KMotion.liveDotStep, (_) {
           if (!mounted) return;
-          _pingElapsedMs =
-              (_pingElapsedMs + KMotion.liveDotStep.inMilliseconds) % periodMs;
+          _pingElapsedMs += stepMs;
+          if (_pingElapsedMs >= periodMs) {
+            _completedPulses++;
+            _pingElapsedMs = 0;
+            if (_completedPulses >= KMotion.liveDotMaxPulses) {
+              _stopPingTimer(resetProgress: true);
+              setState(() => _pingFinished = true);
+              return;
+            }
+          }
           _pingValue.value = _pingElapsedMs / periodMs;
         });
       }
-    } else if (_pingTimer != null) {
-      _pingTimer!.cancel();
-      _pingTimer = null;
-      _pingElapsedMs = 0;
-      _pingValue.value = 0.0;
+    } else {
+      _stopPingTimer(resetProgress: true);
     }
   }
 
@@ -92,16 +120,27 @@ class _KSparklineState extends State<KSparkline>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final tm = TickerMode.valuesOf(context).enabled;
 
     if (!_initialized) {
       _initialized = true;
+      _wasTickerEnabled = tm;
       if (reduceMotion) {
         _drawController.value = 1;
+        _pingFinished = true;
       } else {
         _drawController.forward(from: 0);
       }
-    } else if (reduceMotion && _drawController.isAnimating) {
-      _drawController.value = 1;
+    } else {
+      if (reduceMotion) {
+        if (_drawController.isAnimating) _drawController.value = 1;
+        _pingFinished = true;
+      } else if (!_wasTickerEnabled && tm) {
+        // Home became visible again: replay the bounded 3-pulse greeting.
+        _completedPulses = 0;
+        _pingFinished = false;
+      }
+      _wasTickerEnabled = tm;
     }
 
     _syncPingTimer();
@@ -112,18 +151,22 @@ class _KSparklineState extends State<KSparkline>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.values != widget.values) {
       _scrubIndex = null;
+      _completedPulses = 0;
       if (MediaQuery.disableAnimationsOf(context)) {
         _drawController.value = 1;
+        _pingFinished = true;
       } else {
+        _pingFinished = false;
         _drawController.forward(from: 0);
       }
+      _syncPingTimer();
     }
   }
 
   @override
   void dispose() {
-    _pingTimer?.cancel();
-    _pingTimer = null;
+    _drawController.removeStatusListener(_handleDrawStatus);
+    _stopPingTimer(resetProgress: false);
     _pingValue.dispose();
     _drawController.dispose();
     super.dispose();
@@ -163,7 +206,8 @@ class _KSparklineState extends State<KSparkline>
     final showPing =
         KEffectsScope.effectiveOf(context).ambientDrift &&
         TickerMode.valuesOf(context).enabled &&
-        _scrubIndex == null;
+        _scrubIndex == null &&
+        !_pingFinished;
     final cum = _computeCumulative();
     final last = _lastActiveIndex();
     final activeIdx = (_scrubIndex ?? last)
