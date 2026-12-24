@@ -184,14 +184,29 @@ class TransactionDetailScreen extends ConsumerWidget {
         categories: categories,
         selectedCategoryId: tx.categoryId,
         kind: kind,
+        includePresets: kind == CategoryKind.expense,
       );
       if (choice == null || !context.mounted) return;
-      final nextCatId = switch (choice) {
-        PickerCategoryChoice(:final category) => category.id,
-        PickerNoneChoice() => null,
-        PickerAllCategoriesChoice() => tx.categoryId,
-      };
-      if (nextCatId == tx.categoryId) return;
+      final ({String? categoryId, NewCategoryInput? newCategory})? change =
+          switch (choice) {
+            PickerCategoryChoice(:final category) => (
+              categoryId: category.id,
+              newCategory: null,
+            ),
+            PickerPresetChoice(:final preset) => (
+              categoryId: null,
+              newCategory: NewCategoryInput(
+                name: preset.name,
+                iconKey: preset.iconKey,
+              ),
+            ),
+            PickerNoneChoice() => (categoryId: null, newCategory: null),
+            PickerAllCategoriesChoice() => null,
+          };
+      if (change == null) return;
+      if (change.newCategory == null && change.categoryId == tx.categoryId) {
+        return;
+      }
       final draft = TransactionDraft(
         id: tx.id,
         type: tx.type,
@@ -201,15 +216,14 @@ class TransactionDetailScreen extends ConsumerWidget {
         occurredTime: tx.occurredTime,
         accountId: tx.accountId,
         toAccountId: tx.toAccountId,
-        categoryId: nextCatId,
+        categoryId: change.categoryId,
         refundOfId: tx.refundOfId,
         note: tx.note,
         source: tx.source,
-        rejectedCategoryId: tx.categoryId,
       );
       final result = await ref
           .read(transactionRepositoryProvider)
-          .saveTransaction(draft, rejectedCategoryId: tx.categoryId);
+          .saveTransaction(draft, newCategory: change.newCategory);
       if (!context.mounted) return;
       if (result is SaveTransactionSuccess) {
         KToast.show(context, message: 'Saved');

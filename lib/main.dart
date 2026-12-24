@@ -18,7 +18,6 @@ import 'package:koshya/data/repositories/backup_service.dart';
 import 'package:koshya/dev/database_check_screen.dart';
 import 'package:koshya/dev/shared/effects_debug_screen.dart';
 import 'package:koshya/dev/shared/showpiece_screen.dart';
-import 'package:koshya/dev/shared/suggester_playground_screen.dart';
 import 'package:koshya/domain/app_prefs.dart';
 import 'package:koshya/domain/backup/backup.dart';
 import 'package:koshya/domain/clock.dart';
@@ -156,11 +155,6 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
         label: 'Design system gallery',
         routeSegment: 'gallery',
         builder: (_) => const DesignSystemGalleryScreen(),
-      ),
-      KoshyaDevTool(
-        label: 'Suggester playground',
-        routeSegment: 'suggester',
-        builder: (_) => const SuggesterPlaygroundScreen(),
       ),
       KoshyaDevTool(
         label: 'Effects',

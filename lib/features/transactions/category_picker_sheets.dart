@@ -1,9 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:koshya/domain/category_name.dart';
+import 'package:koshya/domain/category_presets.dart';
 import 'package:koshya/domain/models/models.dart';
-import 'package:koshya/domain/suggester/suggester.dart';
-import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,19 +27,38 @@ final class PickerCategoryChoice extends AllCategoryPickerChoice {
   final Category category;
 }
 
-/// Opens a small modal bottom sheet to create a pending new category name or
-/// edit a suggested new category name.
-///
-/// Validates non-empty after trim and checks for duplicates/aliases using
-/// [AddTransactionLogic.findMatchingCategoryForName] (via [CategorySuggester]).
-/// Does NOT write anything to the database.
-Future<String?> showCategoryNameSheet(
+/// Choice representing one of the 15 ready-made **Spent** categories (created
+/// only when the transaction is saved).
+final class PickerPresetChoice extends AllCategoryPickerChoice {
+  const PickerPresetChoice(this.preset);
+
+  final CategoryPreset preset;
+}
+
+/// Result returned when the user enters a new category name and icon.
+class NewCategoryFormResult {
+  const NewCategoryFormResult({required this.name, required this.iconKey});
+
+  final String name;
+  final String iconKey;
+}
+
+String _humanizeIconKey(String key) {
+  return key
+      .split('_')
+      .map(
+        (part) => part.isEmpty
+            ? part
+            : '${part[0].toUpperCase()}${part.substring(1)}',
+      )
+      .join(' ');
+}
+
+/// Opens a modal sheet letting the user pick a category icon: the 15 custom
+/// monochrome icons appear first, followed by the existing design icons.
+Future<String?> showCategoryIconPickerSheet(
   BuildContext context, {
-  required String title,
-  String? initialName,
-  required CategoryKind kind,
-  required List<Category> existingCategories,
-  required CategorySuggester? suggester,
+  required String selectedIconKey,
 }) {
   final reduceMotion = MediaQuery.disableAnimationsOf(context);
   return showModalBottomSheet<String>(
@@ -58,12 +77,154 @@ Future<String?> showCategoryNameSheet(
       curve: reduceMotion ? Curves.linear : KMotion.apple,
       reverseCurve: reduceMotion ? Curves.linear : KMotion.exit,
     ),
+    builder: (_) => _IconPickerSheetBody(selectedIconKey: selectedIconKey),
+  );
+}
+
+class _IconPickerSheetBody extends StatelessWidget {
+  const _IconPickerSheetBody({required this.selectedIconKey});
+
+  final String selectedIconKey;
+
+  Widget _buildGrid(BuildContext context, List<String> keys) {
+    final p = context.kColors;
+    return Wrap(
+      spacing: KSpace.sm,
+      runSpacing: KSpace.sm,
+      children: [
+        for (final key in keys)
+          Semantics(
+            button: true,
+            selected: key == selectedIconKey,
+            label: _humanizeIconKey(key),
+            excludeSemantics: true,
+            child: KInteractiveSurface(
+              onTap: () => Navigator.of(context).pop(key),
+              minWidth: KSize.touchMin,
+              minHeight: KSize.touchMin,
+              borderRadius: BorderRadius.circular(KRadius.tile),
+              builder: (context, state) {
+                final isSelected = key == selectedIconKey;
+                final bg = isSelected
+                    ? p.ink.withValues(alpha: KPalette.categoryTileFillAlpha)
+                    : (state.pressed ? p.silver : p.surfaceMuted);
+                return Container(
+                  width: KSize.touchMin,
+                  height: KSize.touchMin,
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: BorderRadius.circular(KRadius.tile),
+                    border: isSelected || state.focused
+                        ? Border.all(color: p.ink, width: KStroke.focus)
+                        : null,
+                  ),
+                  alignment: Alignment.center,
+                  child: KIcon(
+                    key,
+                    size: KGlassMetrics.tileIconSize,
+                    color: p.ink,
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.kColors;
+    final media = MediaQuery.of(context);
+    final bottomPad = math.max(
+      KGlassMetrics.bottomHomePad,
+      media.viewPadding.bottom + KSpace.md,
+    );
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: media.size.height * 0.78),
+      child: KGlass(
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(KRadius.sheet),
+        ),
+        solidFallbackColor: p.surface,
+        fillTop: p.glassSheetFillTop,
+        fillBottom: p.glassSheetFillBottom,
+        child: SafeArea(
+          top: false,
+          bottom: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(KSpace.xl, 0, KSpace.xl, bottomPad),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _PickerDragHandle(),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Choose icon',
+                    style: KText.sectionTitle.copyWith(color: p.ink),
+                  ),
+                ),
+                const SizedBox(height: KSpace.lg),
+                Text(
+                  'Category icons',
+                  style: KText.dateHeader.copyWith(color: p.textSecondary),
+                ),
+                const SizedBox(height: KSpace.sm),
+                _buildGrid(context, kCustomCategoryIconKeys),
+                const SizedBox(height: KSpace.xl),
+                Text(
+                  'More icons',
+                  style: KText.dateHeader.copyWith(color: p.textSecondary),
+                ),
+                const SizedBox(height: KSpace.sm),
+                _buildGrid(context, kDesignCategoryIconKeys),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens a small modal bottom sheet to create a pending new category name and
+/// optional icon (defaults to `'tag'`).
+///
+/// Validates non-empty after trim and checks for duplicates/aliases using
+/// [findDuplicateCategoryForName]. Does NOT write anything to the database.
+Future<NewCategoryFormResult?> showCategoryNameSheet(
+  BuildContext context, {
+  required String title,
+  String? initialName,
+  String initialIconKey = kDefaultCustomCategoryIconKey,
+  required CategoryKind kind,
+  required List<Category> existingCategories,
+}) {
+  final reduceMotion = MediaQuery.disableAnimationsOf(context);
+  return showModalBottomSheet<NewCategoryFormResult>(
+    context: context,
+    isScrollControlled: true,
+    useRootNavigator: true,
+    backgroundColor: KColors.transparent,
+    barrierColor: context.kColors.scrim,
+    elevation: 0,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(KRadius.sheet)),
+    ),
+    sheetAnimationStyle: AnimationStyle(
+      duration: reduceMotion ? KMotion.reduceMotion : KMotion.sheetIn,
+      reverseDuration: reduceMotion ? KMotion.reduceMotion : KMotion.sheetOut,
+      curve: reduceMotion ? Curves.linear : KMotion.apple,
+      reverseCurve: reduceMotion ? Curves.linear : KMotion.exit,
+    ),
     builder: (_) => _CategoryNameSheetBody(
       title: title,
       initialName: initialName ?? '',
+      initialIconKey: initialIconKey,
       kind: kind,
       existingCategories: existingCategories,
-      suggester: suggester,
     ),
   );
 }
@@ -72,16 +233,16 @@ class _CategoryNameSheetBody extends StatefulWidget {
   const _CategoryNameSheetBody({
     required this.title,
     required this.initialName,
+    required this.initialIconKey,
     required this.kind,
     required this.existingCategories,
-    required this.suggester,
   });
 
   final String title;
   final String initialName;
+  final String initialIconKey;
   final CategoryKind kind;
   final List<Category> existingCategories;
-  final CategorySuggester? suggester;
 
   @override
   State<_CategoryNameSheetBody> createState() => _CategoryNameSheetBodyState();
@@ -89,6 +250,7 @@ class _CategoryNameSheetBody extends StatefulWidget {
 
 class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
   late final TextEditingController _controller;
+  late String _iconKey = widget.initialIconKey;
   String? _errorText;
   Category? _duplicateMatch;
 
@@ -106,12 +268,22 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
   }
 
   void _updateDuplicateMatch(String raw) {
-    _duplicateMatch = AddTransactionLogic.findMatchingCategoryForName(
+    _duplicateMatch = findDuplicateCategoryForName(
       rawName: raw,
       kind: widget.kind,
       categories: widget.existingCategories,
-      suggester: widget.suggester,
     );
+  }
+
+  Future<void> _pickIcon() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final picked = await showCategoryIconPickerSheet(
+      context,
+      selectedIconKey: _iconKey,
+    );
+    if (picked != null && mounted) {
+      setState(() => _iconKey = picked);
+    }
   }
 
   void _submit() {
@@ -120,11 +292,13 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
       setState(() => _errorText = 'Enter a category name.');
       return;
     }
-    Navigator.of(context).pop(trimmed);
+    Navigator.of(context)
+        .pop(NewCategoryFormResult(name: trimmed, iconKey: _iconKey));
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.kColors;
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     final duplicate = _duplicateMatch;
 
@@ -132,9 +306,9 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
       borderRadius: const BorderRadius.vertical(
         top: Radius.circular(KRadius.sheet),
       ),
-      solidFallbackColor: context.kColors.surface,
-      fillTop: context.kColors.glassSheetFillTop,
-      fillBottom: context.kColors.glassSheetFillBottom,
+      solidFallbackColor: p.surface,
+      fillTop: p.glassSheetFillTop,
+      fillBottom: p.glassSheetFillBottom,
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -154,9 +328,7 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
                 header: true,
                 child: Text(
                   widget.title,
-                  style: KText.sectionTitle.copyWith(
-                    color: context.kColors.ink,
-                  ),
+                  style: KText.sectionTitle.copyWith(color: p.ink),
                 ),
               ),
               const SizedBox(height: KSpace.md),
@@ -177,29 +349,70 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
                 },
                 onSubmitted: (_) => _submit(),
               ),
-              if (duplicate != null) ...[
+              if (duplicate == null) ...[
+                const SizedBox(height: KSpace.md),
+                Semantics(
+                  button: true,
+                  label: 'Change icon, current ${_humanizeIconKey(_iconKey)}',
+                  excludeSemantics: true,
+                  child: KInteractiveSurface(
+                    onTap: () => unawaited(_pickIcon()),
+                    minWidth: KSize.touchMin,
+                    minHeight: KSize.input,
+                    borderRadius: BorderRadius.circular(KRadius.input),
+                    builder: (context, state) => Container(
+                      constraints: const BoxConstraints(minHeight: KSize.input),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: KSpace.md,
+                        vertical: KSpace.sm,
+                      ),
+                      decoration: BoxDecoration(
+                        color: state.pressed ? p.silver : p.surfaceMuted,
+                        borderRadius: BorderRadius.circular(KRadius.input),
+                        border: state.focused
+                            ? Border.all(color: p.ink, width: KStroke.focus)
+                            : null,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: KSize.iconCircle,
+                            height: KSize.iconCircle,
+                            decoration: BoxDecoration(
+                              color: p.silver.withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(KRadius.tile),
+                            ),
+                            alignment: Alignment.center,
+                            child: KIcon(
+                              _iconKey,
+                              size: KGlassMetrics.tileIconSize,
+                              color: p.ink,
+                            ),
+                          ),
+                          const SizedBox(width: KSpace.md),
+                          Expanded(
+                            child: Text(
+                              'Icon: ${_humanizeIconKey(_iconKey)}',
+                              style: KText.input.copyWith(color: p.ink),
+                            ),
+                          ),
+                          KIcon(
+                            'right',
+                            size: KGlassMetrics.searchIconSize,
+                            color: p.textSecondary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ] else ...[
                 const SizedBox(height: KSpace.sm),
                 Semantics(
                   liveRegion: true,
-                  child: Row(
-                    children: [
-                      ExcludeSemantics(
-                        child: KIcon(
-                          'sparkle',
-                          size: KSpace.lg,
-                          color: context.kColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(width: KSpace.xs),
-                      Expanded(
-                        child: Text(
-                          "Using existing '${duplicate.name}'",
-                          style: KText.secondary.copyWith(
-                            color: context.kColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    "Using existing '${duplicate.name}'",
+                    style: KText.secondary.copyWith(color: p.textSecondary),
                   ),
                 ),
               ],
@@ -226,13 +439,17 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
 }
 
 /// Opens a searchable modal bottom sheet listing all non-archived categories of
-/// [kind] (or both kinds when [kind] is `null`), plus a `"Needs category"`
-/// option and optional `"All categories"` option.
+/// [kind] (or both kinds when [kind] is `null`), optional `"All categories"`
+/// filter row, `"Needs category"` row, and (for Spent entry only when
+/// [includePresets] is true) the remaining non-duplicate ready-made Spent
+/// choices.
 Future<AllCategoryPickerChoice?> showAllCategoriesPickerSheet(
   BuildContext context, {
   required List<Category> categories,
   required String? selectedCategoryId,
   required CategoryKind? kind,
+  String? selectedPresetName,
+  bool includePresets = false,
   bool includeAllCategoriesOption = false,
   bool allCategoriesSelected = false,
   String noneLabel = 'None (Needs category)',
@@ -257,7 +474,9 @@ Future<AllCategoryPickerChoice?> showAllCategoriesPickerSheet(
     builder: (_) => _AllCategoriesSheetBody(
       categories: categories,
       selectedCategoryId: selectedCategoryId,
+      selectedPresetName: selectedPresetName,
       kind: kind,
+      includePresets: includePresets,
       includeAllCategoriesOption: includeAllCategoriesOption,
       allCategoriesSelected: allCategoriesSelected,
       noneLabel: noneLabel,
@@ -269,7 +488,9 @@ class _AllCategoriesSheetBody extends StatefulWidget {
   const _AllCategoriesSheetBody({
     required this.categories,
     required this.selectedCategoryId,
+    required this.selectedPresetName,
     required this.kind,
+    required this.includePresets,
     required this.includeAllCategoriesOption,
     required this.allCategoriesSelected,
     required this.noneLabel,
@@ -277,7 +498,9 @@ class _AllCategoriesSheetBody extends StatefulWidget {
 
   final List<Category> categories;
   final String? selectedCategoryId;
+  final String? selectedPresetName;
   final CategoryKind? kind;
+  final bool includePresets;
   final bool includeAllCategoriesOption;
   final bool allCategoriesSelected;
   final String noneLabel;
@@ -313,21 +536,41 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
             media.viewPadding.bottom + KSpace.md,
           );
     final needle = normalizeCategoryNameKey(_search);
+    final rawNeedle = _search.trim().toLowerCase();
 
     final filtered = widget.categories
         .where((c) {
           if (c.isArchived) return false;
           if (widget.kind != null && c.kind != widget.kind) return false;
-          if (needle.isEmpty) return true;
+          if (needle.isEmpty && rawNeedle.isEmpty) return true;
           return c.nameKey.contains(needle) ||
-              c.name.toLowerCase().contains(_search.trim().toLowerCase());
+              c.name.toLowerCase().contains(rawNeedle);
         })
         .toList(growable: false);
+
+    final presets = widget.includePresets && widget.kind == CategoryKind.expense
+        ? availableSpentPresets(widget.categories)
+              .where((preset) {
+                if (needle.isEmpty && rawNeedle.isEmpty) return true;
+                if (preset.name.toLowerCase().contains(rawNeedle)) return true;
+                if (preset.nameKey.contains(needle)) return true;
+                return preset.aliases.any(
+                  (a) => a.toLowerCase().contains(rawNeedle),
+                );
+              })
+              .toList(growable: false)
+        : const <CategoryPreset>[];
+
     final noneSelected =
-        widget.selectedCategoryId == null && !widget.allCategoriesSelected;
+        widget.selectedCategoryId == null &&
+        widget.selectedPresetName == null &&
+        !widget.allCategoriesSelected;
     final hasAnySourceCategories = widget.categories.any(
       (c) => !c.isArchived && (widget.kind == null || c.kind == widget.kind),
     );
+    final selectedPresetKey = widget.selectedPresetName == null
+        ? null
+        : normalizeCategoryNameKey(widget.selectedPresetName!);
 
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -405,21 +648,57 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                             filtered[i].iconKey,
                             name: filtered[i].name,
                           ),
+                          hue: categoryHueForNameOrId(
+                            categoryName: filtered[i].name,
+                            categoryId: filtered[i].id,
+                            palette: p,
+                          ),
                           selected: widget.selectedCategoryId == filtered[i].id,
                           showDivider: i < filtered.length - 1,
                           onTap: () =>
                               Navigator.of(context)
                                   .pop(PickerCategoryChoice(filtered[i])),
                         ),
-                      if (filtered.isEmpty)
+                      if (presets.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: KSpace.lg,
+                            bottom: KSpace.xs,
+                          ),
+                          child: Text(
+                            'Ready-made',
+                            style: KText.dateHeader.copyWith(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                        ),
+                        for (var i = 0; i < presets.length; i++)
+                          _PickerCategoryRow(
+                            title: presets[i].name,
+                            iconName: presets[i].iconKey,
+                            hue: categoryHueForNameOrId(
+                              categoryName: presets[i].name,
+                              categoryId: presets[i].iconKey,
+                              palette: p,
+                            ),
+                            selected:
+                                selectedPresetKey != null &&
+                                presets[i].nameKey == selectedPresetKey,
+                            showDivider: i < presets.length - 1,
+                            onTap: () =>
+                                Navigator.of(context)
+                                    .pop(PickerPresetChoice(presets[i])),
+                          ),
+                      ],
+                      if (filtered.isEmpty && presets.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(
                             vertical: KSpace.xxl + KSpace.lg,
                           ),
                           child: Text(
-                            hasAnySourceCategories
+                            hasAnySourceCategories || widget.includePresets
                                 ? 'No match. Try another name.'
-                                : 'No categories yet. They appear as you add expenses.',
+                                : 'No categories yet. They appear as you add transactions.',
                             style: KText.body.copyWith(color: p.textSecondary),
                             textAlign: TextAlign.center,
                           ),
@@ -441,6 +720,7 @@ class _PickerCategoryRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     required this.iconName,
+    this.hue,
     required this.selected,
     required this.showDivider,
     required this.onTap,
@@ -449,6 +729,7 @@ class _PickerCategoryRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final String iconName;
+  final Color? hue;
   final bool selected;
   final bool showDivider;
   final VoidCallback onTap;
@@ -457,6 +738,10 @@ class _PickerCategoryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.kColors;
     final label = subtitle == null ? title : '$title, $subtitle';
+    final tileBg = hue != null
+        ? hue!.withValues(alpha: KPalette.categoryTileFillAlpha)
+        : p.silver.withValues(alpha: 0.6);
+    final iconColor = hue ?? p.ink;
     return Semantics(
       button: true,
       selected: selected,
@@ -486,14 +771,14 @@ class _PickerCategoryRow extends StatelessWidget {
                       width: KSize.iconCircle,
                       height: KSize.iconCircle,
                       decoration: BoxDecoration(
-                        color: p.silver.withValues(alpha: 0.6),
-                        shape: BoxShape.circle,
+                        color: tileBg,
+                        borderRadius: BorderRadius.circular(KRadius.tile),
                       ),
                       alignment: Alignment.center,
                       child: KIcon(
                         iconName,
                         size: KGlassMetrics.searchIconSize,
-                        color: p.ink,
+                        color: iconColor,
                       ),
                     ),
                     const SizedBox(width: KSpace.md),

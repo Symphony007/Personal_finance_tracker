@@ -283,3 +283,17 @@ Ground truth generated locally (Option B approved) from `docs/design_reference/f
 - **Utility token:** Added `KColors.pureWhite` (`#FFFFFF`) in `lib/ui/tokens/colors.dart` for `KLogoMark` top highlight and `KPaperGrain` screen-blend overlay so zero raw colours exist outside `lib/ui/tokens/`.
 - **Backwards compatibility for prefs & backups:** Existing `koshya_prefs.json` ignores (and preserves as an unknown key) any legacy `"appearance"` value. Existing `.koshya` v1 backups stay restorable without a format bump: `encodeBackupPayload` emits `"appearance": "dark"` and `decodeBackupPayload` accepts and ignores any string `"appearance"` value on restore.
 - **Historical reference untouched:** `docs/design_reference/` remains unmodified as historical ground truth.
+
+## 2026-12-24 — Manual Categories, 15 Spent Presets & Custom PNG Icons (`feat/manual-categories-and-custom-icons`)
+
+- **Part A — Phase 4 Step 2 & dark-only merged into `main` locally (`35e94ec`):** Owner tested Step 2 on phone; merged `feat/phase4-step2-refunds-voiding` (`3875359` + `4c6e499`) into `main` locally without pushing. Phase 4 Step 3 (category rename/archive/merge/safe delete) was **not** built yet, so this work branched directly from `main`.
+- **Part B — Category suggestions & hint learning permanently removed (overrides brief 3.2/3.5/5 & HLD D8/7.3):**
+  - Removed `lib/domain/suggester/`, `lib/data/assets/vocabulary_loader.dart`, `assets/data/vocabulary.json`, `lib/dev/shared/suggester_playground_screen.dart`, `vocabularyProvider`, `categorySuggesterProvider`, and all `applyHintUpdates` calls in `DriftTransactionRepository` and `InMemoryTransactionRepository`.
+  - Kept the `keyword_hint` DB table (`schemaVersion = 1`), `KeywordHint` model, and backup payload `keyword_hints` section unchanged so older `.koshya` v1 backups restore cleanly.
+  - Add/Edit category choice is strictly manual (no sparkle, no preselection, no automatic text-based category). Unselected stays `"Needs category"`. `watchUsage` orders by most recent first (`last_used_on DESC`), then frequent (`use_count DESC`), then alphabetical.
+  - Added 15 **Spent-only** ready-made choices in `lib/domain/category_presets.dart` (never seeded, never contains `"Other"`, written to DB only on Save, duplicate-suppressed against existing exact/alias expense categories).
+- **Part C — 15 custom monochrome PNG category icons:**
+  - Untouched originals archived in `docs/design_reference/icon_originals/`; normalized filenames `repairs.png -> repairs_services.png` and `socials.png -> social.png` in `assets/category_icons/`.
+  - Trimmed, uniformly aspect-preserved, centered with `~45 px` padding at `512×512` RGBA via an external Pillow script (zero project dependency), registered in `pubspec.yaml`, decoded at display size (`cacheWidth`/`cacheHeight`), and tinted with `BlendMode.srcIn` inside `KIcon`.
+  - Icon precedence updated: user's stored `icon_key` always wins; otherwise matches preset name or clear equivalent alias without renaming user data; otherwise legacy fallback or `'tag'`. Added `showCategoryIconPickerSheet` (15 custom icons first, then design vector icons; custom categories default to `'tag'`) wired into `+ New`.
+  - **Dark-only note:** Exported `docs/design_reference/compare/icons.png` in dark mode only because light mode was permanently removed in `4c6e499`.

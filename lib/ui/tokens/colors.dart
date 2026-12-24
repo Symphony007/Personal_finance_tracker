@@ -393,17 +393,29 @@ abstract final class KColors {
       Color(0xFFF078AD), // rose
       Color(0xFF9FA7B5), // slate
     ],
-    // Exact TSX CAT_HUE values from figma_src/ui.tsx (all >= 4.2:1 on #000).
+    // Exact TSX CAT_HUE values plus the 15 Spent preset names (all >= 3.0:1 on
+    // #000 and 15%-tinted #1C1C1E).
     namedCategoryHues: <String, Color>{
       'Food & Dining': Color(0xFFE8743B),
       'Groceries': Color(0xFF2FA85A),
       'Transport': Color(0xFF3B82F6),
+      'Shopping & Clothing': Color(0xFFD6559B),
       'Shopping': Color(0xFFD6559B),
+      'Household': Color(0xFFC99B6B),
+      'Bills & Utilities': Color(0xFFD9A000),
       'Bills': Color(0xFFD9A000),
+      'Internet & Subscriptions': Color(0xFF38B6DB),
+      'Health (Medicines)': Color(0xFFEE4B4B),
       'Health': Color(0xFFEE4B4B),
+      'Personal Care': Color(0xFFF078AD),
+      'Fitness & Sports': Color(0xFF3CC2C5),
+      'Social': Color(0xFF8B5CF6),
       'Entertainment': Color(0xFF8B5CF6),
+      'Games': Color(0xFFB286FF),
       'Travel': Color(0xFF0EA5B7),
       'Education': Color(0xFF6366F1),
+      'Tech & Gadgets': Color(0xFF64A0FF),
+      'Repairs & Services': Color(0xFFE5B53A),
       'Gifts': Color(0xFFEC4899),
       'Salary': Color(0xFF14924F),
       'Refund': Color(0xFF14924F),

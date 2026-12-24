@@ -1,4 +1,3 @@
-import 'package:koshya/data/memory/in_memory_keyword_hint_repository.dart';
 import 'package:koshya/data/memory/in_memory_store.dart';
 import 'package:koshya/data/repositories/transaction_filters.dart';
 import 'package:koshya/data/repositories/transaction_repository.dart';
@@ -21,7 +20,6 @@ class InMemoryTransactionRepository implements TransactionRepository {
     NewCategoryInput? newCategory,
     String? rejectedCategoryId,
   }) async {
-    final effectiveRejectedId = rejectedCategoryId ?? draft.rejectedCategoryId;
     return _store.runInTransaction(() {
       final account = _store.accounts[draft.accountId];
       final toAccount = draft.toAccountId != null
@@ -119,54 +117,6 @@ class InMemoryTransactionRepository implements TransactionRepository {
       );
 
       _store.transactions[savedTx.id] = savedTx;
-
-      if (existingTx == null) {
-        if (resolvedCategory != null || effectiveRejectedId != null) {
-          final tokens = extractHintTokens(savedTx.note);
-          if (tokens.isNotEmpty) {
-            InMemoryKeywordHintRepository.applyHintUpdates(
-              _store.keywordHints,
-              categoryId: resolvedCategory?.id,
-              tokens: tokens,
-              rejectedCategoryId: effectiveRejectedId,
-            );
-          }
-        }
-      } else {
-        final categoryChanged = existingTx.categoryId != resolvedCategory?.id;
-        if (categoryChanged) {
-          if (existingTx.categoryId != null) {
-            final oldTokens = extractHintTokens(existingTx.note);
-            if (oldTokens.isNotEmpty) {
-              InMemoryKeywordHintRepository.applyHintUpdates(
-                _store.keywordHints,
-                tokens: oldTokens,
-                rejectedCategoryId: existingTx.categoryId,
-              );
-            }
-          }
-          if (resolvedCategory != null) {
-            final newTokens = extractHintTokens(savedTx.note);
-            if (newTokens.isNotEmpty) {
-              InMemoryKeywordHintRepository.applyHintUpdates(
-                _store.keywordHints,
-                categoryId: resolvedCategory.id,
-                tokens: newTokens,
-              );
-            }
-          }
-        } else if (effectiveRejectedId != null &&
-            effectiveRejectedId != resolvedCategory?.id) {
-          final tokens = extractHintTokens(savedTx.note);
-          if (tokens.isNotEmpty) {
-            InMemoryKeywordHintRepository.applyHintUpdates(
-              _store.keywordHints,
-              tokens: tokens,
-              rejectedCategoryId: effectiveRejectedId,
-            );
-          }
-        }
-      }
 
       return SaveTransactionSuccess(
         transaction: savedTx,
@@ -376,16 +326,6 @@ class InMemoryTransactionRepository implements TransactionRepository {
         updatedAt: _store.clock.nowUtc(),
       );
       _store.transactions[id] = updated;
-      if (tx.categoryId != null) {
-        final tokens = extractHintTokens(tx.note);
-        if (tokens.isNotEmpty) {
-          InMemoryKeywordHintRepository.applyHintUpdates(
-            _store.keywordHints,
-            tokens: tokens,
-            rejectedCategoryId: tx.categoryId,
-          );
-        }
-      }
       return TransactionActionSuccess(updated);
     });
   }
@@ -415,16 +355,6 @@ class InMemoryTransactionRepository implements TransactionRepository {
         updatedAt: _store.clock.nowUtc(),
       );
       _store.transactions[id] = updated;
-      if (tx.categoryId != null) {
-        final tokens = extractHintTokens(tx.note);
-        if (tokens.isNotEmpty) {
-          InMemoryKeywordHintRepository.applyHintUpdates(
-            _store.keywordHints,
-            categoryId: tx.categoryId,
-            tokens: tokens,
-          );
-        }
-      }
       return TransactionActionSuccess(updated);
     });
   }

@@ -602,6 +602,8 @@ class _ActivityFiltersSheet extends ConsumerWidget {
         controller.setCategoryFilter(const NeedsCategoryFilter());
       case PickerCategoryChoice(:final category):
         controller.setCategoryFilter(SpecificCategoryFilter(category.id));
+      case PickerPresetChoice():
+        break;
     }
   }
 

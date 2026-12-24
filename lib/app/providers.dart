@@ -1,6 +1,4 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:koshya/data/assets/vocabulary_loader.dart';
 import 'package:koshya/data/memory/in_memory_app_prefs_repository.dart';
 import 'package:koshya/data/memory/in_memory_backup_service.dart';
 import 'package:koshya/data/repositories/app_prefs_repository.dart';
@@ -11,7 +9,6 @@ import 'package:koshya/domain/id_generator.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/reporting/account_balances.dart';
 import 'package:koshya/domain/reporting/monthly_summary.dart';
-import 'package:koshya/domain/suggester/suggester.dart';
 
 /// Wall-clock provider (overridable in tests and demo presets).
 final clockProvider = Provider<Clock>((ref) => const SystemClock());
@@ -165,19 +162,6 @@ final recentTransactionsProvider =
     StreamProvider.family<List<Transaction>, int>((ref, limit) {
       return ref.watch(transactionRepositoryProvider).watchRecent(limit: limit);
     });
-
-/// Built-in starter vocabulary loaded once from `assets/data/vocabulary.json`.
-final vocabularyProvider = FutureProvider<Vocabulary>((ref) {
-  return loadVocabularyFromAsset(rootBundle.loadString);
-});
-
-/// Configured pluggable category suggester (currently keyword-based).
-final categorySuggesterProvider = FutureProvider<CategorySuggester>((
-  ref,
-) async {
-  final vocabulary = await ref.watch(vocabularyProvider.future);
-  return KeywordCategorySuggester(vocabulary);
-});
 
 /// Pre-loaded onboarding completion flag (read before `runApp`).
 final initialOnboardingCompletedProvider = Provider<bool>((ref) => true);

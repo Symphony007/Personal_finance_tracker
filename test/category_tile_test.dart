@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koshya/app/theme.dart';
+import 'package:koshya/domain/category_presets.dart';
 import 'package:koshya/ui/components/k_category_tile.dart';
 import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -45,6 +46,28 @@ void main() {
       }
       expect(hue, isNot(p.received));
       expect(hue, isNot(p.destructive));
+    }
+
+    // All 15 custom Spent preset hues must also pass >= 3.0:1 over 15% tint
+    // on both surface and canvas in dark mode.
+    for (final preset in kSpentCategoryPresets) {
+      final hue = categoryHueForNameOrId(
+        categoryName: preset.name,
+        categoryId: preset.iconKey,
+        palette: p,
+      );
+      final tint = hue.withValues(alpha: KPalette.categoryTileFillAlpha);
+      for (final base in [('surface', p.surface), ('canvas', p.canvas)]) {
+        final effectiveBg = Color.alphaBlend(tint, base.$2);
+        final ratio = _contrastRatio(hue, effectiveBg);
+        expect(
+          ratio,
+          greaterThanOrEqualTo(3.0),
+          reason:
+              '[dark preset ${preset.name}] on 15% tint over ${base.$1}: '
+              '${ratio.toStringAsFixed(2)}:1 < 3.0:1',
+        );
+      }
     }
   });
 

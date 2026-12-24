@@ -59,21 +59,15 @@ class CategoriesScreen extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    Container(
-                      width: KSize.iconCircle,
-                      height: KSize.iconCircle,
-                      decoration: BoxDecoration(
-                        color: p.silver.withValues(alpha: 0.6),
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: KIcon(
+                    KCategoryTile(
+                      categoryId: active[i].id,
+                      categoryName: active[i].name,
+                      icon: KIcon(
                         iconNameForCategoryKey(
                           active[i].iconKey,
                           name: active[i].name,
                         ),
                         size: KGlassMetrics.searchIconSize,
-                        color: p.ink,
                       ),
                     ),
                     const SizedBox(width: KSpace.md),

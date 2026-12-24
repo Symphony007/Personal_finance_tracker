@@ -65,8 +65,6 @@ class InMemoryCategoryRepository implements CategoryRepository {
               )
               .toList()
             ..sort((a, b) {
-              final countCmp = b.useCount.compareTo(a.useCount);
-              if (countCmp != 0) return countCmp;
               final aDate = a.lastUsedOn;
               final bDate = b.lastUsedOn;
               if (aDate != null && bDate != null) {
@@ -77,6 +75,8 @@ class InMemoryCategoryRepository implements CategoryRepository {
               } else if (bDate != null) {
                 return 1;
               }
+              final countCmp = b.useCount.compareTo(a.useCount);
+              if (countCmp != 0) return countCmp;
               return a.category.name.toLowerCase().compareTo(
                 b.category.name.toLowerCase(),
               );

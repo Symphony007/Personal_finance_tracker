@@ -1,3 +1,4 @@
+import 'package:koshya/domain/category_presets.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,8 +36,14 @@ Color categoryHueForNameOrId({
 }) {
   final p = palette ?? KColors.dark;
   if (categoryName != null) {
-    final mapped = p.namedCategoryHues[categoryName.trim()];
+    final trimmed = categoryName.trim();
+    final mapped = p.namedCategoryHues[trimmed];
     if (mapped != null) return mapped;
+    final preset = matchCategoryPresetByName(trimmed);
+    if (preset != null) {
+      final presetColor = p.namedCategoryHues[preset.name];
+      if (presetColor != null) return presetColor;
+    }
   }
   return categoryHueForId(categoryId ?? categoryName ?? '', palette: p);
 }

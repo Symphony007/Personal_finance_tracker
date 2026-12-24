@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,20 +9,18 @@ import 'package:koshya/data/drift/database_safety.dart';
 import 'package:koshya/data/drift/drift_repositories.dart';
 import 'package:koshya/data/memory/in_memory_repositories.dart';
 import 'package:koshya/data/repositories/repositories.dart';
+import 'package:koshya/domain/category_presets.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/id_generator.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
-import 'package:koshya/domain/suggester/suggester.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/ui/components/components.dart';
-import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
-
-import 'test_helpers.dart';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+
+import 'test_helpers.dart';
 
 class _TestKeyStore implements DatabaseKeyStore {
   String? _key;
@@ -37,31 +34,8 @@ class _TestKeyStore implements DatabaseKeyStore {
   }
 }
 
-class _StubSuggester implements CategorySuggester {
-  _StubSuggester(this.onSuggest);
-
-  final CategorySuggestion Function(String description, CategoryKind kind)
-  onSuggest;
-
-  @override
-  CategorySuggestion suggest({
-    required String description,
-    required CategoryKind kind,
-    required List<Category> categories,
-    required List<KeywordHint> hints,
-  }) => onSuggest(description, kind);
-
-  @override
-  Category? findExistingMatch({
-    required String name,
-    required CategoryKind kind,
-    required List<Category> categories,
-  }) => null;
-}
-
 Future<Widget> _buildApp({
   required KoshyaRepositories repos,
-  required CategorySuggester suggester,
   Clock? clock,
 }) async {
   return ProviderScope(
@@ -72,7 +46,6 @@ Future<Widget> _buildApp({
       categoryRepositoryProvider.overrideWithValue(repos.categories),
       transactionRepositoryProvider.overrideWithValue(repos.transactions),
       keywordHintRepositoryProvider.overrideWithValue(repos.keywordHints),
-      categorySuggesterProvider.overrideWith((_) async => suggester),
     ],
     child: const KoshyaApp(),
   );
@@ -105,209 +78,122 @@ Future<void> _tapKeypad(WidgetTester tester, String digits) async {
   }
 }
 
-bool _isChipSelected(WidgetTester tester, Finder chipFinder) {
-  final data = tester.getSemantics(chipFinder).getSemanticsData();
-  return data.flagsCollection.isSelected == ui.Tristate.isTrue;
-}
-
 void main() {
-  final vocab = Vocabulary.parseJson(
-    File('assets/data/vocabulary.json').readAsStringSync(),
-  );
   final fixedClock = FixedClock(
-    utcNow: DateTime.utc(2026, 12, 19, 10, 0),
-    today: LocalDate(2026, 12, 19),
+    utcNow: DateTime.utc(2026, 12, 24, 10, 0),
+    today: LocalDate(2026, 12, 24),
   );
 
-  group('Part B: Category row logic & rules', () {
-    test('preselects only when isClear and manual choice locks auto-changes', () async {
-      final repos = await createInMemoryRepositories(clock: fixedClock);
-      addTearDown(repos.dispose);
-      final accounts = await repos.accounts.ensureDefaults();
-      final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
-
-      final seed1 = await repos.transactions.saveTransaction(
-        TransactionDraft(
-          type: TransactionType.expense,
-          amount: Money.fromRupees(200),
-          occurredOn: fixedClock.today(),
-          accountId: cash.id,
-          note: 'Lunch',
-        ),
-        newCategory: const NewCategoryInput(
-          name: 'Food & Dining',
-          iconKey: 'utensils',
-        ),
-      );
-      final foodCat = (seed1 as SaveTransactionSuccess).resolvedCategory!;
-
-      final seed2 = await repos.transactions.saveTransaction(
-        TransactionDraft(
-          type: TransactionType.expense,
-          amount: Money.fromRupees(50),
-          occurredOn: fixedClock.today(),
-          accountId: cash.id,
-          note: 'Cab',
-        ),
-        newCategory: const NewCategoryInput(name: 'Transport', iconKey: 'car'),
-      );
-      final transCat = (seed2 as SaveTransactionSuccess).resolvedCategory!;
-
-      final logic = AddTransactionLogic(
-        transactionRepository: repos.transactions,
-        clock: fixedClock,
-        initialAccounts: accounts,
-      );
-
-      // Unclear suggestion must NOT preselect.
-      logic.applySuggestion(
-        suggestion: ExistingCategorySuggestion(
-          categoryId: foodCat.id,
-          confidence: 0.45,
-          reason: 'Ambiguous',
-          isClear: false,
-        ),
-        categories: [foodCat, transCat],
-      );
-      expect(logic.state.selectedCategory, const NoCategorySelected());
-      expect(logic.state.autoPreselectedCategoryId, isNull);
-
-      // Clear suggestion DOES preselect and records autoPreselectedCategoryId.
-      logic.applySuggestion(
-        suggestion: ExistingCategorySuggestion(
-          categoryId: foodCat.id,
-          confidence: 0.90,
-          reason: 'Clear match',
-          isClear: true,
-        ),
-        categories: [foodCat, transCat],
-      );
+  group('Manual categories & 15 Spent presets (no suggestions)', () {
+    test('presets list has exact 15 Spent choices, no Other, and deduplicates aliases', () {
+      expect(kSpentCategoryPresets, hasLength(15));
       expect(
-        logic.state.selectedCategory,
-        isA<ExistingCategorySelected>().having(
-          (s) => s.categoryId,
-          'categoryId',
-          foodCat.id,
-        ),
+        kSpentCategoryPresets.any((p) => p.name.toLowerCase() == 'other'),
+        isFalse,
       );
-      expect(logic.state.autoPreselectedCategoryId, foodCat.id);
-      expect(logic.state.rejectedCategoryIdForSave, isNull);
+      expect(kCustomCategoryIconKeys, hasLength(15));
 
-      // User changes selection to Transport -> locks auto-changes and flags rejection.
-      logic.selectExistingCategory(transCat);
-      expect(logic.state.userLockedCategory, isTrue);
-      expect(logic.state.rejectedCategoryIdForSave, foodCat.id);
-
-      // Later auto-suggestion must NOT change user's selection.
-      logic.applySuggestion(
-        suggestion: ExistingCategorySuggestion(
-          categoryId: foodCat.id,
-          confidence: 0.95,
-          reason: 'Strong match',
-          isClear: true,
-        ),
-        categories: [foodCat, transCat],
+      final existingShopping = Category(
+        id: 'c1',
+        kind: CategoryKind.expense,
+        name: 'Shopping',
+        nameKey: 'shopping',
+        createdAt: fixedClock.nowUtc(),
       );
+      final remaining = availableSpentPresets([existingShopping]);
+      expect(remaining, hasLength(14));
+      expect(remaining.any((p) => p.name == 'Shopping & Clothing'), isFalse);
+      // Icon lookup resolves equivalent existing category without renaming.
       expect(
-        (logic.state.selectedCategory as ExistingCategorySelected).categoryId,
-        transCat.id,
+        iconNameForCategoryKey(null, name: 'Shopping'),
+        'shopping_clothing',
       );
+      // User's own icon choice always wins over category name lookup.
+      expect(iconNameForCategoryKey('plane', name: 'Shopping'), 'plane');
+      expect(iconNameForCategoryKey('games', name: 'Food & Dining'), 'games');
+      // Custom categories default to 'tag'.
+      expect(iconNameForCategoryKey(null, name: 'Pet Care'), 'tag');
     });
 
-    test('rejectedCategoryId is passed when preselected category is cleared to Needs category', () async {
-      final repos = await createInMemoryRepositories(clock: fixedClock);
-      addTearDown(repos.dispose);
-      final accounts = await repos.accounts.ensureDefaults();
-      final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
+    test(
+      'typing a note never preselects a category or creates keyword hints',
+      () async {
+        final repos = await createInMemoryRepositories(clock: fixedClock);
+        addTearDown(repos.dispose);
+        final accounts = await repos.accounts.ensureDefaults();
 
-      late Category snacksCat;
-      for (var i = 0; i < 3; i++) {
-        final res = await repos.transactions.saveTransaction(
-          TransactionDraft(
-            type: TransactionType.expense,
-            amount: Money.fromRupees(20),
-            occurredOn: fixedClock.today(),
-            accountId: cash.id,
-            note: 'Evening chai',
-          ),
-          newCategory: const NewCategoryInput(
-            name: 'Snacks',
-            iconKey: 'coffee',
-          ),
+        final logic = AddTransactionLogic(
+          transactionRepository: repos.transactions,
+          clock: fixedClock,
+          initialAccounts: accounts,
         );
-        snacksCat = (res as SaveTransactionSuccess).resolvedCategory!;
+        logic.pressKey(AmountKeypadKey.digit(4));
+        logic.pressKey(AmountKeypadKey.digit(5));
+        logic.pressKey(AmountKeypadKey.digit(0));
+        logic.setNote('dinner with friends at zomato');
+
+        expect(logic.state.selectedCategory, const NoCategorySelected());
+        final saved = await logic.save() as SaveTransactionSuccess;
+        expect(saved.transaction.categoryId, isNull);
+        expect(await repos.categories.watchCategories().first, isEmpty);
+        expect(await repos.keywordHints.getHintsForTokens(['dinner']), isEmpty);
+      },
+    );
+
+    test('selecting a Spent preset creates the row only on Save with icon_key (Drift)', () async {
+      final tempDir = Directory.systemTemp.createTempSync('koshya_presets_');
+      final dbFile = File(p.join(tempDir.path, 'koshya_debug.sqlite'));
+      final opened = await openEncryptedKoshyaDatabaseAtFile(
+        dbFile: dbFile,
+        keyStore: _TestKeyStore(),
+        clock: fixedClock,
+        idGenerator: SequentialIdGenerator(prefix: 'pr'),
+      );
+      try {
+        final accounts = await opened.repositories.accounts.ensureDefaults();
+        final logic = AddTransactionLogic(
+          transactionRepository: opened.repositories.transactions,
+          clock: fixedClock,
+          initialAccounts: accounts,
+        );
+
+        final repairs = kSpentCategoryPresets.firstWhere(
+          (p) => p.name == 'Repairs & Services',
+        );
+        logic.pressKey(AmountKeypadKey.digit(6));
+        logic.pressKey(AmountKeypadKey.digit(0));
+        logic.pressKey(AmountKeypadKey.digit(0));
+        logic.setNote('AC servicing');
+        logic.selectPresetCategory(repairs, categories: const []);
+
+        // Still nothing created before Save!
+        expect(
+          await opened.repositories.categories.watchCategories().first,
+          isEmpty,
+        );
+
+        final res = await logic.save() as SaveTransactionSuccess;
+        final cats = await opened.repositories.categories
+            .watchCategories()
+            .first;
+        expect(cats, hasLength(1));
+        expect(cats.single.name, 'Repairs & Services');
+        expect(cats.single.iconKey, 'repairs_services');
+        expect(res.transaction.categoryId, cats.single.id);
+        expect(
+          await opened.repositories.keywordHints.getHintsForTokens([
+            'servicing',
+          ]),
+          isEmpty,
+        );
+      } finally {
+        await opened.database.close();
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
       }
-
-      final logic = AddTransactionLogic(
-        transactionRepository: repos.transactions,
-        clock: fixedClock,
-        initialAccounts: accounts,
-      );
-      logic.pressKey(AmountKeypadKey.digit(3));
-      logic.pressKey(AmountKeypadKey.digit(0));
-      logic.setNote('Evening chai');
-      logic.applySuggestion(
-        suggestion: ExistingCategorySuggestion(
-          categoryId: snacksCat.id,
-          confidence: 0.85,
-          reason: 'Learned',
-          isClear: true,
-        ),
-        categories: [snacksCat],
-      );
-
-      // Clear selection to Needs category -> rejectedCategoryId still points to Snacks!
-      logic.clearCategorySelection();
-      expect(logic.state.selectedCategory, const NoCategorySelected());
-      expect(logic.state.rejectedCategoryIdForSave, snacksCat.id);
-
-      final result = await logic.save();
-      expect(result, isA<SaveTransactionSuccess>());
-      final saved = (result as SaveTransactionSuccess).transaction;
-      expect(saved.categoryId, isNull);
-
-      final hints = await repos.keywordHints.getHintsForTokens(['chai']);
-      expect(
-        hints.singleWhere((h) => h.categoryId == snacksCat.id).hits,
-        2, // Decremented from 3 -> 2 even though saved as Needs category!
-      );
     });
 
-    test('kind switch clears category of the other kind', () async {
-      final repos = await createInMemoryRepositories(clock: fixedClock);
-      addTearDown(repos.dispose);
-      final accounts = await repos.accounts.ensureDefaults();
-      final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
-
-      final res = await repos.transactions.saveTransaction(
-        TransactionDraft(
-          type: TransactionType.expense,
-          amount: Money.fromRupees(100),
-          occurredOn: fixedClock.today(),
-          accountId: cash.id,
-          note: 'Dinner',
-        ),
-        newCategory: const NewCategoryInput(name: 'Food & Dining'),
-      );
-      final foodCat = (res as SaveTransactionSuccess).resolvedCategory!;
-
-      final logic = AddTransactionLogic(
-        transactionRepository: repos.transactions,
-        clock: fixedClock,
-        initialAccounts: accounts,
-      );
-      logic.selectExistingCategory(foodCat);
-      expect(logic.state.selectedCategory, isA<ExistingCategorySelected>());
-
-      logic.setKind(AddTransactionKind.received);
-      expect(logic.state.selectedCategory, const NoCategorySelected());
-      expect(logic.state.autoPreselectedCategoryId, isNull);
-    });
-  });
-
-  group('Part B: UI flows (in-memory preview path & Drift path)', () {
     testWidgets(
-      'empty app State A -> type "dinner with friends" -> State C NewCategorySuggestion -> discard creates nothing -> Save creates atomically -> Undo keeps category -> Activity shows icon/name or single Needs category badge',
+      'Add sheet shows no sparkle/suggestions, shows 15 Spent presets only on Spent, creates on Save only, and + New opens icon picker defaulting to tag',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(393, 852);
         tester.view.devicePixelRatio = 1.0;
@@ -317,151 +203,98 @@ void main() {
         final repos = await createInMemoryRepositories(clock: fixedClock);
         addTearDown(repos.dispose);
         await repos.accounts.ensureDefaults();
-        final suggester = KeywordCategorySuggester(vocab);
 
         await tester.pumpWidget(
-          await _buildApp(
-            repos: repos,
-            suggester: suggester,
-            clock: fixedClock,
-          ),
+          await _buildApp(repos: repos, clock: fixedClock),
         );
         await tester.pumpAndSettle();
 
-        // 1. Open sheet with empty categories -> State A.
         await tester.tap(find.bySemanticsLabel('Add transaction'));
         await tester.pumpAndSettle();
-        expect(
-          find.text('Categories appear as you add expenses'),
-          findsOneWidget,
-        );
-        expect(find.text('New'), findsOneWidget);
-        expect(find.text('All categories'), findsNothing);
 
-        // 2. Type "dinner with friends" -> wait 150 ms debounce -> State C new suggestion.
+        // Typing a food note shows NO "Suggested:" chip and NO sparkle icon.
         await tester.enterText(find.byType(TextField), 'dinner with friends');
-        await tester.pump(KMotion.fastIn);
         await tester.pumpAndSettle();
-        expect(find.text('Suggested: Food & Dining'), findsOneWidget);
+        expect(find.textContaining('Suggested:'), findsNothing);
         expect(
-          find.bySemanticsLabel('Edit suggested category name'),
-          findsOneWidget,
+          find.byWidgetPredicate((w) => w is KIcon && w.name == 'sparkle'),
+          findsNothing,
         );
 
-        // 3. Discard sheet -> zero categories created!
+        // Ready-made Spent preset is available, and picking + discarding creates nothing.
+        expect(find.text('Food & Dining'), findsOneWidget);
+        expect(find.text('All categories'), findsOneWidget);
+        await tester.tap(find.text('Food & Dining'));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('Close'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Discard'));
         await tester.pumpAndSettle();
-        final catsAfterDiscard = (await tester.runAsync(
-          () => repos.categories.watchCategories().first,
-        ))!;
-        expect(catsAfterDiscard, isEmpty);
+        expect(
+          await tester.runAsync(() => repos.categories.watchCategories().first),
+          isEmpty,
+        );
 
-        // 4. Open again, type 450 & "dinner with friends", edit suggestion name to "Dining Out", Save!
+        // Open again, verify Received does NOT show Spent presets.
         await tester.tap(find.bySemanticsLabel('Add transaction'));
         await tester.pumpAndSettle();
-        await _tapKeypad(tester, '450');
-        await tester.enterText(find.byType(TextField), 'dinner with friends');
-        await tester.pump(KMotion.fastIn);
+        final sheet = find.byType(BottomSheet).last;
+        await tester.tap(
+          find.descendant(of: sheet, matching: find.text('Received')),
+        );
         await tester.pumpAndSettle();
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await tester.pumpAndSettle();
+        expect(find.text('Food & Dining'), findsNothing);
+        expect(find.text('Groceries'), findsNothing);
 
-        final editBtn = find.bySemanticsLabel('Edit suggested category name');
-        await tester.ensureVisible(editBtn);
+        // Switch back to Spent, open + New -> defaults to Tag icon, icon picker shows custom first.
+        await tester.tap(
+          find.descendant(of: sheet, matching: find.text('Spent')),
+        );
         await tester.pumpAndSettle();
-        await tester.tap(editBtn);
+        await _tapKeypad(tester, '250');
+        final newChip = find.text('New');
+        await tester.ensureVisible(newChip);
         await tester.pumpAndSettle();
+        await tester.tap(newChip);
+        await tester.pumpAndSettle();
+        expect(find.text('Icon: Tag'), findsOneWidget);
+
+        await tester.tap(find.text('Icon: Tag'));
+        await tester.pumpAndSettle();
+        expect(find.text('Category icons'), findsOneWidget);
+        expect(find.text('More icons'), findsOneWidget);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet).last,
+            matching: find.bySemanticsLabel('Games'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Icon: Games'), findsOneWidget);
+
         await tester.enterText(
           find.descendant(
             of: find.byType(BottomSheet).last,
             matching: find.byType(TextField),
           ),
-          'Dining Out',
+          'Board Club',
         );
-        await tester.pump();
         await tester.tap(find.text('Use category'));
         await tester.pumpAndSettle();
-        expect(find.text('Suggested: Dining Out'), findsOneWidget);
-
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
 
-        final catsAfterSave = (await tester.runAsync(
+        final savedCats = (await tester.runAsync(
           () => repos.categories.watchCategories().first,
         ))!;
-        expect(catsAfterSave, hasLength(1));
-        expect(catsAfterSave.single.name, 'Dining Out');
-
-        final txs = (await tester.runAsync(
-          () => repos.transactions.watchRecent().first,
-        ))!;
-        expect(txs, hasLength(1));
-        expect(txs.single.categoryId, catsAfterSave.single.id);
-
-        // Undo keeps the created category while soft-deleting the transaction.
-        await tester.tap(find.text('Undo'));
-        await tester.pumpAndSettle();
-        final txsAfterUndo = (await tester.runAsync(
-          () => repos.transactions.watchRecent().first,
-        ))!;
-        final catsAfterUndo = (await tester.runAsync(
-          () => repos.categories.watchCategories().first,
-        ))!;
-        expect(txsAfterUndo, isEmpty);
-        expect(catsAfterUndo, hasLength(1));
-
-        // Save one categorised and one uncategorised transaction, then inspect Activity.
-        final accounts = (await tester.runAsync(
-          () => repos.accounts.ensureDefaults(),
-        ))!;
-        final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
-        await tester.runAsync(() async {
-          await repos.transactions.saveTransaction(
-            TransactionDraft(
-              type: TransactionType.expense,
-              amount: Money.fromRupees(300),
-              occurredOn: fixedClock.today(),
-              accountId: cash.id,
-              categoryId: catsAfterSave.single.id,
-              note: 'Biryani night',
-            ),
-          );
-          await repos.transactions.saveTransaction(
-            TransactionDraft(
-              type: TransactionType.expense,
-              amount: Money.fromRupees(90),
-              occurredOn: fixedClock.today(),
-              accountId: cash.id,
-              note: 'Misc cash',
-            ),
-          );
-        });
-
-        await tester.tap(
-          find.descendant(
-            of: find.byType(KFloatingTabBar),
-            matching: find.bySemanticsLabel('Activity'),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.text('Today'), findsOneWidget);
-        expect(find.text('Biryani night'), findsOneWidget);
-        expect(find.text('Dining Out · Cash'), findsOneWidget);
-        expect(
-          find.byWidgetPredicate((w) => w is KIcon && w.name == 'utensils'),
-          findsOneWidget,
-        );
-        // Exactly ONE "Needs category" badge for the uncategorised row.
-        expect(find.text('Needs category'), findsOneWidget);
-        expect(find.text('Cash'), findsOneWidget);
+        expect(savedCats, hasLength(1));
+        expect(savedCats.single.name, 'Board Club');
+        expect(savedCats.single.iconKey, 'games');
       },
     );
 
     testWidgets(
-      'State B shows up to 5 chips + All + + New, duplicate name reuses existing, All picker supports search & None',
+      'All categories hides duplicates of existing aliases and shows Ready-made section',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(393, 852);
         tester.view.devicePixelRatio = 1.0;
@@ -472,219 +305,52 @@ void main() {
         addTearDown(repos.dispose);
         final accounts = await repos.accounts.ensureDefaults();
         final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
-
-        // Seed 6 expense categories.
-        for (final name in [
-          'Food',
-          'Groceries',
-          'Transport',
-          'Bills',
-          'Health',
-          'Travel',
-        ]) {
-          await repos.transactions.saveTransaction(
-            TransactionDraft(
-              type: TransactionType.expense,
-              amount: Money.fromRupees(100),
-              occurredOn: fixedClock.today(),
-              accountId: cash.id,
-              note: 'Seed $name',
-            ),
-            newCategory: NewCategoryInput(name: name),
-          );
-        }
-
-        final suggester = KeywordCategorySuggester(vocab);
-        await tester.pumpWidget(
-          await _buildApp(
-            repos: repos,
-            suggester: suggester,
-            clock: fixedClock,
+        await repos.transactions.saveTransaction(
+          TransactionDraft(
+            type: TransactionType.expense,
+            amount: Money.fromRupees(200),
+            occurredOn: fixedClock.today(),
+            accountId: cash.id,
+            note: 'Old bills',
           ),
+          newCategory: const NewCategoryInput(name: 'Bills'),
+        );
+
+        await tester.pumpWidget(
+          await _buildApp(repos: repos, clock: fixedClock),
         );
         await tester.pumpAndSettle();
-
         await tester.tap(find.bySemanticsLabel('Add transaction'));
         await tester.pumpAndSettle();
 
-        // State B: All categories & New are shown; 5 quick chips (alphabetical tie-break -> 6th 'Travel' tucked into All categories).
-        expect(find.text('All categories'), findsOneWidget);
-        expect(find.text('New'), findsOneWidget);
-        expect(find.text('Bills'), findsOneWidget);
-        expect(find.text('Food'), findsOneWidget);
-        expect(find.text('Travel'), findsNothing);
+        final allChip = find.text('All categories');
+        await tester.ensureVisible(allChip);
+        await tester.pumpAndSettle();
+        await tester.tap(allChip);
+        await tester.pumpAndSettle();
 
-        // Tap New and enter alias "Food & Dining" -> reuses existing "Food"!
-        final newChip = find.text('New');
-        await tester.ensureVisible(newChip);
-        await tester.pumpAndSettle();
-        await tester.tap(newChip);
-        await tester.pumpAndSettle();
-        await tester.enterText(
-          find.descendant(
-            of: find.byType(BottomSheet).last,
-            matching: find.byType(TextField),
-          ),
-          'Food & Dining',
+        final pickerSheet = find.byType(BottomSheet).last;
+        expect(
+          find.descendant(of: pickerSheet, matching: find.text('Ready-made')),
+          findsOneWidget,
         );
-        await tester.pump();
-        expect(find.text("Using existing 'Food'"), findsWidgets);
-        await tester.tap(find.text('Use existing'));
-        await tester.pumpAndSettle();
-        expect(find.text("Using existing 'Food'"), findsOneWidget);
-
-        // Tap All categories, search "Travel", select Travel.
-        final allChip1 = find.text('All categories');
-        await tester.ensureVisible(allChip1);
-        await tester.pumpAndSettle();
-        await tester.tap(allChip1);
-        await tester.pumpAndSettle();
-        await tester.enterText(
-          find.descendant(
-            of: find.byType(BottomSheet).last,
-            matching: find.byType(TextField),
-          ),
-          'trav',
+        expect(
+          find.descendant(of: pickerSheet, matching: find.text('Bills')),
+          findsOneWidget,
         );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Travel'));
-        await tester.pumpAndSettle();
-        expect(find.text('Travel'), findsOneWidget);
-
-        // Open All categories again and select "None (Needs category)".
-        final allChip2 = find.text('All categories');
-        await tester.ensureVisible(allChip2);
-        await tester.pumpAndSettle();
-        await tester.tap(allChip2);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('None (Needs category)'));
-        await tester.pumpAndSettle();
-        expect(find.text('CATEGORY'), findsOneWidget);
+        // Duplicate alias "Bills & Utilities" must be hidden!
+        expect(
+          find.descendant(
+            of: pickerSheet,
+            matching: find.text('Bills & Utilities'),
+          ),
+          findsNothing,
+        );
       },
     );
-
-    testWidgets(
-      'unclear suggestion renders unselected via CategorySuggester interface',
-      (WidgetTester tester) async {
-        final semantics = tester.ensureSemantics();
-        try {
-          tester.view.physicalSize = const Size(393, 852);
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-
-          final repos = await createInMemoryRepositories(clock: fixedClock);
-          addTearDown(repos.dispose);
-          final accounts = await repos.accounts.ensureDefaults();
-          final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
-          final res = await repos.transactions.saveTransaction(
-            TransactionDraft(
-              type: TransactionType.expense,
-              amount: Money.fromRupees(50),
-              occurredOn: fixedClock.today(),
-              accountId: cash.id,
-              note: 'Coffee',
-            ),
-            newCategory: const NewCategoryInput(name: 'Cafe'),
-          );
-          final cafe = (res as SaveTransactionSuccess).resolvedCategory!;
-
-          final stub = _StubSuggester((description, kind) {
-            if (description.contains('maybe')) {
-              return ExistingCategorySuggestion(
-                categoryId: cafe.id,
-                confidence: 0.45,
-                reason: 'Uncertain pluggable suggestion',
-                isClear: false,
-              );
-            }
-            return const NoSuggestion();
-          });
-
-          await tester.pumpWidget(
-            await _buildApp(repos: repos, suggester: stub, clock: fixedClock),
-          );
-          await tester.pumpAndSettle();
-
-          await tester.tap(find.bySemanticsLabel('Add transaction'));
-          await tester.pumpAndSettle();
-          await tester.enterText(find.byType(TextField), 'maybe coffee');
-          await tester.pump(KMotion.fastIn);
-          await tester.pumpAndSettle();
-
-          final suggestedFinder = find.bySemanticsLabel('Suggested: Cafe');
-          expect(suggestedFinder, findsOneWidget);
-          expect(_isChipSelected(tester, suggestedFinder), isFalse);
-        } finally {
-          semantics.dispose();
-        }
-      },
-    );
-
-    test('empty-app flow against real encrypted Drift (sqlite3mc) creates category atomically only on Save', () async {
-      final tempDir = Directory.systemTemp.createTempSync('koshya_part_b_');
-      final dbFile = File(p.join(tempDir.path, 'koshya_debug.sqlite'));
-      final opened = await openEncryptedKoshyaDatabaseAtFile(
-        dbFile: dbFile,
-        keyStore: _TestKeyStore(),
-        clock: fixedClock,
-        idGenerator: SequentialIdGenerator(prefix: 'pb'),
-      );
-      try {
-        final accounts = await opened.repositories.accounts.ensureDefaults();
-        final suggester = KeywordCategorySuggester(vocab);
-        final logic = AddTransactionLogic(
-          transactionRepository: opened.repositories.transactions,
-          clock: fixedClock,
-          initialAccounts: accounts,
-        );
-
-        // Categories start empty.
-        expect(
-          await opened.repositories.categories.watchCategories().first,
-          isEmpty,
-        );
-
-        logic.pressKey(AmountKeypadKey.digit(3));
-        logic.pressKey(AmountKeypadKey.digit(2));
-        logic.pressKey(AmountKeypadKey.digit(0));
-        logic.setNote('dinner with friends');
-
-        final suggestion = suggester.suggest(
-          description: logic.state.note,
-          kind: logic.state.kind.categoryKind!,
-          categories: const [],
-          hints: const [],
-        );
-        expect(suggestion, isA<NewCategorySuggestion>());
-        logic.applySuggestion(suggestion: suggestion, categories: const []);
-
-        // Still not persisted before Save!
-        expect(
-          await opened.repositories.categories.watchCategories().first,
-          isEmpty,
-        );
-
-        final saved = await logic.save();
-        expect(saved, isA<SaveTransactionSuccess>());
-        final savedSuccess = saved as SaveTransactionSuccess;
-
-        final cats = await opened.repositories.categories
-            .watchCategories()
-            .first;
-        expect(cats, hasLength(1));
-        expect(cats.single.name, 'Food & Dining');
-        expect(savedSuccess.transaction.categoryId, cats.single.id);
-      } finally {
-        await opened.database.close();
-        if (tempDir.existsSync()) {
-          tempDir.deleteSync(recursive: true);
-        }
-      }
-    });
   });
 
-  group('Part B responsive matrix (320x640, 360x800, 393x852 x 1.0/1.3/2.0 x keyboard closed/open)', () {
+  group('Add sheet responsive matrix (no overflow / Save pinned / no mid-word wrap)', () {
     for (final size in [
       const Size(320, 640),
       const Size(360, 800),
@@ -694,7 +360,7 @@ void main() {
         for (final keyboardOpen in [false, true]) {
           final kbLabel = keyboardOpen ? 'kb open' : 'kb closed';
           testWidgets(
-            'State C renders cleanly without overflow, Save pinned, no mid-word wrap at ${size.width.toInt()}x${size.height.toInt()}, ${scale}x, $kbLabel',
+            'renders cleanly at ${size.width.toInt()}x${size.height.toInt()}, ${scale}x, $kbLabel',
             (WidgetTester tester) async {
               tester.view.physicalSize = size;
               tester.view.devicePixelRatio = 1.0;
@@ -703,24 +369,9 @@ void main() {
 
               final repos = await createInMemoryRepositories(clock: fixedClock);
               addTearDown(repos.dispose);
-              final accounts = await repos.accounts.ensureDefaults();
-              final cash = accounts.firstWhere(
-                (a) => a.kind == AccountKind.cash,
-              );
-              await repos.transactions.saveTransaction(
-                TransactionDraft(
-                  type: TransactionType.expense,
-                  amount: Money.fromRupees(80),
-                  occurredOn: fixedClock.today(),
-                  accountId: cash.id,
-                  note: 'Tea',
-                ),
-                newCategory: const NewCategoryInput(name: 'Groceries'),
-              );
+              await repos.accounts.ensureDefaults();
 
               final kbHeight = keyboardOpen ? 280.0 : 0.0;
-              final suggester = KeywordCategorySuggester(vocab);
-
               await tester.pumpWidget(
                 MediaQuery(
                   data: MediaQueryData(
@@ -728,11 +379,7 @@ void main() {
                     textScaler: TextScaler.linear(scale),
                     viewInsets: EdgeInsets.only(bottom: kbHeight),
                   ),
-                  child: await _buildApp(
-                    repos: repos,
-                    suggester: suggester,
-                    clock: fixedClock,
-                  ),
+                  child: await _buildApp(repos: repos, clock: fixedClock),
                 ),
               );
               await tester.pumpAndSettle();
@@ -740,16 +387,7 @@ void main() {
               await tester.tap(find.bySemanticsLabel('Add transaction'));
               await tester.pumpAndSettle();
 
-              await tester.enterText(
-                find.byType(TextField),
-                'dinner with friends',
-              );
-              await tester.pump(KMotion.fastIn);
-              await tester.pumpAndSettle();
-
               expect(tester.takeException(), isNull);
-
-              // Save button must stay pinned and visible above the keyboard!
               final saveRect = tester.getRect(find.text('Save'));
               expect(
                 saveRect.bottom,
@@ -757,9 +395,7 @@ void main() {
               );
               expect(saveRect.top, greaterThanOrEqualTo(0));
 
-              // Ensure single-word labels never break mid-word.
               for (final singleWord in [
-                'All',
                 'Save',
                 'Cash',
                 'UPI',
@@ -774,14 +410,13 @@ void main() {
                 final rp = tester.renderObject<RenderParagraph>(finder.first);
                 final painter = TextPainter(
                   text: rp.text,
-                  textDirection: ui.TextDirection.ltr,
+                  textDirection: TextDirection.ltr,
                   textScaler: rp.textScaler,
                 )..layout(maxWidth: rp.constraints.maxWidth);
                 expect(
                   painter.computeLineMetrics().length,
                   lessThanOrEqualTo(1),
-                  reason:
-                      '"$singleWord" broke mid-word at ${size.width.toInt()}x${size.height.toInt()}, ${scale}x, $kbLabel',
+                  reason: '"$singleWord" wrapped mid-word',
                 );
               }
             },

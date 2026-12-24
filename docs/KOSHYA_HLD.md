@@ -37,7 +37,7 @@ Koshya helps one person record money spent and money received quickly, and under
 | D5 | State with **Riverpod**; Drift query streams feed the UI | Testable, works well with streams, no global mutable state | Bloc (more ceremony), setState only (does not scale) | Decided |
 | D6 | UI built from our own tokens and widgets over Flutter primitives (`KIcon` custom SVG painter with zero icon package dependency, `KGlass` frosted glass, `KPaperGrain`, `KTopFade`, `KAmbientGlow`); animations use Flutter's built-in animation system; no UI kit package | Exact match to newest TSX design; fewer dependencies (removed `lucide_icons_flutter`); smooth on low-end phones | Material defaults as-is (generic look); animation packages; icon-font packages | Decided |
 | D7 | Charts hand-built with `CustomPainter` | A daily bar chart is simple; full control of look and accessibility | Chart packages (heavy, generic styling) | Decided |
-| D8 | **Category suggestions are deterministic** (user-learned hints plus a small built-in keyword vocabulary). No language model in v1 | Free, offline, explainable, reliable on low-end phones | On-device language model (heavy, slow, unnecessary for v1) | Decided |
+| D8 | **Manual category selection only** (no suggester, vocabulary, or hint learning). 15 ready-made **Spent** choices (created only on Save) + 15 custom monochrome PNG icons (`lib/domain/category_presets.dart`). Legacy `keyword_hint` table and backup field kept solely for schema v1 & backup v1 compatibility *(superseded 2026-12-24 by owner decision)* | Zero unwanted guesses, simpler UX, faster Save, full user control | Keyword suggester & hint learning (removed 2026-12-24); on-device language model | Decided, owner confirmed |
 | D9 | **No accounts or login.** One local profile per phone plus optional PIN or biometric lock (`local_auth`) | A login needs a server, which breaks zero cost and privacy | Firebase or Supabase auth (free tiers can change, and data leaves the device) | Decided |
 | D10 | Safety net is an **encrypted backup file** the user exports and imports | Free, private, no cloud | Cloud sync (deferred) | Decided |
 | D11 | The profile starts with two accounts, **Cash** and **UPI**, which the user can rename and add to. Every transaction belongs to an account; the Cash or UPI chip in the Add sheet picks the account type | Transfers need accounts; accounts are not categories, so the empty-category rule still holds | Cash/UPI as a plain text field (cannot model transfers) | **Confirm** |
@@ -252,23 +252,12 @@ erDiagram
 - Unused categories are never hidden or removed automatically.
 - Income and expense categories are separate (`kind`).
 
-### 7.3 Category suggester specification
+### 7.3 Manual categories, ready-made choices & custom icons *(replaces removed suggester, 2026-12-24)*
 
-Input: description text, transaction kind, saved non-archived categories, learned keyword hints.
-Output: `{ type: "existing" | "new" | "none", categoryId?, name?, iconKey?, confidence, reason }`.
-
-1. **Normalise:** lowercase, remove punctuation and emoji, drop stop-words (for, with, at, to, the, and, my...), split into tokens, strip simple plurals.
-2. If there are no meaningful tokens or fewer than 3 characters → `none`.
-3. **Learned hints (strongest):** each saved transaction teaches `token → category`. Score per category = sum of log(1 + hits) over tokens. If the top score passes a threshold and clearly beats the runner-up → `existing`.
-4. **Name match:** compare description tokens with saved category name tokens (for example "food" matches "Food & Dining") → `existing`.
-5. **Built-in vocabulary (suggestion only):** a small static file (`assets/data/vocabulary.json`) maps keywords to a suggested NAME and icon (dinner, lunch, zomato, swiggy → Food & Dining; uber, ola, rapido, metro → Transport; and so on, with Indian context). Before proposing a new name, run the **duplicate check**: normalise the proposed name and compare with existing names using alias and similarity rules (for example "Food" ≈ "Food & Dining"). If a near-match exists → `existing`, never a new near-duplicate.
-6. Otherwise → `none`. The transaction can be saved as **Needs category**, or the user types a name.
-
-**UI contract:** preselect only when confidence is clear; show the suggestion in the form with a sparkle icon; the user can change it with one tap; saving saves the category; no extra confirmation. When not clear, leave it empty and offer "Needs category".
-
-**Learning:** on save, increase the hint for the chosen category. If the user changed a suggestion, reduce the hint for the rejected category. The vocabulary file is data only; nothing in it becomes a category until a saved transaction uses it.
-
-**Required tests:** empty-category start never creates "Other"; "Dinner with friends" → Food & Dining; near-duplicates are blocked; vague text → none; learning changes later suggestions.
+- **No suggestions or hint learning:** Add and Edit never suggest, sparkle, preselect, or auto-assign a category from the note text. The `keyword_hint` table and backup field remain in schema v1 / backup v1 solely so existing backups restore cleanly, and transaction writes never populate them.
+- **15 ready-made Spent choices (`lib/domain/category_presets.dart`):** `Food & Dining`, `Groceries`, `Transport`, `Shopping & Clothing`, `Household`, `Bills & Utilities`, `Internet & Subscriptions`, `Health (Medicines)`, `Personal Care`, `Fitness & Sports`, `Social`, `Games`, `Education`, `Tech & Gadgets`, `Repairs & Services`. Offered for **Spent** only, deduplicated against existing exact or clearly equivalent expense categories, and written to the database **only** when a transaction using them is saved. Never creates `"Other"`.
+- **Ordering:** `watchUsage` orders saved categories by most recent (`last_used_on DESC`), then frequent (`use_count DESC`), then alphabetical.
+- **Custom icons (`assets/category_icons/*.png`):** 15 trimmed, centered `512×512` RGBA white alpha masks tinted at runtime (`BlendMode.srcIn`) and decoded at display size (`cacheWidth`/`cacheHeight`). Stored by filename in `icon_key`. User's chosen `icon_key` always wins; otherwise equivalent names match the custom icon without renaming user data; custom categories default to `'tag'`. The icon picker lists the 15 custom icons first, followed by the existing design vector icons.
 
 ### 7.4 Money and dates
 
@@ -403,7 +392,7 @@ koshya/
   android/                   # Gradle project, manifest, future Kotlin module
   assets/
     fonts/
-    data/vocabulary.json
+    category_icons/            # 15 trimmed 512x512 monochrome PNG icons
   test/
   docs/                      # brief, HLD, design system, design guidelines, roadmap, setup, DECISIONS.md, design/
 ```
