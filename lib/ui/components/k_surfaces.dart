@@ -1,5 +1,177 @@
+import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Visual variant for [KGlassControlSurface] (zero live blur; styled from the
+/// floating tab bar's glass and active-pill tokens).
+enum KGlassControlVariant { standard, selected, subtle, disabled }
+
+/// Single shared non-blurred glass surface used by all controls, inputs, chips,
+/// secondary buttons, icon buttons, picker/sheet rows, settings groups, and
+/// circular category icon tiles.
+///
+/// Mirrors `KFloatingTabBar`'s visual language (`glassFillTop -> glassFillBottom`,
+/// `glassBorder` `0.5 dp`, `tabBarInsetTop`/`tabBarInsetBottom`), and its
+/// active-pill look (`navBead` + ring + highlight) for [KGlassControlVariant.selected],
+/// with zero `BackdropFilter` so scrolling and lists stay fast. Automatically
+/// falls back to opaque high-contrast tokens when `KEffects.glass` is off or
+/// `MediaQuery.highContrast` is enabled.
+class KGlassControlSurface extends StatelessWidget {
+  const KGlassControlSurface({
+    super.key,
+    required this.borderRadius,
+    this.variant = KGlassControlVariant.standard,
+    this.pressed = false,
+    this.focused = false,
+    this.error = false,
+    this.strongRing = false,
+    this.ringWidth,
+    this.showShadow = false,
+    this.padding,
+    this.child,
+  });
+
+  final BorderRadius borderRadius;
+  final KGlassControlVariant variant;
+  final bool pressed;
+  final bool focused;
+  final bool error;
+
+  /// Upgrades selected borders to `p.ink` so selection never relies on fill
+  /// tint alone. Defaults to `1 dp` ([KStroke.hairline]) for refined active
+  /// pills; pass [ringWidth]: [KStroke.focus] where a heavier `2 dp` ring is
+  /// required (e.g. selected category icon circles).
+  final bool strongRing;
+  final double? ringWidth;
+  final bool showShadow;
+  final EdgeInsetsGeometry? padding;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.kColors;
+    final useGlassStyle = KEffectsScope.effectiveOf(context).glass;
+    final isSelected = variant == KGlassControlVariant.selected;
+    final isDisabled = variant == KGlassControlVariant.disabled;
+    final isSubtle = variant == KGlassControlVariant.subtle;
+
+    final Border border;
+    if (error && !isDisabled) {
+      border = Border.all(color: p.destructive, width: KStroke.focus);
+    } else if (focused && !isDisabled) {
+      border = Border.all(color: p.ink, width: KStroke.focus);
+    } else if (isSelected && !isDisabled) {
+      border = Border.all(
+        color: strongRing ? p.ink : p.borderStrong,
+        width: ringWidth ?? KStroke.hairline,
+      );
+    } else if (isSubtle && !pressed) {
+      border = Border.all(color: KColors.transparent, width: KStroke.thin);
+    } else if (useGlassStyle) {
+      border = Border.all(
+        color: isDisabled
+            ? p.glassBorder.withValues(alpha: 0.60)
+            : (pressed ? p.borderStrong : p.glassBorder),
+        width: KStroke.thin,
+      );
+    } else {
+      border = Border.all(
+        color: isDisabled
+            ? p.borderStrong.withValues(alpha: 0.5)
+            : p.borderStrong,
+        width: KStroke.hairline,
+      );
+    }
+
+    final Decoration decoration;
+    if (!useGlassStyle) {
+      final solidBg = isDisabled
+          ? p.surface
+          : isSelected
+          ? p.surfaceMuted
+          : isSubtle
+          ? (pressed ? p.surfaceMuted : KColors.transparent)
+          : (pressed ? p.silver : p.surfaceMuted);
+      decoration = BoxDecoration(
+        color: solidBg,
+        borderRadius: borderRadius,
+        border: border,
+      );
+    } else if (isSelected && !isDisabled) {
+      final beadBg = pressed
+          ? (Color.lerp(p.navBead, p.ink, 0.14) ?? p.navBead)
+          : p.navBead;
+      decoration = BoxDecoration(
+        color: beadBg,
+        borderRadius: borderRadius,
+        border: border,
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: p.thumbShadow,
+                  offset: const Offset(0, 2),
+                  blurRadius: 8,
+                ),
+              ]
+            : null,
+      );
+    } else if (isSubtle && !pressed) {
+      decoration = BoxDecoration(
+        color: KColors.transparent,
+        borderRadius: borderRadius,
+        border: border,
+      );
+    } else {
+      final baseTop = isDisabled
+          ? p.glassFillTop.withValues(alpha: 0.50)
+          : pressed
+          ? (Color.lerp(p.glassFillTop, p.ink, 0.14) ?? p.glassFillTop)
+          : p.glassFillTop;
+      final baseBottom = isDisabled
+          ? p.glassFillBottom.withValues(alpha: 0.40)
+          : pressed
+          ? (Color.lerp(p.glassFillBottom, p.ink, 0.10) ?? p.glassFillBottom)
+          : p.glassFillBottom;
+      decoration = BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [baseTop, baseBottom],
+        ),
+        borderRadius: borderRadius,
+        border: border,
+        boxShadow: showShadow && !isDisabled
+            ? [
+                BoxShadow(
+                  color: p.tabBarShadowSecondary,
+                  offset: const Offset(0, 2),
+                  blurRadius: 6,
+                ),
+              ]
+            : null,
+      );
+    }
+
+    final body = padding == null
+        ? (child ?? const SizedBox.shrink())
+        : Padding(padding: padding!, child: child);
+
+    final showInset =
+        useGlassStyle && !isDisabled && (!isSubtle || pressed || isSelected);
+
+    return DecoratedBox(
+      decoration: decoration,
+      child: showInset
+          ? KInsetHighlight(
+              borderRadius: borderRadius,
+              topColor: p.tabBarInsetTop,
+              bottomColor: p.tabBarInsetBottom,
+              child: body,
+            )
+          : body,
+    );
+  }
+}
 
 /// Paints CSS-style `inset` top/bottom edge highlights, optional `0.5px` ring,
 /// and optional soft inner glow without affecting layout.

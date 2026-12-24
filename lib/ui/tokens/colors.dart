@@ -317,7 +317,7 @@ abstract final class KColors {
     hairline: Color(0x1AFFFFFF), // rgba(255,255,255,.1)
     ink: Color(0xFFF5F5F7),
     onInk: Color(0xFF000000),
-    textSecondary: Color(0xFF98989F),
+    textSecondary: Color(0xFFA6A6AE),
     received: Color(0xFF30D158),
     destructive: Color(0xFFFF6961),
     scrim: Color(0x99000000), // rgba(0,0,0,.6)

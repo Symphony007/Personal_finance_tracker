@@ -5,6 +5,74 @@ import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Paints the app-wide ambient radial ellipses using exact source geometry.
+void paintAmbientEllipses(Canvas canvas, Size size, KPalette p) {
+  void paintEllipse({
+    required double cxFrac,
+    required double cyFrac,
+    required double rxFrac,
+    required double ryFrac,
+    required Color color,
+  }) {
+    final cx = size.width * cxFrac;
+    final cy = size.height * cyFrac;
+    final rx = size.width * rxFrac;
+    final ry = size.height * ryFrac;
+    if (rx <= 0 || ry <= 0) return;
+
+    canvas.save();
+    canvas.translate(cx, cy);
+    canvas.scale(1.0, ry / rx);
+    final rect = Rect.fromCircle(center: Offset.zero, radius: rx);
+    final paint = Paint()
+      ..shader = RadialGradient(
+        colors: [color, color.withValues(alpha: 0)],
+        stops: const [0.0, 0.72],
+      ).createShader(rect);
+    canvas.drawCircle(Offset.zero, rx, paint);
+    canvas.restore();
+  }
+
+  paintEllipse(
+    cxFrac: 1.0,
+    cyFrac: 0.0,
+    rxFrac: 0.60,
+    ryFrac: 0.38,
+    color: p.ambient1,
+  );
+  paintEllipse(
+    cxFrac: 0.0,
+    cyFrac: 0.34,
+    rxFrac: 0.55,
+    ryFrac: 0.34,
+    color: p.ambient2,
+  );
+  paintEllipse(
+    cxFrac: 0.90,
+    cyFrac: 1.0,
+    rxFrac: 0.70,
+    ryFrac: 0.40,
+    color: p.ambient3,
+  );
+}
+
+/// Exposes the current vertical ambient drift offset (`dy`) so pinned
+/// Activity date headers can match the glow behind scrolled rows without
+/// using a live `BackdropFilter`.
+class KAmbientGlowScope extends InheritedNotifier<ValueNotifier<double>> {
+  const KAmbientGlowScope({
+    super.key,
+    required ValueNotifier<double> offsetListenable,
+    required super.child,
+  }) : super(notifier: offsetListenable);
+
+  static double dyOf(BuildContext context) {
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<KAmbientGlowScope>();
+    return scope?.notifier?.value ?? 0.0;
+  }
+}
+
 /// App-wide ambient radial glow layer ported 1:1 from `.ambient` in
 /// `src/index.css` (lines 147–150, 175–176).
 ///
@@ -141,7 +209,7 @@ class _KAmbientGlowState extends State<KAmbientGlow> {
               ),
             ),
           ),
-        widget.child,
+        KAmbientGlowScope(offsetListenable: _quantizedDy, child: widget.child),
       ],
     );
   }
@@ -158,66 +226,12 @@ class _AmbientRadialPainter extends CustomPainter {
   final Color amb2;
   final Color amb3;
 
-  void _paintEllipse(
-    Canvas canvas,
-    Size size, {
-    required double cxFrac,
-    required double cyFrac,
-    required double rxFrac,
-    required double ryFrac,
-    required Color color,
-  }) {
-    final cx = size.width * cxFrac;
-    final cy = size.height * cyFrac;
-    final rx = size.width * rxFrac;
-    final ry = size.height * ryFrac;
-    if (rx <= 0 || ry <= 0) return;
-
-    canvas.save();
-    canvas.translate(cx, cy);
-    canvas.scale(1.0, ry / rx);
-    final rect = Rect.fromCircle(center: Offset.zero, radius: rx);
-    final paint = Paint()
-      ..shader = RadialGradient(
-        colors: [color, color.withValues(alpha: 0)],
-        stops: const [0.0, 0.72],
-      ).createShader(rect);
-    canvas.drawCircle(Offset.zero, rx, paint);
-    canvas.restore();
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
-    // Source CSS `src/index.css` lines 147–150:
-    // radial-gradient(60% 38% at 100% 0%, var(--amb1), transparent 72%)
-    // radial-gradient(55% 34% at 0% 34%, var(--amb2), transparent 72%)
-    // radial-gradient(70% 40% at 90% 100%, var(--amb3), transparent 72%)
-    _paintEllipse(
+    paintAmbientEllipses(
       canvas,
       size,
-      cxFrac: 1.0,
-      cyFrac: 0.0,
-      rxFrac: 0.60,
-      ryFrac: 0.38,
-      color: amb1,
-    );
-    _paintEllipse(
-      canvas,
-      size,
-      cxFrac: 0.0,
-      cyFrac: 0.34,
-      rxFrac: 0.55,
-      ryFrac: 0.34,
-      color: amb2,
-    );
-    _paintEllipse(
-      canvas,
-      size,
-      cxFrac: 0.90,
-      cyFrac: 1.0,
-      rxFrac: 0.70,
-      ryFrac: 0.40,
-      color: amb3,
+      KColors.dark.copyWith(ambient1: amb1, ambient2: amb2, ambient3: amb3),
     );
   }
 

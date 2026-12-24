@@ -2,6 +2,7 @@ import 'package:koshya/ui/components/k_amount_text.dart';
 import 'package:koshya/ui/components/k_category_tile.dart';
 import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
+import 'package:koshya/ui/components/k_surfaces.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -124,14 +125,11 @@ class KTxRow extends StatelessWidget {
                             ),
                           ),
                         if (badgeText != null && badgeText!.isNotEmpty)
-                          Container(
+                          KGlassControlSurface(
+                            borderRadius: BorderRadius.circular(KRadius.pill),
                             padding: const EdgeInsets.symmetric(
                               horizontal: KSpace.sm,
                               vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: p.surfaceMuted,
-                              borderRadius: BorderRadius.circular(KRadius.pill),
                             ),
                             child: Text(
                               badgeText!,

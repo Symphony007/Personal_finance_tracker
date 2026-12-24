@@ -158,19 +158,29 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                 ),
               )
             else
-              for (var i = 0; i < active.length; i++)
-                _CategoryManageRow(
-                  category: active[i],
-                  counts: countsById[active[i].id] ?? (total: 0, inactive: 0),
-                  showDivider: i < active.length - 1,
-                  onTap: () => unawaited(
-                    _openManageSheet(
-                      category: active[i],
-                      sameKindAll: sameKindAll,
-                      countsById: countsById,
-                    ),
-                  ),
+              KGlassControlSurface(
+                borderRadius: BorderRadius.circular(KRadius.card),
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < active.length; i++)
+                      _CategoryManageRow(
+                        category: active[i],
+                        counts:
+                            countsById[active[i].id] ?? (total: 0, inactive: 0),
+                        showDivider: i < active.length - 1,
+                        onTap: () => unawaited(
+                          _openManageSheet(
+                            category: active[i],
+                            sameKindAll: sameKindAll,
+                            countsById: countsById,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
+              ),
             if (archived.isNotEmpty) ...[
               const SizedBox(height: KSpace.xxl),
               Semantics(
@@ -181,20 +191,31 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                 ),
               ),
               const SizedBox(height: KSpace.sm),
-              for (var i = 0; i < archived.length; i++)
-                _CategoryManageRow(
-                  category: archived[i],
-                  counts: countsById[archived[i].id] ?? (total: 0, inactive: 0),
-                  archived: true,
-                  showDivider: i < archived.length - 1,
-                  onTap: () => unawaited(
-                    _openManageSheet(
-                      category: archived[i],
-                      sameKindAll: sameKindAll,
-                      countsById: countsById,
-                    ),
-                  ),
+              KGlassControlSurface(
+                borderRadius: BorderRadius.circular(KRadius.card),
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < archived.length; i++)
+                      _CategoryManageRow(
+                        category: archived[i],
+                        counts:
+                            countsById[archived[i].id] ??
+                            (total: 0, inactive: 0),
+                        archived: true,
+                        showDivider: i < archived.length - 1,
+                        onTap: () => unawaited(
+                          _openManageSheet(
+                            category: archived[i],
+                            sameKindAll: sameKindAll,
+                            countsById: countsById,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
+              ),
             ],
           ],
         ],

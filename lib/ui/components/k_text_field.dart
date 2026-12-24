@@ -1,12 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:koshya/ui/components/k_icon.dart';
+import 'package:koshya/ui/components/k_surfaces.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Text input matching Koshya design system section 7.
 ///
-/// Height is at least 56 dp ([KSize.input]), filled with [KColors.surfaceMuted],
-/// radius 16 ([KRadius.input]), with label above in [KText.secondary]. Validates
+/// Height is at least 56 dp ([KSize.input]), styled with
+/// [KGlassControlSurface], radius 16 ([KRadius.input]), with label above in
+/// [KText.secondary]. Validates
 /// only on blur or submit (never per keystroke per guideline U4) and preserves
 /// entered text when an error appears.
 class KTextField extends StatefulWidget {
@@ -131,22 +133,9 @@ class _KTextFieldState extends State<KTextField> {
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final hasError =
         widget.enabled && _activeError != null && _activeError!.isNotEmpty;
-    final fillColor = widget.enabled ? p.surfaceMuted : p.silver;
-    final borderColor = hasError
-        ? p.destructive
-        : (_isFocused && widget.enabled ? p.ink : KColors.transparent);
-    final duration = reduceMotion
-        ? KMotion.reduceMotion
-        : (_isFocused || hasError ? KMotion.fastIn : KMotion.fastOut);
-    final curve = reduceMotion
-        ? Curves.linear
-        : (_isFocused || hasError ? KMotion.enter : KMotion.exit);
-
     final labelColor = widget.enabled && _isFocused ? p.ink : p.textSecondary;
-
     final minHeight = widget.compactHeight ? KSize.button : KSize.input;
 
     return Column(
@@ -160,100 +149,100 @@ class _KTextFieldState extends State<KTextField> {
           ),
           const SizedBox(height: KSpace.xs),
         ],
-        TweenAnimationBuilder<Color?>(
-          tween: ColorTween(end: borderColor),
-          duration: duration,
-          curve: curve,
-          builder: (context, animatedBorder, child) {
-            return Container(
-              constraints: BoxConstraints(minHeight: minHeight),
-              padding: EdgeInsets.symmetric(
-                horizontal: KSpace.lg,
-                vertical: widget.compactHeight ? 0 : KSpace.sm,
-              ),
-              decoration: BoxDecoration(
-                color: fillColor,
-                borderRadius: BorderRadius.circular(KRadius.input),
-                border: animatedBorder != null && animatedBorder.a > 0
-                    ? Border.all(color: animatedBorder, width: KStroke.focus)
-                    : null,
-              ),
-              alignment: Alignment.centerLeft,
-              child: child,
-            );
-          },
-          child: Row(
-            children: [
-              if (widget.prefixIcon != null) ...[
-                IconTheme(
-                  data: IconThemeData(
-                    color: widget.hideLabel
-                        ? p.textSecondary
-                        : (widget.enabled ? p.ink : p.textSecondary),
-                    size: widget.compactHeight
-                        ? KGlassMetrics.searchIconSize
-                        : KSpace.xl,
-                  ),
-                  child: widget.prefixIcon!,
-                ),
-                const SizedBox(width: KSpace.sm),
-              ],
-              Expanded(
-                child: Semantics(
-                  textField: true,
-                  enabled: widget.enabled,
-                  label: widget.label,
-                  hint: !widget.enabled
-                      ? widget.disabledReason
-                      : (hasError ? _activeError : widget.helperText),
-                  child: TextField(
-                    controller: _controller,
-                    focusNode: _focusNode,
-                    enabled: widget.enabled,
-                    obscureText: widget.obscureText,
-                    enableSuggestions: !widget.obscureText,
-                    autocorrect: !widget.obscureText,
-                    maxLines: widget.obscureText ? 1 : widget.maxLines,
-                    inputFormatters: widget.maxLength == null
-                        ? null
-                        : [LengthLimitingTextInputFormatter(widget.maxLength!)],
-                    cursorColor: p.ink,
-                    keyboardType: widget.numeric
-                        ? const TextInputType.numberWithOptions(decimal: true)
-                        : TextInputType.text,
-                    textInputAction: widget.textInputAction,
-                    style: (widget.compactHeight ? KText.input : KText.body)
-                        .copyWith(
-                          color: widget.enabled ? p.ink : p.textSecondary,
-                        ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      filled: false,
-                      hintText: widget.hintText,
-                      hintStyle:
-                          (widget.compactHeight ? KText.input : KText.body)
-                              .copyWith(color: p.textSecondary),
-                      contentPadding: EdgeInsets.zero,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      disabledBorder: InputBorder.none,
-                      errorBorder: InputBorder.none,
-                      focusedErrorBorder: InputBorder.none,
+        KGlassControlSurface(
+          borderRadius: BorderRadius.circular(KRadius.input),
+          variant: widget.enabled
+              ? KGlassControlVariant.standard
+              : KGlassControlVariant.disabled,
+          focused: _isFocused && widget.enabled,
+          error: hasError,
+          child: Container(
+            constraints: BoxConstraints(minHeight: minHeight),
+            padding: EdgeInsets.symmetric(
+              horizontal: KSpace.lg,
+              vertical: widget.compactHeight ? 0 : KSpace.sm,
+            ),
+            alignment: Alignment.centerLeft,
+            child: Row(
+              children: [
+                if (widget.prefixIcon != null) ...[
+                  IconTheme(
+                    data: IconThemeData(
+                      color: widget.hideLabel
+                          ? p.textSecondary
+                          : (widget.enabled ? p.ink : p.textSecondary),
+                      size: widget.compactHeight
+                          ? KGlassMetrics.searchIconSize
+                          : KSpace.xl,
                     ),
-                    onChanged: widget.onChanged,
-                    onSubmitted: _handleSubmitted,
+                    child: widget.prefixIcon!,
+                  ),
+                  const SizedBox(width: KSpace.sm),
+                ],
+                Expanded(
+                  child: Semantics(
+                    textField: true,
+                    enabled: widget.enabled,
+                    label: widget.label,
+                    hint: !widget.enabled
+                        ? widget.disabledReason
+                        : (hasError ? _activeError : widget.helperText),
+                    child: TextField(
+                      controller: _controller,
+                      focusNode: _focusNode,
+                      enabled: widget.enabled,
+                      obscureText: widget.obscureText,
+                      enableSuggestions: !widget.obscureText,
+                      autocorrect: !widget.obscureText,
+                      maxLines: widget.obscureText ? 1 : widget.maxLines,
+                      inputFormatters: widget.maxLength == null
+                          ? null
+                          : [
+                              LengthLimitingTextInputFormatter(
+                                widget.maxLength!,
+                              ),
+                            ],
+                      cursorColor: p.ink,
+                      keyboardType: widget.numeric
+                          ? const TextInputType.numberWithOptions(decimal: true)
+                          : TextInputType.text,
+                      textInputAction: widget.textInputAction,
+                      style: (widget.compactHeight ? KText.input : KText.body)
+                          .copyWith(
+                            color: widget.enabled ? p.ink : p.textSecondary,
+                          ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        filled: false,
+                        hintText: widget.hintText,
+                        hintStyle:
+                            (widget.compactHeight ? KText.input : KText.body)
+                                .copyWith(color: p.textSecondary),
+                        contentPadding: EdgeInsets.zero,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                        errorBorder: InputBorder.none,
+                        focusedErrorBorder: InputBorder.none,
+                      ),
+                      onChanged: widget.onChanged,
+                      onSubmitted: _handleSubmitted,
+                    ),
                   ),
                 ),
-              ),
-              if (widget.suffixIcon != null) ...[
-                const SizedBox(width: KSpace.sm),
-                IconTheme(
-                  data: IconThemeData(color: p.textSecondary, size: KSpace.xl),
-                  child: widget.suffixIcon!,
-                ),
+                if (widget.suffixIcon != null) ...[
+                  const SizedBox(width: KSpace.sm),
+                  IconTheme(
+                    data: IconThemeData(
+                      color: p.textSecondary,
+                      size: KSpace.xl,
+                    ),
+                    child: widget.suffixIcon!,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
         if (!widget.enabled &&

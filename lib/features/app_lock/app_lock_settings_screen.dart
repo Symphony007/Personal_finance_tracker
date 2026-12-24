@@ -205,22 +205,28 @@ class _AppLockSettingsScreenState extends ConsumerState<AppLockSettingsScreen> {
               onPressed: () => unawaited(_startEnableFlow()),
             )
           else ...[
-            _SettingsRow(
-              iconName: 'shield',
-              title: 'Fingerprint / face unlock',
-              subtitle: lockState.biometricAvailable
-                  ? 'Use biometrics when unlocking Koshya.'
-                  : 'Set up biometrics in Android Settings to use this.',
-              trailing: KToggle(
-                value: lockState.isBiometricEnabled,
-                semanticLabel: 'Fingerprint or face unlock',
-                onChanged:
-                    (!lockState.isBiometricEnabled &&
-                        !lockState.biometricAvailable)
-                    ? null
-                    : (val) => unawaited(_toggleBiometric(val)),
+            KGlassControlSurface(
+              borderRadius: BorderRadius.circular(KRadius.card),
+              padding: const EdgeInsets.symmetric(
+                horizontal: KSpace.lg,
+                vertical: KSpace.xs,
               ),
-              showDivider: true,
+              child: _SettingsRow(
+                iconName: 'shield',
+                title: 'Fingerprint / face unlock',
+                subtitle: lockState.biometricAvailable
+                    ? 'Use biometrics when unlocking Koshya.'
+                    : 'Set up biometrics in Android Settings to use this.',
+                trailing: KToggle(
+                  value: lockState.isBiometricEnabled,
+                  semanticLabel: 'Fingerprint or face unlock',
+                  onChanged:
+                      (!lockState.isBiometricEnabled &&
+                          !lockState.biometricAvailable)
+                      ? null
+                      : (val) => unawaited(_toggleBiometric(val)),
+                ),
+              ),
             ),
             const SizedBox(height: KSpace.lg),
             KButton(
@@ -239,21 +245,22 @@ class _AppLockSettingsScreenState extends ConsumerState<AppLockSettingsScreen> {
             ),
           ],
           const SizedBox(height: KSpace.xxl),
-          Divider(
-            height: KStroke.thin,
-            thickness: KStroke.thin,
-            color: p.hairline,
-          ),
-          const SizedBox(height: KSpace.lg),
-          _SettingsRow(
-            iconName: 'lock',
-            title: 'Hide in recent apps',
-            subtitle: 'Hides Koshya\'s preview in the app switcher. Also blocks screenshots.',
-            trailing: KToggle(
-              value: hideInRecents,
-              semanticLabel: 'Hide in recent apps',
-              onChanged: (val) => unawaited(
-                ref.read(hideInRecentsProvider.notifier).setEnabled(val),
+          KGlassControlSurface(
+            borderRadius: BorderRadius.circular(KRadius.card),
+            padding: const EdgeInsets.symmetric(
+              horizontal: KSpace.lg,
+              vertical: KSpace.xs,
+            ),
+            child: _SettingsRow(
+              iconName: 'lock',
+              title: 'Hide in recent apps',
+              subtitle: 'Hides Koshya\'s preview in the app switcher. Also blocks screenshots.',
+              trailing: KToggle(
+                value: hideInRecents,
+                semanticLabel: 'Hide in recent apps',
+                onChanged: (val) => unawaited(
+                  ref.read(hideInRecentsProvider.notifier).setEnabled(val),
+                ),
               ),
             ),
           ),
@@ -274,14 +281,12 @@ class _SettingsRow extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.trailing,
-    this.showDivider = false,
   });
 
   final String iconName;
   final String title;
   final String subtitle;
   final Widget trailing;
-  final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
@@ -313,12 +318,6 @@ class _SettingsRow extends StatelessWidget {
             ],
           ),
         ),
-        if (showDivider)
-          Divider(
-            height: KStroke.thin,
-            thickness: KStroke.thin,
-            color: p.hairline,
-          ),
       ],
     );
   }

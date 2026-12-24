@@ -92,16 +92,12 @@ class MoreScreen extends ConsumerWidget {
                   unawaited(_openEditProfileName(context, ref, profileName)),
               minWidth: KSize.touchMin,
               minHeight: KSize.input,
-              borderRadius: BorderRadius.circular(KRadius.input),
-              builder: (context, state) => Container(
-                padding: const EdgeInsets.symmetric(vertical: KSpace.md),
-                decoration: BoxDecoration(
-                  color: state.pressed ? p.liftPressed : KColors.transparent,
-                  borderRadius: BorderRadius.circular(KRadius.input),
-                  border: state.focused
-                      ? Border.all(color: p.ink, width: KStroke.focus)
-                      : null,
-                ),
+              borderRadius: BorderRadius.circular(KRadius.card),
+              builder: (context, state) => KGlassControlSurface(
+                borderRadius: BorderRadius.circular(KRadius.card),
+                pressed: state.pressed,
+                focused: state.focused,
+                padding: const EdgeInsets.all(KSpace.lg),
                 child: Row(
                   children: [
                     KAvatar(
@@ -154,26 +150,35 @@ class MoreScreen extends ConsumerWidget {
                   style: KText.dateHeader.copyWith(color: p.textSecondary),
                 ),
               ),
-              _MoreRow(
-                iconName: 'inbox',
-                label: 'Review inbox',
-                showChevron: true,
-                showDivider: true,
-                onTap: () => context.push('/home/review'),
-              ),
-              _MoreRow(
-                iconName: 'tag',
-                label: 'Categories',
-                showChevron: true,
-                showDivider: true,
-                onTap: () => context.push('/more/categories'),
-              ),
-              _MoreRow(
-                iconName: 'bank',
-                label: 'Accounts',
-                trailingText: accountsSubtitle,
-                showChevron: true,
-                onTap: () => context.push('/more/accounts'),
+              KGlassControlSurface(
+                borderRadius: BorderRadius.circular(KRadius.card),
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _MoreRow(
+                      iconName: 'inbox',
+                      label: 'Review inbox',
+                      showChevron: true,
+                      showDivider: true,
+                      onTap: () => context.push('/home/review'),
+                    ),
+                    _MoreRow(
+                      iconName: 'tag',
+                      label: 'Categories',
+                      showChevron: true,
+                      showDivider: true,
+                      onTap: () => context.push('/more/categories'),
+                    ),
+                    _MoreRow(
+                      iconName: 'bank',
+                      label: 'Accounts',
+                      trailingText: accountsSubtitle,
+                      showChevron: true,
+                      onTap: () => context.push('/more/accounts'),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -191,34 +196,45 @@ class MoreScreen extends ConsumerWidget {
                   style: KText.dateHeader.copyWith(color: p.textSecondary),
                 ),
               ),
-              _MoreRow(
-                iconName: 'lock',
-                label: 'App lock',
-                trailingText: appLockEnabled ? 'On' : 'Off',
-                showChevron: true,
-                showDivider: true,
-                onTap: () => context.push('/more/app-lock'),
-              ),
-              _MoreRow(
-                iconName: 'download',
-                label: 'Export my data',
-                trailingText: lastBackupLabel,
-                showChevron: true,
-                showDivider: true,
-                onTap: () => unawaited(showExportBackupFlow(context, ref)),
-              ),
-              _MoreRow(
-                iconName: 'shield',
-                label: 'Restore backup',
-                showChevron: true,
-                showDivider: true,
-                onTap: () => unawaited(showRestoreBackupFlow(context, ref)),
-              ),
-              _MoreRow(
-                iconName: 'check',
-                label: 'Database health',
-                showChevron: true,
-                onTap: () => context.push('/more/database-health'),
+              KGlassControlSurface(
+                borderRadius: BorderRadius.circular(KRadius.card),
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _MoreRow(
+                      iconName: 'lock',
+                      label: 'App lock',
+                      trailingText: appLockEnabled ? 'On' : 'Off',
+                      showChevron: true,
+                      showDivider: true,
+                      onTap: () => context.push('/more/app-lock'),
+                    ),
+                    _MoreRow(
+                      iconName: 'download',
+                      label: 'Export my data',
+                      trailingText: lastBackupLabel,
+                      showChevron: true,
+                      showDivider: true,
+                      onTap: () =>
+                          unawaited(showExportBackupFlow(context, ref)),
+                    ),
+                    _MoreRow(
+                      iconName: 'shield',
+                      label: 'Restore backup',
+                      showChevron: true,
+                      showDivider: true,
+                      onTap: () =>
+                          unawaited(showRestoreBackupFlow(context, ref)),
+                    ),
+                    _MoreRow(
+                      iconName: 'check',
+                      label: 'Database health',
+                      showChevron: true,
+                      onTap: () => context.push('/more/database-health'),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -236,25 +252,34 @@ class MoreScreen extends ConsumerWidget {
                   style: KText.dateHeader.copyWith(color: p.textSecondary),
                 ),
               ),
-              _MoreRow(
-                iconName: 'shield',
-                label: 'Privacy & honest limits',
-                showChevron: true,
-                showDivider: true,
-                onTap: () => context.push('/more/privacy'),
-              ),
-              _MoreRow(
-                iconName: 'book',
-                label: 'About Koshya',
-                showChevron: true,
-                showDivider: true,
-                onTap: () => context.push('/more/about'),
-              ),
-              _MoreRow(
-                iconName: 'sparkle',
-                label: 'Replay introduction',
-                showChevron: true,
-                onTap: () => context.push('/onboarding'),
+              KGlassControlSurface(
+                borderRadius: BorderRadius.circular(KRadius.card),
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _MoreRow(
+                      iconName: 'shield',
+                      label: 'Privacy & honest limits',
+                      showChevron: true,
+                      showDivider: true,
+                      onTap: () => context.push('/more/privacy'),
+                    ),
+                    _MoreRow(
+                      iconName: 'book',
+                      label: 'About Koshya',
+                      showChevron: true,
+                      showDivider: true,
+                      onTap: () => context.push('/more/about'),
+                    ),
+                    _MoreRow(
+                      iconName: 'sparkle',
+                      label: 'Replay introduction',
+                      showChevron: true,
+                      onTap: () => context.push('/onboarding'),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -273,15 +298,24 @@ class MoreScreen extends ConsumerWidget {
                     style: KText.dateHeader.copyWith(color: p.textSecondary),
                   ),
                 ),
-                for (var i = 0; i < devTools.length; i++)
-                  _MoreRow(
-                    iconName: 'sparkle',
-                    label: devTools[i].label,
-                    showChevron: true,
-                    showDivider: i < devTools.length - 1,
-                    onTap: () =>
-                        context.push('/more/${devTools[i].routeSegment}'),
+                KGlassControlSurface(
+                  borderRadius: BorderRadius.circular(KRadius.card),
+                  padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < devTools.length; i++)
+                        _MoreRow(
+                          iconName: 'sparkle',
+                          label: devTools[i].label,
+                          showChevron: true,
+                          showDivider: i < devTools.length - 1,
+                          onTap: () =>
+                              context.push('/more/${devTools[i].routeSegment}'),
+                        ),
+                    ],
                   ),
+                ),
               ],
             ),
           ),

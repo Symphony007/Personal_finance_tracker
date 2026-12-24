@@ -434,8 +434,7 @@ class _AddTransactionSheetBodyState
     );
 
     final maxSheetHeight = media.size.height * 0.94;
-    final targetSheetHeight =
-        media.size.height * KGlassMetrics.sheetHeightFraction;
+    final targetSheetHeight = maxSheetHeight;
     final verticalPadding =
         KGlassMetrics.handleBarHeight +
         KGlassMetrics.bottomHomePad +
@@ -456,11 +455,8 @@ class _AddTransactionSheetBodyState
         _allowForcePop || (!state.hasUnsavedChanges && !state.isSaving);
 
     final bottomPad = keyboardOpen
-        ? KSpace.lg + keyboardInset
-        : math.max(
-            KGlassMetrics.bottomHomePad,
-            media.viewPadding.bottom + KSpace.md,
-          );
+        ? KSpace.sm + keyboardInset
+        : math.max(KSpace.xxl, media.viewPadding.bottom + KSpace.xs);
 
     final headerRow = Padding(
       padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
@@ -504,31 +500,17 @@ class _AddTransactionSheetBodyState
                           minHeight: KSize.touchMin,
                           borderRadius: BorderRadius.circular(KRadius.pill),
                           builder: (context, interactive) {
-                            final bg = interactive.pressed
-                                ? context.kColors.silver
-                                : context.kColors.surfaceMuted;
-                            return TweenAnimationBuilder<Color?>(
-                              tween: ColorTween(end: bg),
-                              duration: interactive.duration,
-                              curve: interactive.curve,
-                              builder: (context, animatedBg, _) {
-                                return Center(
-                                  child: Container(
-                                    width: KSize.txTile,
-                                    height: KSize.txTile,
-                                    decoration: BoxDecoration(
-                                      color: animatedBg ?? bg,
-                                      borderRadius: BorderRadius.circular(
-                                        KRadius.pill,
-                                      ),
-                                      border: interactive.focused
-                                          ? Border.all(
-                                              color: context.kColors.ink,
-                                              width: KStroke.focus,
-                                            )
-                                          : null,
-                                    ),
-                                    alignment: Alignment.center,
+                            return Center(
+                              child: SizedBox(
+                                width: KSize.txTile,
+                                height: KSize.txTile,
+                                child: KGlassControlSurface(
+                                  borderRadius: BorderRadius.circular(
+                                    KRadius.pill,
+                                  ),
+                                  pressed: interactive.pressed,
+                                  focused: interactive.focused,
+                                  child: Center(
                                     child: ExcludeSemantics(
                                       child: KIcon(
                                         'x',
@@ -537,8 +519,8 @@ class _AddTransactionSheetBodyState
                                       ),
                                     ),
                                   ),
-                                );
-                              },
+                                ),
+                              ),
                             );
                           },
                         ),
@@ -614,10 +596,7 @@ class _AddTransactionSheetBodyState
         const _SheetDragHandle(),
 
         // 2. Title & close (pinned above scrollable body unless viewport is very tight)
-        if (!scrollHeaderWithForm) ...[
-          headerRow,
-          const SizedBox(height: KSpace.md - 2),
-        ],
+        if (!scrollHeaderWithForm) ...[headerRow],
 
         // Scrollable form body (keeps Save pinned above keyboard on short screens)
         Flexible(
@@ -629,7 +608,7 @@ class _AddTransactionSheetBodyState
               children: [
                 if (scrollHeaderWithForm) ...[
                   headerRow,
-                  const SizedBox(height: KSpace.md - 2),
+                  const SizedBox(height: KSpace.xs),
                 ],
                 Column(
                   key: const ValueKey<String>('add_tx_form_body'),
@@ -661,36 +640,33 @@ class _AddTransactionSheetBodyState
                       ),
                     ),
 
-                    // 4. Amount in 48/72 hero style (instant update, no count-up)
+                    // 4. Amount in hero style (instant update, no count-up)
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: KSpace.xl,
                       ),
-                      child: Transform.translate(
-                        offset: const Offset(0, -2),
-                        child: SizedBox(
-                          height: KGlassMetrics.addHeroHeight,
-                          child: Center(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: KAmountText(
-                                prefix: heroPrefix,
-                                amount: bareAmount,
-                                semanticLabel: heroSemantic,
-                                style: KAmountStyle.addHero,
-                                tone: switch (state.kind) {
-                                  AddTransactionKind.spent => KAmountTone.spent,
-                                  AddTransactionKind.received =>
-                                    KAmountTone.received,
-                                  AddTransactionKind.transfer =>
-                                    KAmountTone.transfer,
-                                },
-                                colorOverride: state.validPositiveAmount == null
-                                    ? context.kColors.silver
-                                    : null,
-                                textAlign: TextAlign.center,
-                                animateChanges: false,
-                              ),
+                      child: SizedBox(
+                        height: KSize.button,
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: KAmountText(
+                              prefix: heroPrefix,
+                              amount: bareAmount,
+                              semanticLabel: heroSemantic,
+                              style: KAmountStyle.addHero,
+                              tone: switch (state.kind) {
+                                AddTransactionKind.spent => KAmountTone.spent,
+                                AddTransactionKind.received =>
+                                  KAmountTone.received,
+                                AddTransactionKind.transfer =>
+                                  KAmountTone.transfer,
+                              },
+                              colorOverride: state.validPositiveAmount == null
+                                  ? context.kColors.silver
+                                  : null,
+                              textAlign: TextAlign.center,
+                              animateChanges: false,
                             ),
                           ),
                         ),
@@ -709,7 +685,7 @@ class _AddTransactionSheetBodyState
                       ),
 
                     // 6. Date and account chips (single horizontal row)
-                    if (!useCompactOrder) const SizedBox(height: KSpace.md - 2),
+                    if (!useCompactOrder) const SizedBox(height: KSpace.xs),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(
@@ -766,10 +742,28 @@ class _AddTransactionSheetBodyState
                                   KRadius.pill,
                                 ),
                                 builder: (context, interactive) => Center(
-                                  child: KIcon(
-                                    'swap',
-                                    size: KSpace.lg,
-                                    color: context.kColors.textSecondary,
+                                  child: SizedBox(
+                                    width: KSize.iconCircle,
+                                    height: KSize.iconCircle,
+                                    child: KGlassControlSurface(
+                                      borderRadius: BorderRadius.circular(
+                                        KRadius.pill,
+                                      ),
+                                      variant:
+                                          state.isSaving ||
+                                              state.toAccountId == null
+                                          ? KGlassControlVariant.disabled
+                                          : KGlassControlVariant.standard,
+                                      pressed: interactive.pressed,
+                                      focused: interactive.focused,
+                                      child: Center(
+                                        child: KIcon(
+                                          'swap',
+                                          size: KSpace.lg,
+                                          color: context.kColors.ink,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -876,7 +870,7 @@ class _AddTransactionSheetBodyState
                         ],
                       ),
                     ),
-                    const SizedBox(height: KSpace.md - 2),
+                    const SizedBox(height: KSpace.xs),
 
                     // 7. Description field (placeholder-only per owner v4 override)
                     Padding(
@@ -900,7 +894,7 @@ class _AddTransactionSheetBodyState
                         },
                       ),
                     ),
-                    const SizedBox(height: KSpace.lg),
+                    const SizedBox(height: KSpace.sm),
 
                     // 8. Category row (hidden for transfers)
                     if (state.kind != AddTransactionKind.transfer)
@@ -921,6 +915,7 @@ class _AddTransactionSheetBodyState
                         ),
                         child: keypadWidget,
                       ),
+                    const SizedBox(height: KSpace.xs),
                   ],
                 ),
               ],
@@ -960,8 +955,16 @@ class _AddTransactionSheetBodyState
           ),
         ],
 
-        // 9. Save button (pinned at y=765 on 393x852, bottom pad 34)
-        Padding(
+        // 9. Save button pinned cleanly below a hairline scroll boundary.
+        Container(
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(
+                color: context.kColors.hairline,
+                width: KStroke.thin,
+              ),
+            ),
+          ),
           padding: EdgeInsets.fromLTRB(
             KSpace.xl,
             KSpace.sm,
@@ -1038,6 +1041,7 @@ class _AddTransactionSheetBodyState
         switch (item) {
           QuickExistingCategoryChip(:final category) => KChip(
             label: category.name,
+            compact: true,
             variant: selectedExistingId == category.id
                 ? KChipVariant.selected
                 : KChipVariant.standard,
@@ -1053,6 +1057,7 @@ class _AddTransactionSheetBodyState
           ),
           QuickPresetCategoryChip(:final preset) => KChip(
             label: preset.name,
+            compact: true,
             variant: selectedPendingKey == preset.nameKey
                 ? KChipVariant.selected
                 : KChipVariant.standard,
@@ -1065,6 +1070,7 @@ class _AddTransactionSheetBodyState
           ),
           QuickPendingCustomCategoryChip(:final name, :final iconKey) => KChip(
             label: name,
+            compact: true,
             variant: KChipVariant.selected,
             leadingIcon: ExcludeSemantics(
               child: KIcon(
@@ -1080,6 +1086,7 @@ class _AddTransactionSheetBodyState
       if (isSpent || activeCategories.isNotEmpty || hasArchivedOfKind)
         KChip(
           label: 'All categories',
+          compact: true,
           onPressed: state.isSaving
               ? null
               : () => unawaited(
@@ -1088,6 +1095,7 @@ class _AddTransactionSheetBodyState
         ),
       KChip(
         label: 'New',
+        compact: true,
         leadingIcon: const ExcludeSemantics(
           child: KIcon('plus', size: KSpace.lg),
         ),
@@ -1129,17 +1137,13 @@ class _AddTransactionSheetBodyState
             ),
           ),
         ],
-        const SizedBox(height: KSpace.sm - 2),
+        const SizedBox(height: KSpace.xs),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
-          child: Wrap(
-            spacing: KSpace.sm,
-            runSpacing: KSpace.sm,
-            children: chips,
-          ),
+          child: Wrap(spacing: KSpace.sm, runSpacing: 0, children: chips),
         ),
         if (helperLine != null) ...[
-          const SizedBox(height: KSpace.sm - 2),
+          const SizedBox(height: KSpace.xs),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
             child: Text(
@@ -1227,47 +1231,49 @@ class _AccountPickerSheet extends StatelessWidget {
                             : () => Navigator.of(context).pop(account.id),
                         minWidth: KSize.touchMin,
                         minHeight: KSize.input,
-                        builder: (context, state) => Container(
-                          constraints: const BoxConstraints(
-                            minHeight: KSize.input,
-                          ),
+                        builder: (context, state) => KGlassControlSurface(
+                          borderRadius: BorderRadius.circular(KRadius.input),
+                          variant: isDisabled
+                              ? KGlassControlVariant.disabled
+                              : (isSelected
+                                    ? KGlassControlVariant.selected
+                                    : KGlassControlVariant.subtle),
+                          pressed: state.pressed,
+                          focused: state.focused,
+                          strongRing: isSelected,
                           padding: const EdgeInsets.symmetric(
+                            horizontal: KSpace.sm,
                             vertical: KSpace.md,
                           ),
-                          decoration: BoxDecoration(
-                            color: state.pressed
-                                ? p.surfaceMuted
-                                : KColors.transparent,
-                            border: i == 0
-                                ? null
-                                : Border(
-                                    top: BorderSide(
-                                      color: p.hairline,
-                                      width: KStroke.thin,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: KSize.input - KSpace.xl,
+                            ),
+                            child: Row(
+                              children: [
+                                KCategoryTile(
+                                  iconName: account.kind == AccountKind.cash
+                                      ? 'wallet'
+                                      : 'bank',
+                                  size: KSize.iconCircle,
+                                  selected: isSelected,
+                                  disabled: isDisabled,
+                                ),
+                                const SizedBox(width: KSpace.md),
+                                Expanded(
+                                  child: Text(
+                                    account.name,
+                                    style: KText.input.copyWith(
+                                      color: isDisabled
+                                          ? p.textSecondary
+                                          : p.ink,
                                     ),
                                   ),
-                          ),
-                          child: Row(
-                            children: [
-                              KIcon(
-                                account.kind == AccountKind.cash
-                                    ? 'wallet'
-                                    : 'bank',
-                                size: KSpace.xl,
-                                color: isDisabled ? p.textSecondary : p.ink,
-                              ),
-                              const SizedBox(width: KSpace.md),
-                              Expanded(
-                                child: Text(
-                                  account.name,
-                                  style: KText.input.copyWith(
-                                    color: isDisabled ? p.textSecondary : p.ink,
-                                  ),
                                 ),
-                              ),
-                              if (isSelected)
-                                KIcon('check', size: KSpace.xl, color: p.ink),
-                            ],
+                                if (isSelected)
+                                  KIcon('check', size: KSpace.xl, color: p.ink),
+                              ],
+                            ),
                           ),
                         ),
                       ),

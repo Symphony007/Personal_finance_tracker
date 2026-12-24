@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
+import 'package:koshya/ui/components/k_surfaces.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -191,16 +192,15 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
     final p = context.kColors;
     final isDisabled = widget.onChanged == null;
     final count = widget.options.length;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final track = count == 0
-        ? Container(
-            constraints: const BoxConstraints(minHeight: KSize.touchMin),
+        ? KGlassControlSurface(
+            borderRadius: BorderRadius.circular(KRadius.pill),
+            variant: isDisabled
+                ? KGlassControlVariant.disabled
+                : KGlassControlVariant.standard,
             padding: const EdgeInsets.all(KSpace.xs),
-            decoration: BoxDecoration(
-              color: isDisabled ? p.silver : p.surfaceMuted,
-              borderRadius: BorderRadius.circular(KRadius.pill),
-            ),
+            child: const SizedBox(height: KSize.touchMin - KSpace.xs * 2),
           )
         : LayoutBuilder(
             builder: (context, constraints) {
@@ -209,31 +209,19 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
                 constraints.maxWidth - KSpace.xs * 2,
               );
               final layout = _computeLayout(context, innerWidth);
-              final pillColor = isDisabled ? p.surfaceMuted : p.thumb;
               final maxPillWidth = layout.segmentWidths.reduce(math.max);
               final trackRadius = layout.stacked ? KRadius.sheet : KRadius.pill;
 
-              final pillWidget = AnimatedContainer(
+              final pillWidget = SizedBox(
                 key: const ValueKey('k_segmented_pill'),
-                duration: reduceMotion ? KMotion.reduceMotion : KMotion.fastIn,
-                curve: reduceMotion ? Curves.linear : KMotion.apple,
                 height: layout.rowHeight,
-                decoration: BoxDecoration(
-                  color: pillColor,
+                child: KGlassControlSurface(
                   borderRadius: BorderRadius.circular(KRadius.pill),
-                  boxShadow: isDisabled
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: p.thumbShadow,
-                            offset: const Offset(0, 2),
-                            blurRadius: 8,
-                          ),
-                          BoxShadow(
-                            color: p.thumbRing,
-                            spreadRadius: KStroke.thin,
-                          ),
-                        ],
+                  variant: isDisabled
+                      ? KGlassControlVariant.disabled
+                      : KGlassControlVariant.selected,
+                  strongRing: false,
+                  showShadow: !isDisabled,
                 ),
               );
 
@@ -256,11 +244,11 @@ class _KSegmentedControlState<T> extends State<KSegmentedControl<T>>
                       right: 0,
                       top: trackInsetY,
                       height: visualTrackHeight,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: isDisabled ? p.silver : p.surfaceMuted,
-                          borderRadius: BorderRadius.circular(trackRadius),
-                        ),
+                      child: KGlassControlSurface(
+                        borderRadius: BorderRadius.circular(trackRadius),
+                        variant: isDisabled
+                            ? KGlassControlVariant.disabled
+                            : KGlassControlVariant.standard,
                       ),
                     ),
                     Positioned(

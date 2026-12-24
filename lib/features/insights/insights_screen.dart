@@ -421,19 +421,9 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: KSize.iconCircle,
-                    height: KSize.iconCircle,
-                    decoration: BoxDecoration(
-                      color: p.surfaceMuted,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: KIcon(
-                      'sparkle',
-                      size: KGlassMetrics.searchIconSize,
-                      color: p.ink,
-                    ),
+                  const KCategoryTile(
+                    iconName: 'sparkle',
+                    size: KSize.iconCircle,
                   ),
                   const SizedBox(width: KSpace.md),
                   Expanded(

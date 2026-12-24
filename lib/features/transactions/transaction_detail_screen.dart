@@ -435,14 +435,11 @@ class TransactionDetailScreen extends ConsumerWidget {
             spacing: KSpace.sm,
             runSpacing: KSpace.xs,
             children: [
-              Container(
+              KGlassControlSurface(
+                borderRadius: BorderRadius.circular(KRadius.pill),
                 padding: const EdgeInsets.symmetric(
                   horizontal: KSpace.md,
                   vertical: KSpace.xs + 2,
-                ),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(KRadius.pill),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -465,14 +462,11 @@ class TransactionDetailScreen extends ConsumerWidget {
                 ),
               ),
               if (isExpense && refundedPaise > 0)
-                Container(
+                KGlassControlSurface(
+                  borderRadius: BorderRadius.circular(KRadius.pill),
                   padding: const EdgeInsets.symmetric(
                     horizontal: KSpace.md,
                     vertical: KSpace.xs + 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(KRadius.pill),
                   ),
                   child: Text(
                     'Refunded ${Money.fromPaise(refundedPaise).format()}',

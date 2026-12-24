@@ -89,27 +89,33 @@ class AboutScreen extends ConsumerWidget {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: KSpace.xxxl),
-          Divider(
-            height: KStroke.thin,
-            thickness: KStroke.thin,
-            color: p.hairline,
-          ),
-          _AboutActionRow(
-            iconName: 'book',
-            label: 'Open-source licences',
-            subtitle: 'Packages and bundled Geist & Instrument Serif fonts',
-            onTap: () => _openLicenses(context, info),
-          ),
-          Divider(
-            height: KStroke.thin,
-            thickness: KStroke.thin,
-            color: p.hairline,
-          ),
-          _AboutActionRow(
-            iconName: 'shield',
-            label: 'Privacy & honest limits',
-            subtitle: 'Storage, permissions, backups, and app lock limits',
-            onTap: () => context.push('/more/privacy'),
+          KGlassControlSurface(
+            borderRadius: BorderRadius.circular(KRadius.card),
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _AboutActionRow(
+                  iconName: 'book',
+                  label: 'Open-source licences',
+                  subtitle:
+                      'Packages and bundled Geist & Instrument Serif fonts',
+                  onTap: () => _openLicenses(context, info),
+                ),
+                Divider(
+                  height: KStroke.thin,
+                  thickness: KStroke.thin,
+                  color: p.hairline,
+                ),
+                _AboutActionRow(
+                  iconName: 'shield',
+                  label: 'Privacy & honest limits',
+                  subtitle:
+                      'Storage, permissions, backups, and app lock limits',
+                  onTap: () => context.push('/more/privacy'),
+                ),
+              ],
+            ),
           ),
         ],
       ),

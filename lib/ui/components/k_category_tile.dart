@@ -1,13 +1,11 @@
 import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/components/k_surfaces.dart';
-import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Shared circular category icon container styled to match the floating tab
-/// bar's glass surface (`glassFillTop -> glassFillBottom`, `glassBorder`, and
-/// `tabBarInsetTop` highlight) without `BackdropFilter` or live blur so lists
-/// and grids stay fast on low-end phones.
+/// Shared circular category icon container styled via [KGlassControlSurface]
+/// to match the floating tab bar's glass tokens without `BackdropFilter` or
+/// live blur so lists and grids stay fast on low-end phones.
 ///
 /// - Always circular (`BorderRadius.circular(size / 2)`).
 /// - All icons render in primary `ink` (white); `"Needs category"` and disabled
@@ -42,7 +40,6 @@ class KCategoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
-    final useGlassStyle = KEffectsScope.effectiveOf(context).glass;
     final radius = BorderRadius.circular(size / 2);
     final iconSize = iconSizeFor(size);
     final iconColor = (isMuted || disabled) ? p.textSecondary : p.ink;
@@ -59,42 +56,19 @@ class KCategoryTile extends StatelessWidget {
             child: icon!,
           );
 
-    final border = selected
-        ? Border.all(color: p.ink, width: KStroke.focus)
-        : Border.all(
-            color: useGlassStyle ? p.glassBorder : p.borderStrong,
-            width: useGlassStyle ? KStroke.thin : KStroke.hairline,
-          );
-
-    final Decoration decoration = useGlassStyle
-        ? BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [p.glassFillTop, p.glassFillBottom],
-            ),
-            borderRadius: radius,
-            border: border,
-          )
-        : BoxDecoration(
-            color: p.surfaceMuted,
-            borderRadius: radius,
-            border: border,
-          );
-
     final circle = SizedBox(
       width: size,
       height: size,
-      child: DecoratedBox(
-        decoration: decoration,
-        child: useGlassStyle
-            ? KInsetHighlight(
-                borderRadius: radius,
-                topColor: p.tabBarInsetTop,
-                bottomColor: p.tabBarInsetBottom,
-                child: Center(child: innerIcon),
-              )
-            : Center(child: innerIcon),
+      child: KGlassControlSurface(
+        borderRadius: radius,
+        variant: disabled
+            ? KGlassControlVariant.disabled
+            : (selected
+                  ? KGlassControlVariant.selected
+                  : KGlassControlVariant.standard),
+        strongRing: selected,
+        ringWidth: selected ? KStroke.focus : null,
+        child: Center(child: innerIcon),
       ),
     );
 

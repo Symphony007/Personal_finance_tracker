@@ -147,24 +147,52 @@ class KButton extends StatelessWidget {
 
                       final useInkSurface =
                           variant == KButtonVariant.primary && !state.disabled;
+                      final useGlassSurface =
+                          (variant == KButtonVariant.secondary) ||
+                          (state.disabled && variant != KButtonVariant.ghost);
+                      final pillRadius = BorderRadius.circular(KRadius.pill);
+                      final contentBox = Container(
+                        width: fullWidth ? double.infinity : null,
+                        constraints: const BoxConstraints(
+                          minWidth: KSize.touchMin,
+                          minHeight: KSize.button,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KSpace.xxl,
+                          vertical: KSpace.md,
+                        ),
+                        alignment: Alignment.center,
+                        child: rowBody,
+                      );
+
                       if (useInkSurface) {
                         return KInkSurface(
-                          borderRadius: BorderRadius.circular(KRadius.pill),
+                          borderRadius: pillRadius,
                           pressed: state.pressed,
                           focused: state.focused,
-                          child: Container(
-                            width: fullWidth ? double.infinity : null,
-                            constraints: const BoxConstraints(
-                              minWidth: KSize.touchMin,
-                              minHeight: KSize.button,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: KSpace.xxl,
-                              vertical: KSpace.md,
-                            ),
-                            alignment: Alignment.center,
-                            child: rowBody,
-                          ),
+                          child: contentBox,
+                        );
+                      }
+
+                      if (useGlassSurface) {
+                        return KGlassControlSurface(
+                          borderRadius: pillRadius,
+                          variant: state.disabled
+                              ? KGlassControlVariant.disabled
+                              : KGlassControlVariant.standard,
+                          pressed: state.pressed,
+                          focused: state.focused,
+                          child: contentBox,
+                        );
+                      }
+
+                      if (variant == KButtonVariant.ghost) {
+                        return KGlassControlSurface(
+                          borderRadius: pillRadius,
+                          variant: KGlassControlVariant.subtle,
+                          pressed: state.pressed,
+                          focused: state.focused,
+                          child: contentBox,
                         );
                       }
 
@@ -180,7 +208,7 @@ class KButton extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: animatedBg ?? palette.bg,
-                          borderRadius: BorderRadius.circular(KRadius.pill),
+                          borderRadius: pillRadius,
                           border: Border.all(
                             color: animatedBorder ?? palette.border,
                             width: state.focused

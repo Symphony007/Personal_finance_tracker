@@ -429,43 +429,47 @@ class _RefundAccountPickerSheet extends StatelessWidget {
                     onTap: () => Navigator.of(context).pop(accounts[i].id),
                     minWidth: KSize.touchMin,
                     minHeight: KSize.input,
-                    builder: (context, state) => Container(
-                      constraints: const BoxConstraints(minHeight: KSize.input),
-                      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
-                      decoration: BoxDecoration(
-                        color: state.pressed
-                            ? p.surfaceMuted
-                            : KColors.transparent,
-                        border: i == 0
-                            ? null
-                            : Border(
-                                top: BorderSide(
-                                  color: p.hairline,
-                                  width: KStroke.thin,
+                    builder: (context, state) {
+                      final isSelected = accounts[i].id == selectedId;
+                      return KGlassControlSurface(
+                        borderRadius: BorderRadius.circular(KRadius.input),
+                        variant: isSelected
+                            ? KGlassControlVariant.selected
+                            : KGlassControlVariant.subtle,
+                        pressed: state.pressed,
+                        focused: state.focused,
+                        strongRing: isSelected,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KSpace.sm,
+                          vertical: KSpace.md,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: KSize.input - KSpace.xl,
+                          ),
+                          child: Row(
+                            children: [
+                              KCategoryTile(
+                                iconName: accounts[i].kind == AccountKind.cash
+                                    ? 'wallet'
+                                    : 'bank',
+                                size: KSize.iconCircle,
+                                selected: isSelected,
+                              ),
+                              const SizedBox(width: KSpace.md),
+                              Expanded(
+                                child: Text(
+                                  accounts[i].name,
+                                  style: KText.input.copyWith(color: p.ink),
                                 ),
                               ),
-                      ),
-                      child: Row(
-                        children: [
-                          KIcon(
-                            accounts[i].kind == AccountKind.cash
-                                ? 'wallet'
-                                : 'bank',
-                            size: KSpace.xl,
-                            color: p.ink,
+                              if (isSelected)
+                                KIcon('check', size: KSpace.xl, color: p.ink),
+                            ],
                           ),
-                          const SizedBox(width: KSpace.md),
-                          Expanded(
-                            child: Text(
-                              accounts[i].name,
-                              style: KText.input.copyWith(color: p.ink),
-                            ),
-                          ),
-                          if (accounts[i].id == selectedId)
-                            KIcon('check', size: KSpace.xl, color: p.ink),
-                        ],
-                      ),
-                    ),
+                        ),
+                      );
+                    },
                   ),
                 ),
             ],

@@ -343,14 +343,11 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       )
                     else if (prevEffectiveSummary == null)
-                      Container(
+                      KGlassControlSurface(
+                        borderRadius: BorderRadius.circular(KRadius.pill),
                         padding: const EdgeInsets.symmetric(
                           horizontal: KSpace.sm + 2,
                           vertical: KSpace.xs,
-                        ),
-                        decoration: BoxDecoration(
-                          color: p.surfaceMuted,
-                          borderRadius: BorderRadius.circular(KRadius.pill),
                         ),
                         child: Text(
                           'First month',
@@ -585,15 +582,19 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     child: Row(
                       children: [
-                        Container(
+                        SizedBox(
                           width: KSize.iconCircle,
                           height: KSize.iconCircle,
-                          decoration: BoxDecoration(
-                            color: p.surfaceMuted,
-                            shape: BoxShape.circle,
+                          child: KGlassControlSurface(
+                            borderRadius: BorderRadius.circular(KRadius.pill),
+                            child: Center(
+                              child: KIcon(
+                                'inbox',
+                                size: KSpace.xl,
+                                color: p.ink,
+                              ),
+                            ),
                           ),
-                          alignment: Alignment.center,
-                          child: KIcon('inbox', size: KSpace.xl, color: p.ink),
                         ),
                         const SizedBox(width: KSpace.md),
                         Expanded(
@@ -784,20 +785,23 @@ class _MonthMiniArrow extends StatelessWidget {
         minHeight: KSize.touchMin,
         borderRadius: BorderRadius.circular(KRadius.pill),
         builder: (context, state) => Center(
-          child: Container(
+          child: SizedBox(
             width: KGlassMetrics.monthArrowVisualSize,
             height: KGlassMetrics.monthArrowVisualSize,
-            decoration: BoxDecoration(
-              color: enabled && state.pressed
-                  ? p.ink.withValues(alpha: 0.08)
-                  : KColors.transparent,
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: KIcon(
-              iconName,
-              size: KGlassMetrics.searchIconSize,
-              color: enabled ? p.ink : p.ink.withValues(alpha: 0.25),
+            child: KGlassControlSurface(
+              borderRadius: BorderRadius.circular(KRadius.pill),
+              variant: enabled
+                  ? KGlassControlVariant.standard
+                  : KGlassControlVariant.disabled,
+              pressed: state.pressed,
+              focused: state.focused,
+              child: Center(
+                child: KIcon(
+                  iconName,
+                  size: KGlassMetrics.searchIconSize,
+                  color: enabled ? p.ink : p.textSecondary,
+                ),
+              ),
             ),
           ),
         ),

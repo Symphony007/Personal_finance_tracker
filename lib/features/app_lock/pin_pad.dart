@@ -67,26 +67,26 @@ class KPinEntryPanel extends StatelessWidget {
           minWidth: KSize.touchMin,
           minHeight: KSize.keypadKey,
           borderRadius: BorderRadius.circular(KRadius.pill),
-          builder: (context, state) => Container(
-            height: KSize.keypadKey,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: enabled && state.pressed
-                  ? p.surfaceMuted
-                  : KColors.transparent,
-              borderRadius: BorderRadius.circular(KRadius.pill),
-              border: state.focused
-                  ? Border.all(color: p.ink, width: KStroke.focus)
-                  : null,
+          builder: (context, state) => KGlassControlSurface(
+            borderRadius: BorderRadius.circular(KRadius.pill),
+            variant: enabled
+                ? KGlassControlVariant.standard
+                : KGlassControlVariant.disabled,
+            pressed: state.pressed,
+            focused: state.focused,
+            child: SizedBox(
+              height: KSize.keypadKey,
+              child: Center(
+                child:
+                    icon ??
+                    Text(
+                      display,
+                      style: KText.keypadKey.copyWith(
+                        color: enabled ? p.ink : p.textSecondary,
+                      ),
+                    ),
+              ),
             ),
-            child:
-                icon ??
-                Text(
-                  display,
-                  style: KText.keypadKey.copyWith(
-                    color: enabled ? p.ink : p.textSecondary,
-                  ),
-                ),
           ),
         ),
       ),
