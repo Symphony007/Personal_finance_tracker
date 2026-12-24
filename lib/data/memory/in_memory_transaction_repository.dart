@@ -40,6 +40,10 @@ class InMemoryTransactionRepository implements TransactionRepository {
               excludeTransactionId: draft.id,
             )
           : Money.zero;
+      final existingExpenseRefundsTotal =
+          (draft.id != null && draft.type == TransactionType.expense)
+          ? _sumConfirmedRefundsFor(draft.id!)
+          : Money.zero;
 
       final errors = TransactionValidator.validateForSave(
         draft: draft,
@@ -49,6 +53,7 @@ class InMemoryTransactionRepository implements TransactionRepository {
         category: existingCategory,
         refundTarget: refundTarget,
         existingConfirmedRefundsTotal: existingRefundTotal,
+        existingExpenseRefundsTotal: existingExpenseRefundsTotal,
       );
 
       if (errors.isNotEmpty) {
@@ -306,6 +311,13 @@ class InMemoryTransactionRepository implements TransactionRepository {
       if (tx.isDeleted) {
         return TransactionActionSuccess(tx);
       }
+      if (tx.type == TransactionType.expense && _hasActiveRefundsFor(tx.id)) {
+        const err =
+            TransactionValidationError.cannotDeleteExpenseWithActiveRefunds;
+        return TransactionActionFailure([
+          err,
+        ], message: describeTransactionValidationError(err));
+      }
       final now = _store.clock.nowUtc();
       final updated = tx.copyWith(updatedAt: now, deletedAt: () => now);
       _store.transactions[id] = updated;
@@ -352,11 +364,28 @@ class InMemoryTransactionRepository implements TransactionRepository {
       if (tx.isVoided) {
         return TransactionActionSuccess(tx);
       }
+      if (tx.type == TransactionType.expense && _hasActiveRefundsFor(tx.id)) {
+        const err =
+            TransactionValidationError.cannotVoidExpenseWithActiveRefunds;
+        return TransactionActionFailure([
+          err,
+        ], message: describeTransactionValidationError(err));
+      }
       final updated = tx.copyWith(
         status: TransactionStatus.voided,
         updatedAt: _store.clock.nowUtc(),
       );
       _store.transactions[id] = updated;
+      if (tx.categoryId != null) {
+        final tokens = extractHintTokens(tx.note);
+        if (tokens.isNotEmpty) {
+          InMemoryKeywordHintRepository.applyHintUpdates(
+            _store.keywordHints,
+            tokens: tokens,
+            rejectedCategoryId: tx.categoryId,
+          );
+        }
+      }
       return TransactionActionSuccess(updated);
     });
   }
@@ -386,6 +415,16 @@ class InMemoryTransactionRepository implements TransactionRepository {
         updatedAt: _store.clock.nowUtc(),
       );
       _store.transactions[id] = updated;
+      if (tx.categoryId != null) {
+        final tokens = extractHintTokens(tx.note);
+        if (tokens.isNotEmpty) {
+          InMemoryKeywordHintRepository.applyHintUpdates(
+            _store.keywordHints,
+            categoryId: tx.categoryId,
+            tokens: tokens,
+          );
+        }
+      }
       return TransactionActionSuccess(updated);
     });
   }
@@ -404,6 +443,9 @@ class InMemoryTransactionRepository implements TransactionRepository {
         target.isVoided) {
       return TransactionValidationError.refundTargetMustBeConfirmedExpense;
     }
+    if (refund.occurredOn < target.occurredOn) {
+      return TransactionValidationError.refundDateBeforeExpense;
+    }
     final existingTotal = _sumConfirmedRefundsFor(
       targetId,
       excludeTransactionId: refund.id,
@@ -421,6 +463,15 @@ class InMemoryTransactionRepository implements TransactionRepository {
       }
     }
     return null;
+  }
+
+  bool _hasActiveRefundsFor(String expenseId) {
+    return _store.transactions.values.any(
+      (tx) =>
+          !tx.isDeleted &&
+          tx.type == TransactionType.refund &&
+          tx.refundOfId == expenseId,
+    );
   }
 
   Money _sumConfirmedRefundsFor(

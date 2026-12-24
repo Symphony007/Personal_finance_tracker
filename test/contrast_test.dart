@@ -212,14 +212,6 @@ void _verifyPalette(
 }
 
 void main() {
-  test('Light KPalette meets WCAG contrast requirements', () {
-    _verifyPalette('LIGHT', KColors.light, <String, Color>{
-      'mid-grey': const Color(0xFF808080),
-      'white': const Color(0xFFFFFFFF),
-      'canvas': KColors.light.canvas,
-    });
-  });
-
   test('Dark KPalette meets WCAG contrast requirements', () {
     final brightestAmbient = Color.alphaBlend(
       KColors.dark.ambient1,

@@ -54,7 +54,7 @@ Widget _buildActivityHost({
     child: useFullShell
         ? const KoshyaApp()
         : MaterialApp(
-            theme: KoshyaTheme.light,
+            theme: KoshyaTheme.dark,
             home: Scaffold(
               backgroundColor: KColors.dark.canvas,
               body: const ActivityScreen(),

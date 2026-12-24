@@ -1030,7 +1030,7 @@ void main() {
               vocabularyProvider.overrideWith((_) async => vocab),
             ],
             child: MaterialApp(
-              theme: KoshyaTheme.light,
+              theme: KoshyaTheme.dark,
               home: const SuggesterPlaygroundScreen(),
             ),
           ),

@@ -1,6 +1,5 @@
 import 'package:koshya/data/repositories/app_prefs_repository.dart';
 import 'package:koshya/domain/app_prefs.dart';
-import 'package:koshya/domain/appearance.dart';
 
 /// In-memory [AppPrefsRepository] used by `main_preview.dart` and tests.
 class InMemoryAppPrefsRepository implements AppPrefsRepository {
@@ -12,11 +11,6 @@ class InMemoryAppPrefsRepository implements AppPrefsRepository {
 
   @override
   Future<AppPrefs> load() async => _prefs;
-
-  @override
-  Future<void> saveAppearance(KAppearanceMode mode) async {
-    _prefs = _prefs.copyWith(appearance: mode);
-  }
 
   @override
   Future<void> saveProfileName(String name) async {
@@ -38,12 +32,10 @@ class InMemoryAppPrefsRepository implements AppPrefsRepository {
 
   @override
   Future<void> applyRestoredPrefs({
-    required KAppearanceMode appearance,
     required String profileName,
     required bool onboardingCompleted,
   }) async {
     _prefs = _prefs.copyWith(
-      appearance: appearance,
       profileName: profileName.trim(),
       onboardingCompleted: onboardingCompleted,
     );

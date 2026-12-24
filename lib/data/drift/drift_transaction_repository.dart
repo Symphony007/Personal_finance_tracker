@@ -54,6 +54,10 @@ class DriftTransactionRepository implements TransactionRepository {
               draft.refundOfId!,
               excludeTransactionId: draft.id,
             );
+      final existingExpenseRefundsTotal =
+          (draft.id != null && draft.type == TransactionType.expense)
+          ? await _sumConfirmedRefundsFor(draft.id!)
+          : Money.zero;
 
       final errors = TransactionValidator.validateForSave(
         draft: draft,
@@ -67,6 +71,7 @@ class DriftTransactionRepository implements TransactionRepository {
             ? null
             : transactionFromRow(refundTargetRow),
         existingConfirmedRefundsTotal: existingRefundTotal,
+        existingExpenseRefundsTotal: existingExpenseRefundsTotal,
       );
 
       if (errors.isNotEmpty) {
@@ -495,6 +500,14 @@ class DriftTransactionRepository implements TransactionRepository {
       if (row == null) return _notFound();
       final tx = transactionFromRow(row);
       if (tx.isDeleted) return TransactionActionSuccess(tx);
+      if (tx.type == TransactionType.expense &&
+          await _hasActiveRefundsFor(tx.id)) {
+        const err =
+            TransactionValidationError.cannotDeleteExpenseWithActiveRefunds;
+        return TransactionActionFailure([
+          err,
+        ], message: describeTransactionValidationError(err));
+      }
 
       final now = _db.clock.nowUtc();
       await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
@@ -551,6 +564,14 @@ class DriftTransactionRepository implements TransactionRepository {
       if (row == null) return _notFound();
       final tx = transactionFromRow(row);
       if (tx.isVoided) return TransactionActionSuccess(tx);
+      if (tx.type == TransactionType.expense &&
+          await _hasActiveRefundsFor(tx.id)) {
+        const err =
+            TransactionValidationError.cannotVoidExpenseWithActiveRefunds;
+        return TransactionActionFailure([
+          err,
+        ], message: describeTransactionValidationError(err));
+      }
 
       final now = _db.clock.nowUtc();
       await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
@@ -559,6 +580,16 @@ class DriftTransactionRepository implements TransactionRepository {
           updatedAt: Value(now.toIso8601String()),
         ),
       );
+      if (tx.categoryId != null) {
+        final tokens = extractHintTokens(tx.note);
+        if (tokens.isNotEmpty) {
+          await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
+            _db,
+            tokens: tokens,
+            rejectedCategoryId: tx.categoryId,
+          );
+        }
+      }
       return TransactionActionSuccess(
         tx.copyWith(status: TransactionStatus.voided, updatedAt: now),
       );
@@ -592,6 +623,16 @@ class DriftTransactionRepository implements TransactionRepository {
           updatedAt: Value(now.toIso8601String()),
         ),
       );
+      if (tx.categoryId != null) {
+        final tokens = extractHintTokens(tx.note);
+        if (tokens.isNotEmpty) {
+          await DriftKeywordHintRepository.applyHintUpdatesInTransaction(
+            _db,
+            categoryId: tx.categoryId,
+            tokens: tokens,
+          );
+        }
+      }
       return TransactionActionSuccess(
         tx.copyWith(status: TransactionStatus.confirmed, updatedAt: now),
       );
@@ -617,6 +658,9 @@ class DriftTransactionRepository implements TransactionRepository {
         target.isVoided) {
       return TransactionValidationError.refundTargetMustBeConfirmedExpense;
     }
+    if (refund.occurredOn < target.occurredOn) {
+      return TransactionValidationError.refundDateBeforeExpense;
+    }
     final existingTotal = await _sumConfirmedRefundsFor(
       targetId,
       excludeTransactionId: refund.id,
@@ -625,6 +669,20 @@ class DriftTransactionRepository implements TransactionRepository {
       return TransactionValidationError.refundSumExceedsOriginalExpense;
     }
     return null;
+  }
+
+  Future<bool> _hasActiveRefundsFor(String expenseId) async {
+    final rows =
+        await (_db.select(_db.transactions)
+              ..where(
+                (t) =>
+                    t.type.equals(TransactionType.refund.name) &
+                    t.refundOfId.equals(expenseId) &
+                    t.deletedAt.isNull(),
+              )
+              ..limit(1))
+            .get();
+    return rows.isNotEmpty;
   }
 
   Future<Money> _sumConfirmedRefundsFor(

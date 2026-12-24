@@ -9,9 +9,7 @@ import 'package:koshya/app/app.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/data/memory/demo_data.dart';
-import 'package:koshya/data/memory/in_memory_appearance_repository.dart';
 import 'package:koshya/data/repositories/repositories.dart';
-import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/suggester/suggester.dart';
@@ -622,11 +620,8 @@ void main() {
       final suggester = KeywordCategorySuggester(vocab);
       final results = <_ScreenResult>[];
 
-      for (final mode in [KAppearanceMode.dark, KAppearanceMode.light]) {
-        final s = mode.storageKey;
-        final theme = mode == KAppearanceMode.dark
-            ? KoshyaTheme.dark
-            : KoshyaTheme.light;
+      for (final s in ['dark']) {
+        final theme = KoshyaTheme.dark;
 
         // 00_splash, 01_onboarding, 02_profile
         await tester.pumpWidget(
@@ -702,10 +697,6 @@ void main() {
                   StaticAmbientEffectsController.new,
                 ),
                 clockProvider.overrideWithValue(_pinnedClock),
-                initialAppearanceProvider.overrideWithValue(mode),
-                appearanceRepositoryProvider.overrideWithValue(
-                  InMemoryAppearanceRepository(initial: mode),
-                ),
                 accountRepositoryProvider.overrideWithValue(repos.accounts),
                 categoryRepositoryProvider.overrideWithValue(repos.categories),
                 transactionRepositoryProvider.overrideWithValue(

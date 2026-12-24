@@ -7,8 +7,6 @@ import 'package:koshya/app/app.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/data/memory/demo_data.dart';
-import 'package:koshya/data/memory/in_memory_appearance_repository.dart';
-import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/domain/suggester/suggester.dart';
@@ -30,120 +28,106 @@ void main() {
     suggester = KeywordCategorySuggester(vocab);
   });
 
-  group('Dark and Light smoke tests at 320x640 @ 2.0x text scale', () {
-    for (final mode in [KAppearanceMode.dark, KAppearanceMode.light]) {
-      testWidgets(
-        'Activity, More, AddSheet, and CategoryPicker render cleanly (${mode.storageKey})',
-        (tester) async {
-          tester.view.physicalSize = const Size(320, 640);
-          tester.view.devicePixelRatio = 1.0;
-          tester.platformDispatcher.textScaleFactorTestValue = 2.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  group('Dark smoke tests at 320x640 @ 2.0x text scale', () {
+    testWidgets(
+      'Activity, More, AddSheet, and CategoryPicker render cleanly (dark)',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-          final repos = await buildLivedInRepositories();
-          addTearDown(repos.dispose);
-          // Read outside fakeAsync so Stream.multi cancellation doesn't stall pumpWidget.
-          final cats =
-              await tester.runAsync(
-                () => repos.categories.watchCategories().first,
-              ) ??
-              const <Category>[];
+        final repos = await buildLivedInRepositories();
+        addTearDown(repos.dispose);
+        // Read outside fakeAsync so Stream.multi cancellation doesn't stall pumpWidget.
+        final cats =
+            await tester.runAsync(
+              () => repos.categories.watchCategories().first,
+            ) ??
+            const <Category>[];
 
-          final appearanceRepo = InMemoryAppearanceRepository(initial: mode);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
+              accountRepositoryProvider.overrideWithValue(repos.accounts),
+              categoryRepositoryProvider.overrideWithValue(repos.categories),
+              transactionRepositoryProvider.overrideWithValue(
+                repos.transactions,
+              ),
+              keywordHintRepositoryProvider.overrideWithValue(
+                repos.keywordHints,
+              ),
+              categorySuggesterProvider.overrideWith((_) async => suggester),
+            ],
+            child: const KoshyaApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-          await tester.pumpWidget(
-            ProviderScope(
-              overrides: [
-                kEffectsProvider.overrideWith(
-                  StaticAmbientEffectsController.new,
-                ),
-                initialAppearanceProvider.overrideWithValue(mode),
-                appearanceRepositoryProvider.overrideWithValue(appearanceRepo),
-                accountRepositoryProvider.overrideWithValue(repos.accounts),
-                categoryRepositoryProvider.overrideWithValue(repos.categories),
-                transactionRepositoryProvider.overrideWithValue(
-                  repos.transactions,
-                ),
-                keywordHintRepositoryProvider.overrideWithValue(
-                  repos.keywordHints,
-                ),
-                categorySuggesterProvider.overrideWith((_) async => suggester),
-              ],
-              child: const KoshyaApp(),
-            ),
-          );
-          await tester.pumpAndSettle();
+        // Activity
+        await tester.tap(
+          find.descendant(
+            of: find.byType(KFloatingTabBar),
+            matching: find.bySemanticsLabel('Activity'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Activity').first, findsOneWidget);
+        expect(tester.takeException(), isNull);
 
-          // Activity
-          await tester.tap(
-            find.descendant(
-              of: find.byType(KFloatingTabBar),
-              matching: find.bySemanticsLabel('Activity'),
-            ),
-          );
-          await tester.pumpAndSettle();
-          expect(find.text('Activity').first, findsOneWidget);
-          expect(tester.takeException(), isNull);
+        // More (and confirm Dark mode option has been removed)
+        await tester.tap(
+          find.descendant(
+            of: find.byType(KFloatingTabBar),
+            matching: find.bySemanticsLabel('More'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Dark mode'), findsNothing);
+        expect(find.text('More').first, findsOneWidget);
+        expect(tester.takeException(), isNull);
 
-          // More
-          await tester.tap(
-            find.descendant(
-              of: find.byType(KFloatingTabBar),
-              matching: find.bySemanticsLabel('More'),
-            ),
-          );
-          await tester.pumpAndSettle();
-          await tester.scrollUntilVisible(
-            find.text('Dark mode'),
-            200,
-            scrollable: find.byType(Scrollable).first,
-          );
-          expect(find.text('Dark mode'), findsOneWidget);
-          expect(tester.takeException(), isNull);
+        // Add sheet
+        await tester.tap(find.bySemanticsLabel('Add transaction'));
+        await tester.pumpAndSettle();
+        expect(find.text('Add transaction'), findsOneWidget);
+        expect(tester.takeException(), isNull);
 
-          // Add sheet
-          await tester.tap(find.bySemanticsLabel('Add transaction'));
-          await tester.pumpAndSettle();
-          expect(find.text('Add transaction'), findsOneWidget);
-          expect(tester.takeException(), isNull);
+        // Dismiss Add sheet via Close button
+        await tester.tap(find.bySemanticsLabel('Close'));
+        await tester.pumpAndSettle();
 
-          // Dismiss Add sheet via Close button
-          await tester.tap(find.bySemanticsLabel('Close'));
-          await tester.pumpAndSettle();
-
-          // Category picker standalone under the same theme + 320x640 @ 2.0x
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: mode == KAppearanceMode.dark
-                  ? KoshyaTheme.dark
-                  : KoshyaTheme.light,
-              home: Builder(
-                builder: (ctx) => Scaffold(
-                  body: Center(
-                    child: KButton(
-                      label: 'Pick',
-                      onPressed: () => showAllCategoriesPickerSheet(
-                        ctx,
-                        categories: cats,
-                        selectedCategoryId: cats.first.id,
-                        kind: CategoryKind.expense,
-                      ),
+        // Category picker standalone under dark theme + 320x640 @ 2.0x
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: KoshyaTheme.dark,
+            home: Builder(
+              builder: (ctx) => Scaffold(
+                body: Center(
+                  child: KButton(
+                    label: 'Pick',
+                    onPressed: () => showAllCategoriesPickerSheet(
+                      ctx,
+                      categories: cats,
+                      selectedCategoryId: cats.first.id,
+                      kind: CategoryKind.expense,
                     ),
                   ),
                 ),
               ),
             ),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Pick'));
-          await tester.pumpAndSettle();
-          expect(find.text('All categories'), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        },
-      );
-    }
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Pick'));
+        await tester.pumpAndSettle();
+        expect(find.text('All categories'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('Shared Figma v3 primitives and KStaggerItem', () {
@@ -216,7 +200,7 @@ void main() {
       var tapped = false;
       await tester.pumpWidget(
         MaterialApp(
-          theme: KoshyaTheme.light,
+          theme: KoshyaTheme.dark,
           home: Scaffold(
             body: KBackBar(title: 'Details', onBack: () => tapped = true),
           ),
@@ -294,7 +278,7 @@ void main() {
     testWidgets('KCategoryBar formats Money and percentage', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: KoshyaTheme.light,
+          theme: KoshyaTheme.dark,
           home: Scaffold(
             body: KCategoryBar(
               name: 'Food',
@@ -327,21 +311,16 @@ void main() {
     });
   });
 
-  testWidgets('Theme switches KPalette.of(context) from Dark to Light', (
+  testWidgets('App shell always uses KColors.dark and hides Dark mode option', (
     tester,
   ) async {
     final repos = await buildFreshInstallRepositories();
     addTearDown(repos.dispose);
-    final appearanceRepo = InMemoryAppearanceRepository(
-      initial: KAppearanceMode.dark,
-    );
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
-          initialAppearanceProvider.overrideWithValue(KAppearanceMode.dark),
-          appearanceRepositoryProvider.overrideWithValue(appearanceRepo),
           accountRepositoryProvider.overrideWithValue(repos.accounts),
           categoryRepositoryProvider.overrideWithValue(repos.categories),
           transactionRepositoryProvider.overrideWithValue(repos.transactions),
@@ -353,11 +332,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    KPalette paletteInShell() =>
-        KPalette.of(tester.element(find.byType(KFloatingTabBar)));
-
-    expect(paletteInShell().isDark, isTrue);
-    expect(paletteInShell().canvas, KColors.dark.canvas);
+    final palette = KPalette.of(tester.element(find.byType(KFloatingTabBar)));
+    expect(palette.canvas, KColors.dark.canvas);
 
     await tester.tap(
       find.descendant(
@@ -366,17 +342,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-
-    await tester.ensureVisible(find.text('Dark mode'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dark mode'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Light'));
-    await tester.pumpAndSettle();
-
-    expect(paletteInShell().isDark, isFalse);
-    expect(paletteInShell().canvas, KColors.light.canvas);
-    expect(await appearanceRepo.load(), KAppearanceMode.light);
+    expect(find.text('Dark mode'), findsNothing);
+    expect(find.text('Appearance'), findsNothing);
   });
 }

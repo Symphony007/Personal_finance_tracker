@@ -631,7 +631,7 @@ void main() {
                 ),
               ],
               child: MaterialApp(
-                theme: KoshyaTheme.light,
+                theme: KoshyaTheme.dark,
                 home: DatabaseCheckScreen(
                   database: db,
                   onResetDebugDatabase: () async {},

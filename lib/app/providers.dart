@@ -2,13 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/data/assets/vocabulary_loader.dart';
 import 'package:koshya/data/memory/in_memory_app_prefs_repository.dart';
-import 'package:koshya/data/memory/in_memory_appearance_repository.dart';
 import 'package:koshya/data/memory/in_memory_backup_service.dart';
 import 'package:koshya/data/repositories/app_prefs_repository.dart';
-import 'package:koshya/data/repositories/appearance_repository.dart';
 import 'package:koshya/data/repositories/backup_service.dart';
 import 'package:koshya/data/repositories/repositories.dart';
-import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/id_generator.dart';
 import 'package:koshya/domain/models/models.dart';
@@ -83,14 +80,47 @@ final allAccountsStreamProvider = StreamProvider<List<Account>>((ref) {
       .watchAccounts(includeArchived: true);
 });
 
+/// Reactive stream of ALL transactions including soft-deleted and voided rows.
+/// Used by `accountsOverviewProvider` so accounts whose only records are
+/// soft-deleted or voided never offer unsafe deletion.
+final allTransactionsIncludingDeletedProvider =
+    StreamProvider<List<Transaction>>((ref) {
+      return ref
+          .watch(transactionRepositoryProvider)
+          .watchTransactions(
+            const TransactionQueryFilter(includeDeleted: true),
+          );
+    });
+
 /// Computed account balances (integer paise only) via pure-Dart domain helper.
+/// Balances exclude soft-deleted and voided rows, while `transactionCount`
+/// includes all rows referencing an account to guard deletion accurately.
 final accountsOverviewProvider = Provider<AccountsOverview>((ref) {
   final accounts =
       ref.watch(allAccountsStreamProvider).asData?.value ?? const <Account>[];
-  final transactions =
+  final allTransactions =
+      ref.watch(allTransactionsIncludingDeletedProvider).asData?.value ??
       ref.watch(transactionsStreamProvider).asData?.value ??
       const <Transaction>[];
-  return computeAccountBalances(accounts: accounts, transactions: transactions);
+  return computeAccountBalances(
+    accounts: accounts,
+    transactions: allTransactions,
+  );
+});
+
+/// Active (non-deleted) refunds linked to [expenseId], newest first.
+final linkedRefundsProvider = Provider.family<List<Transaction>, String>((
+  ref,
+  expenseId,
+) {
+  final txs =
+      ref.watch(transactionsStreamProvider).asData?.value ??
+      const <Transaction>[];
+  return txs
+      .where(
+        (t) => t.type == TransactionType.refund && t.refundOfId == expenseId,
+      )
+      .toList(growable: false);
 });
 
 /// Reactive stream of non-archived categories.
@@ -149,38 +179,11 @@ final categorySuggesterProvider = FutureProvider<CategorySuggester>((
   return KeywordCategorySuggester(vocabulary);
 });
 
-/// Pre-loaded appearance preference (read before `runApp` to prevent flash).
-final initialAppearanceProvider = Provider<KAppearanceMode>(
-  (ref) => KAppearanceMode.dark,
-);
-
-/// Appearance persistence repository (overridden with file storage in `main.dart`).
-final appearanceRepositoryProvider = Provider<AppearanceRepository>(
-  (ref) => InMemoryAppearanceRepository(),
-);
-
-/// Riverpod controller holding the active [KAppearanceMode] (default Dark).
-class AppearanceController extends Notifier<KAppearanceMode> {
-  @override
-  KAppearanceMode build() => ref.watch(initialAppearanceProvider);
-
-  Future<void> setMode(KAppearanceMode mode) async {
-    if (state == mode) return;
-    state = mode;
-    await ref.read(appearanceRepositoryProvider).save(mode);
-  }
-}
-
-final appearanceControllerProvider =
-    NotifierProvider<AppearanceController, KAppearanceMode>(
-      AppearanceController.new,
-    );
-
 /// Pre-loaded onboarding completion flag (read before `runApp`).
 final initialOnboardingCompletedProvider = Provider<bool>((ref) => true);
 
-/// Local preferences repository (persists appearance, profile name, and
-/// onboarding completion to `koshya_prefs.json` in `main.dart`).
+/// Local preferences repository (persists profile name, onboarding completion,
+/// and last backup timestamp to `koshya_prefs.json` in `main.dart`).
 final appPrefsRepositoryProvider = Provider<AppPrefsRepository>(
   (ref) => InMemoryAppPrefsRepository(),
 );

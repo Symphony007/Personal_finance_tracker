@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/providers.dart';
-import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/features/backup/backup_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -17,28 +16,12 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Intentional differences recorded in `PORT_MAP.md`:
 /// - Footer omits hard-coded version: `"Koshya · Private, local-first"`.
-/// - Unbuilt actions (`Accounts`, `App lock`, `Export my data`) are disabled
-///   with honest trailing labels (no fake toasts).
-/// - `Dark mode` toggle switches live between Dark & Light; tapping the row
-///   label also lets the user select `System` via the Appearance picker sheet.
+/// - Unbuilt actions (`App lock`) are disabled with honest trailing labels
+///   (no fake toasts).
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key, this.devTools = const []});
 
   final List<KoshyaDevTool> devTools;
-
-  Future<void> _openAppearancePicker(
-    BuildContext context,
-    WidgetRef ref,
-    KAppearanceMode current,
-  ) async {
-    final selected = await showKoshyaSheet<KAppearanceMode>(
-      context,
-      builder: (_) => _AppearancePickerSheet(current: current),
-    );
-    if (selected != null) {
-      await ref.read(appearanceControllerProvider.notifier).setMode(selected);
-    }
-  }
 
   Future<void> _openEditProfileName(
     BuildContext context,
@@ -57,7 +40,6 @@ class MoreScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.kColors;
-    final appearance = ref.watch(appearanceControllerProvider);
     final profileName = ref.watch(profileNameProvider).trim();
     final activeAccountCount = ref
         .watch(accountsOverviewProvider)
@@ -70,10 +52,6 @@ class MoreScreen extends ConsumerWidget {
     final lastBackupLabel = lastBackupAt == null
         ? 'No backup yet'
         : 'Last: ${formatBackupDate(lastBackupAt)}';
-    final effectiveDark =
-        appearance == KAppearanceMode.dark ||
-        (appearance == KAppearanceMode.system &&
-            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
     final media = MediaQuery.of(context);
     final topPad = math.max(
       KGlassMetrics.screenTopPad,
@@ -219,28 +197,6 @@ class MoreScreen extends ConsumerWidget {
                 showDivider: true,
               ),
               _MoreRow(
-                iconName: 'sparkle',
-                label: 'Dark mode',
-                showDivider: true,
-                onTap: () =>
-                    unawaited(_openAppearancePicker(context, ref, appearance)),
-                trailingWidget: KToggle(
-                  value: effectiveDark,
-                  semanticLabel: 'Dark mode',
-                  onChanged: (nextDark) {
-                    unawaited(
-                      ref
-                          .read(appearanceControllerProvider.notifier)
-                          .setMode(
-                            nextDark
-                                ? KAppearanceMode.dark
-                                : KAppearanceMode.light,
-                          ),
-                    );
-                  },
-                ),
-              ),
-              _MoreRow(
                 iconName: 'download',
                 label: 'Export my data',
                 trailingText: lastBackupLabel,
@@ -322,7 +278,6 @@ class _MoreRow extends StatelessWidget {
     required this.iconName,
     required this.label,
     this.trailingText,
-    this.trailingWidget,
     this.showChevron = false,
     this.showDivider = false,
     this.onTap,
@@ -331,7 +286,6 @@ class _MoreRow extends StatelessWidget {
   final String iconName;
   final String label;
   final String? trailingText;
-  final Widget? trailingWidget;
   final bool showChevron;
   final bool showDivider;
   final VoidCallback? onTap;
@@ -397,10 +351,6 @@ class _MoreRow extends StatelessWidget {
                 style: KText.secondary.copyWith(color: p.textSecondary),
               ),
             ],
-            if (trailingWidget != null) ...[
-              const SizedBox(width: KSpace.sm),
-              trailingWidget!,
-            ],
             if (showChevron) ...[
               const SizedBox(width: KSpace.sm),
               KIcon(
@@ -414,66 +364,23 @@ class _MoreRow extends StatelessWidget {
       );
     }
 
-    final body = trailingWidget != null
-        ? Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  button: hasTap,
-                  label: '$label, change appearance',
-                  excludeSemantics: true,
-                  child: KInteractiveSurface(
-                    onTap: onTap,
-                    minWidth: KSize.touchMin,
-                    minHeight: KSize.input,
-                    borderRadius: BorderRadius.circular(KRadius.input),
-                    builder: (context, state) => Container(
-                      constraints: const BoxConstraints(minHeight: KSize.input),
-                      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
-                      color: state.pressed
-                          ? p.liftPressed
-                          : KColors.transparent,
-                      child: Row(
-                        children: [
-                          KIcon(
-                            iconName,
-                            size: KSpace.xl,
-                            color: p.textSecondary,
-                          ),
-                          const SizedBox(width: KSpace.md),
-                          Expanded(
-                            child: Text(
-                              label,
-                              style: KText.input.copyWith(color: p.ink),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+    final body = Semantics(
+      button: hasTap,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: hasTap
+          ? KInteractiveSurface(
+              onTap: onTap,
+              minWidth: KSize.touchMin,
+              minHeight: KSize.input,
+              borderRadius: BorderRadius.circular(KRadius.input),
+              builder: (context, state) => rowContent(
+                state.pressed ? p.liftPressed : KColors.transparent,
+                state.focused,
               ),
-              const SizedBox(width: KSpace.sm),
-              trailingWidget!,
-            ],
-          )
-        : Semantics(
-            button: hasTap,
-            label: semanticLabel,
-            excludeSemantics: true,
-            child: hasTap
-                ? KInteractiveSurface(
-                    onTap: onTap,
-                    minWidth: KSize.touchMin,
-                    minHeight: KSize.input,
-                    borderRadius: BorderRadius.circular(KRadius.input),
-                    builder: (context, state) => rowContent(
-                      state.pressed ? p.liftPressed : KColors.transparent,
-                      state.focused,
-                    ),
-                  )
-                : rowContent(KColors.transparent, false),
-          );
+            )
+          : rowContent(KColors.transparent, false),
+    );
 
     if (!showDivider) return body;
     return Column(
@@ -566,106 +473,6 @@ class _EditProfileNameSheetState extends State<_EditProfileNameSheet> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _AppearancePickerSheet extends StatelessWidget {
-  const _AppearancePickerSheet({required this.current});
-
-  final KAppearanceMode current;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.kColors;
-    return KSheet(
-      onClose: () => Navigator.of(context).pop(),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KSpace.xl,
-            KSpace.xs,
-            KSpace.xl,
-            KSpace.xxl,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  'Appearance',
-                  style: KText.sectionTitle.copyWith(color: p.ink),
-                ),
-              ),
-              const SizedBox(height: KSpace.md),
-              for (var i = 0; i < KAppearanceMode.values.length; i++)
-                _AppearanceOptionRow(
-                  mode: KAppearanceMode.values[i],
-                  selected: KAppearanceMode.values[i] == current,
-                  showDivider: i < KAppearanceMode.values.length - 1,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AppearanceOptionRow extends StatelessWidget {
-  const _AppearanceOptionRow({
-    required this.mode,
-    required this.selected,
-    required this.showDivider,
-  });
-
-  final KAppearanceMode mode;
-  final bool selected;
-  final bool showDivider;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.kColors;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Semantics(
-          button: true,
-          selected: selected,
-          label: mode.label,
-          excludeSemantics: true,
-          child: KInteractiveSurface(
-            onTap: () => Navigator.of(context).pop(mode),
-            minWidth: KSize.touchMin,
-            minHeight: KSize.input,
-            builder: (context, state) => Container(
-              constraints: const BoxConstraints(minHeight: KSize.input),
-              padding: const EdgeInsets.symmetric(vertical: KSpace.md),
-              color: state.pressed ? p.surfaceMuted : KColors.transparent,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      mode.label,
-                      style: KText.input.copyWith(color: p.ink),
-                    ),
-                  ),
-                  if (selected) KIcon('check', size: KSpace.xl, color: p.ink),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (showDivider)
-          Divider(
-            height: KStroke.thin,
-            thickness: KStroke.thin,
-            color: p.hairline,
-          ),
-      ],
     );
   }
 }

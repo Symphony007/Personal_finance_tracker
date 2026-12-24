@@ -122,7 +122,6 @@ class DriftBackupService implements BackupService {
         appSchemaVersion: db.schemaVersion,
         exportedAt: exportedAt,
         prefs: BackupPrefs(
-          appearance: prefs.appearance,
           profileName: prefs.profileName,
           onboardingCompleted: prefs.onboardingCompleted,
         ),
@@ -497,7 +496,6 @@ swapEncryptedDatabaseAtomically({
     await reopened.database.customSelect('SELECT count(*) FROM account;').get();
 
     await prefsRepo.applyRestoredPrefs(
-      appearance: restoredPrefs.appearance,
       profileName: restoredPrefs.profileName,
       onboardingCompleted: true,
     );

@@ -1,13 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Role-named colour palette for Koshya with Light and Dark value sets.
+/// Role-named dark colour palette for Koshya.
 ///
 /// Only `lib/ui/tokens/` may hold raw `Color(...)` literals. All widgets read
 /// the active theme's palette via `context.kColors` (or [KPalette.of]).
 @immutable
 class KPalette extends ThemeExtension<KPalette> {
   const KPalette({
-    required this.isDark,
     required this.canvas,
     required this.canvasSticky,
     required this.surface,
@@ -66,7 +65,6 @@ class KPalette extends ThemeExtension<KPalette> {
   /// Fill opacity for rounded-square category icon tiles (`15%`).
   static const double categoryTileFillAlpha = 0.15;
 
-  final bool isDark;
   final Color canvas;
   final Color canvasSticky;
   final Color surface;
@@ -123,15 +121,11 @@ class KPalette extends ThemeExtension<KPalette> {
 
   /// Resolves the active [KPalette] from [BuildContext].
   static KPalette of(BuildContext context) {
-    final theme = Theme.of(context);
-    final ext = theme.extension<KPalette>();
-    if (ext != null) return ext;
-    return theme.brightness == Brightness.dark ? KColors.dark : KColors.light;
+    return Theme.of(context).extension<KPalette>() ?? KColors.dark;
   }
 
   @override
   KPalette copyWith({
-    bool? isDark,
     Color? canvas,
     Color? canvasSticky,
     Color? surface,
@@ -187,7 +181,6 @@ class KPalette extends ThemeExtension<KPalette> {
     Map<String, Color>? namedCategoryHues,
   }) {
     return KPalette(
-      isDark: isDark ?? this.isDark,
       canvas: canvas ?? this.canvas,
       canvasSticky: canvasSticky ?? this.canvasSticky,
       surface: surface ?? this.surface,
@@ -254,7 +247,6 @@ class KPalette extends ThemeExtension<KPalette> {
         l(categoryHues[i], other.categoryHues[i]),
     ];
     return KPalette(
-      isDark: t < 0.5 ? isDark : other.isDark,
       canvas: l(canvas, other.canvas),
       canvasSticky: l(canvasSticky, other.canvasSticky),
       surface: l(surface, other.surface),
@@ -320,106 +312,16 @@ extension KPaletteContext on BuildContext {
   KPalette get kColors => KPalette.of(this);
 }
 
-/// Raw Light and Dark token sets ported from `src/index.css` (Design refresh v3).
+/// Raw dark-only token set ported from `.dark` in `src/index.css`.
 ///
 /// Widgets must NOT read static palette colours directly; use `context.kColors`.
-/// [transparent] is theme-invariant.
+/// [transparent] and [pureWhite] are palette-invariant utility colours.
 abstract final class KColors {
   static const transparent = Color(0x00000000);
+  static const pureWhite = Color(0xFFFFFFFF);
 
-  static const light = KPalette(
-    isDark: false,
-    canvas: Color(0xFFF5F5F7),
-    // 92% canvas (no blur): keeps textSecondary >= 4.53:1 over ink.
-    canvasSticky: Color(0xEBF5F5F7),
-    surface: Color(0xFFFFFFFF),
-    surfaceFloating: Color(0xEBFFFFFF), // 92% solid fallback
-    surfaceMuted: Color(0xFFE8E8ED),
-    silver: Color(0xFFD2D2D7),
-    borderStrong: Color(0xFF888C93),
-    hairline: Color(0x14000000), // rgba(0,0,0,.08)
-    ink: Color(0xFF1D1D1F),
-    onInk: Color(0xFFFFFFFF),
-    // Kept over ref `#6E6E73` to pass WCAG AA on `surfaceMuted`.
-    textSecondary: Color(0xFF62666D),
-    // Kept over ref `#1D8348` to pass WCAG AA on `canvas`.
-    received: Color(0xFF14724A),
-    destructive: Color(0xFFD70015),
-    scrim: Color(0x59000000), // rgba(0,0,0,.35)
-    shadow: Color(0x1A1D1D1F), // 10% ink
-    thumb: Color(0xFFFFFFFF),
-    thumbShadow: Color(0x1F000000), // 12% black
-    thumbRing: Color(0x0A000000), // 4% black
-    navBead: Color(0x29787880), // 16% slate
-    navBeadRing: Color(0x59FFFFFF), // 35% white
-    navBeadInsetTop: Color(0x4DFFFFFF), // 30% white
-    navBeadShadow: Color(0x0F000000), // 6% black
-    glassFillTop: Color(0xC7FFFFFF), // 78% white
-    glassFillBottom: Color(0x99FFFFFF), // 60% white
-    glassSheetFillTop: Color(0xE6FFFFFF), // 90.2% white
-    glassSheetFillBottom: Color(0xE1FFFFFF), // 88.2% white
-    glassBorder: Color(0xB3FFFFFF), // 70% white
-    glassShadow: Color(0x24000000), // 14% black
-    glassInsetTop: Color(0xE6FFFFFF), // 90% white
-    tabBarShadowPrimary: Color(0x4714192D), // rgba(20,25,45,.28)
-    tabBarShadowSecondary: Color(0x0F000000), // rgba(0,0,0,.06)
-    tabBarInsetTop: Color(0x8CFFFFFF), // rgba(255,255,255,.55)
-    tabBarInsetBottom: Color(0x1FFFFFFF), // rgba(255,255,255,.12)
-    tabBarInsetGlow: Color(0x14FFFFFF), // rgba(255,255,255,.08)
-    cardRing: Color(0x0F000000), // rgba(0,0,0,.06)
-    cardShadowAmbient: Color(0x08000000), // rgba(0,0,0,.03)
-    cardShadowDrop: Color(0x1F1E2846), // rgba(30,40,70,.12)
-    // sRGB approx of `color-mix(in oklab, #1D1D1F 86%, white)`.
-    btnInkTop: Color(0xFF3D3D3E),
-    btnInkInsetTop: Color(0x38FFFFFF), // rgba(255,255,255,.22)
-    btnInkShadow: Color(0x73000000), // rgba(0,0,0,.45)
-    heroGradStart: Color(0xFF34373E),
-    heroGradMid: Color(0xFF15161A),
-    heroGradEnd: Color(0xFF0A0A0C),
-    heroSpotlight: Color(0x29FFFFFF), // rgba(255,255,255,.16)
-    heroShadow: Color(0x8C0A0C18), // rgba(10,12,24,.55)
-    heroInsetTop: Color(0x2EFFFFFF), // rgba(255,255,255,.18)
-    heroInsetRing: Color(0x14FFFFFF), // rgba(255,255,255,.08)
-    liftPressed: Color(0x1A787880), // rgba(120,120,128,.1)
-    ambient1: Color(0x8096AAD2), // rgba(150,170,210,.5)
-    ambient2: Color(0x73E1CDB4), // rgba(225,205,180,.45)
-    ambient3: Color(0x66AAB9D7), // rgba(170,185,215,.4)
-    categoryHues: <Color>[
-      Color(0xFFC84E1D), // terracotta
-      Color(0xFF9B6F00), // ochre
-      Color(0xFF8A6238), // bronze
-      Color(0xFF6D7A1F), // olive
-      Color(0xFF0B7B7E), // teal
-      Color(0xFF0A7898), // cyan
-      Color(0xFF2563C9), // blue
-      Color(0xFF4F46C5), // indigo
-      Color(0xFF7340D6), // violet
-      Color(0xFF9A3586), // plum
-      Color(0xFFB83276), // rose
-      Color(0xFF5A6270), // slate
-    ],
-    // Contrast-safe darkened equivalents of TSX CAT_HUE for light theme.
-    namedCategoryHues: <String, Color>{
-      'Food & Dining': Color(0xFFB84919),
-      'Groceries': Color(0xFF1E7E42),
-      'Transport': Color(0xFF2563C9),
-      'Shopping': Color(0xFFB03578),
-      'Bills': Color(0xFF8C6600),
-      'Health': Color(0xFFC42D2D),
-      'Entertainment': Color(0xFF6D3FD6),
-      'Travel': Color(0xFF0A7888),
-      'Education': Color(0xFF4F46C5),
-      'Gifts': Color(0xFFB82B71),
-      'Salary': Color(0xFF147E44),
-      'Refund': Color(0xFF147E44),
-      'Interest': Color(0xFF0A7888),
-      'Other': Color(0xFF5A6270),
-    },
-  );
-
-  /// Dark-first palette matching `.dark` in `src/index.css`.
+  /// Dark-only palette matching `.dark` in `src/index.css`.
   static const dark = KPalette(
-    isDark: true,
     canvas: Color(0xFF000000),
     // 92% canvas (no blur): keeps textSecondary >= 6.45:1 over ink.
     canvasSticky: Color(0xEB000000),

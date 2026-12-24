@@ -6,11 +6,9 @@ import 'package:koshya/app/app.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/local/file_app_prefs_repository.dart';
 import 'package:koshya/data/memory/in_memory_app_prefs_repository.dart';
-import 'package:koshya/data/memory/in_memory_appearance_repository.dart';
 import 'package:koshya/data/memory/in_memory_repositories.dart';
 import 'package:koshya/data/repositories/app_prefs_repository.dart';
 import 'package:koshya/domain/app_prefs.dart';
-import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/features/more/more_screen.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,63 +17,55 @@ import 'package:path/path.dart' as p;
 import 'test_helpers.dart';
 
 void main() {
-  test('FileAppPrefsRepository persists profile name, onboarding flag, appearance, and handles missing/corrupt JSON', () async {
+  test('FileAppPrefsRepository persists profile name and onboarding flag, preserves legacy keys, and handles missing/corrupt JSON', () async {
     final tempDir = Directory.systemTemp.createTempSync('koshya_app_prefs_');
     addTearDown(() {
       if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
     });
 
     final repo = FileAppPrefsRepository(directoryProvider: () async => tempDir);
-    final appearanceAdapter = AppearanceFromAppPrefsRepository(repo);
 
     // Missing file -> safe defaults.
     final initial = await repo.load();
-    expect(initial.appearance, KAppearanceMode.dark);
     expect(initial.profileName, '');
     expect(initial.onboardingCompleted, isFalse);
 
-    // Save appearance + profile + onboarding; verify all coexist cleanly.
-    await appearanceAdapter.save(KAppearanceMode.light);
     await repo.markOnboardingCompleted(profileName: '  Deep  ');
     final saved = await repo.load();
-    expect(saved.appearance, KAppearanceMode.light);
     expect(saved.profileName, 'Deep');
     expect(saved.onboardingCompleted, isTrue);
 
-    // Unknown keys preserved across writes.
+    // Unknown keys (including legacy `appearance`) preserved across writes.
     final file = File(p.join(tempDir.path, FileAppPrefsRepository.fileName));
     await file.writeAsString(
-      '{"appearance":"dark","profile_name":"Aarav","onboarding_completed":true,"extra":99}',
+      '{"appearance":"light","profile_name":"Aarav","onboarding_completed":true,"extra":99}',
     );
     await repo.saveProfileName('Meera');
     final rawAfter = await file.readAsString();
     expect(rawAfter, contains('"extra":99'));
+    expect(rawAfter, contains('"appearance":"light"'));
     expect((await repo.load()).profileName, 'Meera');
     expect((await repo.load()).onboardingCompleted, isTrue);
 
     // Corrupted JSON or bad types -> safe defaults, never throws.
     await file.writeAsString('{broken');
     final corrupt = await repo.load();
-    expect(corrupt.appearance, KAppearanceMode.dark);
     expect(corrupt.profileName, '');
     expect(corrupt.onboardingCompleted, isFalse);
 
     await file.writeAsString(
-      '{"appearance":42,"profile_name":false,"onboarding_completed":"yes"}',
+      '{"profile_name":false,"onboarding_completed":"yes"}',
     );
     final badTypes = await repo.load();
-    expect(badTypes.appearance, KAppearanceMode.dark);
     expect(badTypes.profileName, '');
     expect(badTypes.onboardingCompleted, isFalse);
 
     // Concurrent writes are queued and must not overwrite one another.
     await Future.wait([
-      appearanceAdapter.save(KAppearanceMode.light),
       repo.saveProfileName('Ananya'),
       repo.markOnboardingCompleted(),
     ]);
     final concurrent = await repo.load();
-    expect(concurrent.appearance, KAppearanceMode.light);
     expect(concurrent.profileName, 'Ananya');
     expect(concurrent.onboardingCompleted, isTrue);
   });
@@ -117,9 +107,6 @@ void main() {
           overrides: [
             kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
             appPrefsRepositoryProvider.overrideWithValue(prefsRepo),
-            appearanceRepositoryProvider.overrideWithValue(
-              InMemoryAppearanceRepository(),
-            ),
             initialOnboardingCompletedProvider.overrideWithValue(true),
             initialProfileNameProvider.overrideWithValue(''),
           ],
@@ -161,9 +148,6 @@ void main() {
           overrides: [
             kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
             appPrefsRepositoryProvider.overrideWithValue(prefsRepo),
-            appearanceRepositoryProvider.overrideWithValue(
-              InMemoryAppearanceRepository(),
-            ),
             initialOnboardingCompletedProvider.overrideWithValue(false),
             initialProfileNameProvider.overrideWithValue(''),
             accountRepositoryProvider.overrideWithValue(repos.accounts),
@@ -197,9 +181,6 @@ void main() {
           overrides: [
             kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
             appPrefsRepositoryProvider.overrideWithValue(prefsRepo),
-            appearanceRepositoryProvider.overrideWithValue(
-              InMemoryAppearanceRepository(),
-            ),
             initialOnboardingCompletedProvider.overrideWithValue(
               persisted.onboardingCompleted,
             ),

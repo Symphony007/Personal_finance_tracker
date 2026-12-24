@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 Widget _wrap(Widget child) {
   return MaterialApp(
-    theme: KoshyaTheme.light,
+    theme: KoshyaTheme.dark,
     home: Scaffold(body: Center(child: child)),
   );
 }
@@ -484,7 +484,7 @@ void main() {
               MediaQuery(
                 data: MediaQueryData(textScaler: TextScaler.linear(scale)),
                 child: MaterialApp(
-                  theme: KoshyaTheme.light,
+                  theme: KoshyaTheme.dark,
                   home: Scaffold(
                     body: Padding(
                       padding: const EdgeInsets.symmetric(

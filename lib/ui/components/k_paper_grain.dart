@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Static tiled paper-grain overlay ported from `.ambient::after` in
 /// `figma_src/index.css` (`160x160` fractal-like noise tile, alpha `0.07`,
-/// `multiply @ 0.5` light, `screen @ 0.35` dark).
+/// `screen @ 0.35` dark).
 ///
 /// Generated once per app lifetime into a cached [ui.Image] (zero per-frame
 /// noise math) and painted with [ImageRepeat.repeat] inside a
@@ -79,16 +79,13 @@ class _KPaperGrainState extends State<KPaperGrain> {
   Widget build(BuildContext context) {
     final tile = _tile;
     if (tile == null) return const SizedBox.shrink();
-    final isDark = context.kColors.isDark;
     return IgnorePointer(
       child: RepaintBoundary(
         child: CustomPaint(
           painter: _PaperGrainPainter(
             image: tile,
-            blendMode: isDark ? BlendMode.screen : BlendMode.multiply,
-            opacity: isDark
-                ? KGlassMetrics.paperGrainOpacityDark
-                : KGlassMetrics.paperGrainOpacityLight,
+            blendMode: BlendMode.screen,
+            opacity: KGlassMetrics.paperGrainOpacityDark,
           ),
           child: const SizedBox.expand(),
         ),
@@ -112,7 +109,7 @@ class _PaperGrainPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..blendMode = blendMode
-      ..color = KColors.light.surface.withValues(alpha: opacity)
+      ..color = KColors.pureWhite.withValues(alpha: opacity)
       ..shader = ui.ImageShader(
         image,
         TileMode.repeated,

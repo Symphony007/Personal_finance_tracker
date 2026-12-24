@@ -1,25 +1,21 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:koshya/data/local/file_appearance_repository.dart';
 import 'package:koshya/data/repositories/app_prefs_repository.dart';
-import 'package:koshya/data/repositories/appearance_repository.dart';
 import 'package:koshya/domain/app_prefs.dart';
-import 'package:koshya/domain/appearance.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// Atomic JSON file-backed [AppPrefsRepository] sharing `koshya_prefs.json`
-/// with [FileAppearanceRepository].
+/// Atomic JSON file-backed [AppPrefsRepository] stored in `koshya_prefs.json`.
 ///
 /// Missing or corrupted JSON never throws and never touches the database;
-/// unknown keys are preserved across writes using temp-then-rename.
+/// unknown keys (including legacy `appearance`) are preserved across writes
+/// using temp-then-rename.
 class FileAppPrefsRepository implements AppPrefsRepository {
   FileAppPrefsRepository({Future<Directory> Function()? directoryProvider})
     : _directoryProvider = directoryProvider ?? getApplicationSupportDirectory;
 
-  static const String fileName = FileAppearanceRepository.fileName;
-  static const String _keyAppearance = 'appearance';
+  static const String fileName = 'koshya_prefs.json';
   static const String _keyProfileName = 'profile_name';
   static const String _keyOnboardingCompleted = 'onboarding_completed';
   static const String _keyLastBackupAt = 'last_backup_at';
@@ -73,14 +69,10 @@ class FileAppPrefsRepository implements AppPrefsRepository {
     try {
       final file = await _prefsFile();
       final data = await _readRawMap(file);
-      final rawAppearance = data[_keyAppearance];
       final rawName = data[_keyProfileName];
       final rawDone = data[_keyOnboardingCompleted];
       final rawLastBackup = data[_keyLastBackupAt];
       return AppPrefs(
-        appearance: KAppearanceMode.fromStorageKey(
-          rawAppearance is String ? rawAppearance : null,
-        ),
         profileName: rawName is String ? rawName.trim() : '',
         onboardingCompleted: rawDone is bool ? rawDone : false,
         lastBackupAt: rawLastBackup is String
@@ -91,11 +83,6 @@ class FileAppPrefsRepository implements AppPrefsRepository {
       return const AppPrefs();
     }
   }
-
-  @override
-  Future<void> saveAppearance(KAppearanceMode mode) => _update((data) {
-    data[_keyAppearance] = mode.storageKey;
-  });
 
   @override
   Future<void> saveProfileName(String name) => _update((data) {
@@ -118,26 +105,10 @@ class FileAppPrefsRepository implements AppPrefsRepository {
 
   @override
   Future<void> applyRestoredPrefs({
-    required KAppearanceMode appearance,
     required String profileName,
     required bool onboardingCompleted,
   }) => _update((data) {
-    data[_keyAppearance] = appearance.storageKey;
     data[_keyProfileName] = profileName.trim();
     data[_keyOnboardingCompleted] = onboardingCompleted;
   });
-}
-
-/// Thin adapter so existing `AppearanceRepository` consumers share a single
-/// [AppPrefsRepository] instance without racing writes to `koshya_prefs.json`.
-class AppearanceFromAppPrefsRepository implements AppearanceRepository {
-  const AppearanceFromAppPrefsRepository(this._prefs);
-
-  final AppPrefsRepository _prefs;
-
-  @override
-  Future<KAppearanceMode> load() async => (await _prefs.load()).appearance;
-
-  @override
-  Future<void> save(KAppearanceMode mode) => _prefs.saveAppearance(mode);
 }

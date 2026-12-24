@@ -18,7 +18,11 @@ enum TransactionValidationError {
   cannotSelectAndCreateCategory,
   refundTargetNotFound,
   refundTargetMustBeConfirmedExpense,
+  refundDateBeforeExpense,
   refundSumExceedsOriginalExpense,
+  cannotDeleteExpenseWithActiveRefunds,
+  cannotVoidExpenseWithActiveRefunds,
+  expenseAmountBelowRefundedTotal,
   transactionNotFound,
 }
 
@@ -50,8 +54,16 @@ String describeTransactionValidationError(TransactionValidationError error) {
       'Original expense for this refund was not found.',
     TransactionValidationError.refundTargetMustBeConfirmedExpense =>
       'Refunds can only link to an active confirmed expense.',
+    TransactionValidationError.refundDateBeforeExpense =>
+      'Refund date cannot be before the original expense date.',
     TransactionValidationError.refundSumExceedsOriginalExpense =>
       'Total refunds cannot exceed the original expense amount.',
+    TransactionValidationError.cannotDeleteExpenseWithActiveRefunds =>
+      'Remove or delete its refunds before deleting this expense.',
+    TransactionValidationError.cannotVoidExpenseWithActiveRefunds =>
+      'Remove or delete its refunds before marking this expense as failed.',
+    TransactionValidationError.expenseAmountBelowRefundedTotal =>
+      'Amount cannot be lower than the refunded total.',
     TransactionValidationError.transactionNotFound => 'Transaction not found.',
   };
 }
@@ -144,6 +156,7 @@ abstract final class TransactionValidator {
     Category? category,
     Transaction? refundTarget,
     Money existingConfirmedRefundsTotal = Money.zero,
+    Money existingExpenseRefundsTotal = Money.zero,
   }) {
     final errors = <TransactionValidationError>[
       ...validateDraftShape(draft, newCategoryName: newCategoryName),
@@ -171,6 +184,12 @@ abstract final class TransactionValidator {
       }
     }
 
+    if (draft.type == TransactionType.expense &&
+        draft.amount.paise > 0 &&
+        draft.amount < existingExpenseRefundsTotal) {
+      errors.add(TransactionValidationError.expenseAmountBelowRefundedTotal);
+    }
+
     if (draft.type == TransactionType.refund && draft.refundOfId != null) {
       if (refundTarget == null) {
         errors.add(TransactionValidationError.refundTargetNotFound);
@@ -180,13 +199,18 @@ abstract final class TransactionValidator {
         errors.add(
           TransactionValidationError.refundTargetMustBeConfirmedExpense,
         );
-      } else if (draft.status == TransactionStatus.confirmed &&
-          draft.amount.paise > 0) {
-        final nextRefundTotal = existingConfirmedRefundsTotal + draft.amount;
-        if (nextRefundTotal > refundTarget.amount) {
-          errors.add(
-            TransactionValidationError.refundSumExceedsOriginalExpense,
-          );
+      } else {
+        if (draft.occurredOn < refundTarget.occurredOn) {
+          errors.add(TransactionValidationError.refundDateBeforeExpense);
+        }
+        if (draft.status == TransactionStatus.confirmed &&
+            draft.amount.paise > 0) {
+          final nextRefundTotal = existingConfirmedRefundsTotal + draft.amount;
+          if (nextRefundTotal > refundTarget.amount) {
+            errors.add(
+              TransactionValidationError.refundSumExceedsOriginalExpense,
+            );
+          }
         }
       }
     }

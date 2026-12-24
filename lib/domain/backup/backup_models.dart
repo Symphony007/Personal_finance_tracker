@@ -1,4 +1,3 @@
-import 'package:koshya/domain/appearance.dart';
 import 'package:koshya/domain/models/models.dart';
 
 /// Current encrypted backup container format version.
@@ -33,12 +32,10 @@ enum BackupErrorKind {
 /// Never contains the database master key or passphrase.
 class BackupPrefs {
   const BackupPrefs({
-    required this.appearance,
     required this.profileName,
     required this.onboardingCompleted,
   });
 
-  final KAppearanceMode appearance;
   final String profileName;
   final bool onboardingCompleted;
 }
