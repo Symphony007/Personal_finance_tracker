@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:koshya/ui/components/k_paper_grain.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -8,11 +10,14 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Renders three elliptical radial gradients inside a [RepaintBoundary] so the
 /// texture is painted once per size/theme, and animates only a compositor
-/// `Transform.translate` (`0 -> -14 dp` over `14 s` ease-in-out). Pauses when
-/// [paused] is true (scrolling or sheet open), `KEffects.ambientDrift` is off,
+/// `Transform.translate` (`0 -> -14 dp` over `14 s` ease-in-out). Uses a
+/// low-frequency pixel-step timer ([KMotion.ambientDriftStep], `4 Hz`) instead
+/// of a 120 Hz [Ticker] because the cloud drifts ~3.5 physical px/s on
+/// high-DPI phones — keeping motion visually identical while slashing idle
+/// CPU/GPU and `BackdropFilter` re-blurs. Pauses completely when [paused] is
+/// true (scrolling or sheet open), `KEffects.ambientDrift` is off,
 /// `KEffects.ambient` is off, `MediaQuery.disableAnimations` is true, or
-/// [TickerMode] is disabled. Static glow stays visible when only drift is off
-/// or paused.
+/// [TickerMode] is disabled.
 class KAmbientGlow extends StatefulWidget {
   const KAmbientGlow({super.key, required this.child, this.paused = false});
 
@@ -23,19 +28,31 @@ class KAmbientGlow extends StatefulWidget {
   State<KAmbientGlow> createState() => _KAmbientGlowState();
 }
 
-class _KAmbientGlowState extends State<KAmbientGlow>
-    with SingleTickerProviderStateMixin {
+class _KAmbientGlowState extends State<KAmbientGlow> {
   static const double _floatAmplitude = 14.0;
+  static final int _halfCycleMs = KMotion.ambientDrift.inMilliseconds;
 
-  late final AnimationController _controller;
+  final ValueNotifier<double> _quantizedDy = ValueNotifier<double>(0.0);
+  Timer? _driftTimer;
+  int _elapsedMs = 0;
+  int _lastPhysicalPx = 0;
+  bool _running = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: KMotion.ambientDrift,
-    );
+  void _stepDrift() {
+    if (!mounted) return;
+    final fullCycleMs = _halfCycleMs * 2;
+    _elapsedMs =
+        (_elapsedMs + KMotion.ambientDriftStep.inMilliseconds) % fullCycleMs;
+    final halfT = _elapsedMs <= _halfCycleMs
+        ? _elapsedMs / _halfCycleMs
+        : (fullCycleMs - _elapsedMs) / _halfCycleMs;
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
+    final dy = -_floatAmplitude * Curves.easeInOut.transform(halfT);
+    final physicalPx = (dy * dpr).round();
+    if (physicalPx != _lastPhysicalPx) {
+      _lastPhysicalPx = physicalPx;
+      _quantizedDy.value = physicalPx / dpr;
+    }
   }
 
   void _syncTicker() {
@@ -45,11 +62,18 @@ class _KAmbientGlowState extends State<KAmbientGlow>
         !widget.paused &&
         TickerMode.valuesOf(context).enabled;
     if (shouldAnimate) {
-      if (!_controller.isAnimating) {
-        _controller.repeat(reverse: true);
+      if (!_running) {
+        _running = true;
+        _driftTimer?.cancel();
+        _driftTimer = Timer.periodic(
+          KMotion.ambientDriftStep,
+          (_) => _stepDrift(),
+        );
       }
-    } else if (_controller.isAnimating) {
-      _controller.stop();
+    } else if (_running) {
+      _running = false;
+      _driftTimer?.cancel();
+      _driftTimer = null;
     }
   }
 
@@ -69,7 +93,10 @@ class _KAmbientGlowState extends State<KAmbientGlow>
 
   @override
   void dispose() {
-    _controller.dispose();
+    _running = false;
+    _driftTimer?.cancel();
+    _driftTimer = null;
+    _quantizedDy.dispose();
     super.dispose();
   }
 
@@ -101,12 +128,9 @@ class _KAmbientGlowState extends State<KAmbientGlow>
           Positioned.fill(
             child: IgnorePointer(
               child: ClipRect(
-                child: AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, child) {
-                    final dy =
-                        -_floatAmplitude *
-                        Curves.easeInOut.transform(_controller.value);
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _quantizedDy,
+                  builder: (context, dy, child) {
                     return Transform.translate(
                       offset: Offset(0, dy),
                       child: child,

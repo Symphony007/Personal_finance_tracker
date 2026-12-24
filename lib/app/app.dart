@@ -42,6 +42,8 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp>
     initialLocation: widget.initialLocation,
   );
 
+  bool _appVisible = true;
+
   @override
   void initState() {
     super.initState();
@@ -51,6 +53,10 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final visible = state == AppLifecycleState.resumed;
+    if (visible != _appVisible && mounted) {
+      setState(() => _appVisible = visible);
+    }
     final lockController = ref.read(appLockControllerProvider.notifier);
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
@@ -100,11 +106,17 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp>
                 ? Stack(
                     fit: StackFit.expand,
                     children: [
-                      Offstage(offstage: true, child: wrapped),
-                      const AppLockScreen(),
+                      TickerMode(
+                        enabled: false,
+                        child: Offstage(offstage: true, child: wrapped),
+                      ),
+                      TickerMode(
+                        enabled: _appVisible,
+                        child: const AppLockScreen(),
+                      ),
                     ],
                   )
-                : wrapped,
+                : TickerMode(enabled: _appVisible, child: wrapped),
           );
         },
       ),

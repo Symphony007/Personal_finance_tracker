@@ -104,9 +104,9 @@ Steps
 **Effort:** M
 
 Steps
-1. **Data integrity pass.** Database health check, migration test from every earlier schema, kill the app mid-save. *(Built on `feat/phase5-step1-data-integrity` awaiting owner test)*
-2. **Performance pass** on the weakest phone: add-sheet open time, list scrolling, chart.
-3. **Accessibility pass:** TalkBack, large font, contrast check.
+1. **Data integrity pass.** Database health check, migration test from every earlier schema, kill the app mid-save. *(Done & approved 2026-12-24 — merged to `main`)*
+2. **Performance pass** on the weakest phone: add-sheet open time, list scrolling, chart. *(Built on `feat/phase5-step2-3-perf-a11y` awaiting owner test)*
+3. **Accessibility pass:** TalkBack, large font, contrast check. *(Built on `feat/phase5-step2-3-perf-a11y` awaiting owner test)*
 4. **Privacy audit:** list the APK's permissions, confirm no network access, Auto Backup off, no sensitive logs.
 5. **Signing.** Create a real signing key with `keytool`, keep it outside the repo, back it up in two places, configure release signing. Losing this key means friends cannot update without uninstalling and losing their data.
 6. **Build the friends' APK** with `flutter build apk --release` (consider `--split-per-abi` for smaller files) and share the file.
