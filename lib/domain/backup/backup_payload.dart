@@ -177,7 +177,7 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
   final appearanceRaw = rawPrefs['appearance'];
   final profileNameRaw = rawPrefs['profile_name'];
   final onboardingRaw = rawPrefs['onboarding_completed'];
-  if (appearanceRaw is! String ||
+  if ((appearanceRaw != null && appearanceRaw is! String) ||
       profileNameRaw is! String ||
       onboardingRaw is! bool) {
     return const BackupOperationFailure(
@@ -502,7 +502,7 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
         hits is! int ||
         hits < 0 ||
         hits > kMaxBackupKeywordHits ||
-        !hintKeys.add('$token:$categoryId')) {
+        !hintKeys.add('$token\u0000$categoryId')) {
       return const BackupOperationFailure(
         BackupErrorKind.invalidPayload,
         'A keyword hint in the backup failed validation.',

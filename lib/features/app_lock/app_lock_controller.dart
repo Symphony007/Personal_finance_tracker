@@ -348,6 +348,13 @@ class AppLockController extends Notifier<AppLockState> {
     String pin, {
     bool unlockOnSuccess = false,
   }) async {
+    if (state.isVerifying) {
+      return PinCheckFailure(
+        message: 'Checking PIN...',
+        cooldownSeconds: 0,
+        failedAttempts: state.attempts.failedAttempts,
+      );
+    }
     final waitSecs = currentCooldownSeconds();
     if (waitSecs > 0) {
       return PinCheckFailure(

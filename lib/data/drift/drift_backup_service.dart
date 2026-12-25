@@ -27,11 +27,26 @@ Future<void> recoverInterruptedRestoreIfNeeded(File dbFile) async {
       }
     }
   }
-  // Clean up orphaned staging files from an earlier interrupted restore.
-  if (await stagingFile.exists() && await dbFile.exists()) {
-    try {
-      await _deleteDbAndSidecars(stagingFile);
-    } catch (_) {}
+  // Clean up orphaned staging and pre-restore backup files when live DB exists.
+  if (await dbFile.exists()) {
+    if (await stagingFile.exists()) {
+      try {
+        await _deleteDbAndSidecars(stagingFile);
+      } catch (_) {}
+    }
+    if (await bakFile.exists()) {
+      try {
+        await bakFile.delete();
+      } catch (_) {}
+    }
+    for (final suffix in const ['-wal', '-shm', '-journal']) {
+      final sidecarBak = File('${dbFile.path}$suffix.pre_restore.bak');
+      if (await sidecarBak.exists()) {
+        try {
+          await sidecarBak.delete();
+        } catch (_) {}
+      }
+    }
   }
 }
 

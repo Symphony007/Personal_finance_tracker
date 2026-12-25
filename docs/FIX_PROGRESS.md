@@ -35,7 +35,7 @@ Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `
 | `SEC-7` | Align `PrivacyScreen` copy strictly with actual behavior | fixed | pending | Updated SharedPreferences wrapping, resetOnError=false, off-by-default flags, 30s grace, Class 2 biometric note, cache cleanup, reboot clock caveat |
 | `SEC-8` | Describe `BIOMETRIC_WEAK` / UI-only gate limitation accurately | fixed | pending | Updated AppLockSettingsScreen + PrivacyScreen wording; biometrics unchanged |
 | `SEC-9` | Avoid leaving restored encrypted `.koshya` copies in `file_picker` cache | fixed | pending | Calls FilePicker.clearTemporaryFiles() in finally; real-device cache check unverified |
-| `SEC-10` | `enableIMEPersonalizedLearning: false`, `verifyPin()` re-entrancy, `ExcludeFocus` when locked, orphaned `.pre_restore.bak` cleanup, cipher allowlist, payload guards, `MainActivity.kt` type guard | pending | — | Keep existing installs/keys untouched |
+| `SEC-10` | `enableIMEPersonalizedLearning: false`, `verifyPin()` re-entrancy, `ExcludeFocus` when locked, orphaned `.pre_restore.bak` cleanup, cipher allowlist, payload guards, `MainActivity.kt` type guard | fixed | pending | Applied all 7 hardenings without changing keys or storage options |
 | `REL-3` | Safe handling of corrupt `koshya_prefs.json` + surface write errors | pending | — | |
 | `REL-4` | WAL checkpoint & retention limit in `createPreMigrationSafetyCopy` | pending | — | No schema change |
 | `PAR-3` | Schema constraint/index gaps (`deleteAccountIfUnused` `limit(1)` fixed; DB schema/indexes/triggers **skipped**) | pending | — | Schema changes forbidden |

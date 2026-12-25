@@ -86,6 +86,9 @@ String configureEncryptedSqlite(
   String hexKey, {
   String cipher = kKoshyaCipherName,
 }) {
+  if (cipher != kKoshyaCipherName) {
+    throw DatabaseOpenException(cause: 'Unsupported cipher "$cipher".');
+  }
   final initialRows = rawDb.select('PRAGMA cipher;');
   if (initialRows.isEmpty) {
     throw const DatabaseOpenException(
