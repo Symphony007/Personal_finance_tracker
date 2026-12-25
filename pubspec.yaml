@@ -71,6 +71,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/logo_icon.png
     - assets/category_icons/
     - assets/fonts/licenses/
 
