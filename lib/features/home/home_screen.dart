@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koshya/app/navigation_state.dart';
@@ -29,7 +30,9 @@ List<Transaction> _selectTopFiveRecent(List<Transaction> txs) {
     } else if (bt != null) {
       return 1;
     }
-    return b.createdAt.compareTo(a.createdAt);
+    final createdCmp = b.createdAt.compareTo(a.createdAt);
+    if (createdCmp != 0) return createdCmp;
+    return b.id.compareTo(a.id);
   }
 
   final top = <Transaction>[];
@@ -174,9 +177,16 @@ class HomeScreen extends ConsumerWidget {
     final nextEnabled = canNavigateNextMonth(months, effectiveMonth);
 
     final scaleLarge = MediaQuery.textScalerOf(context).scale(1.0) > 1.3;
+    final localHour = ref.watch(clockProvider).nowUtc().toLocal().hour;
+    final greeting = localHour >= 5 && localHour < 12
+        ? 'Good morning'
+        : (localHour >= 12 && localHour < 17
+              ? 'Good afternoon'
+              : 'Good evening');
+    final isNetRefund = spentPaise < 0;
     final sparkSummary =
         'Cumulative spending trend for ${monthFullName(effectiveMonth.month)}. '
-        'Spent ${Money.fromPaise(spentPaise).format()} '
+        '${isNetRefund ? 'Net refund ${Money.fromPaise(-spentPaise).format()}' : 'Spent ${Money.fromPaise(spentPaise).format()}'} '
         'across ${effectiveSummary.activeDays} '
         '${effectiveSummary.activeDays == 1 ? 'day' : 'days'}'
         '${effectiveSummary.projectedMonthEndPaise != null ? ', projected ${Money.fromPaise(effectiveSummary.projectedMonthEndPaise!).format()} this month' : ''}.';
@@ -208,7 +218,7 @@ class HomeScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Good evening',
+                          greeting,
                           style: KText.secondary.copyWith(
                             color: p.textSecondary,
                           ),
@@ -220,9 +230,7 @@ class HomeScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  Semantics(
-                    label: name.isEmpty ? 'Profile' : 'Profile, $name',
-                    excludeSemantics: true,
+                  ExcludeSemantics(
                     child: Container(
                       padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
@@ -263,7 +271,9 @@ class HomeScreen extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Spent in ${monthFullName(effectiveMonth.month)}',
+                        isNetRefund
+                            ? 'Net refund in ${monthFullName(effectiveMonth.month)}'
+                            : 'Spent in ${monthFullName(effectiveMonth.month)}',
                         style: KText.secondary.copyWith(color: p.textSecondary),
                       ),
                     ),
@@ -287,9 +297,11 @@ class HomeScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: KSpace.xs),
                 KCountUp(
-                  value: Money.fromPaise(spentPaise),
+                  value: Money.fromPaise(
+                    isNetRefund ? -spentPaise : spentPaise,
+                  ),
                   style: KText.displayHero,
-                  color: p.ink,
+                  color: isNetRefund ? p.received : p.ink,
                 ),
                 const SizedBox(height: KSpace.md),
                 Wrap(
@@ -364,6 +376,16 @@ class HomeScreen extends ConsumerWidget {
                       ),
                   ],
                 ),
+                if (effectiveSummary.refundsPaise > 0) ...[
+                  const SizedBox(height: KSpace.sm),
+                  Text(
+                    'Refunds: ${Money.fromPaise(-effectiveSummary.refundsPaise).formatSigned()} reduced this month\'s total (chart shows gross daily expenses).',
+                    style: KText.secondary.copyWith(
+                      color: p.textSecondary,
+                      fontFeatures: KText.rowAmount.fontFeatures,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: KSpace.xs),
                 KSparkline(
                   key: ValueKey<String>(
@@ -371,6 +393,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   values: dailySpent,
                   monthLabel: monthShortName(effectiveMonth.month),
+                  activeDay: effectiveSummary.activeDays,
                   showProjection:
                       effectiveSummary.projectedMonthEndPaise != null,
                   semanticLabel: sparkSummary,
@@ -550,8 +573,8 @@ class HomeScreen extends ConsumerWidget {
                   ),
           ),
 
-          // Optional "N to review" banner
-          if (reviewItems.isNotEmpty) ...[
+          // Optional "N to review" banner (debug/preview only until Phase 6)
+          if (kDebugMode && reviewItems.isNotEmpty) ...[
             const SizedBox(height: KSpace.xxl),
             KStaggerItem(
               index: 3,
@@ -675,8 +698,8 @@ class HomeScreen extends ConsumerWidget {
                 if (recentFive.isEmpty)
                   const KEmptyState(
                     icon: KIcon('home', size: KSpace.xxl),
-                    title: 'Home',
-                    message: 'No transactions yet. Your first record will appear here.',
+                    title: 'No transactions yet',
+                    message: 'Your first record will appear here.',
                   )
                 else
                   for (var i = 0; i < recentFive.length; i++)
@@ -834,9 +857,10 @@ class _QuickActionPill extends StatelessWidget {
         minHeight: KSize.touchMin,
         borderRadius: radius,
         builder: (context, state) => Center(
-          child: KGlass(
-            variant: KGlassVariant.tabBar,
+          child: KGlassControlSurface(
             borderRadius: radius,
+            pressed: state.pressed,
+            focused: state.focused,
             child: Container(
               height: KGlassMetrics.quickActionHeight,
               padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),

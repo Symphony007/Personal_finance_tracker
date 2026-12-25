@@ -151,8 +151,8 @@ class KPinEntryPanel extends StatelessWidget {
           ),
         ),
         const SizedBox(height: KSpace.lg),
-        SizedBox(
-          height: KSpace.xxl + KSpace.sm,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: KSpace.xxl + KSpace.sm),
           child: Center(
             child: errorText != null
                 ? Semantics(

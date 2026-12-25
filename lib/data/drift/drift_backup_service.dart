@@ -19,12 +19,259 @@ Future<void> recoverInterruptedRestoreIfNeeded(File dbFile) async {
   final stagingFile = File('${dbFile.path}.restore.staging');
   if (!await dbFile.exists() && await bakFile.exists()) {
     await bakFile.rename(dbFile.path);
+    for (final suffix in const ['-wal', '-shm', '-journal']) {
+      final sidecarBak = File('${dbFile.path}$suffix.pre_restore.bak');
+      final sidecar = File('${dbFile.path}$suffix');
+      if (await sidecarBak.exists() && !await sidecar.exists()) {
+        await sidecarBak.rename(sidecar.path);
+      }
+    }
   }
-  // Clean up orphaned staging files from an earlier interrupted restore.
-  if (await stagingFile.exists() && await dbFile.exists()) {
+  // Clean up orphaned staging and pre-restore backup files when live DB exists.
+  if (await dbFile.exists()) {
+    if (await stagingFile.exists()) {
+      try {
+        await _deleteDbAndSidecars(stagingFile);
+      } catch (_) {}
+    }
+    if (await bakFile.exists()) {
+      try {
+        await bakFile.delete();
+      } catch (_) {}
+    }
+    for (final suffix in const ['-wal', '-shm', '-journal']) {
+      final sidecarBak = File('${dbFile.path}$suffix.pre_restore.bak');
+      if (await sidecarBak.exists()) {
+        try {
+          await sidecarBak.delete();
+        } catch (_) {}
+      }
+    }
+  }
+}
+
+/// Returns `true` when `PRAGMA wal_checkpoint(TRUNCATE);` completed cleanly
+/// with `busy == 0`. Never swallows errors so uncheckpointed WAL frames cannot
+/// be discarded silently.
+Future<bool> _checkpointWalTruncateCleanly(KoshyaDatabase db) async {
+  try {
+    final rows = await db
+        .customSelect('PRAGMA wal_checkpoint(TRUNCATE);')
+        .get();
+    if (rows.isEmpty) return false;
+    final busy = rows.first.data['busy'];
+    if (busy is int) return busy == 0;
+    return rows.first.data.values.first == 0;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Populates an encrypted staging database with [payload] and verifies cipher,
+/// `integrity_check`, `foreign_key_check`, exact row counts for all 5 tables,
+/// and a clean WAL checkpoint before closing it.
+///
+/// Cleans up [stagingFile] and its sidecars on any failure.
+Future<BackupOperationResult<void>> populateAndVerifyStagingDb({
+  required File stagingFile,
+  required String hexKey,
+  required BackupPayload payload,
+  required Clock clock,
+  Future<void> Function(KoshyaDatabase db)? beforeVerifyForTesting,
+}) async {
+  KoshyaDatabase? stagingDb;
+  try {
+    await _deleteDbAndSidecars(stagingFile);
+
+    final db = KoshyaDatabase.encryptedFile(
+      file: stagingFile,
+      hexKey: hexKey,
+      clock: clock,
+    );
+    stagingDb = db;
+
+    // Trigger onCreate schema + cipher checks first.
+    await db.customSelect('SELECT 1;').getSingle();
+
+    await db.transaction(() async {
+      await db.customStatement('PRAGMA defer_foreign_keys = ON;');
+      // Remove the default seeded Cash/UPI accounts so exact backed-up IDs
+      // are restored verbatim.
+      await db.delete(db.accounts).go();
+
+      await db.batch((b) {
+        if (payload.accounts.isNotEmpty) {
+          b.insertAll(db.accounts, [
+            for (final a in payload.accounts)
+              AccountsCompanion.insert(
+                id: a.id,
+                name: a.name,
+                kind: a.kind.name,
+                openingPaise: a.openingBalance.paise,
+                archivedAt: Value(a.archivedAt?.toUtc().toIso8601String()),
+              ),
+          ]);
+        }
+        if (payload.categories.isNotEmpty) {
+          b.insertAll(db.categories, [
+            for (final c in payload.categories)
+              CategoriesCompanion.insert(
+                id: c.id,
+                kind: c.kind.name,
+                name: c.name,
+                nameKey: c.nameKey,
+                iconKey: Value(c.iconKey),
+                createdAt: c.createdAt.toUtc().toIso8601String(),
+                archivedAt: Value(c.archivedAt?.toUtc().toIso8601String()),
+              ),
+          ]);
+        }
+        if (payload.transactions.isNotEmpty) {
+          b.insertAll(db.transactions, [
+            for (final t in payload.transactions)
+              TransactionsCompanion.insert(
+                id: t.id,
+                type: t.type.name,
+                status: t.status.name,
+                amountPaise: t.amount.paise,
+                occurredOn: t.occurredOn.toIsoString(),
+                occurredTime: Value(t.occurredTime?.toIsoString()),
+                accountId: t.accountId,
+                toAccountId: Value(t.toAccountId),
+                categoryId: Value(t.categoryId),
+                refundOfId: Value(t.refundOfId),
+                note: Value(t.note),
+                source: t.source.name,
+                createdAt: t.createdAt.toUtc().toIso8601String(),
+                updatedAt: t.updatedAt.toUtc().toIso8601String(),
+                deletedAt: Value(t.deletedAt?.toUtc().toIso8601String()),
+              ),
+          ]);
+        }
+        if (payload.keywordHints.isNotEmpty) {
+          b.insertAll(db.keywordHints, [
+            for (final h in payload.keywordHints)
+              KeywordHintsCompanion.insert(
+                token: h.token,
+                categoryId: h.categoryId,
+                hits: h.hits,
+              ),
+          ]);
+        }
+        if (payload.pendingDetections.isNotEmpty) {
+          b.insertAll(db.pendingDetections, [
+            for (final d in payload.pendingDetections)
+              PendingDetectionsCompanion.insert(
+                id: d.id,
+                amountPaise: d.amount.paise,
+                direction: d.direction.name,
+                occurredOn: d.occurredOn.toIsoString(),
+                counterparty: d.counterparty,
+                reference: d.reference,
+                state: d.state.name,
+              ),
+          ]);
+        }
+      });
+    });
+
+    if (beforeVerifyForTesting != null) {
+      await beforeVerifyForTesting(stagingDb);
+    }
+
+    // Mandatory integrity & encryption verification before touching live DB.
+    final cipherRow = await stagingDb
+        .customSelect('PRAGMA cipher;')
+        .getSingle();
+    if (cipherRow.data.values.first?.toString() != kKoshyaCipherName) {
+      await stagingDb.close();
+      stagingDb = null;
+      await _deleteDbAndSidecars(stagingFile);
+      return const BackupOperationFailure(
+        BackupErrorKind.integrityCheckFailed,
+        'Restored database failed the encryption check.',
+      );
+    }
+
+    final integrityRow = await stagingDb
+        .customSelect('PRAGMA integrity_check;')
+        .getSingle();
+    final integrityText =
+        integrityRow.data.values.first?.toString().toLowerCase() ?? '';
+    if (integrityText != 'ok') {
+      await stagingDb.close();
+      stagingDb = null;
+      await _deleteDbAndSidecars(stagingFile);
+      return const BackupOperationFailure(
+        BackupErrorKind.integrityCheckFailed,
+        'Restored database failed the integrity check.',
+      );
+    }
+
+    final fkRows = await stagingDb
+        .customSelect('PRAGMA foreign_key_check;')
+        .get();
+    if (fkRows.isNotEmpty) {
+      await stagingDb.close();
+      stagingDb = null;
+      await _deleteDbAndSidecars(stagingFile);
+      return const BackupOperationFailure(
+        BackupErrorKind.integrityCheckFailed,
+        'Restored database has broken references.',
+      );
+    }
+
+    final accCount = (await stagingDb.select(stagingDb.accounts).get()).length;
+    final catCount =
+        (await stagingDb.select(stagingDb.categories).get()).length;
+    final txCount =
+        (await stagingDb.select(stagingDb.transactions).get()).length;
+    final hintCount =
+        (await stagingDb.select(stagingDb.keywordHints).get()).length;
+    final pendingCount =
+        (await stagingDb.select(stagingDb.pendingDetections).get()).length;
+    if (accCount != payload.accounts.length ||
+        catCount != payload.categories.length ||
+        txCount != payload.transactions.length ||
+        hintCount != payload.keywordHints.length ||
+        pendingCount != payload.pendingDetections.length) {
+      await stagingDb.close();
+      stagingDb = null;
+      await _deleteDbAndSidecars(stagingFile);
+      return const BackupOperationFailure(
+        BackupErrorKind.integrityCheckFailed,
+        'Restored record counts do not match the backup.',
+      );
+    }
+
+    if (!await _checkpointWalTruncateCleanly(stagingDb)) {
+      await stagingDb.close();
+      stagingDb = null;
+      await _deleteDbAndSidecars(stagingFile);
+      return const BackupOperationFailure(
+        BackupErrorKind.integrityCheckFailed,
+        'Could not finalize the restored database safely.',
+      );
+    }
+
+    await stagingDb.close();
+    stagingDb = null;
+    for (final suffix in const ['-wal', '-shm', '-journal']) {
+      final sidecar = File('${stagingFile.path}$suffix');
+      if (await sidecar.exists()) await sidecar.delete();
+    }
+    return const BackupOperationSuccess<void>(null);
+  } catch (_) {
+    try {
+      await stagingDb?.close();
+    } catch (_) {}
     try {
       await _deleteDbAndSidecars(stagingFile);
     } catch (_) {}
+    return const BackupOperationFailure(
+      BackupErrorKind.ioFailed,
+      'Restore failed. Your existing data was left untouched.',
+    );
   }
 }
 
@@ -235,9 +482,7 @@ class DriftBackupService implements BackupService {
     PreparedRestore prepared,
   ) async {
     final stagingFile = File('$databasePath.restore.staging');
-    KoshyaDatabase? stagingDb;
     try {
-      await _deleteDbAndSidecars(stagingFile);
       await stagingFile.parent.create(recursive: true);
 
       final hexKey = await keyStore.readKey();
@@ -248,173 +493,14 @@ class DriftBackupService implements BackupService {
         );
       }
 
-      final db = KoshyaDatabase.encryptedFile(
-        file: stagingFile,
+      final verified = await populateAndVerifyStagingDb(
+        stagingFile: stagingFile,
         hexKey: hexKey,
+        payload: prepared.payload,
         clock: clock,
       );
-      stagingDb = db;
-
-      final payload = prepared.payload;
-      // Trigger onCreate schema + cipher checks first.
-      await db.customSelect('SELECT 1;').getSingle();
-
-      await db.transaction(() async {
-        await db.customStatement('PRAGMA defer_foreign_keys = ON;');
-        // Remove the default seeded Cash/UPI accounts so exact backed-up IDs
-        // are restored verbatim.
-        await db.delete(db.accounts).go();
-
-        await db.batch((b) {
-          if (payload.accounts.isNotEmpty) {
-            b.insertAll(db.accounts, [
-              for (final a in payload.accounts)
-                AccountsCompanion.insert(
-                  id: a.id,
-                  name: a.name,
-                  kind: a.kind.name,
-                  openingPaise: a.openingBalance.paise,
-                  archivedAt: Value(a.archivedAt?.toUtc().toIso8601String()),
-                ),
-            ]);
-          }
-          if (payload.categories.isNotEmpty) {
-            b.insertAll(db.categories, [
-              for (final c in payload.categories)
-                CategoriesCompanion.insert(
-                  id: c.id,
-                  kind: c.kind.name,
-                  name: c.name,
-                  nameKey: c.nameKey,
-                  iconKey: Value(c.iconKey),
-                  createdAt: c.createdAt.toUtc().toIso8601String(),
-                  archivedAt: Value(c.archivedAt?.toUtc().toIso8601String()),
-                ),
-            ]);
-          }
-          if (payload.transactions.isNotEmpty) {
-            b.insertAll(db.transactions, [
-              for (final t in payload.transactions)
-                TransactionsCompanion.insert(
-                  id: t.id,
-                  type: t.type.name,
-                  status: t.status.name,
-                  amountPaise: t.amount.paise,
-                  occurredOn: t.occurredOn.toIsoString(),
-                  occurredTime: Value(t.occurredTime?.toIsoString()),
-                  accountId: t.accountId,
-                  toAccountId: Value(t.toAccountId),
-                  categoryId: Value(t.categoryId),
-                  refundOfId: Value(t.refundOfId),
-                  note: Value(t.note),
-                  source: t.source.name,
-                  createdAt: t.createdAt.toUtc().toIso8601String(),
-                  updatedAt: t.updatedAt.toUtc().toIso8601String(),
-                  deletedAt: Value(t.deletedAt?.toUtc().toIso8601String()),
-                ),
-            ]);
-          }
-          if (payload.keywordHints.isNotEmpty) {
-            b.insertAll(db.keywordHints, [
-              for (final h in payload.keywordHints)
-                KeywordHintsCompanion.insert(
-                  token: h.token,
-                  categoryId: h.categoryId,
-                  hits: h.hits,
-                ),
-            ]);
-          }
-          if (payload.pendingDetections.isNotEmpty) {
-            b.insertAll(db.pendingDetections, [
-              for (final d in payload.pendingDetections)
-                PendingDetectionsCompanion.insert(
-                  id: d.id,
-                  amountPaise: d.amount.paise,
-                  direction: d.direction.name,
-                  occurredOn: d.occurredOn.toIsoString(),
-                  counterparty: d.counterparty,
-                  reference: d.reference,
-                  state: d.state.name,
-                ),
-            ]);
-          }
-        });
-      });
-
-      // Mandatory integrity & encryption verification before touching live DB.
-      final cipherRow = await stagingDb
-          .customSelect('PRAGMA cipher;')
-          .getSingle();
-      if (cipherRow.data.values.first?.toString() != kKoshyaCipherName) {
-        await stagingDb.close();
-        stagingDb = null;
-        await _deleteDbAndSidecars(stagingFile);
-        return const BackupOperationFailure(
-          BackupErrorKind.integrityCheckFailed,
-          'Restored database failed the encryption check.',
-        );
-      }
-
-      final integrityRow = await stagingDb
-          .customSelect('PRAGMA integrity_check;')
-          .getSingle();
-      final integrityText =
-          integrityRow.data.values.first?.toString().toLowerCase() ?? '';
-      if (integrityText != 'ok') {
-        await stagingDb.close();
-        stagingDb = null;
-        await _deleteDbAndSidecars(stagingFile);
-        return const BackupOperationFailure(
-          BackupErrorKind.integrityCheckFailed,
-          'Restored database failed the integrity check.',
-        );
-      }
-
-      final fkRows = await stagingDb
-          .customSelect('PRAGMA foreign_key_check;')
-          .get();
-      if (fkRows.isNotEmpty) {
-        await stagingDb.close();
-        stagingDb = null;
-        await _deleteDbAndSidecars(stagingFile);
-        return const BackupOperationFailure(
-          BackupErrorKind.integrityCheckFailed,
-          'Restored database has broken references.',
-        );
-      }
-
-      final accCount =
-          (await stagingDb.select(stagingDb.accounts).get()).length;
-      final catCount =
-          (await stagingDb.select(stagingDb.categories).get()).length;
-      final txCount =
-          (await stagingDb.select(stagingDb.transactions).get()).length;
-      final hintCount =
-          (await stagingDb.select(stagingDb.keywordHints).get()).length;
-      final pendingCount =
-          (await stagingDb.select(stagingDb.pendingDetections).get()).length;
-      if (accCount != payload.accounts.length ||
-          catCount != payload.categories.length ||
-          txCount != payload.transactions.length ||
-          hintCount != payload.keywordHints.length ||
-          pendingCount != payload.pendingDetections.length) {
-        await stagingDb.close();
-        stagingDb = null;
-        await _deleteDbAndSidecars(stagingFile);
-        return const BackupOperationFailure(
-          BackupErrorKind.integrityCheckFailed,
-          'Restored record counts do not match the backup.',
-        );
-      }
-
-      try {
-        await stagingDb.customStatement('PRAGMA wal_checkpoint(TRUNCATE);');
-      } catch (_) {}
-      await stagingDb.close();
-      stagingDb = null;
-      for (final suffix in const ['-wal', '-shm', '-journal']) {
-        final sidecar = File('${stagingFile.path}$suffix');
-        if (await sidecar.exists()) await sidecar.delete();
+      if (verified is BackupOperationFailure<void>) {
+        return verified;
       }
 
       if (afterStagingVerifiedForTesting != null) {
@@ -423,12 +509,9 @@ class DriftBackupService implements BackupService {
 
       return await onSwapDatabase(
         stagingFile: stagingFile,
-        restoredPrefs: payload.prefs,
+        restoredPrefs: prepared.payload.prefs,
       );
     } catch (_) {
-      try {
-        await stagingDb?.close();
-      } catch (_) {}
       try {
         await _deleteDbAndSidecars(stagingFile);
       } catch (_) {}
@@ -445,7 +528,7 @@ class DriftBackupService implements BackupService {
 /// Closes [currentDb], moves `dbFile` to `.pre_restore.bak`, renames
 /// [stagingFile] into place, reopens & verifies the new encrypted DB, and
 /// restores the previous file if anything fails.
-Future<({OpenedKoshyaDatabase opened, BackupOperationResult<void> result})>
+Future<({OpenedKoshyaDatabase? opened, BackupOperationResult<void> result})>
 swapEncryptedDatabaseAtomically({
   required OpenedKoshyaDatabase currentDb,
   required File stagingFile,
@@ -456,29 +539,49 @@ swapEncryptedDatabaseAtomically({
 }) async {
   final dbFile = File(currentDb.databasePath);
   final bakFile = File('${dbFile.path}.pre_restore.bak');
+  final sidecarBaks = <(File orig, File bak)>[];
   var movedOldToBak = false;
   var movedStagingToLive = false;
 
-  Future<OpenedKoshyaDatabase> reopenOld() {
-    return openEncryptedKoshyaDatabaseAtFile(
-      dbFile: dbFile,
-      keyStore: keyStore,
-      clock: clock,
+  Future<OpenedKoshyaDatabase?> tryReopenOld() async {
+    try {
+      return await openEncryptedKoshyaDatabaseAtFile(
+        dbFile: dbFile,
+        keyStore: keyStore,
+        clock: clock,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Abort BEFORE disposing currentDb or touching sidecars if WAL checkpoint
+  // fails or is busy so recent WAL commits can never be discarded.
+  if (!await _checkpointWalTruncateCleanly(currentDb.database)) {
+    try {
+      await _deleteDbAndSidecars(stagingFile);
+    } catch (_) {}
+    return (
+      opened: currentDb,
+      result: const BackupOperationFailure<void>(
+        BackupErrorKind.ioFailed,
+        'Database is busy. Please try restoring again; your data was left untouched.',
+      ),
     );
   }
 
   try {
-    try {
-      await currentDb.database.customStatement(
-        'PRAGMA wal_checkpoint(TRUNCATE);',
-      );
-    } catch (_) {}
     await currentDb.repositories.dispose();
 
     if (await bakFile.exists()) await bakFile.delete();
     for (final suffix in const ['-wal', '-shm', '-journal']) {
       final sidecar = File('${dbFile.path}$suffix');
-      if (await sidecar.exists()) await sidecar.delete();
+      final sidecarBak = File('${dbFile.path}$suffix.pre_restore.bak');
+      if (await sidecarBak.exists()) await sidecarBak.delete();
+      if (await sidecar.exists()) {
+        await sidecar.rename(sidecarBak.path);
+        sidecarBaks.add((sidecar, sidecarBak));
+      }
     }
 
     await dbFile.rename(bakFile.path);
@@ -503,6 +606,11 @@ swapEncryptedDatabaseAtomically({
     if (await bakFile.exists()) {
       await bakFile.delete();
     }
+    for (final (_, sidecarBak) in sidecarBaks) {
+      if (await sidecarBak.exists()) {
+        await sidecarBak.delete();
+      }
+    }
     return (opened: reopened, result: const BackupOperationSuccess<void>(null));
   } catch (_) {
     if (movedStagingToLive) {
@@ -515,15 +623,24 @@ swapEncryptedDatabaseAtomically({
         await bakFile.rename(dbFile.path);
       } catch (_) {}
     }
+    for (final (orig, sidecarBak) in sidecarBaks) {
+      if (await sidecarBak.exists()) {
+        try {
+          await sidecarBak.rename(orig.path);
+        } catch (_) {}
+      }
+    }
     try {
       await _deleteDbAndSidecars(stagingFile);
     } catch (_) {}
-    final fallbackOpened = await reopenOld();
+    final fallbackOpened = await tryReopenOld();
     return (
       opened: fallbackOpened,
-      result: const BackupOperationFailure<void>(
+      result: BackupOperationFailure<void>(
         BackupErrorKind.integrityCheckFailed,
-        'Could not switch to the restored backup. Your previous data is intact.',
+        fallbackOpened != null
+            ? 'Could not switch to the restored backup. Your previous data is intact.'
+            : 'Could not switch to the restored backup or reopen your previous database. Your original file was left untouched.',
       ),
     );
   }
@@ -547,149 +664,48 @@ recoverFromUnreadableDatabase({
   required Clock clock,
 }) async {
   final stagingFile = File('${dbFile.path}.restore.staging');
-  KoshyaDatabase? stagingDb;
   var movedOldToBak = false;
   var movedStagingToLive = false;
-  var wroteNewKey = false;
   File? bakFile;
   final sidecarBaks = <(File orig, File bak)>[];
 
   try {
     await dbFile.parent.create(recursive: true);
-    await _deleteDbAndSidecars(stagingFile);
 
-    String? existingKey;
+    final String? existingKey;
     try {
       existingKey = await keyStore.readKey();
     } catch (_) {
-      existingKey = null;
+      return (
+        opened: null,
+        result: const BackupOperationFailure<void>(
+          BackupErrorKind.ioFailed,
+          'Could not read the existing encryption key safely. Your database and key were left untouched.',
+        ),
+      );
     }
-    final reuseExistingKey =
-        existingKey != null && isValidDatabaseHex256Key(existingKey);
+    if (existingKey != null && !isValidDatabaseHex256Key(existingKey)) {
+      return (
+        opened: null,
+        result: const BackupOperationFailure<void>(
+          BackupErrorKind.ioFailed,
+          'The existing encryption key could not be verified. Your database and key were left untouched.',
+        ),
+      );
+    }
+    final reuseExistingKey = existingKey != null;
     final candidateKey = reuseExistingKey
         ? existingKey
         : generateDatabaseHexKey256();
 
-    final db = KoshyaDatabase.encryptedFile(
-      file: stagingFile,
+    final verified = await populateAndVerifyStagingDb(
+      stagingFile: stagingFile,
       hexKey: candidateKey,
+      payload: prepared.payload,
       clock: clock,
     );
-    stagingDb = db;
-    final payload = prepared.payload;
-    await db.customSelect('SELECT 1;').getSingle();
-
-    await db.transaction(() async {
-      await db.customStatement('PRAGMA defer_foreign_keys = ON;');
-      await db.delete(db.accounts).go();
-      await db.batch((b) {
-        if (payload.accounts.isNotEmpty) {
-          b.insertAll(db.accounts, [
-            for (final a in payload.accounts)
-              AccountsCompanion.insert(
-                id: a.id,
-                name: a.name,
-                kind: a.kind.name,
-                openingPaise: a.openingBalance.paise,
-                archivedAt: Value(a.archivedAt?.toUtc().toIso8601String()),
-              ),
-          ]);
-        }
-        if (payload.categories.isNotEmpty) {
-          b.insertAll(db.categories, [
-            for (final c in payload.categories)
-              CategoriesCompanion.insert(
-                id: c.id,
-                kind: c.kind.name,
-                name: c.name,
-                nameKey: c.nameKey,
-                iconKey: Value(c.iconKey),
-                createdAt: c.createdAt.toUtc().toIso8601String(),
-                archivedAt: Value(c.archivedAt?.toUtc().toIso8601String()),
-              ),
-          ]);
-        }
-        if (payload.transactions.isNotEmpty) {
-          b.insertAll(db.transactions, [
-            for (final t in payload.transactions)
-              TransactionsCompanion.insert(
-                id: t.id,
-                type: t.type.name,
-                status: t.status.name,
-                amountPaise: t.amount.paise,
-                occurredOn: t.occurredOn.toIsoString(),
-                occurredTime: Value(t.occurredTime?.toIsoString()),
-                accountId: t.accountId,
-                toAccountId: Value(t.toAccountId),
-                categoryId: Value(t.categoryId),
-                refundOfId: Value(t.refundOfId),
-                note: Value(t.note),
-                source: t.source.name,
-                createdAt: t.createdAt.toUtc().toIso8601String(),
-                updatedAt: t.updatedAt.toUtc().toIso8601String(),
-                deletedAt: Value(t.deletedAt?.toUtc().toIso8601String()),
-              ),
-          ]);
-        }
-        if (payload.keywordHints.isNotEmpty) {
-          b.insertAll(db.keywordHints, [
-            for (final h in payload.keywordHints)
-              KeywordHintsCompanion.insert(
-                token: h.token,
-                categoryId: h.categoryId,
-                hits: h.hits,
-              ),
-          ]);
-        }
-        if (payload.pendingDetections.isNotEmpty) {
-          b.insertAll(db.pendingDetections, [
-            for (final d in payload.pendingDetections)
-              PendingDetectionsCompanion.insert(
-                id: d.id,
-                amountPaise: d.amount.paise,
-                direction: d.direction.name,
-                occurredOn: d.occurredOn.toIsoString(),
-                counterparty: d.counterparty,
-                reference: d.reference,
-                state: d.state.name,
-              ),
-          ]);
-        }
-      });
-    });
-
-    final cipherRow = await stagingDb
-        .customSelect('PRAGMA cipher;')
-        .getSingle();
-    if (cipherRow.data.values.first?.toString() != kKoshyaCipherName) {
-      throw const DatabaseOpenException(
-        cause: 'Staging DB failed cipher check.',
-      );
-    }
-    final integrityRow = await stagingDb
-        .customSelect('PRAGMA integrity_check;')
-        .getSingle();
-    if ((integrityRow.data.values.first?.toString().toLowerCase() ?? '') !=
-        'ok') {
-      throw const DatabaseOpenException(
-        cause: 'Staging DB failed integrity check.',
-      );
-    }
-    final fkRows = await stagingDb
-        .customSelect('PRAGMA foreign_key_check;')
-        .get();
-    if (fkRows.isNotEmpty) {
-      throw const DatabaseOpenException(cause: 'Staging DB failed FK check.');
-    }
-
-    try {
-      await stagingDb.customStatement('PRAGMA wal_checkpoint(TRUNCATE);');
-    } catch (_) {}
-    await stagingDb.close();
-    stagingDb = null;
-    for (final suffix in const ['-wal', '-shm', '-journal']) {
-      final sidecar = File('${stagingFile.path}$suffix');
-      if (await sidecar.exists()) await sidecar.delete();
+    if (verified is BackupOperationFailure<void>) {
+      return (opened: null, result: verified);
     }
 
     final stamp = clock
@@ -713,7 +729,6 @@ recoverFromUnreadableDatabase({
 
     if (!reuseExistingKey) {
       await keyStore.writeKey(candidateKey);
-      wroteNewKey = true;
     }
 
     await stagingFile.rename(dbFile.path);
@@ -727,14 +742,11 @@ recoverFromUnreadableDatabase({
     await reopened.database.customSelect('SELECT count(*) FROM account;').get();
 
     await prefsRepo.applyRestoredPrefs(
-      profileName: payload.prefs.profileName,
+      profileName: prepared.payload.prefs.profileName,
       onboardingCompleted: true,
     );
     return (opened: reopened, result: const BackupOperationSuccess<void>(null));
   } catch (_) {
-    try {
-      await stagingDb?.close();
-    } catch (_) {}
     if (movedStagingToLive) {
       try {
         await _deleteDbAndSidecars(dbFile);
@@ -751,10 +763,6 @@ recoverFromUnreadableDatabase({
           await sBak.rename(orig.path);
         } catch (_) {}
       }
-    }
-    if (wroteNewKey) {
-      // Leave note: previous key was missing or invalid so nothing valid was
-      // overwritten.
     }
     try {
       await _deleteDbAndSidecars(stagingFile);

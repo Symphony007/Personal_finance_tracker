@@ -17,9 +17,9 @@ const int _kMaxHeaderBytes = 4096;
 const int _kSaltLength = 16;
 const int _kNonceLength = 12;
 const int _kMacLength = 16;
-const int _kMaxKdfMemoryKib = 262144; // 256 MiB safety cap against DoS headers
-const int _kMaxKdfIterations = 20;
-const int _kMaxKdfParallelism = 8;
+const int _kMaxKdfMemoryKib = 65536; // 64 MiB safety cap against DoS headers
+const int _kMaxKdfIterations = 6;
+const int _kMaxKdfParallelism = 4;
 
 /// Encrypts [plaintextBytes] into Koshya's authenticated binary envelope:
 /// `magic(8) || headerLenBE(4) || headerJson || ciphertext || gcmTag(16)`.

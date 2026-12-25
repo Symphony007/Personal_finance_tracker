@@ -194,6 +194,7 @@ class _KTextFieldState extends State<KTextField> {
                       obscureText: widget.obscureText,
                       enableSuggestions: !widget.obscureText,
                       autocorrect: !widget.obscureText,
+                      enableIMEPersonalizedLearning: !widget.obscureText,
                       maxLines: widget.obscureText ? 1 : widget.maxLines,
                       inputFormatters: widget.maxLength == null
                           ? null

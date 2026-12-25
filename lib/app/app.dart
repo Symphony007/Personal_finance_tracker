@@ -112,9 +112,12 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp>
                 ? Stack(
                     fit: StackFit.expand,
                     children: [
-                      TickerMode(
-                        enabled: false,
-                        child: Offstage(offstage: true, child: wrapped),
+                      ExcludeFocus(
+                        excluding: true,
+                        child: TickerMode(
+                          enabled: false,
+                          child: Offstage(offstage: true, child: wrapped),
+                        ),
                       ),
                       TickerMode(
                         enabled: _appVisible,

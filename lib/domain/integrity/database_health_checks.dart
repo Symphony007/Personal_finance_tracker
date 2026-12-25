@@ -63,9 +63,9 @@ List<HealthCheckItem> runLogicalDatabaseHealthChecks({
     }
   }
 
-  // 3. Refunds within original expense.
+  // 3. Refunds within original expense (BigInt avoids int64 wrap).
   final badRefunds = <String>[];
-  final confirmedRefundSums = <String, int>{};
+  final confirmedRefundSums = <String, BigInt>{};
   for (final tx in transactions) {
     if (tx.type != TransactionType.refund) {
       if (tx.refundOfId != null) {
@@ -105,13 +105,16 @@ List<HealthCheckItem> runLogicalDatabaseHealthChecks({
     }
     if (!tx.isDeleted && tx.isConfirmed) {
       confirmedRefundSums[parentId] =
-          (confirmedRefundSums[parentId] ?? 0) + tx.amount.paise;
+          (confirmedRefundSums[parentId] ?? BigInt.zero) +
+          BigInt.from(tx.amount.paise);
     }
   }
   for (final entry in confirmedRefundSums.entries) {
     final parent = txById[entry.key];
-    if (parent != null && entry.value > parent.amount.paise) {
-      final refunded = Money.fromPaise(entry.value).format();
+    if (parent != null && entry.value > BigInt.from(parent.amount.paise)) {
+      final refunded = entry.value.isValidInt
+          ? Money.fromPaise(entry.value.toInt()).format()
+          : '${entry.value}p';
       final original = parent.amount.format();
       _addDetail(
         badRefunds,
@@ -170,12 +173,12 @@ List<HealthCheckItem> runLogicalDatabaseHealthChecks({
     accounts: accounts,
     transactions: transactions,
   );
-  final independent = <String, int>{
-    for (final a in accounts) a.id: a.openingBalance.paise,
+  final independent = <String, BigInt>{
+    for (final a in accounts) a.id: BigInt.from(a.openingBalance.paise),
   };
   for (final tx in transactions) {
     if (tx.isDeleted || tx.isVoided) continue;
-    final p = tx.amount.paise;
+    final p = BigInt.from(tx.amount.paise);
     if (tx.type == TransactionType.income ||
         tx.type == TransactionType.refund) {
       if (independent.containsKey(tx.accountId)) {
@@ -196,10 +199,10 @@ List<HealthCheckItem> runLogicalDatabaseHealthChecks({
     }
   }
 
-  var activeSum = 0;
+  var activeSum = BigInt.zero;
   for (final entry in [...overview.active, ...overview.archived]) {
-    final expected = independent[entry.account.id] ?? 0;
-    if (entry.balancePaise != expected) {
+    final expected = independent[entry.account.id] ?? BigInt.zero;
+    if (BigInt.from(entry.balancePaise) != expected) {
       _addDetail(
         balanceIssues,
         'Account "${entry.account.name}" differs from its records.',
@@ -209,7 +212,7 @@ List<HealthCheckItem> runLogicalDatabaseHealthChecks({
       activeSum += expected;
     }
   }
-  if (overview.totalActiveBalancePaise != activeSum) {
+  if (BigInt.from(overview.totalActiveBalancePaise) != activeSum) {
     _addDetail(
       balanceIssues,
       'Total active balance differs from the sum of active accounts.',

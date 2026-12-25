@@ -8,10 +8,16 @@ import 'package:material_ui/material_ui.dart';
 /// canvas. When [animate] is true (and reduce-motion is off), performs a single
 /// subtle fade-and-scale entrance using [KMotion.splashLogoDraw] / [KMotion.apple].
 class KLogoMark extends StatefulWidget {
-  const KLogoMark({super.key, this.size = 72, this.animate = true});
+  const KLogoMark({
+    super.key,
+    this.size = 72,
+    this.animate = true,
+    this.semanticLabel = 'Koshya',
+  });
 
   final double size;
   final bool animate;
+  final String? semanticLabel;
 
   @override
   State<KLogoMark> createState() => _KLogoMarkState();
@@ -57,30 +63,30 @@ class _KLogoMarkState extends State<KLogoMark>
     final cachePx = (widget.size * dpr).round().clamp(32, 512);
     final radius = BorderRadius.circular(widget.size * 0.24);
 
-    final mark = Semantics(
-      label: 'Koshya',
-      image: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: p.canvas,
-          borderRadius: radius,
-          border: Border.all(color: p.hairline, width: KStroke.thin),
-        ),
-        child: ClipRRect(
-          borderRadius: radius,
-          child: Image.asset(
-            'assets/logo_icon.png',
-            width: widget.size,
-            height: widget.size,
-            cacheWidth: cachePx,
-            cacheHeight: cachePx,
-            fit: BoxFit.cover,
-            filterQuality: FilterQuality.medium,
-            excludeFromSemantics: true,
-          ),
+    final image = DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.canvas,
+        borderRadius: radius,
+        border: Border.all(color: p.hairline, width: KStroke.thin),
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Image.asset(
+          'assets/logo_icon.png',
+          width: widget.size,
+          height: widget.size,
+          cacheWidth: cachePx,
+          cacheHeight: cachePx,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium,
+          excludeFromSemantics: true,
         ),
       ),
     );
+    final label = widget.semanticLabel;
+    final mark = (label == null || label.isEmpty)
+        ? ExcludeSemantics(child: image)
+        : Semantics(label: label, image: true, child: image);
 
     if (!widget.animate) return mark;
 

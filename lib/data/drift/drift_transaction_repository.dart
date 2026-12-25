@@ -46,6 +46,32 @@ class DriftTransactionRepository implements TransactionRepository {
               _db.transactions,
             )..where((t) => t.id.equals(draft.refundOfId!))).getSingleOrNull();
 
+      final existingTxRow = draft.id == null
+          ? null
+          : await (_db.select(
+              _db.transactions,
+            )..where((t) => t.id.equals(draft.id!))).getSingleOrNull();
+      final existingTx = existingTxRow == null
+          ? null
+          : transactionFromRow(existingTxRow);
+
+      final activeRefundRows =
+          (existingTx != null && existingTx.type == TransactionType.expense)
+          ? await (_db.select(_db.transactions)
+                  ..where(
+                    (t) =>
+                        t.type.equals(TransactionType.refund.name) &
+                        t.refundOfId.equals(existingTx.id) &
+                        t.deletedAt.isNull(),
+                  )
+                  ..orderBy([(t) => OrderingTerm.asc(t.occurredOn)]))
+                .get()
+          : const <TransactionRow>[];
+      final hasActiveRefunds = activeRefundRows.isNotEmpty;
+      final earliestActiveRefundDate = activeRefundRows.isEmpty
+          ? null
+          : LocalDate.parse(activeRefundRows.first.occurredOn);
+
       final existingRefundTotal = draft.refundOfId == null
           ? Money.zero
           : await _sumConfirmedRefundsFor(
@@ -68,6 +94,9 @@ class DriftTransactionRepository implements TransactionRepository {
         refundTarget: refundTargetRow == null
             ? null
             : transactionFromRow(refundTargetRow),
+        existingTransaction: existingTx,
+        hasActiveRefunds: hasActiveRefunds,
+        earliestActiveRefundDate: earliestActiveRefundDate,
         existingConfirmedRefundsTotal: existingRefundTotal,
         existingExpenseRefundsTotal: existingExpenseRefundsTotal,
       );
@@ -133,12 +162,6 @@ class DriftTransactionRepository implements TransactionRepository {
           resolvedCategory = created;
         }
       }
-
-      final existingTxRow = draft.id == null
-          ? null
-          : await (_db.select(
-              _db.transactions,
-            )..where((t) => t.id.equals(draft.id!))).getSingleOrNull();
 
       final txId = existingTxRow?.id ?? draft.id ?? _db.idGenerator.nextId();
       final createdAt = existingTxRow == null
@@ -318,17 +341,43 @@ class DriftTransactionRepository implements TransactionRepository {
             ),
         );
         var searchPred = noteMatch | categoryNameMatch;
+        if (resolveRefundCat) {
+          final orig = _db.alias(_db.transactions, 'orig_tx_search');
+          final catOrig = _db.alias(_db.categories, 'orig_cat_search');
+          final inheritedCatMatch = existsQuery(
+            _db.selectOnly(orig)
+              ..addColumns([orig.id])
+              ..join([
+                innerJoin(catOrig, catOrig.id.equalsExp(orig.categoryId)),
+              ])
+              ..where(
+                orig.id.equalsExp(t.refundOfId) &
+                    catOrig.name.lower().like(pattern, escapeChar: r'\'),
+              ),
+          );
+          searchPred =
+              searchPred |
+              (t.type.equals(TransactionType.refund.name) &
+                  t.categoryId.isNull() &
+                  inheritedCatMatch);
+        }
 
         final amountToken = extractAmountSearchToken(normalizedQuery);
         if (amountToken != null) {
           final amountPattern = _likePattern(amountToken);
-          final amountMatch = const CustomExpression<String>(
-            "CASE WHEN transactions.amount_paise % 100 = 0 "
-            "THEN CAST(transactions.amount_paise / 100 AS TEXT) "
-            "ELSE CAST(transactions.amount_paise / 100 AS TEXT) || '.' || "
-            "substr('00' || (transactions.amount_paise % 100), -2) END",
-          ).like(amountPattern, escapeChar: r'\');
-          searchPred = searchPred | amountMatch;
+          final amountExpr = amountToken.contains('.')
+              ? const CustomExpression<String>(
+                  "CAST(transactions.amount_paise / 100 AS TEXT) || '.' || "
+                  "substr('00' || (transactions.amount_paise % 100), -2)",
+                )
+              : const CustomExpression<String>(
+                  "CASE WHEN transactions.amount_paise % 100 = 0 "
+                  "THEN CAST(transactions.amount_paise / 100 AS TEXT) "
+                  "ELSE CAST(transactions.amount_paise / 100 AS TEXT) || '.' || "
+                  "substr('00' || (transactions.amount_paise % 100), -2) END",
+                );
+          searchPred =
+              searchPred | amountExpr.like(amountPattern, escapeChar: r'\');
         }
         pred = pred & searchPred;
       }

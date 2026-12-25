@@ -19,7 +19,7 @@ class DriftAccountRepository implements AccountRepository {
     }
     query.orderBy([
       (t) => OrderingTerm.asc(t.kind),
-      (t) => OrderingTerm.asc(t.name),
+      (t) => OrderingTerm.asc(t.name.lower()),
     ]);
     return query.watch().map(
       (rows) => List.unmodifiable(rows.map(accountFromRow)),
@@ -69,7 +69,7 @@ class DriftAccountRepository implements AccountRepository {
       final all =
           await (_db.select(_db.accounts)..orderBy([
                 (t) => OrderingTerm.asc(t.kind),
-                (t) => OrderingTerm.asc(t.name),
+                (t) => OrderingTerm.asc(t.name.lower()),
               ]))
               .get();
       return List.unmodifiable(all.map(accountFromRow));
@@ -245,9 +245,13 @@ class DriftAccountRepository implements AccountRepository {
           'Keep at least one active account.',
         );
       }
-      final usedCount = await (_db.select(
-        _db.transactions,
-      )..where((t) => t.accountId.equals(id) | t.toAccountId.equals(id))).get();
+      final usedCount =
+          await (_db.select(_db.transactions)
+                ..where(
+                  (t) => t.accountId.equals(id) | t.toAccountId.equals(id),
+                )
+                ..limit(1))
+              .get();
       if (usedCount.isNotEmpty) {
         return const AccountActionFailure(
           AccountErrorKind.cannotDeleteWithRecords,

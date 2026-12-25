@@ -32,6 +32,7 @@ class KSparkline extends StatefulWidget {
     this.semanticLabel,
     this.cumulativeInput = false,
     this.showProjection = true,
+    this.activeDay,
   });
 
   /// Daily integer-paise amounts (or cumulative amounts if [cumulativeInput]
@@ -43,6 +44,10 @@ class KSparkline extends StatefulWidget {
   final String? semanticLabel;
   final bool cumulativeInput;
   final bool showProjection;
+
+  /// Optional 1-based active day aligning the live endpoint and projection
+  /// slope with `MonthlySummary.activeDays` instead of the last non-zero day.
+  final int? activeDay;
 
   @override
   State<KSparkline> createState() => _KSparklineState();
@@ -180,6 +185,9 @@ class _KSparklineState extends State<KSparkline>
 
   int _lastActiveIndex() {
     if (widget.values.isEmpty) return 0;
+    if (widget.activeDay != null) {
+      return (widget.activeDay! - 1).clamp(0, widget.values.length - 1);
+    }
     if (widget.cumulativeInput) return widget.values.length - 1;
     var last = 0;
     for (var i = 0; i < widget.values.length; i++) {

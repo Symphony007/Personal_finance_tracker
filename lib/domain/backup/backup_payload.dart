@@ -5,6 +5,24 @@ import 'package:koshya/domain/backup/backup_models.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 
+/// Generous payload size cap (50 MiB) guarding against DoS/OOM files while
+/// easily fitting decades of personal finance records.
+const int kMaxBackupJsonBytes = 50 * 1024 * 1024;
+
+/// Generous record-count safety cap per section in a backup payload.
+const int kMaxBackupRecordsPerSection = 500000;
+
+/// Generous single-string length cap in a backup payload.
+const int kMaxBackupStringLength = 10000;
+
+/// Upper bound for individual amounts in a backup payload (₹1 lakh crore),
+/// giving ample headroom above [Money.maxParsePaise] while blocking int64-wrap
+/// attack payloads such as `5e18`.
+const int kMaxBackupAmountPaise = 100000000000000;
+
+/// Upper bound for legacy keyword-hint `hits` in a backup payload.
+const int kMaxBackupKeywordHits = 1000000000;
+
 /// Serializes a validated [BackupPayload] to canonical UTF-8 JSON bytes.
 Uint8List encodeBackupPayload(BackupPayload payload) {
   final map = <String, Object?>{
@@ -87,6 +105,12 @@ Uint8List encodeBackupPayload(BackupPayload payload) {
 /// key inside decrypted backup JSON bytes before touching any database.
 BackupOperationResult<({BackupPayload payload, BackupSummary summary})>
 parseAndValidateBackupPayload(Uint8List jsonBytes) {
+  if (jsonBytes.length > kMaxBackupJsonBytes) {
+    return const BackupOperationFailure(
+      BackupErrorKind.invalidPayload,
+      'Backup data is too large to restore safely.',
+    );
+  }
   final Object? decoded;
   try {
     decoded = jsonDecode(utf8.decode(jsonBytes));
@@ -153,7 +177,7 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
   final appearanceRaw = rawPrefs['appearance'];
   final profileNameRaw = rawPrefs['profile_name'];
   final onboardingRaw = rawPrefs['onboarding_completed'];
-  if (appearanceRaw is! String ||
+  if ((appearanceRaw != null && appearanceRaw is! String) ||
       profileNameRaw is! String ||
       onboardingRaw is! bool) {
     return const BackupOperationFailure(
@@ -174,8 +198,15 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
       'Backup accounts list is missing.',
     );
   }
+  if (rawAccounts.length > kMaxBackupRecordsPerSection) {
+    return const BackupOperationFailure(
+      BackupErrorKind.invalidPayload,
+      'Backup contains too many accounts to restore safely.',
+    );
+  }
   final accounts = <Account>[];
   final accountIds = <String>{};
+  final accountNamesLower = <String>{};
   for (final item in rawAccounts) {
     if (item is! Map<String, dynamic>) {
       return const BackupOperationFailure(
@@ -192,8 +223,11 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
         name == null ||
         kind == null ||
         openingPaise is! int ||
+        openingPaise < -kMaxBackupAmountPaise ||
+        openingPaise > kMaxBackupAmountPaise ||
         !archivedAt.ok ||
-        !accountIds.add(id)) {
+        !accountIds.add(id) ||
+        !accountNamesLower.add(name.trim().toLowerCase())) {
       return const BackupOperationFailure(
         BackupErrorKind.invalidPayload,
         'An account record in the backup failed validation.',
@@ -216,6 +250,12 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
     return const BackupOperationFailure(
       BackupErrorKind.invalidPayload,
       'Backup categories list is missing.',
+    );
+  }
+  if (rawCategories.length > kMaxBackupRecordsPerSection) {
+    return const BackupOperationFailure(
+      BackupErrorKind.invalidPayload,
+      'Backup contains too many categories to restore safely.',
     );
   }
   final categories = <Category>[];
@@ -270,6 +310,12 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
       'Backup transactions list is missing.',
     );
   }
+  if (rawTxs.length > kMaxBackupRecordsPerSection) {
+    return const BackupOperationFailure(
+      BackupErrorKind.invalidPayload,
+      'Backup contains too many transactions to restore safely.',
+    );
+  }
   final transactions = <Transaction>[];
   final txById = <String, Transaction>{};
   for (final item in rawTxs) {
@@ -300,6 +346,7 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
         status == null ||
         amountPaise is! int ||
         amountPaise <= 0 ||
+        amountPaise > kMaxBackupAmountPaise ||
         occurredOn == null ||
         !occurredTime.ok ||
         accountId == null ||
@@ -308,6 +355,7 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
         (categoryIdRaw != null && categoryIdRaw is! String) ||
         (refundOfIdRaw != null && refundOfIdRaw is! String) ||
         note is! String ||
+        note.length > kMaxBackupStringLength ||
         source == null ||
         createdAt == null ||
         updatedAt == null ||
@@ -388,8 +436,9 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
     txById[id] = tx;
   }
 
-  // Second pass: validate refund links and per-expense confirmed refund sums.
-  final confirmedRefundSums = <String, int>{};
+  // Second pass: validate refund links and per-expense confirmed refund sums
+  // using BigInt so sums can never wrap signed int64.
+  final confirmedRefundSums = <String, BigInt>{};
   for (final tx in transactions) {
     if (tx.type != TransactionType.refund) continue;
     final target = txById[tx.refundOfId!];
@@ -399,9 +448,25 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
         'A refund record points to a missing or non-expense transaction.',
       );
     }
+    if (!tx.isDeleted) {
+      if (target.isDeleted || target.isVoided) {
+        return const BackupOperationFailure(
+          BackupErrorKind.invalidPayload,
+          'An active refund points to a deleted or voided expense.',
+        );
+      }
+      if (tx.occurredOn < target.occurredOn) {
+        return const BackupOperationFailure(
+          BackupErrorKind.invalidPayload,
+          'A refund date is earlier than its original expense.',
+        );
+      }
+    }
     if (!tx.isDeleted && tx.isConfirmed) {
-      final nextSum = (confirmedRefundSums[target.id] ?? 0) + tx.amount.paise;
-      if (nextSum > target.amount.paise) {
+      final nextSum =
+          (confirmedRefundSums[target.id] ?? BigInt.zero) +
+          BigInt.from(tx.amount.paise);
+      if (nextSum > BigInt.from(target.amount.paise)) {
         return const BackupOperationFailure(
           BackupErrorKind.invalidPayload,
           'Confirmed refunds exceed the original expense amount.',
@@ -435,8 +500,9 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
         categoryId == null ||
         !categoriesById.containsKey(categoryId) ||
         hits is! int ||
-        hits <= 0 ||
-        !hintKeys.add('$token:$categoryId')) {
+        hits < 0 ||
+        hits > kMaxBackupKeywordHits ||
+        !hintKeys.add('$token\u0000$categoryId')) {
       return const BackupOperationFailure(
         BackupErrorKind.invalidPayload,
         'A keyword hint in the backup failed validation.',
@@ -476,6 +542,7 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
       if (id == null ||
           amountPaise is! int ||
           amountPaise <= 0 ||
+          amountPaise > kMaxBackupAmountPaise ||
           direction == null ||
           occurredOn == null ||
           counterparty is! String ||
@@ -548,6 +615,7 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
 
 String? _nonEmptyString(Object? value) {
   if (value is! String) return null;
+  if (value.length > kMaxBackupStringLength) return null;
   return value.trim().isEmpty ? null : value;
 }
 

@@ -129,7 +129,10 @@ class KAvatar extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         initial,
-        style: KText.rowTitle.copyWith(color: p.onInk, fontSize: size * 0.42),
+        style: KText.rowTitle.copyWith(
+          color: p.onInk,
+          fontSize: math.max(KText.caption.fontSize!, size * 0.42),
+        ),
       ),
     );
   }

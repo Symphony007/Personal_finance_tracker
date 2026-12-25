@@ -22,6 +22,10 @@ enum TransactionValidationError {
   refundSumExceedsOriginalExpense,
   cannotDeleteExpenseWithActiveRefunds,
   cannotVoidExpenseWithActiveRefunds,
+  cannotChangeExpenseTypeWithActiveRefunds,
+  expenseDateAfterRefund,
+  cannotRefundSelf,
+  cannotEditDeletedTransaction,
   expenseAmountBelowRefundedTotal,
   transactionNotFound,
 }
@@ -62,6 +66,14 @@ String describeTransactionValidationError(TransactionValidationError error) {
       'Remove or delete its refunds before deleting this expense.',
     TransactionValidationError.cannotVoidExpenseWithActiveRefunds =>
       'Remove or delete its refunds before marking this expense as failed.',
+    TransactionValidationError.cannotChangeExpenseTypeWithActiveRefunds =>
+      'Remove or delete its refunds before changing this expense type.',
+    TransactionValidationError.expenseDateAfterRefund =>
+      'Expense date cannot be after any of its refunds.',
+    TransactionValidationError.cannotRefundSelf =>
+      'A refund cannot reference itself.',
+    TransactionValidationError.cannotEditDeletedTransaction =>
+      'Deleted transactions cannot be edited. Undo delete first.',
     TransactionValidationError.expenseAmountBelowRefundedTotal =>
       'Amount cannot be lower than the refunded total.',
     TransactionValidationError.transactionNotFound => 'Transaction not found.',
@@ -155,12 +167,44 @@ abstract final class TransactionValidator {
     Account? toAccount,
     Category? category,
     Transaction? refundTarget,
+    Transaction? existingTransaction,
+    bool hasActiveRefunds = false,
+    LocalDate? earliestActiveRefundDate,
     Money existingConfirmedRefundsTotal = Money.zero,
     Money existingExpenseRefundsTotal = Money.zero,
   }) {
     final errors = <TransactionValidationError>[
       ...validateDraftShape(draft, newCategoryName: newCategoryName),
     ];
+
+    if (existingTransaction != null && existingTransaction.isDeleted) {
+      errors.add(TransactionValidationError.cannotEditDeletedTransaction);
+    }
+
+    if (draft.type == TransactionType.refund &&
+        draft.id != null &&
+        draft.refundOfId == draft.id) {
+      errors.add(TransactionValidationError.cannotRefundSelf);
+    }
+
+    if (existingTransaction != null &&
+        existingTransaction.type == TransactionType.expense &&
+        hasActiveRefunds) {
+      if (draft.type != TransactionType.expense) {
+        errors.add(
+          TransactionValidationError.cannotChangeExpenseTypeWithActiveRefunds,
+        );
+      }
+      if (draft.status == TransactionStatus.voided) {
+        errors.add(
+          TransactionValidationError.cannotVoidExpenseWithActiveRefunds,
+        );
+      }
+      if (earliestActiveRefundDate != null &&
+          draft.occurredOn > earliestActiveRefundDate) {
+        errors.add(TransactionValidationError.expenseDateAfterRefund);
+      }
+    }
 
     if (account == null) {
       errors.add(TransactionValidationError.accountNotFound);

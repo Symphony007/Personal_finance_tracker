@@ -15,8 +15,12 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, privacyChannelName)
             .setMethodCallHandler { call, result ->
                 if (call.method == "setHideInRecents") {
-                    val enabled = call.argument<Boolean>("enabled") ?: false
-                    if (enabled) {
+                    val rawEnabled = call.argument<Any?>("enabled")
+                    if (rawEnabled !is Boolean) {
+                        result.error("INVALID_ARGS", "enabled must be a Boolean", null)
+                        return@setMethodCallHandler
+                    }
+                    if (rawEnabled) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)

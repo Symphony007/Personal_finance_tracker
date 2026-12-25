@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:koshya/app/navigation_state.dart';
 import 'package:koshya/data/repositories/app_lock_repository.dart';
 import 'package:koshya/domain/app_lock/app_lock.dart';
+import 'package:koshya/domain/storage_error.dart';
 import 'package:koshya/features/app_lock/app_lock_controller.dart';
 import 'package:koshya/features/app_lock/pin_pad.dart';
 import 'package:koshya/features/backup/backup_sheets.dart';
@@ -78,9 +79,21 @@ class _AppLockSettingsScreenState extends ConsumerState<AppLockSettingsScreen> {
       }
     }
 
-    await ref
-        .read(appLockControllerProvider.notifier)
-        .enableLock(pin: newPin, biometricEnabled: enableBio);
+    try {
+      await ref
+          .read(appLockControllerProvider.notifier)
+          .enableLock(pin: newPin, biometricEnabled: enableBio);
+    } catch (error) {
+      if (!mounted) return;
+      KToast.show(
+        context,
+        message: describeStorageWriteError(
+          error,
+          fallback: 'Could not enable app lock. Please try again.',
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     KToast.show(
       context,
@@ -126,9 +139,22 @@ class _AppLockSettingsScreenState extends ConsumerState<AppLockSettingsScreen> {
     if (!mounted || currentPin == null) return;
     final newPin = await _promptNewPinTwice();
     if (!mounted || newPin == null) return;
-    final res = await ref
-        .read(appLockControllerProvider.notifier)
-        .changePin(currentPin: currentPin, newPin: newPin);
+    final PinCheckResult res;
+    try {
+      res = await ref
+          .read(appLockControllerProvider.notifier)
+          .changePin(currentPin: currentPin, newPin: newPin);
+    } catch (error) {
+      if (!mounted) return;
+      KToast.show(
+        context,
+        message: describeStorageWriteError(
+          error,
+          fallback: 'Could not update PIN. Your previous PIN is unchanged.',
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     if (res is PinCheckFailure) {
       KToast.show(context, message: res.message);
@@ -143,9 +169,22 @@ class _AppLockSettingsScreenState extends ConsumerState<AppLockSettingsScreen> {
       'Enter your current PIN to disable app lock.',
     );
     if (!mounted || currentPin == null) return;
-    final res = await ref
-        .read(appLockControllerProvider.notifier)
-        .disableLock(currentPin: currentPin);
+    final PinCheckResult res;
+    try {
+      res = await ref
+          .read(appLockControllerProvider.notifier)
+          .disableLock(currentPin: currentPin);
+    } catch (error) {
+      if (!mounted) return;
+      KToast.show(
+        context,
+        message: describeStorageWriteError(
+          error,
+          fallback: 'Could not turn off app lock. Please try again.',
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     if (res is PinCheckFailure) {
       KToast.show(context, message: res.message);
@@ -155,9 +194,22 @@ class _AppLockSettingsScreenState extends ConsumerState<AppLockSettingsScreen> {
   }
 
   Future<void> _toggleBiometric(bool next) async {
-    final outcome = await ref
-        .read(appLockControllerProvider.notifier)
-        .setBiometricEnabled(next);
+    final BiometricAuthOutcome outcome;
+    try {
+      outcome = await ref
+          .read(appLockControllerProvider.notifier)
+          .setBiometricEnabled(next);
+    } catch (error) {
+      if (!mounted) return;
+      KToast.show(
+        context,
+        message: describeStorageWriteError(
+          error,
+          fallback: 'Could not update biometric unlock. Please try again.',
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     if (outcome == BiometricAuthOutcome.success) {
       KToast.show(
@@ -215,7 +267,7 @@ class _AppLockSettingsScreenState extends ConsumerState<AppLockSettingsScreen> {
                 iconName: 'shield',
                 title: 'Fingerprint / face unlock',
                 subtitle: lockState.biometricAvailable
-                    ? 'Use biometrics when unlocking Koshya.'
+                    ? 'Uses Android\'s biometric prompt (including Class 2 / weak face or fingerprint where offered) to unlock the screen. Your PIN stays protected with Argon2id.'
                     : 'Set up biometrics in Android Settings to use this.',
                 trailing: KToggle(
                   value: lockState.isBiometricEnabled,

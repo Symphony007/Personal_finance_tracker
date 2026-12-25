@@ -76,33 +76,7 @@ class AccountsScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          KBackBar(
-            title: 'Accounts',
-            onBack: () => _goBack(context),
-            trailing: Semantics(
-              button: true,
-              label: 'Add account',
-              excludeSemantics: true,
-              child: KInteractiveSurface(
-                onTap: () => unawaited(_openAddSheet(context, ref)),
-                minWidth: KSize.touchMin,
-                minHeight: KSize.touchMin,
-                borderRadius: BorderRadius.circular(KRadius.pill),
-                builder: (context, state) => SizedBox(
-                  width: KSize.touchMin,
-                  height: KSize.touchMin,
-                  child: KGlassControlSurface(
-                    borderRadius: BorderRadius.circular(KRadius.pill),
-                    pressed: state.pressed,
-                    focused: state.focused,
-                    child: Center(
-                      child: KIcon('plus', size: KSpace.xl, color: p.ink),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          KBackBar(title: 'Accounts', onBack: () => _goBack(context)),
           const SizedBox(height: KSpace.xxl),
           Text(
             'Total balance',

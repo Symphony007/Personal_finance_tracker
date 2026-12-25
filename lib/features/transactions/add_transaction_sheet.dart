@@ -216,7 +216,10 @@ class _AddTransactionSheetBodyState
     }
   }
 
-  Future<void> _pickDate(AddTransactionState state) async {
+  Future<void> _pickDate(
+    AddTransactionState state, {
+    LocalDate? earliestRefundDate,
+  }) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final controller = ref.read(addTransactionControllerProvider.notifier);
     final logic = controller.logic;
@@ -229,7 +232,17 @@ class _AddTransactionSheetBodyState
       state.occurredOn.day,
     );
     final first = DateTime(minDate.year, minDate.month, minDate.day);
-    final last = DateTime(today.year, today.month, today.day);
+    final rawLast = DateTime(today.year, today.month, today.day);
+    final refundCap = earliestRefundDate == null
+        ? null
+        : DateTime(
+            earliestRefundDate.year,
+            earliestRefundDate.month,
+            earliestRefundDate.day,
+          );
+    final last = (refundCap != null && refundCap.isBefore(rawLast))
+        ? (refundCap.isBefore(first) ? first : refundCap)
+        : rawLast;
     final safeInitial = initial.isAfter(last)
         ? last
         : (initial.isBefore(first) ? first : initial);
@@ -464,8 +477,8 @@ class _AddTransactionSheetBodyState
 
     final headerRow = Padding(
       padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
-      child: SizedBox(
-        height: KSize.txTile,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: KSize.touchMin),
         child: Row(
           children: [
             Expanded(
@@ -481,57 +494,43 @@ class _AddTransactionSheetBodyState
             ),
             const SizedBox(width: KSpace.sm),
             SizedBox(
-              width: KSize.txTile,
-              height: KSize.txTile,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  Positioned(
-                    left: -(KSize.touchMin - KSize.txTile) / 2,
-                    top: -(KSize.touchMin - KSize.txTile) / 2,
-                    width: KSize.touchMin,
-                    height: KSize.touchMin,
-                    child: Focus(
-                      focusNode: _closeFocusNode,
-                      child: Semantics(
-                        button: true,
-                        label: 'Close',
-                        excludeSemantics: true,
-                        child: KInteractiveSurface(
-                          onTap: () => unawaited(_attemptDismiss(state)),
-                          minWidth: KSize.touchMin,
-                          minHeight: KSize.touchMin,
-                          borderRadius: BorderRadius.circular(KRadius.pill),
-                          builder: (context, interactive) {
-                            return Center(
-                              child: SizedBox(
-                                width: KSize.txTile,
-                                height: KSize.txTile,
-                                child: KGlassControlSurface(
-                                  borderRadius: BorderRadius.circular(
-                                    KRadius.pill,
-                                  ),
-                                  pressed: interactive.pressed,
-                                  focused: interactive.focused,
-                                  child: Center(
-                                    child: ExcludeSemantics(
-                                      child: KIcon(
-                                        'x',
-                                        size: KSpace.xl,
-                                        color: context.kColors.ink,
-                                      ),
-                                    ),
-                                  ),
+              width: KSize.touchMin,
+              height: KSize.touchMin,
+              child: Focus(
+                focusNode: _closeFocusNode,
+                child: Semantics(
+                  button: true,
+                  label: 'Close',
+                  excludeSemantics: true,
+                  child: KInteractiveSurface(
+                    onTap: () => unawaited(_attemptDismiss(state)),
+                    minWidth: KSize.touchMin,
+                    minHeight: KSize.touchMin,
+                    borderRadius: BorderRadius.circular(KRadius.pill),
+                    builder: (context, interactive) {
+                      return Center(
+                        child: SizedBox(
+                          width: KSize.txTile,
+                          height: KSize.txTile,
+                          child: KGlassControlSurface(
+                            borderRadius: BorderRadius.circular(KRadius.pill),
+                            pressed: interactive.pressed,
+                            focused: interactive.focused,
+                            child: Center(
+                              child: ExcludeSemantics(
+                                child: KIcon(
+                                  'x',
+                                  size: KSpace.xl,
+                                  color: context.kColors.ink,
                                 ),
                               ),
-                            );
-                          },
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
-                ],
+                ),
               ),
             ),
           ],
@@ -643,9 +642,42 @@ class _AddTransactionSheetBodyState
                           ),
                         ],
                         selectedValue: state.kind,
-                        onChanged: state.isSaving ? null : controller.setKind,
+                        onChanged:
+                            state.isSaving ||
+                                (state.editingBaseline?.kind ==
+                                        AddTransactionKind.spent &&
+                                    ref
+                                        .watch(
+                                          linkedRefundsProvider(
+                                            state.editingBaseline!.id,
+                                          ),
+                                        )
+                                        .isNotEmpty)
+                            ? null
+                            : controller.setKind,
                       ),
                     ),
+                    if (state.editingBaseline?.kind ==
+                            AddTransactionKind.spent &&
+                        ref
+                            .watch(
+                              linkedRefundsProvider(state.editingBaseline!.id),
+                            )
+                            .isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          KSpace.xl,
+                          KSpace.xs,
+                          KSpace.xl,
+                          0,
+                        ),
+                        child: Text(
+                          'Type is locked while this expense has refunds.',
+                          style: KText.caption.copyWith(
+                            color: context.kColors.textSecondary,
+                          ),
+                        ),
+                      ),
 
                     // 4. Amount in 48/72 hero style (instant update, no count-up)
                     Padding(
@@ -672,7 +704,7 @@ class _AddTransactionSheetBodyState
                                     KAmountTone.transfer,
                                 },
                                 colorOverride: state.validPositiveAmount == null
-                                    ? context.kColors.silver
+                                    ? context.kColors.textSecondary
                                     : null,
                                 textAlign: TextAlign.center,
                                 animateChanges: false,
@@ -713,7 +745,28 @@ class _AddTransactionSheetBodyState
                             ),
                             onPressed: state.isSaving
                                 ? null
-                                : () => unawaited(_pickDate(state)),
+                                : () {
+                                    final baseline = state.editingBaseline;
+                                    LocalDate? earliestRefund;
+                                    if (baseline != null &&
+                                        baseline.kind ==
+                                            AddTransactionKind.spent) {
+                                      for (final r in ref.read(
+                                        linkedRefundsProvider(baseline.id),
+                                      )) {
+                                        if (earliestRefund == null ||
+                                            r.occurredOn < earliestRefund) {
+                                          earliestRefund = r.occurredOn;
+                                        }
+                                      }
+                                    }
+                                    unawaited(
+                                      _pickDate(
+                                        state,
+                                        earliestRefundDate: earliestRefund,
+                                      ),
+                                    );
+                                  },
                           ),
                           if (state.kind == AddTransactionKind.transfer) ...[
                             const SizedBox(width: KSpace.sm),
@@ -735,6 +788,7 @@ class _AddTransactionSheetBodyState
                                       ),
                                     ),
                             ),
+                            const SizedBox(width: KSpace.sm),
                             Semantics(
                               button: true,
                               enabled:
@@ -770,7 +824,11 @@ class _AddTransactionSheetBodyState
                                         child: KIcon(
                                           'swap',
                                           size: KSpace.lg,
-                                          color: context.kColors.ink,
+                                          color:
+                                              state.isSaving ||
+                                                  state.toAccountId == null
+                                              ? context.kColors.textSecondary
+                                              : context.kColors.ink,
                                         ),
                                       ),
                                     ),
@@ -778,6 +836,7 @@ class _AddTransactionSheetBodyState
                                 ),
                               ),
                             ),
+                            const SizedBox(width: KSpace.sm),
                             KChip(
                               label:
                                   'To: ${allAccountsById[state.toAccountId]?.name ?? 'Select'}',

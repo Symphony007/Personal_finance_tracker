@@ -165,7 +165,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Version unavailable in preview'), findsOneWidget);
+      expect(find.text('Version unavailable'), findsOneWidget);
 
       // Onboarding profile screen must no longer show "Coming soon".
       tester.view.physicalSize = const Size(393, 852);

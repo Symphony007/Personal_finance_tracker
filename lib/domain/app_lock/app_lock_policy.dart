@@ -88,5 +88,8 @@ bool shouldLockAfterBackground({
       .toUtc()
       .difference(backgroundedAtUtc.toUtc())
       .inMilliseconds;
+  // Treat negative elapsed time (clock moved backwards) as expired so the
+  // lock gate fails closed.
+  if (elapsedMs < 0) return true;
   return elapsedMs >= thresholdSeconds * 1000;
 }

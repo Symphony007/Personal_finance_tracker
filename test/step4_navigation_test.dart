@@ -215,7 +215,7 @@ void main() {
 
       expect(container.read(selectedTabProvider), KoshyaTab.home);
       expect(
-        find.text('No transactions yet. Your first record will appear here.'),
+        find.text('No transactions yet'),
         findsOneWidget,
       );
 

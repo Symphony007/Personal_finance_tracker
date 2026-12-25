@@ -45,7 +45,10 @@ abstract interface class DatabaseKeyStore {
 class SecureDatabaseKeyStore implements DatabaseKeyStore {
   SecureDatabaseKeyStore({FlutterSecureStorage? storage})
     : _storage =
-          storage ?? const FlutterSecureStorage(aOptions: AndroidOptions());
+          storage ??
+          const FlutterSecureStorage(
+            aOptions: AndroidOptions(resetOnError: false),
+          );
 
   /// Production key name (distinct from the Step 5a spike key).
   static const String storageKey = 'koshya_db_master_key_v1';
@@ -83,6 +86,9 @@ String configureEncryptedSqlite(
   String hexKey, {
   String cipher = kKoshyaCipherName,
 }) {
+  if (cipher != kKoshyaCipherName) {
+    throw DatabaseOpenException(cause: 'Unsupported cipher "$cipher".');
+  }
   final initialRows = rawDb.select('PRAGMA cipher;');
   if (initialRows.isEmpty) {
     throw const DatabaseOpenException(
@@ -159,7 +165,8 @@ Future<String> resolveOrCreateDatabaseKey({
 }
 
 /// Creates a pre-migration safety copy of [dbFile] (HLD section 6) into
-/// [backupDirectory] (defaults to `dbFile.parent`) using atomic `.tmp` rename.
+/// [backupDirectory] (defaults to `dbFile.parent`) using atomic `.tmp` rename,
+/// keeping at most [maxCopiesToKeep] newest copies for `fromVersion`.
 ///
 /// Returns the created backup [File]. Throws [FileSystemException] if [dbFile]
 /// does not exist.
@@ -168,6 +175,7 @@ Future<File> createPreMigrationSafetyCopy({
   required int fromVersion,
   required Clock clock,
   Directory? backupDirectory,
+  int maxCopiesToKeep = 3,
 }) async {
   if (!await dbFile.exists()) {
     throw FileSystemException(
@@ -185,12 +193,29 @@ Future<File> createPreMigrationSafetyCopy({
       .replaceAll(':', '')
       .replaceAll('.', '');
   final base = p.basename(dbFile.path);
-  final backupPath = p.join(targetDir.path, '$base.v$fromVersion.bak.$stamp');
+  final prefix = '$base.v$fromVersion.bak.';
+  final backupPath = p.join(targetDir.path, '$prefix$stamp');
   final tmpFile = File('$backupPath.tmp');
   if (await tmpFile.exists()) {
     await tmpFile.delete();
   }
 
   await dbFile.copy(tmpFile.path);
-  return tmpFile.rename(backupPath);
+  final created = await tmpFile.rename(backupPath);
+
+  if (maxCopiesToKeep > 0) {
+    final existing =
+        targetDir
+            .listSync()
+            .whereType<File>()
+            .where((f) => p.basename(f.path).startsWith(prefix))
+            .toList()
+          ..sort((a, b) => p.basename(b.path).compareTo(p.basename(a.path)));
+    for (var i = maxCopiesToKeep; i < existing.length; i++) {
+      try {
+        await existing[i].delete();
+      } catch (_) {}
+    }
+  }
+  return created;
 }
