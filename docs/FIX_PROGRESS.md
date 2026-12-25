@@ -44,7 +44,7 @@ Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `
 
 | ID | Summary | Status | Commit | Notes |
 |---|---|---|---|---|
-| `A11Y-1` | Fix Add sheet zero-amount hero contrast (`p.silver` -> `p.textSecondary`) | pending | — | |
+| `A11Y-1` | Fix Add sheet zero-amount hero contrast (`p.silver` -> `p.textSecondary`) | fixed | pending | Uses textSecondary (>= 4.83:1 in sheets) |
 | `A11Y-2` | Add sheet close hit-box `44->48`, control gaps, `pin_pad`/`onboarding` 200% scale fixes, `KLogoMark` double-announce, disabled `Swap` tint, inert Home avatar | pending | — | |
 | `PERF-1` | Home `_QuickActionPill` -> `KGlassControlSurface`; hoist `TextPainter` in `KTxRow` | pending | — | |
 | `PERF-2` | `KFloatingTabBar` TextPainter cache, `KButton` unused animations, `KGlass`/`KTopFade` filter cache, `KSparkline` list equality, `KAmbientGlow` | pending | — | |

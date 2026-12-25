@@ -718,7 +718,7 @@ class _AddTransactionSheetBodyState
                                     KAmountTone.transfer,
                                 },
                                 colorOverride: state.validPositiveAmount == null
-                                    ? context.kColors.silver
+                                    ? context.kColors.textSecondary
                                     : null,
                                 textAlign: TextAlign.center,
                                 animateChanges: false,
