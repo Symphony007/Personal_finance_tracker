@@ -21,7 +21,7 @@ Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `
 | `FIN-7` | Home refund note, sparkline projection alignment, and `id DESC` tie-breaker | fixed | pending | Added activeDay on KSparkline, refund note, and id tie-break |
 | `FIN-8` | Show `Voided` badge on voided refunds in Expense Detail | fixed | pending | Muted voided refund row with Voided badge |
 | `FIN-9` | `Money.parse` comma/trailing-dot, `parseOpeningBalanceInput`, amount search `.00`/spaces, case-insensitive account sort, refund-of-deleted category parity, `created_at` tie-break, category % | fixed | pending | Fixed commas, ₹-100, largest-remainder %, .00/space search, case-insensitive sort; kept "5." valid for live keypad typing |
-| `SEC-5` | Bound backup `amount_paise` / `opening_paise` / `hits` & BigInt refund/balance sums | pending | — | Must not reject legitimate existing data |
+| `SEC-5` | Bound backup `amount_paise` / `opening_paise` / `hits` & BigInt refund/balance sums | fixed | pending | Capped at ₹1L crore / 1e9 hits and switched sums to BigInt |
 | `PAR-1` | Drift `watchActivity` search includes inherited refund category | pending | — | |
 | `PAR-2` | Backup validator: allow `hits == 0`, add missing refund date/target, `nameKey`, account uniqueness checks | pending | — | Must not reject legitimate older backups |
 

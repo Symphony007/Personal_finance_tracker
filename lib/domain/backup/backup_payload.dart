@@ -5,6 +5,14 @@ import 'package:koshya/domain/backup/backup_models.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 
+/// Upper bound for individual amounts in a backup payload (₹1 lakh crore),
+/// giving ample headroom above [Money.maxParsePaise] while blocking int64-wrap
+/// attack payloads such as `5e18`.
+const int kMaxBackupAmountPaise = 100000000000000;
+
+/// Upper bound for legacy keyword-hint `hits` in a backup payload.
+const int kMaxBackupKeywordHits = 1000000000;
+
 /// Serializes a validated [BackupPayload] to canonical UTF-8 JSON bytes.
 Uint8List encodeBackupPayload(BackupPayload payload) {
   final map = <String, Object?>{
@@ -192,6 +200,8 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
         name == null ||
         kind == null ||
         openingPaise is! int ||
+        openingPaise < -kMaxBackupAmountPaise ||
+        openingPaise > kMaxBackupAmountPaise ||
         !archivedAt.ok ||
         !accountIds.add(id)) {
       return const BackupOperationFailure(
@@ -300,6 +310,7 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
         status == null ||
         amountPaise is! int ||
         amountPaise <= 0 ||
+        amountPaise > kMaxBackupAmountPaise ||
         occurredOn == null ||
         !occurredTime.ok ||
         accountId == null ||
@@ -388,8 +399,9 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
     txById[id] = tx;
   }
 
-  // Second pass: validate refund links and per-expense confirmed refund sums.
-  final confirmedRefundSums = <String, int>{};
+  // Second pass: validate refund links and per-expense confirmed refund sums
+  // using BigInt so sums can never wrap signed int64.
+  final confirmedRefundSums = <String, BigInt>{};
   for (final tx in transactions) {
     if (tx.type != TransactionType.refund) continue;
     final target = txById[tx.refundOfId!];
@@ -400,8 +412,10 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
       );
     }
     if (!tx.isDeleted && tx.isConfirmed) {
-      final nextSum = (confirmedRefundSums[target.id] ?? 0) + tx.amount.paise;
-      if (nextSum > target.amount.paise) {
+      final nextSum =
+          (confirmedRefundSums[target.id] ?? BigInt.zero) +
+          BigInt.from(tx.amount.paise);
+      if (nextSum > BigInt.from(target.amount.paise)) {
         return const BackupOperationFailure(
           BackupErrorKind.invalidPayload,
           'Confirmed refunds exceed the original expense amount.',
@@ -436,6 +450,7 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
         !categoriesById.containsKey(categoryId) ||
         hits is! int ||
         hits <= 0 ||
+        hits > kMaxBackupKeywordHits ||
         !hintKeys.add('$token:$categoryId')) {
       return const BackupOperationFailure(
         BackupErrorKind.invalidPayload,
@@ -476,6 +491,7 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
       if (id == null ||
           amountPaise is! int ||
           amountPaise <= 0 ||
+          amountPaise > kMaxBackupAmountPaise ||
           direction == null ||
           occurredOn == null ||
           counterparty is! String ||
