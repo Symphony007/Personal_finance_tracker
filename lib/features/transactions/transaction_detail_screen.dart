@@ -249,7 +249,20 @@ class TransactionDetailScreen extends ConsumerWidget {
 
     Future<void> deleteTransaction() async {
       final txRepo = ref.read(transactionRepositoryProvider);
-      final result = await txRepo.softDelete(tx.id);
+      final TransactionActionResult result;
+      try {
+        result = await txRepo.softDelete(tx.id);
+      } catch (error) {
+        if (!context.mounted) return;
+        KToast.show(
+          context,
+          message: describeStorageWriteError(
+            error,
+            fallback: 'Could not delete entry. Your entry is unchanged.',
+          ),
+        );
+        return;
+      }
       if (!context.mounted) return;
       if (result case TransactionActionFailure(:final message)) {
         KToast.show(context, message: message);
@@ -261,7 +274,24 @@ class TransactionDetailScreen extends ConsumerWidget {
         message: 'Deleted',
         undoLabel: 'Undo',
         onUndo: () {
-          unawaited(txRepo.undoDelete(tx.id));
+          unawaited(() async {
+            try {
+              final undoRes = await txRepo.undoDelete(tx.id);
+              if (undoRes case TransactionActionFailure(:final message)
+                  when context.mounted) {
+                KToast.show(context, message: message);
+              }
+            } catch (error) {
+              if (!context.mounted) return;
+              KToast.show(
+                context,
+                message: describeStorageWriteError(
+                  error,
+                  fallback: 'Could not undo delete.',
+                ),
+              );
+            }
+          }());
         },
       );
     }
@@ -269,7 +299,20 @@ class TransactionDetailScreen extends ConsumerWidget {
     Future<void> toggleVoided() async {
       final txRepo = ref.read(transactionRepositoryProvider);
       if (tx.isVoided) {
-        final result = await txRepo.unmarkVoided(tx.id);
+        final TransactionActionResult result;
+        try {
+          result = await txRepo.unmarkVoided(tx.id);
+        } catch (error) {
+          if (!context.mounted) return;
+          KToast.show(
+            context,
+            message: describeStorageWriteError(
+              error,
+              fallback: 'Could not update entry. Your entry is unchanged.',
+            ),
+          );
+          return;
+        }
         if (!context.mounted) return;
         if (result case TransactionActionFailure(:final message)) {
           KToast.show(context, message: message);
@@ -277,7 +320,20 @@ class TransactionDetailScreen extends ConsumerWidget {
         }
         KToast.show(context, message: 'Restored as confirmed');
       } else {
-        final result = await txRepo.markVoided(tx.id);
+        final TransactionActionResult result;
+        try {
+          result = await txRepo.markVoided(tx.id);
+        } catch (error) {
+          if (!context.mounted) return;
+          KToast.show(
+            context,
+            message: describeStorageWriteError(
+              error,
+              fallback: 'Could not update entry. Your entry is unchanged.',
+            ),
+          );
+          return;
+        }
         if (!context.mounted) return;
         if (result case TransactionActionFailure(:final message)) {
           KToast.show(context, message: message);
@@ -288,7 +344,24 @@ class TransactionDetailScreen extends ConsumerWidget {
           message: 'Marked as failed / reversed',
           undoLabel: 'Undo',
           onUndo: () {
-            unawaited(txRepo.unmarkVoided(tx.id));
+            unawaited(() async {
+              try {
+                final undoRes = await txRepo.unmarkVoided(tx.id);
+                if (undoRes case TransactionActionFailure(:final message)
+                    when context.mounted) {
+                  KToast.show(context, message: message);
+                }
+              } catch (error) {
+                if (!context.mounted) return;
+                KToast.show(
+                  context,
+                  message: describeStorageWriteError(
+                    error,
+                    fallback: 'Could not undo change.',
+                  ),
+                );
+              }
+            }());
           },
         );
       }

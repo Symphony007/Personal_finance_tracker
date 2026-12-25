@@ -6,6 +6,7 @@ import 'package:koshya/data/repositories/backup_service.dart';
 import 'package:koshya/domain/backup/backup.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/reporting/monthly_summary.dart';
+import 'package:koshya/domain/storage_error.dart';
 import 'package:koshya/features/app_lock/app_lock_controller.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -107,20 +108,16 @@ Future<bool> showRestoreBackupFlow(
   );
   if (prepared == null || !context.mounted) return false;
 
-  final confirmed = await showKoshyaSheet<bool>(
+  final applied = await showKoshyaSheet<BackupOperationResult<void>>(
     context,
     builder: (_) => _RestoreConfirmSheet(
       summary: prepared.summary,
       elapsedMs: prepared.elapsedMs,
       fromOnboarding: fromOnboarding,
+      onConfirm: () => backupService.applyRestore(prepared),
     ),
   );
-  if (confirmed != true || !context.mounted) return false;
-
-  final applied = await backupService.applyRestore(prepared);
-  if (!context.mounted) {
-    return applied is BackupOperationSuccess<void>;
-  }
+  if (applied == null || !context.mounted) return false;
   if (applied is BackupOperationFailure<void>) {
     KToast.show(context, message: applied.message);
     return false;
@@ -385,108 +382,150 @@ class _RestorePassphraseSheetState extends State<_RestorePassphraseSheet> {
   }
 }
 
-class _RestoreConfirmSheet extends StatelessWidget {
+class _RestoreConfirmSheet extends StatefulWidget {
   const _RestoreConfirmSheet({
     required this.summary,
     required this.elapsedMs,
     required this.fromOnboarding,
+    required this.onConfirm,
   });
 
   final BackupSummary summary;
   final int elapsedMs;
   final bool fromOnboarding;
+  final Future<BackupOperationResult<void>> Function() onConfirm;
+
+  @override
+  State<_RestoreConfirmSheet> createState() => _RestoreConfirmSheetState();
+}
+
+class _RestoreConfirmSheetState extends State<_RestoreConfirmSheet> {
+  bool _busy = false;
 
   String _dateRangeText() {
-    final start = summary.earliestDate;
-    final end = summary.latestDate;
+    final start = widget.summary.earliestDate;
+    final end = widget.summary.latestDate;
     if (start == null || end == null) return 'No transactions';
     String fmt(LocalDate d) => '${d.day} ${monthShortName(d.month)} ${d.year}';
     return start == end ? fmt(start) : '${fmt(start)} \u2013 ${fmt(end)}';
   }
 
+  Future<void> _apply() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    BackupOperationResult<void> result;
+    try {
+      result = await widget.onConfirm();
+    } catch (error) {
+      result = BackupOperationFailure<void>(
+        BackupErrorKind.ioFailed,
+        describeStorageWriteError(
+          error,
+          fallback: 'Restore failed. Your existing data was left untouched.',
+        ),
+      );
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(result);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
-    return KSheet(
-      onClose: () => Navigator.of(context).pop(false),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KSpace.xl,
-            KSpace.xs,
-            KSpace.xl,
-            KSpace.xxl,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'Restore this backup?',
-                    style: KText.sectionTitle.copyWith(color: p.ink),
-                  ),
-                ),
-                const SizedBox(height: KSpace.sm),
-                Text(
-                  fromOnboarding
-                      ? 'This will load all records from the backup onto this phone.'
-                      : 'Restoring REPLACES all current data on this phone. Your existing records will be overwritten once you confirm.',
-                  style: KText.body.copyWith(
-                    color: fromOnboarding ? p.textSecondary : p.destructive,
-                  ),
-                ),
-                const SizedBox(height: KSpace.lg),
-                _SummaryRow(
-                  label: 'Accounts',
-                  value: '${summary.accountCount}',
-                ),
-                _SummaryRow(
-                  label: 'Categories',
-                  value: '${summary.categoryCount}',
-                ),
-                _SummaryRow(
-                  label: 'Transactions',
-                  value:
-                      '${summary.transactionCount} (${summary.activeTransactionCount} active, ${summary.deletedTransactionCount} deleted, ${summary.voidedTransactionCount} voided)',
-                ),
-                _SummaryRow(label: 'Date range', value: _dateRangeText()),
-                _SummaryRow(
-                  label: 'Learned hints',
-                  value: '${summary.keywordHintCount}',
-                ),
-                _SummaryRow(
-                  label: 'Backup date',
-                  value:
-                      '${formatBackupDate(summary.exportedAt)} (${_formatElapsedSeconds(elapsedMs)})',
-                  showDivider: false,
-                ),
-                const SizedBox(height: KSpace.xl),
-                Row(
-                  children: [
-                    Expanded(
-                      child: KButton(
-                        label: 'Cancel',
-                        variant: KButtonVariant.secondary,
-                        onPressed: () => Navigator.of(context).pop(false),
-                      ),
+    final summary = widget.summary;
+    final elapsedMs = widget.elapsedMs;
+    final fromOnboarding = widget.fromOnboarding;
+    return PopScope(
+      canPop: !_busy,
+      child: KSheet(
+        onClose: () {
+          if (!_busy) Navigator.of(context).pop(null);
+        },
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              KSpace.xl,
+              KSpace.xs,
+              KSpace.xl,
+              KSpace.xxl,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Restore this backup?',
+                      style: KText.sectionTitle.copyWith(color: p.ink),
                     ),
-                    const SizedBox(width: KSpace.md),
-                    Expanded(
-                      child: KButton(
-                        label: fromOnboarding ? 'Restore' : 'Replace & restore',
-                        variant: fromOnboarding
-                            ? KButtonVariant.primary
-                            : KButtonVariant.destructive,
-                        onPressed: () => Navigator.of(context).pop(true),
-                      ),
+                  ),
+                  const SizedBox(height: KSpace.sm),
+                  Text(
+                    fromOnboarding
+                        ? 'This will load all records from the backup onto this phone.'
+                        : 'Restoring REPLACES all current data on this phone. Your existing records will be overwritten once you confirm.',
+                    style: KText.body.copyWith(
+                      color: fromOnboarding ? p.textSecondary : p.destructive,
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: KSpace.lg),
+                  _SummaryRow(
+                    label: 'Accounts',
+                    value: '${summary.accountCount}',
+                  ),
+                  _SummaryRow(
+                    label: 'Categories',
+                    value: '${summary.categoryCount}',
+                  ),
+                  _SummaryRow(
+                    label: 'Transactions',
+                    value:
+                        '${summary.transactionCount} (${summary.activeTransactionCount} active, ${summary.deletedTransactionCount} deleted, ${summary.voidedTransactionCount} voided)',
+                  ),
+                  _SummaryRow(label: 'Date range', value: _dateRangeText()),
+                  _SummaryRow(
+                    label: 'Learned hints',
+                    value: '${summary.keywordHintCount}',
+                  ),
+                  _SummaryRow(
+                    label: 'Backup date',
+                    value:
+                        '${formatBackupDate(summary.exportedAt)} (${_formatElapsedSeconds(elapsedMs)})',
+                    showDivider: false,
+                  ),
+                  const SizedBox(height: KSpace.xl),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: KButton(
+                          label: 'Cancel',
+                          variant: KButtonVariant.secondary,
+                          onPressed: _busy
+                              ? null
+                              : () => Navigator.of(context).pop(null),
+                        ),
+                      ),
+                      const SizedBox(width: KSpace.md),
+                      Expanded(
+                        child: KButton(
+                          label: _busy
+                              ? 'Restoring...'
+                              : (fromOnboarding
+                                    ? 'Restore'
+                                    : 'Replace & restore'),
+                          variant: fromOnboarding
+                              ? KButtonVariant.primary
+                              : KButtonVariant.destructive,
+                          onPressed: _busy ? null : _apply,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

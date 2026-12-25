@@ -7,6 +7,7 @@ import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
+import 'package:koshya/domain/storage_error.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,25 +27,45 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   final Map<int, String> _picks = <int, String>{};
 
   Future<void> _confirm(ReviewPreviewItem item, String chosenCategory) async {
-    final accounts = await ref.read(accountRepositoryProvider).ensureDefaults();
-    final upi = accounts.firstWhere(
-      (a) => a.kind == AccountKind.upi,
-      orElse: () => accounts.first,
-    );
-    final today = ref.read(clockProvider).today();
-    await ref
-        .read(transactionRepositoryProvider)
-        .saveTransaction(
-          TransactionDraft(
-            type: TransactionType.expense,
-            amount: Money.fromPaise(item.amountPaise),
-            occurredOn: today,
-            accountId: upi.id,
-            note: item.title,
-            source: TransactionSource.detected,
-          ),
-          newCategory: NewCategoryInput(name: chosenCategory),
-        );
+    final SaveTransactionResult result;
+    try {
+      final accounts = await ref
+          .read(accountRepositoryProvider)
+          .ensureDefaults();
+      final upi = accounts.firstWhere(
+        (a) => a.kind == AccountKind.upi,
+        orElse: () => accounts.first,
+      );
+      final today = ref.read(clockProvider).today();
+      result = await ref
+          .read(transactionRepositoryProvider)
+          .saveTransaction(
+            TransactionDraft(
+              type: TransactionType.expense,
+              amount: Money.fromPaise(item.amountPaise),
+              occurredOn: today,
+              accountId: upi.id,
+              note: item.title,
+              source: TransactionSource.detected,
+            ),
+            newCategory: NewCategoryInput(name: chosenCategory),
+          );
+    } catch (error) {
+      if (!mounted) return;
+      KToast.show(
+        context,
+        message: describeStorageWriteError(
+          error,
+          fallback: 'Could not save entry. The item is still in Review.',
+        ),
+      );
+      return;
+    }
+    if (result case SaveTransactionFailure(:final message)) {
+      if (!mounted) return;
+      KToast.show(context, message: message);
+      return;
+    }
     ref.read(pendingReviewItemsProvider.notifier).dismiss(item.id);
     if (mounted) {
       KToast.show(context, message: 'Saved');

@@ -334,7 +334,7 @@ void main() {
           restoredPrefs: restoredPrefs,
           clock: clock,
         );
-        opened = swapped.opened;
+        opened = swapped.opened!;
         return swapped.result;
       },
     );

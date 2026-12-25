@@ -40,24 +40,14 @@ import 'package:path_provider/path_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await _bootstrap();
+}
+
+Future<void> _bootstrap() async {
   final prefsRepo = FileAppPrefsRepository();
   final appLockStore = SecureAppLockStore();
   final biometricClient = LocalAuthBiometricClient();
   const screenPrivacyClient = AndroidScreenPrivacyClient();
-
-  final loadedPrefs = await prefsRepo.load();
-  await screenPrivacyClient.setHideInRecents(loadedPrefs.hideInRecents);
-
-  // Load app lock config + persistent wrong-PIN cooldown BEFORE runApp() so
-  // locked cold starts never flash financial data.
-  final lockConfig = await appLockStore.loadConfig();
-  final lockAttempts = await appLockStore.loadAttempts();
-  final bioAvailable = await biometricClient.canUseBiometrics();
-  final initialAppLock = AppLockStartupSnapshot(
-    config: lockConfig,
-    attempts: lockAttempts,
-    biometricAvailable: bioAvailable,
-  );
 
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
@@ -69,6 +59,32 @@ Future<void> main() async {
       systemNavigationBarIconBrightness: Brightness.light,
       systemNavigationBarContrastEnforced: false,
     ),
+  );
+
+  // Load app lock config + persistent wrong-PIN cooldown BEFORE opening the DB
+  // or calling runApp() so read/parse errors fail closed without exposing
+  // financial data or deleting/overwriting keys.
+  final AppLockConfig lockConfig;
+  final AppLockAttemptState lockAttempts;
+  try {
+    lockConfig = await appLockStore.loadConfig();
+    lockAttempts = await appLockStore.loadAttempts();
+  } catch (error) {
+    final msg = error is AppLockStorageException
+        ? error.message
+        : 'Could not read app lock settings safely.';
+    runApp(AppLockErrorApp(message: msg, onRetry: _bootstrap));
+    return;
+  }
+
+  final loadedPrefs = await prefsRepo.load();
+  await screenPrivacyClient.setHideInRecents(loadedPrefs.hideInRecents);
+
+  final bioAvailable = await biometricClient.canUseBiometrics();
+  final initialAppLock = AppLockStartupSnapshot(
+    config: lockConfig,
+    attempts: lockAttempts,
+    biometricAvailable: bioAvailable,
   );
 
   try {
@@ -157,6 +173,7 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
   late AppPrefs _currentPrefs = widget.initialPrefs;
   late AppLockStartupSnapshot _appLockSnapshot = widget.initialAppLock;
   bool _unlockedAfterSwap = false;
+  bool _swapReopenFailed = false;
   final DatabaseKeyStore _keyStore = SecureDatabaseKeyStore();
   final BackupFilePicker _backupFilePicker = const NativeBackupFilePicker();
   String? _postRestoreInitialLocation;
@@ -178,24 +195,42 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
       prefsRepo: widget.prefsRepo,
       restoredPrefs: restoredPrefs,
     );
-    final refreshedPrefs = await widget.prefsRepo.load();
-    // Preserve the device-local app lock exactly as set on this phone.
-    final lockConfig = await widget.appLockStore.loadConfig();
-    final lockAttempts = await widget.appLockStore.loadAttempts();
-    final bioAvailable = await widget.biometricClient.canUseBiometrics();
-    if (!mounted) {
-      await swapped.opened.repositories.dispose();
+    final nextOpened = swapped.opened;
+    if (nextOpened == null) {
+      if (mounted) {
+        setState(() {
+          _swapReopenFailed = true;
+        });
+      }
       return swapped.result;
     }
-    setState(() {
-      _openedDb = swapped.opened;
-      _currentPrefs = refreshedPrefs;
-      _appLockSnapshot = AppLockStartupSnapshot(
+    final refreshedPrefs = await widget.prefsRepo.load();
+    // Preserve the device-local app lock exactly as set on this phone.
+    AppLockStartupSnapshot nextLockSnapshot = _appLockSnapshot;
+    var keepUnlocked = true;
+    try {
+      final lockConfig = await widget.appLockStore.loadConfig();
+      final lockAttempts = await widget.appLockStore.loadAttempts();
+      final bioAvailable = await widget.biometricClient.canUseBiometrics();
+      nextLockSnapshot = AppLockStartupSnapshot(
         config: lockConfig,
         attempts: lockAttempts,
         biometricAvailable: bioAvailable,
       );
-      _unlockedAfterSwap = true;
+    } catch (_) {
+      // Fail closed on lock-storage read error: preserve prior snapshot and
+      // re-engage the lock gate if app lock was previously enabled.
+      keepUnlocked = !_appLockSnapshot.config.enabled;
+    }
+    if (!mounted) {
+      await nextOpened.repositories.dispose();
+      return swapped.result;
+    }
+    setState(() {
+      _openedDb = nextOpened;
+      _currentPrefs = refreshedPrefs;
+      _appLockSnapshot = nextLockSnapshot;
+      _unlockedAfterSwap = keepUnlocked;
       if (swapped.result is BackupOperationSuccess<void>) {
         _postRestoreInitialLocation = '/home';
       }
@@ -262,6 +297,16 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
   @override
   Widget build(BuildContext context) {
     final db = _openedDb;
+    if (_swapReopenFailed) {
+      return DatabaseErrorApp(
+        databasePath: db.databasePath,
+        prefsRepo: widget.prefsRepo,
+        appLockStore: widget.appLockStore,
+        biometricClient: widget.biometricClient,
+        screenPrivacyClient: widget.screenPrivacyClient,
+        initialAppLock: _appLockSnapshot,
+      );
+    }
     final backupService = _buildBackupService(db);
     final startLocation =
         _postRestoreInitialLocation ??
@@ -316,6 +361,61 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
       child: KoshyaApp(
         devTools: kDebugMode ? _buildDebugTools(db) : const [],
         initialLocation: startLocation,
+      ),
+    );
+  }
+}
+
+/// Fail-closed screen shown when stored app lock settings or cooldown state
+/// cannot be read safely on startup. Displays no financial data and never
+/// deletes, resets, or overwrites any key or config automatically.
+class AppLockErrorApp extends StatelessWidget {
+  const AppLockErrorApp({
+    super.key,
+    required this.onRetry,
+    this.message = 'Could not read app lock settings safely.',
+  });
+
+  final Future<void> Function() onRetry;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    const p = KColors.dark;
+    return MaterialApp(
+      title: 'Koshya',
+      debugShowCheckedModeBanner: false,
+      theme: KoshyaTheme.dark,
+      darkTheme: KoshyaTheme.dark,
+      themeMode: ThemeMode.dark,
+      home: Scaffold(
+        backgroundColor: p.canvas,
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(KSpace.xl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  KEmptyState(
+                    icon: const KIcon('lock', size: KSpace.xxl),
+                    title: 'App lock unavailable',
+                    message:
+                        '$message Your keys and data were left untouched. '
+                        'Please try again.',
+                  ),
+                  const SizedBox(height: KSpace.xl),
+                  KButton(
+                    label: 'Retry',
+                    fullWidth: true,
+                    onPressed: () => unawaited(onRetry()),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

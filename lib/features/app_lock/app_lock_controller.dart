@@ -3,6 +3,7 @@ import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/memory/in_memory_app_lock.dart';
 import 'package:koshya/data/repositories/app_lock_repository.dart';
 import 'package:koshya/domain/app_lock/app_lock.dart';
+import 'package:koshya/domain/storage_error.dart';
 
 /// Persistence boundary for app lock settings & persistent delay state.
 final appLockStoreProvider = Provider<AppLockStore>(
@@ -266,15 +267,41 @@ class AppLockController extends Notifier<AppLockState> {
     }
 
     state = state.copyWith(isVerifying: true);
-    final ok = await verifyAppLockPin(
-      pin: pin,
-      config: state.config,
-      runInIsolate: _runCryptoInIsolate,
-    );
+    final bool ok;
+    try {
+      ok = await verifyAppLockPin(
+        pin: pin,
+        config: state.config,
+        runInIsolate: _runCryptoInIsolate,
+      );
+    } catch (error) {
+      state = state.copyWith(isVerifying: false);
+      return PinCheckFailure(
+        message: describeStorageWriteError(
+          error,
+          fallback: 'Could not verify PIN right now. Please try again.',
+        ),
+        cooldownSeconds: 0,
+        failedAttempts: state.attempts.failedAttempts,
+      );
+    }
     if (ok) {
-      await ref
-          .read(appLockStoreProvider)
-          .saveAttempts(AppLockAttemptState.clean);
+      try {
+        await ref
+            .read(appLockStoreProvider)
+            .saveAttempts(AppLockAttemptState.clean);
+      } catch (error) {
+        // Fail closed: do not unlock without clearing cooldown state safely.
+        state = state.copyWith(isVerifying: false);
+        return PinCheckFailure(
+          message: describeStorageWriteError(
+            error,
+            fallback: 'Could not update app lock state. Please try again.',
+          ),
+          cooldownSeconds: 0,
+          failedAttempts: state.attempts.failedAttempts,
+        );
+      }
       state = state.copyWith(
         attempts: AppLockAttemptState.clean,
         isLocked: unlockOnSuccess ? false : state.isLocked,
@@ -287,7 +314,19 @@ class AppLockController extends Notifier<AppLockState> {
       state.attempts,
       ref.read(clockProvider).nowUtc(),
     );
-    await ref.read(appLockStoreProvider).saveAttempts(nextAttempts);
+    try {
+      await ref.read(appLockStoreProvider).saveAttempts(nextAttempts);
+    } catch (error) {
+      state = state.copyWith(isVerifying: false);
+      return PinCheckFailure(
+        message: describeStorageWriteError(
+          error,
+          fallback: 'Could not save app lock state. Please try again.',
+        ),
+        cooldownSeconds: 0,
+        failedAttempts: state.attempts.failedAttempts,
+      );
+    }
     final cooldown = remainingCooldownSeconds(
       nextAttempts,
       ref.read(clockProvider).nowUtc(),
@@ -322,9 +361,13 @@ class AppLockController extends Notifier<AppLockState> {
           .authenticate(reason: 'Unlock Koshya'),
     );
     if (outcome == BiometricAuthOutcome.success) {
-      await ref
-          .read(appLockStoreProvider)
-          .saveAttempts(AppLockAttemptState.clean);
+      try {
+        await ref
+            .read(appLockStoreProvider)
+            .saveAttempts(AppLockAttemptState.clean);
+      } catch (_) {
+        return BiometricAuthOutcome.failed;
+      }
       state = state.copyWith(
         attempts: AppLockAttemptState.clean,
         isLocked: false,

@@ -45,7 +45,10 @@ abstract interface class DatabaseKeyStore {
 class SecureDatabaseKeyStore implements DatabaseKeyStore {
   SecureDatabaseKeyStore({FlutterSecureStorage? storage})
     : _storage =
-          storage ?? const FlutterSecureStorage(aOptions: AndroidOptions());
+          storage ??
+          const FlutterSecureStorage(
+            aOptions: AndroidOptions(resetOnError: false),
+          );
 
   /// Production key name (distinct from the Step 5a spike key).
   static const String storageKey = 'koshya_db_master_key_v1';
