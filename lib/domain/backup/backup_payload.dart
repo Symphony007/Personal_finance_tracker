@@ -184,6 +184,7 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
   }
   final accounts = <Account>[];
   final accountIds = <String>{};
+  final accountNamesLower = <String>{};
   for (final item in rawAccounts) {
     if (item is! Map<String, dynamic>) {
       return const BackupOperationFailure(
@@ -203,7 +204,8 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
         openingPaise < -kMaxBackupAmountPaise ||
         openingPaise > kMaxBackupAmountPaise ||
         !archivedAt.ok ||
-        !accountIds.add(id)) {
+        !accountIds.add(id) ||
+        !accountNamesLower.add(name.trim().toLowerCase())) {
       return const BackupOperationFailure(
         BackupErrorKind.invalidPayload,
         'An account record in the backup failed validation.',
@@ -411,6 +413,20 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
         'A refund record points to a missing or non-expense transaction.',
       );
     }
+    if (!tx.isDeleted) {
+      if (target.isDeleted || target.isVoided) {
+        return const BackupOperationFailure(
+          BackupErrorKind.invalidPayload,
+          'An active refund points to a deleted or voided expense.',
+        );
+      }
+      if (tx.occurredOn < target.occurredOn) {
+        return const BackupOperationFailure(
+          BackupErrorKind.invalidPayload,
+          'A refund date is earlier than its original expense.',
+        );
+      }
+    }
     if (!tx.isDeleted && tx.isConfirmed) {
       final nextSum =
           (confirmedRefundSums[target.id] ?? BigInt.zero) +
@@ -449,7 +465,7 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
         categoryId == null ||
         !categoriesById.containsKey(categoryId) ||
         hits is! int ||
-        hits <= 0 ||
+        hits < 0 ||
         hits > kMaxBackupKeywordHits ||
         !hintKeys.add('$token:$categoryId')) {
       return const BackupOperationFailure(
