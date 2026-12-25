@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koshya/app/navigation_state.dart';
@@ -176,6 +177,12 @@ class HomeScreen extends ConsumerWidget {
     final nextEnabled = canNavigateNextMonth(months, effectiveMonth);
 
     final scaleLarge = MediaQuery.textScalerOf(context).scale(1.0) > 1.3;
+    final localHour = ref.watch(clockProvider).nowUtc().toLocal().hour;
+    final greeting = localHour >= 5 && localHour < 12
+        ? 'Good morning'
+        : (localHour >= 12 && localHour < 17
+              ? 'Good afternoon'
+              : 'Good evening');
     final isNetRefund = spentPaise < 0;
     final sparkSummary =
         'Cumulative spending trend for ${monthFullName(effectiveMonth.month)}. '
@@ -211,7 +218,7 @@ class HomeScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Good evening',
+                          greeting,
                           style: KText.secondary.copyWith(
                             color: p.textSecondary,
                           ),
@@ -566,8 +573,8 @@ class HomeScreen extends ConsumerWidget {
                   ),
           ),
 
-          // Optional "N to review" banner
-          if (reviewItems.isNotEmpty) ...[
+          // Optional "N to review" banner (debug/preview only until Phase 6)
+          if (kDebugMode && reviewItems.isNotEmpty) ...[
             const SizedBox(height: KSpace.xxl),
             KStaggerItem(
               index: 3,
@@ -691,8 +698,8 @@ class HomeScreen extends ConsumerWidget {
                 if (recentFive.isEmpty)
                   const KEmptyState(
                     icon: KIcon('home', size: KSpace.xxl),
-                    title: 'Home',
-                    message: 'No transactions yet. Your first record will appear here.',
+                    title: 'No transactions yet',
+                    message: 'Your first record will appear here.',
                   )
                 else
                   for (var i = 0; i < recentFive.length; i++)

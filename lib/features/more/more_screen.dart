@@ -156,13 +156,14 @@ class MoreScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _MoreRow(
-                      iconName: 'inbox',
-                      label: 'Review inbox',
-                      showChevron: true,
-                      showDivider: true,
-                      onTap: () => context.push('/home/review'),
-                    ),
+                    if (kDebugMode)
+                      _MoreRow(
+                        iconName: 'inbox',
+                        label: 'Review inbox',
+                        showChevron: true,
+                        showDivider: true,
+                        onTap: () => context.push('/home/review'),
+                      ),
                     _MoreRow(
                       iconName: 'tag',
                       label: 'Categories',
@@ -223,15 +224,8 @@ class MoreScreen extends ConsumerWidget {
                       iconName: 'shield',
                       label: 'Restore backup',
                       showChevron: true,
-                      showDivider: true,
                       onTap: () =>
                           unawaited(showRestoreBackupFlow(context, ref)),
-                    ),
-                    _MoreRow(
-                      iconName: 'check',
-                      label: 'Database health',
-                      showChevron: true,
-                      onTap: () => context.push('/more/database-health'),
                     ),
                   ],
                 ),

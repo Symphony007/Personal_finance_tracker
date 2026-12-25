@@ -466,7 +466,7 @@ class _RestoreConfirmSheetState extends State<_RestoreConfirmSheet> {
                   Text(
                     fromOnboarding
                         ? 'This will load all records from the backup onto this phone.'
-                        : 'Restoring REPLACES all current data on this phone. Your existing records will be overwritten once you confirm.',
+                        : 'Restoring replaces all current data on this phone. Your existing records will be overwritten once you confirm.',
                     style: KText.body.copyWith(
                       color: fromOnboarding ? p.textSecondary : p.destructive,
                     ),
@@ -486,10 +486,6 @@ class _RestoreConfirmSheetState extends State<_RestoreConfirmSheet> {
                         '${summary.transactionCount} (${summary.activeTransactionCount} active, ${summary.deletedTransactionCount} deleted, ${summary.voidedTransactionCount} voided)',
                   ),
                   _SummaryRow(label: 'Date range', value: _dateRangeText()),
-                  _SummaryRow(
-                    label: 'Learned hints',
-                    value: '${summary.keywordHintCount}',
-                  ),
                   _SummaryRow(
                     label: 'Backup date',
                     value:

@@ -40,7 +40,7 @@ class AboutScreen extends ConsumerWidget {
     final info = versionAsync.asData?.value;
     final versionText = versionAsync.isLoading
         ? 'Checking version…'
-        : (info?.displayLabel ?? 'Version unavailable in preview');
+        : (info?.displayLabel ?? 'Version unavailable');
 
     final media = MediaQuery.of(context);
     final topPad = math.max(
@@ -116,6 +116,17 @@ class AboutScreen extends ConsumerWidget {
                   subtitle:
                       'Storage, permissions, backups, and app lock limits',
                   onTap: () => context.push('/more/privacy'),
+                ),
+                Divider(
+                  height: KStroke.thin,
+                  thickness: KStroke.thin,
+                  color: p.hairline,
+                ),
+                _AboutActionRow(
+                  iconName: 'check',
+                  label: 'Database health',
+                  subtitle: 'Read-only integrity check of local data',
+                  onTap: () => context.push('/more/database-health'),
                 ),
               ],
             ),

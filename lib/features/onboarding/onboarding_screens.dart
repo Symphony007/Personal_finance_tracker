@@ -141,7 +141,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   static const List<({String title, String body})> _slides = [
     (
       title: 'Record in seconds',
-      body: 'Amount, a few words, done. Categories follow quietly.',
+      body: 'Amount, a note, and a category you choose.',
     ),
     (
       title: 'Spent and received, never mixed',
@@ -165,6 +165,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _done() {
     if (widget.onDone != null) {
       widget.onDone!();
+    } else if (context.canPop()) {
+      context.pop();
     } else {
       context.go('/profile');
     }
