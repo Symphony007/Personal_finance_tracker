@@ -47,8 +47,8 @@ class PrivacyScreen extends StatelessWidget {
             iconName: 'shield',
             title: 'Stays on this phone',
             points: [
-              'Your accounts, categories, and transactions live only on this phone in an encrypted SQLite database (SQLite3 Multiple Ciphers, chacha20).',
-              'Its random 256-bit key is stored in Android Keystore via secure storage, separate from any PIN.',
+              'Your accounts, categories, transactions, and legacy keyword hints / pending detections tables live only on this phone in an encrypted SQLite database (SQLite3 Multiple Ciphers, chacha20). Encrypted safety copies (.bak) may be kept temporarily during recovery or future upgrades.',
+              'Its random 256-bit key is encrypted inside Android SharedPreferences using a key protected by Android Keystore (separate from any PIN, with resetOnError disabled so transient errors fail closed instead of wiping keys).',
               'There are no accounts, no Koshya servers, no analytics, no crash-reporting SDKs, no ads, and no INTERNET permission in release builds. Fonts and icons are bundled inside the app.',
               'Basic non-financial settings (your profile name, onboarding status, last backup date, and Hide in recent apps) are kept separately as plain JSON in Koshya\'s private app folder.',
               'Android cloud backup and device-to-device transfer are both disabled (allowBackup="false", dataExtractionRules, and fullBackupContent exclude every storage domain). Use encrypted .koshya backups when moving phones.',
@@ -60,7 +60,7 @@ class PrivacyScreen extends StatelessWidget {
             title: 'Permissions and why',
             points: [
               'Biometrics (USE_BIOMETRIC, plus legacy USE_FINGERPRINT for older Android): used only if you enable fingerprint or face unlock. Koshya never receives or stores your biometric data.',
-              'No broad storage permission: when exporting or restoring a backup, Android\'s system file picker grants access only to the single file you choose.',
+              'No broad storage permission: when exporting or restoring a backup, Android\'s system file picker grants access only to the single file you choose. Temporary encrypted cache copies created by the picker are cleared after reading on a best-effort basis.',
               'No INTERNET permission in release builds. (Debug and profile developer builds include it only for Flutter tools.)',
               'No SMS, contacts, camera, microphone, location, or notification permissions.',
             ],
@@ -70,7 +70,7 @@ class PrivacyScreen extends StatelessWidget {
             iconName: 'download',
             title: 'Encrypted backups',
             points: [
-              'A .koshya backup holds your accounts, categories, all transactions (including soft-deleted and voided records), refund links, legacy keyword hints, pending detections, your profile name, and onboarding status.',
+              'A .koshya backup holds your accounts, categories, all transactions (including soft-deleted and voided records), refund links, legacy keyword hints, pending detections, your profile name, onboarding status, and a legacy "appearance": "dark" field for v1 compatibility. Restoring marks onboarding complete.',
               'It never contains your database key, PIN, PIN hash, or the Hide in recent apps setting.',
               'Encrypted with your passphrase using Argon2id and AES-256-GCM. A forgotten passphrase cannot be recovered.',
               'After you save a backup file, it sits wherever you chose to place it (a folder, cloud drive, or messaging app). That destination\'s own privacy and backup rules apply.',
@@ -81,9 +81,10 @@ class PrivacyScreen extends StatelessWidget {
             iconName: 'lock',
             title: 'App lock & Hide in recent apps',
             points: [
-              'App lock helps stop someone holding your unlocked phone from opening Koshya. Hide in recent apps blurs or hides the app-switcher preview and blocks screenshots.',
+              'App lock is off by default and locks on cold start and after 30 seconds in the background. Hide in recent apps is also off by default; when turned on, it hides the app-switcher preview and blocks screenshots.',
+              'Biometric unlock uses Android\'s biometric prompt (including Class 2 / weak face or fingerprint on phones that offer it) to gate the app screen rather than decrypting the database key directly.',
               'They do not protect against a rooted or compromised phone, system-level malware, or someone watching while Koshya is already unlocked. Keep your phone\'s screen lock enabled.',
-              'Your 6-digit PIN is stored only as a salted Argon2id hash in Android Keystore. Repeated wrong PINs add increasing delays (up to 30 minutes) that survive restarts; Koshya never auto-erases your data.',
+              'Your 6-digit PIN is stored only as a salted Argon2id hash wrapped by Android Keystore inside SharedPreferences. Repeated wrong PINs add increasing delays (up to 30 minutes); Koshya uses a monotonic clock in-session and persists delays across restarts (note: across a full reboot, timing relies on the device clock). Koshya never auto-erases your data.',
             ],
           ),
           const _PrivacyDivider(),
