@@ -19,7 +19,7 @@ Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `
 | `FIN-5` | Fix `Money._absDivMod100` for `_minInt` (`-2^63`) | fixed | pending | Fixed Euclidean modulo inversion |
 | `FIN-6` | Equal day-window comparison in `CategoryComparison` & `computeMonthOverMonthDeltaPercent` | fixed | pending | Sliced both months to daysCompared and skipped negative current |
 | `FIN-7` | Home refund note, sparkline projection alignment, and `id DESC` tie-breaker | fixed | pending | Added activeDay on KSparkline, refund note, and id tie-break |
-| `FIN-8` | Show `Voided` badge on voided refunds in Expense Detail | pending | — | |
+| `FIN-8` | Show `Voided` badge on voided refunds in Expense Detail | fixed | pending | Muted voided refund row with Voided badge |
 | `FIN-9` | `Money.parse` comma/trailing-dot, `parseOpeningBalanceInput`, amount search `.00`/spaces, case-insensitive account sort, refund-of-deleted category parity, `created_at` tie-break, category % | pending | — | Keep existing valid data accepted |
 | `SEC-5` | Bound backup `amount_paise` / `opening_paise` / `hits` & BigInt refund/balance sums | pending | — | Must not reject legitimate existing data |
 | `PAR-1` | Drift `watchActivity` search includes inherited refund category | pending | — | |

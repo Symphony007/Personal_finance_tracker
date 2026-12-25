@@ -613,10 +613,16 @@ class TransactionDetailScreen extends ConsumerWidget {
                     ? linkedRefunds[i].note.trim()
                     : 'Refund',
                 subtitle:
-                    'Refund \u00B7 ${formatActivityDateHeader(linkedRefunds[i].occurredOn, today)} \u00B7 ${accountsById[linkedRefunds[i].accountId]?.name ?? 'Account'}',
-                amountText: linkedRefunds[i].amount.formatSigned(),
-                amountTone: KAmountTone.received,
+                    '${linkedRefunds[i].isVoided ? 'Refund (failed / reversed)' : 'Refund'} \u00B7 ${formatActivityDateHeader(linkedRefunds[i].occurredOn, today)} \u00B7 ${accountsById[linkedRefunds[i].accountId]?.name ?? 'Account'}',
+                amountText: linkedRefunds[i].isVoided
+                    ? linkedRefunds[i].amount.format()
+                    : linkedRefunds[i].amount.formatSigned(),
+                amountTone: linkedRefunds[i].isVoided
+                    ? KAmountTone.transfer
+                    : KAmountTone.received,
                 iconName: 'repeat',
+                isMutedIcon: linkedRefunds[i].isVoided,
+                badgeText: linkedRefunds[i].isVoided ? 'Voided' : null,
                 showDivider: i < linkedRefunds.length - 1,
                 onTap: () =>
                     context.push('/activity/detail/${linkedRefunds[i].id}'),
