@@ -138,6 +138,64 @@ class KAvatar extends StatelessWidget {
   }
 }
 
+/// Circular glass avatar displaying the user's uppercased initial when [name]
+/// is non-empty, or a neutral `user` icon when empty (never falls back to `K`).
+///
+/// Uses [KGlassControlSurface] (no live `BackdropFilter`) so it stays cheap
+/// inside scroll views such as the Home header.
+class KGlassAvatar extends StatelessWidget {
+  const KGlassAvatar({
+    super.key,
+    required this.name,
+    this.size = KSize.touchMin,
+    this.pressed = false,
+    this.focused = false,
+  });
+
+  final String name;
+  final double size;
+  final bool pressed;
+  final bool focused;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.kColors;
+    final trimmed = name.trim();
+    final hasInitial = trimmed.isNotEmpty;
+    final initial = hasInitial ? trimmed[0].toUpperCase() : '';
+    final iconSize = math.max(KSpace.xl, size * 0.42);
+    final glyphSize = math.max(KText.rowTitle.fontSize!, size * 0.38);
+
+    return SizedBox(
+      width: size,
+      height: size,
+      child: KGlassControlSurface(
+        borderRadius: BorderRadius.circular(KRadius.pill),
+        pressed: pressed,
+        focused: focused,
+        padding: EdgeInsets.all(KSpace.xs),
+        child: Center(
+          child: hasInitial
+              ? FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    initial,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: KText.rowTitle.copyWith(
+                      color: p.ink,
+                      fontWeight: FontWeight.w600,
+                      fontSize: glyphSize,
+                    ),
+                  ),
+                )
+              : KIcon('user', size: iconSize, color: p.textSecondary),
+        ),
+      ),
+    );
+  }
+}
+
 /// Push-screen top bar ported from `BackBar` in `src/ui.tsx` lines 528–534.
 class KBackBar extends StatelessWidget {
   const KBackBar({

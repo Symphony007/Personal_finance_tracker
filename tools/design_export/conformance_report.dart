@@ -615,26 +615,7 @@ void main() {
       for (final s in ['dark']) {
         final theme = KoshyaTheme.dark;
 
-        // 01_onboarding, 02_profile
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: theme,
-            home: KEffectsScope(
-              config: const KEffectsConfig(ambientDrift: false),
-              child: OnboardingScreen(onDone: () {}),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        results.add(
-          _compareScreen(
-            '${s}_01_onboarding',
-            _loadSpec('${s}_01_onboarding'),
-            _collectTextNodes(tester),
-            _collectBoxNodes(tester),
-          ),
-        );
-
+        // 02_profile
         await tester.pumpWidget(
           ProviderScope(
             key: UniqueKey(),

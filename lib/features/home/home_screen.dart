@@ -9,6 +9,7 @@ import 'package:koshya/app/providers.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/domain/reporting/monthly_summary.dart';
+import 'package:koshya/features/more/edit_profile_name_sheet.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/features/transactions/add_transaction_sheet.dart';
 import 'package:koshya/ui/components/components.dart';
@@ -173,7 +174,7 @@ class HomeScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header: Greeting + ringed Avatar
+          // Header: Circular glass profile avatar + Greeting & Name
           KStaggerItem(
             index: 0,
             child: ConstrainedBox(
@@ -181,6 +182,26 @@ class HomeScreen extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  Semantics(
+                    button: true,
+                    label: name.isEmpty ? 'Set your name' : '$name, edit name',
+                    excludeSemantics: true,
+                    child: KInteractiveSurface(
+                      onTap: () => unawaited(
+                        showEditProfileNameSheet(context, ref, name),
+                      ),
+                      minWidth: KSize.touchMin,
+                      minHeight: KSize.touchMin,
+                      borderRadius: BorderRadius.circular(KRadius.pill),
+                      builder: (context, state) => KGlassAvatar(
+                        name: name,
+                        size: KSize.touchMin,
+                        pressed: state.pressed,
+                        focused: state.focused,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: KSpace.md),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -197,30 +218,6 @@ class HomeScreen extends ConsumerWidget {
                           style: KText.greetingName.copyWith(color: p.ink),
                         ),
                       ],
-                    ),
-                  ),
-                  ExcludeSemantics(
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: p.hairline,
-                            spreadRadius: KStroke.thin,
-                          ),
-                          BoxShadow(
-                            color: p.shadow.withValues(alpha: 0.25),
-                            offset: const Offset(0, 6),
-                            blurRadius: 16,
-                            spreadRadius: -6,
-                          ),
-                        ],
-                      ),
-                      child: KAvatar(
-                        name: name.isEmpty ? 'K' : name,
-                        size: KSize.iconCircle,
-                      ),
                     ),
                   ),
                 ],

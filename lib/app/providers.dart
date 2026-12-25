@@ -183,6 +183,11 @@ class ProfileNameController extends Notifier<String> {
         .read(appPrefsRepositoryProvider)
         .markOnboardingCompleted(profileName: trimmed);
   }
+
+  /// Syncs in-memory state after an external restore without rewriting prefs.
+  void syncFromStorage(String value) {
+    state = value.trim();
+  }
 }
 
 final initialProfileNameProvider = Provider<String>((ref) => '');

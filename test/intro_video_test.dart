@@ -14,6 +14,7 @@ import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/features/app_lock/app_lock_controller.dart';
 import 'package:koshya/features/intro/intro_video_screen.dart';
+import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -377,31 +378,38 @@ void main() {
     expect(find.byType(IntroVideoOverlay), findsNothing);
   });
 
-  testWidgets('fades into onboarding on first launch', (tester) async {
-    final player = _FakeIntroVideoPlayer();
+  testWidgets(
+    'fades straight into name entry page on first launch with no K logo',
+    (tester) async {
+      final player = _FakeIntroVideoPlayer();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
-        ],
-        child: KoshyaApp(
-          initialLocation: '/onboarding',
-          playIntroOnStart: true,
-          introVideoPlayerFactory: () => player,
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
+          ],
+          child: KoshyaApp(
+            initialLocation: '/profile',
+            playIntroOnStart: true,
+            introVideoPlayerFactory: () => player,
+          ),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump();
+      );
+      await tester.pump();
+      await tester.pump();
 
-    player.emitProgress(const Duration(seconds: 3));
-    await tester.pump();
-    await tester.pump(KMotion.introFade);
-    await tester.pumpAndSettle();
+      player.emitProgress(const Duration(seconds: 3));
+      await tester.pump();
+      await tester.pump(KMotion.introFade);
+      await tester.pumpAndSettle();
 
-    expect(find.text('Record in seconds'), findsOneWidget);
-  });
+      expect(find.text('Make it yours'), findsOneWidget);
+      expect(find.text('Restore from backup'), findsOneWidget);
+      expect(find.text('Record in seconds'), findsNothing);
+      expect(find.text('K'), findsNothing);
+      expect(find.byType(KLogoMark), findsNothing);
+    },
+  );
 
   testWidgets(
     'app lock hides all financial data before PIN during and after intro',

@@ -208,11 +208,6 @@ GoRouter createKoshyaRouter({
     observers: [KPopupRouteObserver(popupNotifier, tracker: popupRouteTracker)],
     routes: [
       GoRoute(
-        path: '/onboarding',
-        parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const OnboardingScreen(),
-      ),
-      GoRoute(
         path: '/profile',
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const ProfileScreen(),

@@ -29,7 +29,7 @@ class KoshyaApp extends ConsumerStatefulWidget {
   /// emulated safe-area insets inside a desktop preview frame).
   final TransitionBuilder? builder;
 
-  /// Optional initial route (e.g. `/onboarding` on first launch before `runApp`).
+  /// Optional initial route (e.g. `/profile` on first launch before `runApp`).
   final String? initialLocation;
 
   /// Optional shared popup tracker when [KoshyaApp] is hosted inside an outer

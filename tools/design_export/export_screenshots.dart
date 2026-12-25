@@ -205,24 +205,8 @@ void main() {
       for (final s in ['dark']) {
         final theme = KoshyaTheme.dark;
 
-        // 01_onboarding, 02_profile
+        // 02_profile
         final introKey = GlobalKey();
-        await tester.pumpWidget(
-          RepaintBoundary(
-            key: introKey,
-            child: MaterialApp(
-              debugShowCheckedModeBanner: false,
-              theme: theme,
-              home: KEffectsScope(
-                config: const KEffectsConfig(ambientDrift: false),
-                child: OnboardingScreen(onDone: () {}),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await _savePngAndCompare(tester, introKey, '${s}_01_onboarding.png');
-
         await tester.pumpWidget(
           RepaintBoundary(
             key: introKey,

@@ -23,8 +23,6 @@ abstract final class KMotion {
   static const tabExpand = Duration(milliseconds: 300);
   static const tabIconPop = Duration(milliseconds: 300);
   static const segmentSlide = Duration(milliseconds: 300);
-  static const onboardingSlide = Duration(milliseconds: 500);
-  static const onboardingDot = Duration(milliseconds: 300);
   static const chipToggle = Duration(milliseconds: 200);
   static const rowLift = Duration(milliseconds: 250);
   static const tooltipIn = Duration(milliseconds: 200);
@@ -107,8 +105,6 @@ abstract final class KMotion {
     tabExpand,
     tabIconPop,
     segmentSlide,
-    onboardingSlide,
-    onboardingDot,
     chipToggle,
     rowLift,
     tooltipIn,

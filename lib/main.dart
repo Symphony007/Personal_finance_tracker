@@ -261,7 +261,7 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
     final backupService = _buildBackupService(db);
     final startLocation =
         _postRestoreInitialLocation ??
-        (_currentPrefs.onboardingCompleted ? null : '/onboarding');
+        (_currentPrefs.onboardingCompleted ? null : '/profile');
     return ProviderScope(
       key: ValueKey(db),
       overrides: [

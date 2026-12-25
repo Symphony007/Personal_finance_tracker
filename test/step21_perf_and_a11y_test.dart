@@ -393,7 +393,6 @@ void main() {
       final detailId = salarySave.transaction.id;
 
       final routes = <String>[
-        '/onboarding',
         '/profile',
         '/home',
         '/activity',

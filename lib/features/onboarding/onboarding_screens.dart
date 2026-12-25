@@ -10,501 +10,13 @@ import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 3-slide Onboarding ported from `Onboarding` in `figma_src/screens.tsx`
-/// lines 36–74.
-class OnboardingScreen extends ConsumerStatefulWidget {
-  const OnboardingScreen({super.key, this.onDone});
-
-  final VoidCallback? onDone;
-
-  @override
-  ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
-}
-
-class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  static const List<({String title, String body})> _slides = [
-    (
-      title: 'Record in seconds',
-      body: 'Amount, a note, and a category you choose.',
-    ),
-    (
-      title: 'Spent and received, never mixed',
-      body: 'Money out, money in and your own transfers stay clearly apart.',
-    ),
-    (
-      title: 'Private by design',
-      body: 'No account, no cloud. Everything stays on this phone.',
-    ),
-  ];
-
-  final PageController _pageController = PageController();
-  int _index = 0;
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  void _done() {
-    if (widget.onDone != null) {
-      widget.onDone!();
-    } else if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go('/profile');
-    }
-  }
-
-  void _next() {
-    if (_index < _slides.length - 1) {
-      final reduceMotion = MediaQuery.disableAnimationsOf(context);
-      _pageController.animateToPage(
-        _index + 1,
-        duration: reduceMotion ? KMotion.reduceMotion : KMotion.onboardingSlide,
-        curve: reduceMotion ? Curves.linear : KMotion.apple,
-      );
-    } else {
-      _done();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.kColors;
-    final media = MediaQuery.of(context);
-    final topPad = math.max(
-      KGlassMetrics.screenTopPad,
-      media.padding.top + KSpace.md,
-    );
-    final bottomPad = math.max(
-      KGlassMetrics.bottomHomePad,
-      media.viewPadding.bottom + KSpace.md,
-    );
-    final reduceMotion = media.disableAnimations;
-
-    return Scaffold(
-      backgroundColor: p.canvas,
-      body: KAmbientGlow(
-        paused: true,
-        child: Padding(
-          padding: EdgeInsets.only(top: topPad, bottom: bottomPad),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
-                child: SizedBox(
-                  height: KSize.touchMin,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Semantics(
-                          button: true,
-                          label: 'Restore backup',
-                          excludeSemantics: true,
-                          child: KInteractiveSurface(
-                            onTap: () => unawaited(
-                              showRestoreBackupFlow(
-                                context,
-                                ref,
-                                fromOnboarding: true,
-                              ),
-                            ),
-                            minWidth: KSize.touchMin,
-                            minHeight: KSize.touchMin,
-                            borderRadius: BorderRadius.circular(KRadius.pill),
-                            builder: (context, state) => Center(
-                              widthFactor: 1.0,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: KSpace.sm,
-                                ),
-                                child: Text(
-                                  'Restore backup',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: KText.body.copyWith(
-                                    color: state.pressed
-                                        ? p.ink
-                                        : p.textSecondary,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: KSpace.sm),
-                      Semantics(
-                        button: true,
-                        label: 'Skip',
-                        excludeSemantics: true,
-                        child: KInteractiveSurface(
-                          onTap: _done,
-                          minWidth: KSize.touchMin,
-                          minHeight: KSize.touchMin,
-                          borderRadius: BorderRadius.circular(KRadius.pill),
-                          builder: (context, state) => Center(
-                            widthFactor: 1.0,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: KSpace.sm,
-                              ),
-                              child: Text(
-                                'Skip',
-                                style: KText.body.copyWith(
-                                  color: state.pressed
-                                      ? p.ink
-                                      : p.textSecondary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                child: PageView.builder(
-                  controller: _pageController,
-                  itemCount: _slides.length,
-                  onPageChanged: (i) => setState(() => _index = i),
-                  itemBuilder: (context, k) {
-                    final active = k == _index;
-                    final animDur = reduceMotion
-                        ? KMotion.reduceMotion
-                        : KMotion.onboardingSlide;
-                    return LayoutBuilder(
-                      builder: (context, constraints) => SingleChildScrollView(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: KSpace.xl,
-                        ),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: KSpace.lg,
-                                ),
-                                child: Center(
-                                  child: AnimatedOpacity(
-                                    opacity: active ? 1.0 : 0.0,
-                                    duration: animDur,
-                                    curve: KMotion.apple,
-                                    child: AnimatedScale(
-                                      scale: active || reduceMotion
-                                          ? 1.0
-                                          : 0.90,
-                                      duration: animDur,
-                                      curve: KMotion.apple,
-                                      child: _OnboardingLayers(variant: k),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              AnimatedOpacity(
-                                opacity: active ? 1.0 : 0.0,
-                                duration: animDur,
-                                curve: KMotion.apple,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _slides[k].title,
-                                      style: KText.onboardingTitle.copyWith(
-                                        color: p.ink,
-                                      ),
-                                    ),
-                                    const SizedBox(height: KSpace.md),
-                                    Text(
-                                      _slides[k].body,
-                                      style: KText.input.copyWith(
-                                        color: p.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  KSpace.xl,
-                  KSpace.xxl,
-                  KSpace.xl,
-                  0,
-                ),
-                child: Row(
-                  children: [
-                    Row(
-                      children: [
-                        for (var k = 0; k < _slides.length; k++) ...[
-                          if (k > 0) const SizedBox(width: KSpace.sm),
-                          AnimatedContainer(
-                            duration: reduceMotion
-                                ? KMotion.reduceMotion
-                                : KMotion.onboardingDot,
-                            curve: KMotion.apple,
-                            height: KSpace.sm,
-                            width: k == _index ? KSpace.xxl : KSpace.sm,
-                            decoration: BoxDecoration(
-                              color: k == _index ? p.ink : p.silver,
-                              borderRadius: BorderRadius.circular(KRadius.pill),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const Spacer(),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 120),
-                      child: KButton(
-                        label: _index < _slides.length - 1
-                            ? 'Next'
-                            : 'Continue',
-                        onPressed: _next,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _OnboardingLayers extends StatelessWidget {
-  const _OnboardingLayers({required this.variant});
-
-  final int variant;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.kColors;
-    const radius = BorderRadius.all(Radius.circular(28));
-    if (variant == 0) {
-      return SizedBox(
-        width: KGlassMetrics.onboardingGraphicWidth,
-        height: KGlassMetrics.onboardingGraphicHeight,
-        child: Stack(
-          children: [
-            Positioned(
-              left: 0,
-              top: 60,
-              width: 200,
-              height: 150,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: p.silver.withValues(alpha: 0.50),
-                  borderRadius: radius,
-                ),
-              ),
-            ),
-            Positioned(
-              left: 28,
-              top: 34,
-              width: 200,
-              height: 150,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: p.silver,
-                  borderRadius: radius,
-                ),
-              ),
-            ),
-            Positioned(
-              left: 56,
-              top: 8,
-              width: 200,
-              height: 150,
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: p.ink, borderRadius: radius),
-              ),
-            ),
-            Positioned(
-              left: 84,
-              top: 44,
-              width: 96,
-              height: 12,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: p.onInk.withValues(alpha: 0.90),
-                  borderRadius: const BorderRadius.all(
-                    Radius.circular(KRadius.pill),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 84,
-              top: 68,
-              width: 56,
-              height: 12,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: p.onInk.withValues(alpha: 0.40),
-                  borderRadius: const BorderRadius.all(
-                    Radius.circular(KRadius.pill),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    if (variant == 1) {
-      return SizedBox(
-        width: KGlassMetrics.onboardingGraphicWidth,
-        height: KGlassMetrics.onboardingGraphicHeight,
-        child: Stack(
-          children: [
-            Positioned(
-              left: 0,
-              top: 10,
-              width: 220,
-              height: 96,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: radius,
-                  border: Border.all(color: p.hairline, width: KStroke.thin),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 20,
-              top: 48,
-              width: 112,
-              height: 12,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: p.ink,
-                  borderRadius: const BorderRadius.all(
-                    Radius.circular(KRadius.pill),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              right: 56,
-              top: 48,
-              width: 40,
-              height: 12,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: p.received,
-                  borderRadius: const BorderRadius.all(
-                    Radius.circular(KRadius.pill),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 40,
-              top: 118,
-              width: 220,
-              height: 96,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: p.silver,
-                  borderRadius: radius,
-                ),
-              ),
-            ),
-            Positioned(
-              left: 60,
-              top: 156,
-              width: 112,
-              height: 12,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: p.onInk.withValues(alpha: 0.80),
-                  borderRadius: const BorderRadius.all(
-                    Radius.circular(KRadius.pill),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    return SizedBox(
-      width: KGlassMetrics.onboardingGraphicWidth,
-      height: KGlassMetrics.onboardingGraphicHeight,
-      child: Stack(
-        children: [
-          Positioned(
-            left: 20,
-            top: 0,
-            width: 220,
-            height: 210,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: p.silver.withValues(alpha: 0.40),
-                borderRadius: radius,
-              ),
-            ),
-          ),
-          Positioned(
-            left: 44,
-            top: 24,
-            width: 172,
-            height: 162,
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: p.silver, borderRadius: radius),
-            ),
-          ),
-          Positioned(
-            left: 68,
-            top: 48,
-            width: 124,
-            height: 114,
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: p.ink, borderRadius: radius),
-            ),
-          ),
-          Positioned(
-            left: 110,
-            top: 84,
-            width: KSize.iconCircle,
-            height: KSize.iconCircle,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: p.onInk.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
-              ),
-              child: Center(child: KIcon('lock', size: 22, color: p.onInk)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Profile setup screen ported from `Profile` in `figma_src/screens.tsx`
-/// lines 77–95.
+/// First-launch name entry screen (`/profile`).
+///
+/// Reached straight after the cold-start intro video on first launch (the old
+/// swipeable onboarding slides were removed). Shows no K logo, lets the user
+/// enter a display name and tap **Get started**, or tap the secondary
+/// **Restore from backup** button to restore an encrypted `.koshya` file via
+/// the shared restore flow.
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key, this.onDone});
 
@@ -535,6 +47,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final name = _nameController.text.trim();
     await ref.read(profileNameProvider.notifier).completeOnboarding(name);
     if (!mounted) return;
+    if (widget.onDone != null) {
+      widget.onDone!();
+    } else {
+      ref.read(selectedTabProvider.notifier).select(KoshyaTab.home);
+      context.go(KoshyaTab.home.routePath);
+    }
+  }
+
+  Future<void> _restoreFromBackup() async {
+    final restored = await showRestoreBackupFlow(
+      context,
+      ref,
+      fromOnboarding: true,
+    );
+    if (!restored || !mounted) return;
+
+    // In the real app, `_swapDatabase` rebuilds `ProviderScope` at `/home` with
+    // restored prefs (disposing this widget). This branch handles in-memory /
+    // test backup services that apply restore without rebuilding the host.
+    final refreshed = await ref.read(appPrefsRepositoryProvider).load();
+    if (!mounted) return;
+    if (refreshed.onboardingCompleted || refreshed.profileName.isNotEmpty) {
+      ref
+          .read(profileNameProvider.notifier)
+          .syncFromStorage(refreshed.profileName);
+    }
     if (widget.onDone != null) {
       widget.onDone!();
     } else {
@@ -597,10 +135,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                       const SizedBox(height: KSpace.xxxl),
                       Center(
-                        child: KAvatar(
-                          name: _nameController.text.isEmpty
-                              ? 'K'
-                              : _nameController.text,
+                        child: KGlassAvatar(
+                          name: _nameController.text,
                           size: KGlassMetrics.avatarProfile,
                         ),
                       ),
@@ -653,10 +189,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       const SizedBox(height: KSpace.xl),
                     ],
                   ),
-                  KButton(
-                    label: 'Get started',
-                    fullWidth: true,
-                    onPressed: _finish,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      KButton(
+                        label: 'Get started',
+                        fullWidth: true,
+                        onPressed: _finish,
+                      ),
+                      const SizedBox(height: KSpace.md),
+                      KButton(
+                        label: 'Restore from backup',
+                        variant: KButtonVariant.secondary,
+                        fullWidth: true,
+                        onPressed: () => unawaited(_restoreFromBackup()),
+                      ),
+                    ],
                   ),
                 ],
               ),

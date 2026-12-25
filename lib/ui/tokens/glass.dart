@@ -54,8 +54,6 @@ abstract final class KGlassMetrics {
   static const double dailyBarsTopPad = 48.0; // pt-12
   static const double monthArrowVisualSize = 32.0; // h-8 w-8
   static const double quickActionHeight = 44.0; // h-11
-  static const double onboardingGraphicWidth = 260.0;
-  static const double onboardingGraphicHeight = 220.0;
   static const double toastBottomOffset = 112.0; // bottom-[112px]
   static const double paperGrainTileSize = 160.0;
   static const double paperGrainOpacityDark = 0.35;

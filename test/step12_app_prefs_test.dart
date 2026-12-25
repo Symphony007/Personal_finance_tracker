@@ -155,13 +155,9 @@ void main() {
             transactionRepositoryProvider.overrideWithValue(repos.transactions),
             keywordHintRepositoryProvider.overrideWithValue(repos.keywordHints),
           ],
-          child: const KoshyaApp(initialLocation: '/onboarding'),
+          child: const KoshyaApp(initialLocation: '/profile'),
         ),
       );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Record in seconds'), findsOneWidget);
-      await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 
       expect(find.text('Make it yours'), findsOneWidget);
