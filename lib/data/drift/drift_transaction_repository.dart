@@ -341,6 +341,26 @@ class DriftTransactionRepository implements TransactionRepository {
             ),
         );
         var searchPred = noteMatch | categoryNameMatch;
+        if (resolveRefundCat) {
+          final orig = _db.alias(_db.transactions, 'orig_tx_search');
+          final catOrig = _db.alias(_db.categories, 'orig_cat_search');
+          final inheritedCatMatch = existsQuery(
+            _db.selectOnly(orig)
+              ..addColumns([orig.id])
+              ..join([
+                innerJoin(catOrig, catOrig.id.equalsExp(orig.categoryId)),
+              ])
+              ..where(
+                orig.id.equalsExp(t.refundOfId) &
+                    catOrig.name.lower().like(pattern, escapeChar: r'\'),
+              ),
+          );
+          searchPred =
+              searchPred |
+              (t.type.equals(TransactionType.refund.name) &
+                  t.categoryId.isNull() &
+                  inheritedCatMatch);
+        }
 
         final amountToken = extractAmountSearchToken(normalizedQuery);
         if (amountToken != null) {
