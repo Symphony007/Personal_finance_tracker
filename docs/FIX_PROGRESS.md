@@ -36,7 +36,7 @@ Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `
 | `SEC-8` | Describe `BIOMETRIC_WEAK` / UI-only gate limitation accurately | fixed | pending | Updated AppLockSettingsScreen + PrivacyScreen wording; biometrics unchanged |
 | `SEC-9` | Avoid leaving restored encrypted `.koshya` copies in `file_picker` cache | fixed | pending | Calls FilePicker.clearTemporaryFiles() in finally; real-device cache check unverified |
 | `SEC-10` | `enableIMEPersonalizedLearning: false`, `verifyPin()` re-entrancy, `ExcludeFocus` when locked, orphaned `.pre_restore.bak` cleanup, cipher allowlist, payload guards, `MainActivity.kt` type guard | fixed | pending | Applied all 7 hardenings without changing keys or storage options |
-| `REL-3` | Safe handling of corrupt `koshya_prefs.json` + surface write errors | pending | — | |
+| `REL-3` | Safe handling of corrupt `koshya_prefs.json` + surface write errors | fixed | pending | Backs up corrupt JSON to `.corrupt.<stamp>` before writing; prefs write stays non-fatal to avoid disrupting SQLite |
 | `REL-4` | WAL checkpoint & retention limit in `createPreMigrationSafetyCopy` | pending | — | No schema change |
 | `PAR-3` | Schema constraint/index gaps (`deleteAccountIfUnused` `limit(1)` fixed; DB schema/indexes/triggers **skipped**) | pending | — | Schema changes forbidden |
 

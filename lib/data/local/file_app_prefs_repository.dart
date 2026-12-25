@@ -29,12 +29,29 @@ class FileAppPrefsRepository implements AppPrefsRepository {
     return File(p.join(dir.path, fileName));
   }
 
-  Future<Map<String, dynamic>> _readRawMap(File file) async {
+  Future<Map<String, dynamic>> _readRawMap(
+    File file, {
+    bool backupIfCorrupt = false,
+  }) async {
     try {
       if (!await file.exists()) return <String, dynamic>{};
-      final decoded = jsonDecode(await file.readAsString());
-      if (decoded is Map<String, dynamic>) {
-        return Map<String, dynamic>.from(decoded);
+      final rawText = await file.readAsString();
+      try {
+        final decoded = jsonDecode(rawText);
+        if (decoded is Map<String, dynamic>) {
+          return Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+      if (backupIfCorrupt) {
+        final stamp = DateTime.now()
+            .toUtc()
+            .toIso8601String()
+            .replaceAll(':', '')
+            .replaceAll('.', '');
+        final corruptBackup = File('${file.path}.corrupt.$stamp');
+        if (!await corruptBackup.exists()) {
+          await corruptBackup.writeAsString(rawText, flush: true);
+        }
       }
       return <String, dynamic>{};
     } catch (_) {
@@ -55,7 +72,7 @@ class FileAppPrefsRepository implements AppPrefsRepository {
     try {
       final file = await _prefsFile();
       await file.parent.create(recursive: true);
-      final data = await _readRawMap(file);
+      final data = await _readRawMap(file, backupIfCorrupt: true);
       mutate(data);
       final tmp = File('${file.path}.tmp');
       await tmp.writeAsString(jsonEncode(data), flush: true);
