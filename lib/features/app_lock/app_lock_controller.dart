@@ -121,9 +121,18 @@ final class PinCheckFailure extends PinCheckResult {
 /// App lock controller managing cold-start lock, 30-second background lock,
 /// external overlay suppression (file picker / biometric dialog), salted
 /// Argon2id PIN hashing, and persistent increasing wrong-PIN cooldowns.
+/// Maximum time `runWithLockSuspended` may suppress auto-lock (protects against
+/// abandoned SAF file picker or hung biometric prompts).
+const Duration kMaxLockSuspensionDuration = Duration(minutes: 5);
+
+/// Maximum suspension time allowed specifically for biometric prompts.
+const Duration kMaxBiometricSuspensionDuration = Duration(seconds: 60);
+
 class AppLockController extends Notifier<AppLockState> {
   int? _backgroundedAtMs;
   int _suspendedDepth = 0;
+  int? _suspendedStartedAtMs;
+  int _suspendedMaxMs = kMaxLockSuspensionDuration.inMilliseconds;
   int? _lastSuspendedExitMs;
   int? _cooldownAnchorMs;
   int _cooldownRemainingAtAnchorSec = 0;
@@ -176,31 +185,67 @@ class AppLockController extends Notifier<AppLockState> {
 
   /// Runs [action] (such as Android SAF file picker or biometric prompt)
   /// without counting time away as backgrounding Koshya.
-  Future<T> runWithLockSuspended<T>(Future<T> Function() action) async {
+  Future<T> runWithLockSuspended<T>(
+    Future<T> Function() action, {
+    Duration maxDuration = kMaxLockSuspensionDuration,
+  }) async {
+    final nowMs = ref.read(monotonicClockProvider)();
+    if (_suspendedDepth == 0) {
+      _suspendedStartedAtMs = nowMs;
+      _suspendedMaxMs = maxDuration.inMilliseconds;
+    } else if (maxDuration.inMilliseconds < _suspendedMaxMs) {
+      _suspendedMaxMs = maxDuration.inMilliseconds;
+    }
     _suspendedDepth++;
     _backgroundedAtMs = null;
     try {
       return await action();
     } finally {
       _suspendedDepth = (_suspendedDepth - 1).clamp(0, 100);
+      final exitMs = ref.read(monotonicClockProvider)();
+      final started = _suspendedStartedAtMs;
+      if (_suspendedDepth == 0) {
+        _suspendedStartedAtMs = null;
+        if (state.isEnabled &&
+            started != null &&
+            (exitMs - started < 0 || exitMs - started >= _suspendedMaxMs)) {
+          _lastSuspendedExitMs = null;
+          state = state.copyWith(isLocked: true);
+        } else {
+          _lastSuspendedExitMs = exitMs;
+        }
+      }
       _backgroundedAtMs = null;
-      _lastSuspendedExitMs = ref.read(monotonicClockProvider)();
     }
   }
 
   /// Called when the app moves to `paused` or `hidden`.
   void onAppBackgrounded() {
-    if (!state.isEnabled || _suspendedDepth > 0) return;
+    if (!state.isEnabled) return;
+    if (_suspendedDepth > 0) {
+      final started = _suspendedStartedAtMs;
+      final nowMs = ref.read(monotonicClockProvider)();
+      if (started == null || nowMs - started < _suspendedMaxMs) return;
+    }
     _backgroundedAtMs ??= ref.read(monotonicClockProvider)();
   }
 
   /// Called when the app returns to `resumed`. Locks only after `>= 30 s` in
   /// the background (measured monotonically) and never right after returning
-  /// from the app's own file picker or biometric dialog.
+  /// from the app's own file picker or biometric dialog, unless the suspension
+  /// itself exceeded its maximum timeout.
   void onAppResumed() {
     final nowMs = ref.read(monotonicClockProvider)();
     if (_suspendedDepth > 0) {
-      _backgroundedAtMs = null;
+      final started = _suspendedStartedAtMs;
+      if (state.isEnabled &&
+          started != null &&
+          (nowMs - started < 0 || nowMs - started >= _suspendedMaxMs)) {
+        _backgroundedAtMs = null;
+        state = state.copyWith(isLocked: true);
+      } else {
+        _backgroundedAtMs = null;
+      }
       return;
     }
     final lastExit = _lastSuspendedExitMs;
@@ -415,6 +460,7 @@ class AppLockController extends Notifier<AppLockState> {
       () => ref
           .read(biometricAuthClientProvider)
           .authenticate(reason: 'Unlock Koshya'),
+      maxDuration: kMaxBiometricSuspensionDuration,
     );
     if (outcome == BiometricAuthOutcome.success) {
       try {
@@ -462,6 +508,7 @@ class AppLockController extends Notifier<AppLockState> {
         () => ref
             .read(biometricAuthClientProvider)
             .authenticate(reason: 'Confirm biometric unlock for Koshya'),
+        maxDuration: kMaxBiometricSuspensionDuration,
       );
       if (outcome != BiometricAuthOutcome.success) return outcome;
       state = state.copyWith(biometricAvailable: true);
