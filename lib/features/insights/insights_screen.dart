@@ -348,7 +348,8 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
             ),
           ),
           const SizedBox(height: KSpace.xs),
-          if (categoryRows.isEmpty)
+          if (categoryRows.isEmpty &&
+              (!isSpent || summary.refundCategories.isEmpty))
             KEmptyState(
               icon: const KIcon('chart', size: KSpace.xxl),
               title: isSpent ? 'No spending yet' : 'Nothing received yet',
@@ -356,7 +357,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                   ? 'No expenses recorded in $monthName yet.'
                   : 'No income recorded in $monthName yet.',
             )
-          else
+          else ...[
             for (final row in categoryRows)
               KCategoryBar(
                 name: row.name,
@@ -375,6 +376,42 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                         isSpent: isSpent,
                       ),
               ),
+            if (isSpent &&
+                refMatch == null &&
+                summary.refundCategories.isNotEmpty) ...[
+              const SizedBox(height: KSpace.xl),
+              Semantics(
+                header: true,
+                child: Text(
+                  'Credits / refunds',
+                  style: KText.secondary.copyWith(color: p.textSecondary),
+                ),
+              ),
+              const SizedBox(height: KSpace.xs),
+              for (final refRow in summary.refundCategories)
+                KTxRow(
+                  title: refRow.categoryId == null
+                      ? 'Needs category'
+                      : (categoriesById[refRow.categoryId!]?.name ??
+                            'Needs category'),
+                  subtitle: 'Refund credit in $monthName',
+                  amountText: Money.fromPaise(refRow.amountPaise).format(),
+                  amountTone: KAmountTone.received,
+                  iconName: refRow.categoryId == null
+                      ? 'tag'
+                      : iconNameForCategoryKey(
+                          categoriesById[refRow.categoryId!]?.iconKey,
+                          name: categoriesById[refRow.categoryId!]?.name,
+                        ),
+                  isMutedIcon: refRow.categoryId == null,
+                  onTap: () => _openCategoryInActivity(
+                    month: effectiveMonth,
+                    categoryId: refRow.categoryId,
+                    isSpent: true,
+                  ),
+                ),
+            ],
+          ],
           if (summary.smallSpendsCount > 0 || refMatch != null) ...[
             const SizedBox(height: KSpace.xxl),
             Container(

@@ -84,6 +84,7 @@ class MonthlySummary {
     required this.dailyReceivedPaise,
     required this.categories,
     this.receivedCategories = const [],
+    this.refundCategories = const [],
     required this.smallSpendsCount,
     required this.smallSpendsTotalPaise,
     required this.earliestDate,
@@ -115,6 +116,7 @@ class MonthlySummary {
       dailyReceivedPaise: dailyReceivedPaise,
       categories: const [],
       receivedCategories: const [],
+      refundCategories: const [],
       smallSpendsCount: 0,
       smallSpendsTotalPaise: 0,
       earliestDate: null,
@@ -132,6 +134,11 @@ class MonthlySummary {
   final List<int> dailyReceivedPaise;
   final List<CategorySpendSummary> categories;
   final List<CategorySpendSummary> receivedCategories;
+
+  /// Categories whose net monthly spend is negative (refunds > expenses in
+  /// that category), stored with positive magnitude so UI can display them
+  /// separately under "Credits / refunds".
+  final List<CategorySpendSummary> refundCategories;
   final int smallSpendsCount;
   final int smallSpendsTotalPaise;
   final LocalDate? earliestDate;
@@ -293,6 +300,7 @@ class _MonthAccumulator {
       dailyReceivedPaise: dailyReceived,
       categories: _buildCategoryList(spentByCategory),
       receivedCategories: _buildCategoryList(receivedByCategory),
+      refundCategories: _buildRefundCategoryList(spentByCategory),
       smallSpendsCount: smallCount,
       smallSpendsTotalPaise: smallTotal,
       earliestDate: earliestDate,
@@ -312,6 +320,22 @@ List<CategorySpendSummary> _buildCategoryList(Map<String?, int> raw) {
         percent: total <= 0
             ? 0
             : _roundHalfAwayFromZero(entry.value * 100, total),
+      ),
+  ];
+}
+
+List<CategorySpendSummary> _buildRefundCategoryList(Map<String?, int> raw) {
+  final credits = raw.entries.where((e) => e.value < 0).toList(growable: false)
+    ..sort((a, b) => a.value.compareTo(b.value)); // most negative first
+  final total = credits.fold<int>(0, (s, e) => s + (-e.value));
+  return [
+    for (final entry in credits)
+      CategorySpendSummary(
+        categoryId: entry.key,
+        amountPaise: -entry.value,
+        percent: total <= 0
+            ? 0
+            : _roundHalfAwayFromZero((-entry.value) * 100, total),
       ),
   ];
 }
