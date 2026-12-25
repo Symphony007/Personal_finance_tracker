@@ -38,7 +38,7 @@ Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `
 | `SEC-10` | `enableIMEPersonalizedLearning: false`, `verifyPin()` re-entrancy, `ExcludeFocus` when locked, orphaned `.pre_restore.bak` cleanup, cipher allowlist, payload guards, `MainActivity.kt` type guard | fixed | pending | Applied all 7 hardenings without changing keys or storage options |
 | `REL-3` | Safe handling of corrupt `koshya_prefs.json` + surface write errors | fixed | pending | Backs up corrupt JSON to `.corrupt.<stamp>` before writing; prefs write stays non-fatal to avoid disrupting SQLite |
 | `REL-4` | WAL checkpoint & retention limit in `createPreMigrationSafetyCopy` | fixed | pending | Added retention limit (max 3 newest copies); WAL checkpoint inside onUpgrade skipped (dormant at schema v1, no schema change) |
-| `PAR-3` | Schema constraint/index gaps (`deleteAccountIfUnused` `limit(1)` fixed; DB schema/indexes/triggers **skipped**) | pending | — | Schema changes forbidden |
+| `PAR-3` | Schema constraint/index gaps (`deleteAccountIfUnused` `limit(1)` fixed; DB schema/indexes/triggers **skipped**) | skipped | pending | Added limit(1) in deleteAccountIfUnused; skipped refund_of_id!=id/target triggers, UNIQUE lower(account.name), date/time CHECKs, and to_account_id index because schema migrations are forbidden |
 
 ## Group 3 — Accessibility, Performance & Product
 

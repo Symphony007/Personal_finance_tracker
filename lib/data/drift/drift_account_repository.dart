@@ -245,9 +245,13 @@ class DriftAccountRepository implements AccountRepository {
           'Keep at least one active account.',
         );
       }
-      final usedCount = await (_db.select(
-        _db.transactions,
-      )..where((t) => t.accountId.equals(id) | t.toAccountId.equals(id))).get();
+      final usedCount =
+          await (_db.select(_db.transactions)
+                ..where(
+                  (t) => t.accountId.equals(id) | t.toAccountId.equals(id),
+                )
+                ..limit(1))
+              .get();
       if (usedCount.isNotEmpty) {
         return const AccountActionFailure(
           AccountErrorKind.cannotDeleteWithRecords,
