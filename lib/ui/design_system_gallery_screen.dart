@@ -76,8 +76,7 @@ class _DesignSystemGalleryScreenState extends State<DesignSystemGalleryScreen> {
                     const SizedBox(height: KSpace.xxxl),
                     _SectionHeader(
                       title: 'Typography',
-                      subtitle:
-                          'Geist + Instrument Serif (hero capped at 130%)',
+                      subtitle: 'Geist (hero capped at 130%)',
                     ),
                     const SizedBox(height: KSpace.md),
                     _TypographySection(heroScaler: heroScaler),
@@ -529,14 +528,20 @@ class _TypographySection extends StatelessWidget {
           isHero: true,
         ),
         (
-          name: 'serifDisplay (40 / 44)',
-          style: KText.serifDisplay,
+          name: 'displayHero (56, max 130%)',
+          style: KText.displayHero,
+          sample: '₹18,750.50',
+          isHero: true,
+        ),
+        (
+          name: 'display (40 / 44)',
+          style: KText.display,
           sample: 'Quietly in order',
           isHero: false,
         ),
         (
-          name: 'serifMonth (30 / 34)',
-          style: KText.serifMonth,
+          name: 'monthTitle (30 / 33)',
+          style: KText.monthTitle,
           sample: 'November',
           isHero: false,
         ),

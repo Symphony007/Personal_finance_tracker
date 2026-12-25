@@ -2,6 +2,7 @@ import 'package:koshya/ui/components/k_amount_text.dart';
 import 'package:koshya/ui/components/k_category_tile.dart';
 import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
+import 'package:koshya/ui/components/k_surfaces.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -71,9 +72,6 @@ class KListRow extends StatelessWidget {
     final effectiveLabel = semanticLabel ?? _defaultSemanticLabel(isDisabled);
 
     Widget content(KInteractiveVisualState state) {
-      final targetBg = state.disabled
-          ? p.surfaceMuted
-          : (state.pressed ? p.surfaceMuted : KColors.transparent);
       final titleColor = state.disabled ? p.textSecondary : p.ink;
 
       final hasTrailing =
@@ -107,79 +105,74 @@ class KListRow extends StatelessWidget {
         );
       }
 
-      return TweenAnimationBuilder<Color?>(
-        tween: ColorTween(end: targetBg),
-        duration: state.duration,
-        curve: state.curve,
-        builder: (context, animatedBg, _) {
-          return Container(
-            constraints: const BoxConstraints(minHeight: KSize.listRowMin),
-            padding: const EdgeInsets.symmetric(
-              horizontal: KSpace.lg,
-              vertical: KSpace.md,
-            ),
-            decoration: BoxDecoration(
-              color: animatedBg ?? targetBg,
-              border: state.focused
-                  ? Border.all(color: p.ink, width: KStroke.focus)
-                  : null,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                KCategoryTile(
-                  size: KSize.iconCircle,
-                  isMuted: categoryId == null,
-                  disabled: state.disabled,
-                  icon: leadingIcon ?? const KIcon('tag'),
-                ),
-                const SizedBox(width: KSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
+      return KGlassControlSurface(
+        borderRadius: BorderRadius.circular(KRadius.input),
+        variant: state.disabled
+            ? KGlassControlVariant.disabled
+            : KGlassControlVariant.subtle,
+        pressed: state.pressed,
+        focused: state.focused,
+        padding: const EdgeInsets.symmetric(
+          horizontal: KSpace.lg,
+          vertical: KSpace.md,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: KSize.listRowMin - KSpace.xl,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              KCategoryTile(
+                size: KSize.iconCircle,
+                isMuted: categoryId == null,
+                disabled: state.disabled,
+                icon: leadingIcon ?? const KIcon('tag'),
+              ),
+              const SizedBox(width: KSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: KText.rowTitle.copyWith(color: titleColor),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: KSpace.xs),
                       Text(
-                        title,
+                        subtitle!,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: KText.rowTitle.copyWith(color: titleColor),
+                        style: KText.secondary.copyWith(color: p.textSecondary),
                       ),
-                      if (subtitle != null && subtitle!.isNotEmpty) ...[
-                        const SizedBox(height: KSpace.xs),
-                        Text(
-                          subtitle!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: KText.secondary.copyWith(
-                            color: p.textSecondary,
-                          ),
-                        ),
-                      ],
-                      if (isDisabled &&
-                          disabledReason != null &&
-                          disabledReason!.isNotEmpty) ...[
-                        const SizedBox(height: KSpace.xs),
-                        Text(
-                          disabledReason!,
-                          style: KText.caption.copyWith(color: p.textSecondary),
-                        ),
-                      ],
-                      if (stackTrailing) ...[
-                        const SizedBox(height: KSpace.xs),
-                        trailingBlock(alignment: CrossAxisAlignment.start),
-                      ],
                     ],
-                  ),
+                    if (isDisabled &&
+                        disabledReason != null &&
+                        disabledReason!.isNotEmpty) ...[
+                      const SizedBox(height: KSpace.xs),
+                      Text(
+                        disabledReason!,
+                        style: KText.caption.copyWith(color: p.textSecondary),
+                      ),
+                    ],
+                    if (stackTrailing) ...[
+                      const SizedBox(height: KSpace.xs),
+                      trailingBlock(alignment: CrossAxisAlignment.start),
+                    ],
+                  ],
                 ),
-                if (hasTrailing && !stackTrailing) ...[
-                  const SizedBox(width: KSpace.md),
-                  trailingBlock(alignment: CrossAxisAlignment.end),
-                ],
+              ),
+              if (hasTrailing && !stackTrailing) ...[
+                const SizedBox(width: KSpace.md),
+                trailingBlock(alignment: CrossAxisAlignment.end),
               ],
-            ),
-          );
-        },
+            ],
+          ),
+        ),
       );
     }
 

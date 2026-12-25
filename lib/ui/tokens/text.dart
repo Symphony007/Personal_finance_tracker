@@ -2,12 +2,13 @@ import 'package:flutter/widgets.dart';
 
 /// Typography tokens for Koshya.
 ///
-/// Font families `Geist` and `InstrumentSerif` are bundled in `assets/fonts/`.
-/// Serif styles are restricted to splash wordmark, onboarding headlines, and
-/// month titles (never money amounts) and fall back to `Geist`.
+/// `Geist` (weights 400, 500, 600) is the sole bundled font family in
+/// `assets/fonts/`. Hero amounts, names, headings, splash wordmark, and month
+/// titles use `Geist` SemiBold (`w600`). All amount styles use tabular figures,
+/// and slightly tight negative letter spacing is applied only on large sizes
+/// (`>= 28 dp`).
 abstract final class KText {
   static const _tabular = [FontFeature.tabularFigures()];
-  static const _serifFallback = ['Geist'];
 
   /// Maximum text scale factor permitted for the large hero amount (T4).
   static const heroMaxScale = 1.3;
@@ -21,7 +22,7 @@ abstract final class KText {
     fontFeatures: _tabular,
   );
 
-  /// Add sheet hero amount (`48px / 72px w600 ls=-1.2` tabular in spec).
+  /// Add sheet hero amount (`48px / 72px w600 ls=-1.2` tabular).
   static const addHero = TextStyle(
     fontFamily: 'Geist',
     fontSize: 48,
@@ -31,66 +32,61 @@ abstract final class KText {
     fontFeatures: _tabular,
   );
 
-  /// Home hero amount (`font-serif text-[76px] leading-none tracking-[-0.03em]`).
-  /// Uses `InstrumentSerif` with `Geist` fallback so `₹` always renders cleanly.
-  static const serifHero = TextStyle(
-    fontFamily: 'InstrumentSerif',
-    fontFamilyFallback: _serifFallback,
-    fontSize: 76,
-    height: 1.0,
-    fontWeight: FontWeight.w400,
-    letterSpacing: -2.28,
+  /// Home hero amount (`Geist` SemiBold `56px`, tabular, tight tracking).
+  static const displayHero = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 56,
+    height: 1.05,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -1.68,
     fontFeatures: _tabular,
   );
 
-  /// Splash wordmark (`font-serif text-[60px] leading-none tracking-[-0.01em]`).
-  static const serifSplash = TextStyle(
-    fontFamily: 'InstrumentSerif',
-    fontFamilyFallback: _serifFallback,
-    fontSize: 60,
-    height: 1.0,
-    fontWeight: FontWeight.w400,
-    letterSpacing: -0.6,
-  );
-
-  /// Onboarding / Profile headline (`font-serif text-[44px] leading-[1.05]`).
-  static const serifOnboarding = TextStyle(
-    fontFamily: 'InstrumentSerif',
-    fontFamilyFallback: _serifFallback,
-    fontSize: 44,
+  /// Splash wordmark (`Geist` SemiBold `52px`, tight tracking).
+  static const splashWordmark = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 52,
     height: 1.05,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -1.3,
   );
 
-  /// Home greeting name (`font-serif text-[32px] leading-[1.05]`).
-  static const serifGreeting = TextStyle(
-    fontFamily: 'InstrumentSerif',
-    fontFamilyFallback: _serifFallback,
-    fontSize: 32,
-    height: 1.05,
-    fontWeight: FontWeight.w400,
+  /// Onboarding / Profile headline (`Geist` SemiBold `38px`, tight tracking).
+  static const onboardingTitle = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 38,
+    height: 1.1,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.95,
   );
 
-  /// Debug-only Showpiece comparison token (owner visual evaluation only;
-  /// production screens use [serifHero] or [hero]).
-  static const serifHeroComparison = TextStyle(
-    fontFamily: 'InstrumentSerif',
-    fontFamilyFallback: _serifFallback,
-    fontSize: 64,
-    height: 68 / 64,
+  /// Home greeting name (`Geist` SemiBold `30px`, tight tracking).
+  static const greetingName = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 30,
+    height: 1.1,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.75,
   );
-  static const serifDisplay = TextStyle(
-    fontFamily: 'InstrumentSerif',
-    fontFamilyFallback: _serifFallback,
+
+  /// About wordmark / display headline (`Geist` SemiBold `40px`, tight tracking).
+  static const display = TextStyle(
+    fontFamily: 'Geist',
     fontSize: 40,
     height: 44 / 40,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -1.0,
   );
-  static const serifMonth = TextStyle(
-    fontFamily: 'InstrumentSerif',
-    fontFamilyFallback: _serifFallback,
-    fontSize: 34,
-    height: 1.0,
+
+  /// Insights month switcher title (`Geist` SemiBold `30px`, tight tracking).
+  static const monthTitle = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 30,
+    height: 1.1,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.75,
   );
+
   static const title = TextStyle(
     fontFamily: 'Geist',
     fontSize: 34,
@@ -98,6 +94,17 @@ abstract final class KText {
     fontWeight: FontWeight.w600,
     letterSpacing: -0.85,
   );
+
+  /// Large title-scale amount (for example Insights selected-day figure).
+  static const titleAmount = TextStyle(
+    fontFamily: 'Geist',
+    fontSize: 34,
+    height: 40 / 34,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.85,
+    fontFeatures: _tabular,
+  );
+
   static const sectionTitle = TextStyle(
     fontFamily: 'Geist',
     fontSize: 20,
@@ -171,7 +178,7 @@ abstract final class KText {
     fontWeight: FontWeight.w500,
   );
 
-  /// Active tab bar pill label (`text-[13px] font-semibold` lh 19.5 in spec).
+  /// Active tab bar pill label (`text-[13px] font-semibold` lh 19.5).
   static const tabLabel = TextStyle(
     fontFamily: 'Geist',
     fontSize: 13,
@@ -196,16 +203,17 @@ abstract final class KText {
     fontWeight: FontWeight.w500,
   );
 
-  /// Detail hero amount (`size=48 font-semibold tnum`).
+  /// Detail hero amount (`size=48 font-semibold tnum`, tight tracking).
   static const detailAmount = TextStyle(
     fontFamily: 'Geist',
     fontSize: 48,
     height: 1.5,
     fontWeight: FontWeight.w600,
+    letterSpacing: -1.2,
     fontFeatures: _tabular,
   );
 
-  /// Empty-state headline (`text-[18px] font-semibold` in `src/ui.tsx` line 404).
+  /// Empty-state headline (`text-[18px] font-semibold`).
   static const emptyTitle = TextStyle(
     fontFamily: 'Geist',
     fontSize: 18,
@@ -229,4 +237,37 @@ abstract final class KText {
     height: 16 / 12,
     fontWeight: FontWeight.w500,
   );
+
+  /// All declared text styles for token-hygiene tests.
+  static const values = <TextStyle>[
+    hero,
+    addHero,
+    displayHero,
+    splashWordmark,
+    onboardingTitle,
+    greetingName,
+    display,
+    monthTitle,
+    title,
+    titleAmount,
+    sectionTitle,
+    rowTitle,
+    rowAmount,
+    keypadKey,
+    input,
+    button,
+    chip,
+    segment,
+    dateHeader,
+    body,
+    secondary,
+    caption,
+    tabLabel,
+    homeStat,
+    quickAction,
+    detailAmount,
+    emptyTitle,
+    tooltip,
+    badge,
+  ];
 }

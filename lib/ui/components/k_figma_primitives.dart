@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
+import 'package:koshya/ui/components/k_surfaces.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,33 +48,61 @@ class KToggle extends StatelessWidget {
           return Center(
             widthFactor: 1.0,
             heightFactor: 1.0,
-            child: AnimatedContainer(
-              duration: duration,
-              curve: curve,
-              width: KSize.button,
-              height: KSpace.xxxl,
-              padding: const EdgeInsets.all(KSpace.xs),
-              decoration: BoxDecoration(
-                color: value ? p.ink : p.silver,
-                borderRadius: BorderRadius.circular(KRadius.pill),
-                border: state.focused
-                    ? Border.all(color: p.borderStrong, width: KStroke.focus)
-                    : null,
-              ),
-              child: AnimatedAlign(
-                duration: duration,
-                curve: curve,
-                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-                child: Container(
-                  width: KSpace.xxl,
-                  height: KSpace.xxl,
-                  decoration: BoxDecoration(
-                    color: value ? p.onInk : p.surface,
-                    shape: BoxShape.circle,
+            child: value
+                ? AnimatedContainer(
+                    duration: duration,
+                    curve: curve,
+                    width: KSize.button,
+                    height: KSpace.xxxl,
+                    padding: const EdgeInsets.all(KSpace.xs),
+                    decoration: BoxDecoration(
+                      color: p.ink,
+                      borderRadius: BorderRadius.circular(KRadius.pill),
+                      border: state.focused
+                          ? Border.all(
+                              color: p.borderStrong,
+                              width: KStroke.focus,
+                            )
+                          : null,
+                    ),
+                    child: AnimatedAlign(
+                      duration: duration,
+                      curve: curve,
+                      alignment: Alignment.centerRight,
+                      child: Container(
+                        width: KSpace.xxl,
+                        height: KSpace.xxl,
+                        decoration: BoxDecoration(
+                          color: p.onInk,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  )
+                : SizedBox(
+                    width: KSize.button,
+                    height: KSpace.xxxl,
+                    child: KGlassControlSurface(
+                      borderRadius: BorderRadius.circular(KRadius.pill),
+                      variant: enabled
+                          ? KGlassControlVariant.standard
+                          : KGlassControlVariant.disabled,
+                      pressed: state.pressed,
+                      focused: state.focused,
+                      padding: const EdgeInsets.all(KSpace.xs),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          width: KSpace.xxl,
+                          height: KSpace.xxl,
+                          decoration: BoxDecoration(
+                            color: p.textSecondary,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
           );
         },
       ),
@@ -135,15 +164,17 @@ class KBackBar extends StatelessWidget {
               minWidth: KSize.touchMin,
               minHeight: KSize.touchMin,
               borderRadius: BorderRadius.circular(KRadius.pill),
-              builder: (context, state) => Container(
+              builder: (context, state) => SizedBox(
                 width: KSize.touchMin,
                 height: KSize.touchMin,
-                decoration: BoxDecoration(
-                  color: state.pressed ? p.surfaceMuted : KColors.transparent,
+                child: KGlassControlSurface(
                   borderRadius: BorderRadius.circular(KRadius.pill),
+                  pressed: state.pressed,
+                  focused: state.focused,
+                  child: Center(
+                    child: KIcon('left', size: KSpace.xl, color: p.ink),
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: KIcon('left', size: KSpace.xxl, color: p.ink),
               ),
             ),
           ),
@@ -208,20 +239,23 @@ class KMonthSwitcher extends StatelessWidget {
           minWidth: KSize.touchMin,
           minHeight: KSize.touchMin,
           borderRadius: BorderRadius.circular(KRadius.pill),
-          builder: (context, state) => Container(
+          builder: (context, state) => SizedBox(
             width: KSize.touchMin,
             height: KSize.touchMin,
-            decoration: BoxDecoration(
-              color: enabled
-                  ? (state.pressed ? p.surfaceMuted : p.surface)
-                  : p.surface.withValues(alpha: 0.35),
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: KIcon(
-              iconName,
-              size: KSpace.xl,
-              color: enabled ? p.ink : p.textSecondary,
+            child: KGlassControlSurface(
+              borderRadius: BorderRadius.circular(KRadius.pill),
+              variant: enabled
+                  ? KGlassControlVariant.standard
+                  : KGlassControlVariant.disabled,
+              pressed: state.pressed,
+              focused: state.focused,
+              child: Center(
+                child: KIcon(
+                  iconName,
+                  size: KSpace.xl,
+                  color: enabled ? p.ink : p.textSecondary,
+                ),
+              ),
             ),
           ),
         ),
@@ -240,7 +274,7 @@ class KMonthSwitcher extends StatelessWidget {
           child: Text(
             title,
             textAlign: TextAlign.center,
-            style: KText.serifMonth.copyWith(color: p.ink),
+            style: KText.monthTitle.copyWith(color: p.ink),
           ),
         ),
         navButton(
@@ -307,20 +341,19 @@ class KDailyBars extends StatelessWidget {
                   child: child,
                 ),
               ),
-              child: Container(
+              child: KGlassControlSurface(
                 key: ValueKey<String>('tip-$monthLabel-$safeIndex'),
+                borderRadius: BorderRadius.circular(KSpace.md),
+                variant: KGlassControlVariant.selected,
+                strongRing: true,
                 padding: const EdgeInsets.symmetric(
                   horizontal: KSpace.md,
                   vertical: KSpace.xs + 2,
                 ),
-                decoration: BoxDecoration(
-                  color: p.ink,
-                  borderRadius: BorderRadius.circular(KSpace.md),
-                ),
                 child: Text(
                   '${safeIndex + 1} $monthLabel · $selectedAmount',
                   style: KText.secondary.copyWith(
-                    color: p.onInk,
+                    color: p.ink,
                     fontFeatures: KText.rowAmount.fontFeatures,
                   ),
                 ),

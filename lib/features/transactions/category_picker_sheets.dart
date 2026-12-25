@@ -349,38 +349,38 @@ class _CategoryNameSheetBodyState extends State<_CategoryNameSheetBody> {
                     minWidth: KSize.touchMin,
                     minHeight: KSize.input,
                     borderRadius: BorderRadius.circular(KRadius.input),
-                    builder: (context, state) => Container(
-                      constraints: const BoxConstraints(minHeight: KSize.input),
+                    builder: (context, state) => KGlassControlSurface(
+                      borderRadius: BorderRadius.circular(KRadius.input),
+                      pressed: state.pressed,
+                      focused: state.focused,
                       padding: const EdgeInsets.symmetric(
                         horizontal: KSpace.md,
                         vertical: KSpace.sm,
                       ),
-                      decoration: BoxDecoration(
-                        color: state.pressed ? p.silver : p.surfaceMuted,
-                        borderRadius: BorderRadius.circular(KRadius.input),
-                        border: state.focused
-                            ? Border.all(color: p.ink, width: KStroke.focus)
-                            : null,
-                      ),
-                      child: Row(
-                        children: [
-                          KCategoryTile(
-                            iconName: _iconKey,
-                            size: KSize.iconCircle,
-                          ),
-                          const SizedBox(width: KSpace.md),
-                          Expanded(
-                            child: Text(
-                              'Icon: ${_humanizeIconKey(_iconKey)}',
-                              style: KText.input.copyWith(color: p.ink),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: KSize.input - KSpace.lg,
+                        ),
+                        child: Row(
+                          children: [
+                            KCategoryTile(
+                              iconName: _iconKey,
+                              size: KSize.iconCircle,
                             ),
-                          ),
-                          KIcon(
-                            'right',
-                            size: KGlassMetrics.searchIconSize,
-                            color: p.textSecondary,
-                          ),
-                        ],
+                            const SizedBox(width: KSpace.md),
+                            Expanded(
+                              child: Text(
+                                'Icon: ${_humanizeIconKey(_iconKey)}',
+                                style: KText.input.copyWith(color: p.ink),
+                              ),
+                            ),
+                            KIcon(
+                              'right',
+                              size: KGlassMetrics.searchIconSize,
+                              color: p.textSecondary,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -764,59 +764,66 @@ class _PickerCategoryRow extends StatelessWidget {
         minWidth: KSize.touchMin,
         minHeight: KSize.input,
         builder: (context, state) {
-          final bg = state.pressed ? p.surfaceMuted : KColors.transparent;
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                constraints: const BoxConstraints(minHeight: KSize.input),
-                padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
-                decoration: BoxDecoration(
-                  color: bg,
-                  border: state.focused
-                      ? Border.all(color: p.ink, width: KStroke.focus)
-                      : null,
+              KGlassControlSurface(
+                borderRadius: BorderRadius.circular(KRadius.input),
+                variant: selected
+                    ? KGlassControlVariant.selected
+                    : KGlassControlVariant.subtle,
+                pressed: state.pressed,
+                focused: state.focused,
+                strongRing: selected,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KSpace.sm,
+                  vertical: KSpace.sm,
                 ),
-                child: Row(
-                  children: [
-                    KCategoryTile(
-                      iconName: iconName,
-                      size: KSize.iconCircle,
-                      isMuted: isMuted,
-                      selected: selected,
-                    ),
-                    const SizedBox(width: KSpace.md),
-                    Expanded(
-                      child: subtitle == null
-                          ? Text(
-                              title,
-                              style: KText.input.copyWith(color: p.ink),
-                            )
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  title,
-                                  style: KText.input.copyWith(color: p.ink),
-                                ),
-                                Text(
-                                  subtitle!,
-                                  style: KText.secondary.copyWith(
-                                    color: p.textSecondary,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: KSize.input - KSpace.lg,
+                  ),
+                  child: Row(
+                    children: [
+                      KCategoryTile(
+                        iconName: iconName,
+                        size: KSize.iconCircle,
+                        isMuted: isMuted,
+                        selected: selected,
+                      ),
+                      const SizedBox(width: KSpace.md),
+                      Expanded(
+                        child: subtitle == null
+                            ? Text(
+                                title,
+                                style: KText.input.copyWith(color: p.ink),
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    title,
+                                    style: KText.input.copyWith(color: p.ink),
                                   ),
-                                ),
-                              ],
-                            ),
-                    ),
-                    if (selected) ...[
-                      const SizedBox(width: KSpace.sm),
-                      KIcon('check', size: KSpace.xl, color: p.ink),
+                                  Text(
+                                    subtitle!,
+                                    style: KText.secondary.copyWith(
+                                      color: p.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ),
+                      if (selected) ...[
+                        const SizedBox(width: KSpace.sm),
+                        KIcon('check', size: KSpace.xl, color: p.ink),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-              if (showDivider)
+              if (showDivider && !selected)
                 Divider(
                   height: KStroke.thin,
                   thickness: KStroke.thin,

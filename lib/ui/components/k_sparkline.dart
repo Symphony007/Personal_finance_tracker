@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:koshya/domain/money.dart';
@@ -16,8 +17,9 @@ import 'package:material_ui/material_ui.dart';
 /// - Dotted projection line (`1.5 / 5` dashes, `0.35` alpha) when
 ///   `lastNonZeroIndex < values.length - 1`.
 /// - Live endpoint dot (`r=4`) + ping ring (`r=9`, `0.6 -> 2.2` scale,
-///   `0.5 -> 0` opacity over `2200 ms`, gated by `KEffects.ambient`,
-///   `TickerMode`, and `!disableAnimations`).
+///   `0.5 -> 0` opacity over `2200 ms`, pulsing [KMotion.liveDotMaxPulses]
+///   times when visible then resting as a still dot with zero timer; gated by
+///   `KEffects.ambientDrift`, `TickerMode`, and `!disableAnimations`).
 /// - Interactive pointer scrubbing showing a vertical dashed line and floating
 ///   readout (`"14 Nov · ₹15,660"`).
 class KSparkline extends StatefulWidget {
@@ -46,9 +48,15 @@ class KSparkline extends StatefulWidget {
   State<KSparkline> createState() => _KSparklineState();
 }
 
-class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
+class _KSparklineState extends State<KSparkline>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _drawController;
-  late final AnimationController _pingController;
+  final ValueNotifier<double> _pingValue = ValueNotifier<double>(0.0);
+  Timer? _pingTimer;
+  int _pingElapsedMs = 0;
+  int _completedPulses = 0;
+  bool _pingFinished = false;
+  bool _wasTickerEnabled = false;
   bool _initialized = false;
   int? _scrubIndex;
 
@@ -58,41 +66,84 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
     _drawController = AnimationController(
       vsync: this,
       duration: KMotion.sparklineDraw,
-    );
-    _pingController = AnimationController(
-      vsync: this,
-      duration: KMotion.liveDotPing,
-    );
+    )..addStatusListener(_handleDrawStatus);
+  }
+
+  void _handleDrawStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted) {
+      _syncPingTimer();
+    }
+  }
+
+  void _stopPingTimer({bool resetProgress = true}) {
+    if (_pingTimer != null) {
+      _pingTimer!.cancel();
+      _pingTimer = null;
+    }
+    if (resetProgress) {
+      _pingElapsedMs = 0;
+      _pingValue.value = 0.0;
+    }
+  }
+
+  void _syncPingTimer() {
+    final tm = TickerMode.valuesOf(context).enabled;
+    final drift = KEffectsScope.effectiveOf(context).ambientDrift;
+    final drawDone = _drawController.value >= 0.99;
+    final ambientActive =
+        drift && tm && _scrubIndex == null && !_pingFinished && drawDone;
+    if (ambientActive) {
+      if (_pingTimer == null) {
+        final periodMs = KMotion.liveDotPing.inMilliseconds;
+        final stepMs = KMotion.liveDotStep.inMilliseconds;
+        _pingTimer = Timer.periodic(KMotion.liveDotStep, (_) {
+          if (!mounted) return;
+          _pingElapsedMs += stepMs;
+          if (_pingElapsedMs >= periodMs) {
+            _completedPulses++;
+            _pingElapsedMs = 0;
+            if (_completedPulses >= KMotion.liveDotMaxPulses) {
+              _stopPingTimer(resetProgress: true);
+              setState(() => _pingFinished = true);
+              return;
+            }
+          }
+          _pingValue.value = _pingElapsedMs / periodMs;
+        });
+      }
+    } else {
+      _stopPingTimer(resetProgress: true);
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final media = MediaQuery.of(context);
-    final reduceMotion = media.disableAnimations;
-    final ambientActive =
-        KEffectsScope.effectiveOf(context).ambientDrift &&
-        TickerMode.valuesOf(context).enabled;
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final tm = TickerMode.valuesOf(context).enabled;
 
     if (!_initialized) {
       _initialized = true;
+      _wasTickerEnabled = tm;
       if (reduceMotion) {
         _drawController.value = 1;
+        _pingFinished = true;
       } else {
         _drawController.forward(from: 0);
       }
-    } else if (reduceMotion && _drawController.isAnimating) {
-      _drawController.value = 1;
+    } else {
+      if (reduceMotion) {
+        if (_drawController.isAnimating) _drawController.value = 1;
+        _pingFinished = true;
+      } else if (!_wasTickerEnabled && tm) {
+        // Home became visible again: replay the bounded 3-pulse greeting.
+        _completedPulses = 0;
+        _pingFinished = false;
+      }
+      _wasTickerEnabled = tm;
     }
 
-    if (ambientActive) {
-      if (!_pingController.isAnimating) {
-        _pingController.repeat();
-      }
-    } else if (_pingController.isAnimating) {
-      _pingController.stop();
-      _pingController.value = 0;
-    }
+    _syncPingTimer();
   }
 
   @override
@@ -100,18 +151,24 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.values != widget.values) {
       _scrubIndex = null;
+      _completedPulses = 0;
       if (MediaQuery.disableAnimationsOf(context)) {
         _drawController.value = 1;
+        _pingFinished = true;
       } else {
+        _pingFinished = false;
         _drawController.forward(from: 0);
       }
+      _syncPingTimer();
     }
   }
 
   @override
   void dispose() {
+    _drawController.removeStatusListener(_handleDrawStatus);
+    _stopPingTimer(resetProgress: false);
+    _pingValue.dispose();
     _drawController.dispose();
-    _pingController.dispose();
     super.dispose();
   }
 
@@ -139,6 +196,7 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
     );
     if (_scrubIndex != idx) {
       setState(() => _scrubIndex = idx);
+      _syncPingTimer();
     }
   }
 
@@ -148,7 +206,8 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
     final showPing =
         KEffectsScope.effectiveOf(context).ambientDrift &&
         TickerMode.valuesOf(context).enabled &&
-        _scrubIndex == null;
+        _scrubIndex == null &&
+        !_pingFinished;
     final cum = _computeCumulative();
     final last = _lastActiveIndex();
     final activeIdx = (_scrubIndex ?? last)
@@ -180,20 +239,32 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
               onHorizontalDragUpdate: (d) =>
                   _updateScrub(d.localPosition.dx, width, last),
               onHorizontalDragEnd: (_) {
-                if (_scrubIndex != null) setState(() => _scrubIndex = null);
+                if (_scrubIndex != null) {
+                  setState(() => _scrubIndex = null);
+                  _syncPingTimer();
+                }
               },
               onHorizontalDragCancel: () {
-                if (_scrubIndex != null) setState(() => _scrubIndex = null);
+                if (_scrubIndex != null) {
+                  setState(() => _scrubIndex = null);
+                  _syncPingTimer();
+                }
               },
               child: Listener(
                 behavior: HitTestBehavior.translucent,
                 onPointerDown: (e) =>
                     _updateScrub(e.localPosition.dx, width, last),
                 onPointerUp: (_) {
-                  if (_scrubIndex != null) setState(() => _scrubIndex = null);
+                  if (_scrubIndex != null) {
+                    setState(() => _scrubIndex = null);
+                    _syncPingTimer();
+                  }
                 },
                 onPointerCancel: (_) {
-                  if (_scrubIndex != null) setState(() => _scrubIndex = null);
+                  if (_scrubIndex != null) {
+                    setState(() => _scrubIndex = null);
+                    _syncPingTimer();
+                  }
                 },
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -222,28 +293,58 @@ class _KSparklineState extends State<KSparkline> with TickerProviderStateMixin {
                     SizedBox(
                       height: widget.height,
                       width: double.infinity,
-                      child: AnimatedBuilder(
-                        animation: Listenable.merge([
-                          _drawController,
-                          _pingController,
-                        ]),
-                        builder: (context, _) {
-                          return CustomPaint(
-                            painter: _SparklinePainter(
-                              cumulative: cum,
-                              lastIndex: last,
-                              selectedIndex: activeIdx,
-                              scrubbing: _scrubIndex != null,
-                              color: widget.color ?? p.ink,
-                              progress: KMotion.apple.transform(
-                                _drawController.value,
-                              ),
-                              pingValue: showPing ? _pingController.value : 0,
-                              showPing: showPing,
-                              showProjection: widget.showProjection,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          RepaintBoundary(
+                            child: AnimatedBuilder(
+                              animation: _drawController,
+                              builder: (context, _) {
+                                return CustomPaint(
+                                  painter: _SparklinePainter(
+                                    cumulative: cum,
+                                    lastIndex: last,
+                                    selectedIndex: activeIdx,
+                                    scrubbing: _scrubIndex != null,
+                                    color: widget.color ?? p.ink,
+                                    progress: KMotion.apple.transform(
+                                      _drawController.value,
+                                    ),
+                                    pingValue: 0,
+                                    showPing: false,
+                                    showProjection: widget.showProjection,
+                                  ),
+                                );
+                              },
                             ),
-                          );
-                        },
+                          ),
+                          if (showPing)
+                            RepaintBoundary(
+                              child: AnimatedBuilder(
+                                animation: Listenable.merge([
+                                  _drawController,
+                                  _pingValue,
+                                ]),
+                                builder: (context, _) {
+                                  final progress = KMotion.apple.transform(
+                                    _drawController.value,
+                                  );
+                                  if (progress < 0.99) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return CustomPaint(
+                                    painter: _SparklinePingPainter(
+                                      cumulative: cum,
+                                      lastIndex: last,
+                                      selectedIndex: activeIdx,
+                                      color: widget.color ?? p.ink,
+                                      pingValue: _pingValue.value,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],
@@ -416,5 +517,60 @@ class _SparklinePainter extends CustomPainter {
         oldDelegate.pingValue != pingValue ||
         oldDelegate.showPing != showPing ||
         oldDelegate.showProjection != showProjection;
+  }
+}
+
+class _SparklinePingPainter extends CustomPainter {
+  const _SparklinePingPainter({
+    required this.cumulative,
+    required this.lastIndex,
+    required this.selectedIndex,
+    required this.color,
+    required this.pingValue,
+  });
+
+  final List<int> cumulative;
+  final int lastIndex;
+  final int selectedIndex;
+  final Color color;
+  final double pingValue;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (cumulative.length < 2 || size.width <= 0 || size.height <= 0) return;
+
+    final n = cumulative.length;
+    final last = lastIndex.clamp(0, n - 1);
+    final double proj = last > 0 && last < n - 1
+        ? (cumulative[last] / (last + 1)) * n
+        : cumulative[last].toDouble();
+    final maxVal = math.max<double>(
+      1.0,
+      math.max(cumulative.reduce(math.max).toDouble(), proj),
+    );
+    final idx = selectedIndex.clamp(0, last);
+    final selX = (idx / (n - 1)) * size.width;
+    final selY =
+        size.height -
+        6.0 -
+        (cumulative[idx].toDouble() / maxVal) * (size.height - 14.0);
+
+    final eased = Curves.easeOut.transform(pingValue);
+    final pingScale = 0.6 + (2.2 - 0.6) * eased;
+    final pingAlpha = (0.5 * (1.0 - eased)) * 0.32;
+    canvas.drawCircle(
+      Offset(selX, selY),
+      9.0 * pingScale,
+      Paint()..color = color.withValues(alpha: pingAlpha),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SparklinePingPainter oldDelegate) {
+    return oldDelegate.cumulative != cumulative ||
+        oldDelegate.lastIndex != lastIndex ||
+        oldDelegate.selectedIndex != selectedIndex ||
+        oldDelegate.color != color ||
+        oldDelegate.pingValue != pingValue;
   }
 }

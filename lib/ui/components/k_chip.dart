@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/components/k_interactive_surface.dart';
+import 'package:koshya/ui/components/k_surfaces.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -103,36 +104,10 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  ({Color bg, Color fg, Color border}) _colorsFor(
-    KPalette p,
-    KInteractiveVisualState state,
-  ) {
-    if (widget.dashed && !_isSelected) {
-      return (
-        bg: state.pressed ? p.silver : p.surfaceMuted,
-        fg: p.textSecondary,
-        border: state.focused ? p.ink : KColors.transparent,
-      );
-    }
-    if (state.disabled) {
-      return (bg: p.silver, fg: p.textSecondary, border: KColors.transparent);
-    }
-    if (_isSelected) {
-      return (
-        bg: state.pressed ? Color.lerp(p.ink, p.surface, 0.24)! : p.ink,
-        fg: p.onInk,
-        border: state.focused ? p.borderStrong : KColors.transparent,
-      );
-    }
-    return (
-      bg: state.pressed ? p.silver : p.surfaceMuted,
-      fg: p.ink,
-      border: state.focused
-          ? p.ink
-          : (widget.variant == KChipVariant.suggested
-                ? p.borderStrong
-                : KColors.transparent),
-    );
+  Color _fgFor(KPalette p, KInteractiveVisualState state) {
+    if (widget.dashed && !_isSelected) return p.textSecondary;
+    if (state.disabled) return p.textSecondary;
+    return p.ink;
   }
 
   void _handleTap() {
@@ -161,7 +136,7 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
         minHeight: KSize.touchMin,
         borderRadius: BorderRadius.circular(KRadius.pill),
         builder: (context, state) {
-          final palette = _colorsFor(p, state);
+          final targetFg = _fgFor(p, state);
           final colorDuration = state.reduceMotion
               ? KMotion.reduceMotion
               : (_isSelected || state.pressed
@@ -171,95 +146,99 @@ class _KChipState extends State<KChip> with SingleTickerProviderStateMixin {
               ? Curves.linear
               : (_isSelected || state.pressed ? KMotion.enter : KMotion.exit);
 
+          final KGlassControlVariant surfaceVariant = state.disabled
+              ? KGlassControlVariant.disabled
+              : (_isSelected
+                    ? KGlassControlVariant.selected
+                    : (widget.dashed
+                          ? KGlassControlVariant.subtle
+                          : KGlassControlVariant.standard));
+
           return Center(
             widthFactor: 1.0,
             heightFactor: 1.0,
             child: TweenAnimationBuilder<Color?>(
-              tween: ColorTween(end: palette.bg),
+              tween: ColorTween(end: targetFg),
               duration: colorDuration,
               curve: colorCurve,
-              builder: (context, animatedBg, _) {
-                return TweenAnimationBuilder<Color?>(
-                  tween: ColorTween(end: palette.fg),
-                  duration: colorDuration,
-                  curve: colorCurve,
-                  builder: (context, animatedFg, _) {
-                    final fg = animatedFg ?? palette.fg;
-                    Widget? icon = widget.leadingIcon;
-                    if (icon == null &&
-                        widget.variant == KChipVariant.suggested) {
-                      final sparkle = KIcon(
-                        'sparkle',
-                        color: fg,
-                        size: KSpace.lg,
-                      );
-                      icon = state.reduceMotion
-                          ? FadeTransition(
-                              opacity: _sparkleOpacity,
-                              child: sparkle,
-                            )
-                          : FadeTransition(
-                              opacity: _sparkleOpacity,
-                              child: ScaleTransition(
-                                scale: _sparkleScale,
-                                child: sparkle,
-                              ),
-                            );
-                    }
+              builder: (context, animatedFg, _) {
+                final fg = animatedFg ?? targetFg;
+                Widget? icon = widget.leadingIcon;
+                if (icon == null && widget.variant == KChipVariant.suggested) {
+                  final sparkle = KIcon('sparkle', color: fg, size: KSpace.lg);
+                  icon = state.reduceMotion
+                      ? FadeTransition(opacity: _sparkleOpacity, child: sparkle)
+                      : FadeTransition(
+                          opacity: _sparkleOpacity,
+                          child: ScaleTransition(
+                            scale: _sparkleScale,
+                            child: sparkle,
+                          ),
+                        );
+                }
 
-                    final pill = Container(
-                      constraints: const BoxConstraints(
-                        minHeight: KGlassMetrics.chipVisualHeight,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KSpace.lg,
-                        vertical: KSpace.xs,
-                      ),
-                      decoration: BoxDecoration(
-                        color: animatedBg ?? palette.bg,
-                        borderRadius: BorderRadius.circular(KRadius.pill),
-                        border: widget.dashed && !_isSelected && !state.focused
-                            ? null
-                            : Border.all(
-                                color: palette.border,
-                                width: state.focused
-                                    ? KStroke.focus
-                                    : KStroke.hairline,
-                              ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (icon != null) ...[
-                            IconTheme(
-                              data: IconThemeData(color: fg, size: KSpace.lg),
-                              child: icon,
-                            ),
-                            const SizedBox(width: KGlassMetrics.chipIconGap),
-                          ],
-                          Flexible(
-                            child: Text(
-                              _displayLabel,
-                              maxLines: _displayLabel.contains(RegExp(r'\s'))
-                                  ? null
-                                  : 1,
-                              softWrap: _displayLabel.contains(RegExp(r'\s')),
-                              overflow: TextOverflow.clip,
-                              style: KText.chip.copyWith(color: fg),
+                final innerContent = ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: KGlassMetrics.chipVisualHeight,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: KSpace.lg,
+                      vertical: KSpace.xs,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (icon != null) ...[
+                          IconTheme(
+                            data: IconThemeData(color: fg, size: KSpace.lg),
+                            child: icon,
+                          ),
+                          const SizedBox(width: KGlassMetrics.chipIconGap),
+                        ],
+                        Flexible(
+                          child: Text(
+                            _displayLabel,
+                            maxLines: _displayLabel.contains(RegExp(r'\s'))
+                                ? null
+                                : 1,
+                            softWrap: _displayLabel.contains(RegExp(r'\s')),
+                            overflow: TextOverflow.clip,
+                            style: KText.chip.copyWith(color: fg),
+                          ),
+                        ),
+                        if (_isSelected && !state.disabled) ...[
+                          const SizedBox(width: KGlassMetrics.chipIconGap),
+                          ExcludeSemantics(
+                            child: KIcon(
+                              'check',
+                              color: fg,
+                              size: KGlassMetrics.transferIconSize,
+                              strokeWidth: 2.2,
                             ),
                           ),
                         ],
-                      ),
-                    );
-                    if (widget.dashed && !_isSelected && !state.focused) {
-                      return CustomPaint(
-                        foregroundPainter: _DashedPillPainter(color: p.silver),
-                        child: pill,
-                      );
-                    }
-                    return pill;
-                  },
+                      ],
+                    ),
+                  ),
                 );
+
+                final pill = KGlassControlSurface(
+                  borderRadius: BorderRadius.circular(KRadius.pill),
+                  variant: surfaceVariant,
+                  pressed: state.pressed,
+                  focused: state.focused,
+                  strongRing:
+                      _isSelected || widget.variant == KChipVariant.suggested,
+                  child: innerContent,
+                );
+                if (widget.dashed && !_isSelected && !state.focused) {
+                  return CustomPaint(
+                    foregroundPainter: _DashedPillPainter(color: p.silver),
+                    child: pill,
+                  );
+                }
+                return pill;
               },
             ),
           );

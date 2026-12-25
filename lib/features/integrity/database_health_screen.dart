@@ -157,20 +157,24 @@ class _DatabaseHealthScreenState extends ConsumerState<DatabaseHealthScreen> {
               style: KText.secondary.copyWith(color: p.textSecondary),
             ),
             const SizedBox(height: KSpace.xl),
-            Divider(
-              height: KStroke.thin,
-              thickness: KStroke.thin,
-              color: p.hairline,
+            KGlassControlSurface(
+              borderRadius: BorderRadius.circular(KRadius.card),
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < report.checks.length; i++) ...[
+                    _HealthCheckRow(item: report.checks[i]),
+                    if (i < report.checks.length - 1)
+                      Divider(
+                        height: KStroke.thin,
+                        thickness: KStroke.thin,
+                        color: p.hairline,
+                      ),
+                  ],
+                ],
+              ),
             ),
-            for (var i = 0; i < report.checks.length; i++) ...[
-              _HealthCheckRow(item: report.checks[i]),
-              if (i < report.checks.length - 1)
-                Divider(
-                  height: KStroke.thin,
-                  thickness: KStroke.thin,
-                  color: p.hairline,
-                ),
-            ],
           ],
           const SizedBox(height: KSpace.xxl),
           KButton(

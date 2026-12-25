@@ -5,8 +5,8 @@ import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Debug-only gallery (`More -> Showpiece`) for owner visual review of
-/// Refresh v2 Part 2 showpiece components:
-/// - (a) Instrument Serif 64 vs Geist 48/56 hero comparison (do not pick here)
+/// showpiece components:
+/// - (a) Geist SemiBold displayHero 56 vs hero 48/56 comparison
 /// - (b) [KCountUp] integer-paise count-up
 /// - (c) [KAmbientGlow] behind a [KGlass] card
 /// - (d) [KSparkline] one-time draw with static fill and live endpoint ping
@@ -64,7 +64,7 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
             ),
             const SizedBox(height: KSpace.xs),
             Text(
-              'Compare Instrument Serif 64 (rupee falls back to Geist) against '
+              'Compare Geist SemiBold 56 (Home displayHero) against '
               'Geist 48/56. Scaled with FittedBox so amounts never truncate.',
               style: KText.secondary.copyWith(
                 color: context.kColors.textSecondary,
@@ -95,7 +95,7 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
                         const SizedBox(height: KSpace.md),
                       ],
                       Text(
-                        'Instrument Serif 64',
+                        'Geist displayHero 56',
                         style: KText.caption.copyWith(
                           color: context.kColors.textSecondary,
                         ),
@@ -109,7 +109,7 @@ class _ShowpieceScreenState extends ConsumerState<ShowpieceScreen> {
                           maxLines: 1,
                           softWrap: false,
                           overflow: TextOverflow.visible,
-                          style: KText.serifHeroComparison.copyWith(
+                          style: KText.displayHero.copyWith(
                             color: context.kColors.ink,
                           ),
                         ),

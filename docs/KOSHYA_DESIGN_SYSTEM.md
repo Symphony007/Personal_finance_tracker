@@ -2,7 +2,7 @@
 
 **Direction: "dark-first flat editorial glass & quiet precision."** *(Updated 2026-12-23, Koshya v5 port from `docs/design_reference/figma_export.txt` / `figma_src/`.)* Koshya opens in **Dark** mode by default with user-selectable **Dark / Light / System** appearance persisted locally in `koshya_prefs.json`. Both palettes share `KPalette` (`context.kColors`).
 
-**Flat layout rule:** `Card` is an unstyled `<div>` in the newest TSX. Activity day groups, Home Recent rows, and More groups render **flat** directly on the canvas + ambient glow, with zero horizontal row padding (`px: 0` inside the `20 dp` screen margin) and `0.5 px` `.hairline-in` inset dividers starting at `left: 58 dp`.
+**Flat transaction rows & unified glass controls (updated 2026-12-24):** Transaction rows (`KTxRow` on Home Recent and Activity) stay **flat** directly on the canvas + ambient glow, with zero horizontal row padding (`px: 0` inside the `20 dp` screen margin) and `0.5 px` `.hairline-in` inset dividers starting at `left: 58 dp`. All **controls, inputs, chips, secondary buttons, icon buttons, pickers, list rows inside sheets, settings groups, and category/account circles** share the single non-blurred floating-tab-bar glass style (`KGlassControlSurface`). See Section 1 below.
 
 Source of truth: `docs/design_reference/figma_export.txt` (`figma_src/`), `docs/design_reference/render/`, `docs/design_reference/ANIMATION_SPEC.md`, and `docs/design_reference/PORT_MAP.md`. Rules live in `docs/KOSHYA_DESIGN_GUIDELINES.md`; when a design value breaks an accessibility, privacy, offline, or financial-integrity rule, the rule wins and the difference is recorded in `PORT_MAP.md`.
 
@@ -24,7 +24,7 @@ Only `lib/ui/tokens/colors.dart` may contain raw `Color(...)` literals.
 | `hairline` | `#1AFFFFFF` (`10%` white) | `#14000000` (`8%` black) | `.hairline-in` (`0.5 px`) dividers |
 | `ink` | `#F5F5F7` | `#1D1D1F` | Primary text, primary buttons, selected states |
 | `onInk` | `#000000` | `#FFFFFF` | Text/icons on `ink` (and dark destructive button) |
-| `textSecondary` | `#98989F` | `#62666D` *(AA over ref `#6E6E73`)* | Secondary text, inactive icons |
+| `textSecondary` | `#A6A6AE` *(bumped 2026-12-24 for `>= 4.5:1` inside glass controls & sheets)* | `#62666D` *(AA over ref `#6E6E73`)* | Secondary text, inactive icons |
 | `received` | `#30D158` | `#14724A` *(AA over ref `#1D8348`)* | Money received and refunds only |
 | `destructive` | `#FF6961` | `#D70015` | Delete/error actions only |
 | `scrim` | `#99000000` (`60%`) | `#59000000` (`35%`) | Modal sheet backdrop |
@@ -36,13 +36,22 @@ Only `lib/ui/tokens/colors.dart` may contain raw `Color(...)` literals.
 | `glassBorder` | `#17FFFFFF` (`9%` white, newest TSX) | `#B3FFFFFF` (`70%` white) | `KGlass` hairline edge |
 | `ambient1` / `2` / `3` | `#59465AA0` / `#38286E78` / `#475A4696` | `#8096AAD2` / `#73E1CDB4` / `#66AAB9D7` | App-wide `KAmbientGlow` radial ellipses |
 
+**Unified glass control surface (updated 2026-12-24 — overrides TSX):**
+All controls share `KGlassControlSurface` (`lib/ui/components/k_surfaces.dart`), built from the floating tab bar's tokens with **zero `BackdropFilter` or live blur** (falls back to opaque `surfaceMuted` / `surface` / `borderStrong` when `KEffects.glass` is off or `MediaQuery.highContrast` is enabled):
+- **Standard (`KGlassControlVariant.standard`):** vertical gradient `glassFillTop -> glassFillBottom`, `0.5 dp` `glassBorder`, top/bottom inset highlights (`tabBarInsetTop` / `tabBarInsetBottom`). Applied to segmented tracks, search and text inputs, unselected chips, secondary buttons, icon buttons (`Back`, `+`, month arrows, `Close`, `Swap`), keypad circles (`PIN`), settings groups (`More`, `Categories`, `Accounts`, `App lock`, `Database health`, `Privacy`, `About`), and category/account circles.
+- **Selected (`KGlassControlVariant.selected`):** active-pill fill (`navBead`) + subtle ring (`borderStrong` `1 dp` on `KSegmentedControl` matching `KFloatingTabBar`), or `ink` `1 dp` ring + trailing `check` cue on selected chips (`KChip`), active Activity filter pills, DailyBars tooltip, and picker rows (`_PickerCategoryRow`, `_AccountPickerSheet`, `_RefundAccountPickerSheet`), instead of solid white fills.
+- **Subtle / Disabled:** `subtle` renders transparent until pressed/focused (ghost buttons, tappable sheet rows); `disabled` uses `0.50` / `0.40` glass fill alpha and `0.60` border alpha.
+- **Solid white kept for primary & create CTAs and Add FAB:** `Save`, `Save refund`, `Add account`, `Add refund`, `Confirm`, `Done`, `Set up app lock`, and similar `KButtonVariant.primary` actions use solid white (`KInkSurface`) when enabled and solid soft white (`Color.lerp(ink, surface, 0.42)` with `onInk` text) when disabled (never a hollow dark glass box); the floating `+` button remains solid white (`ink`).
+- **Transaction rows stay flat:** `KTxRow` rows on Home Recent and Activity have no surrounding card or glass container; only status badges (`Voided`, `Needs category`) use glass pills.
+- **Activity sticky date headers:** Transparent when not overlapping content; when pinned/scrolled, `_BlendedStickyHeaderBackdrop` replays `paintAmbientEllipses` aligned via `KAmbientGlowScope` with a feathered `dstIn` bottom fade (`0.96 -> 0.94 -> 0.0`, zero `BackdropFilter`) so headers blend into the ambient glow while scrolled rows stay unreadable underneath.
+- **Measured dark contrast (`test/contrast_test.dart`, `#A6A6AE` `textSecondary`):** control `textSecondary` top/bottom `5.91:1 / 7.92:1` over `#000` and `5.16:1 / 6.81:1` over `ambient1` (`ink` `13.12:1 / 11.46:1`); inside glass sheets `ink` `10.72–11.07:1`, `textSecondary` `4.83–4.98:1`, and `ink` on `navBead` `7.85–8.64:1`.
+
 **Category icon containers (updated 2026-12-24 — overrides TSX):**
-Every category icon container uses the single shared circular glass-style component `KCategoryTile` (`BoxShape` circle via `BorderRadius.circular(size / 2)`):
-- Matches the floating tab bar's glass tokens (`glassFillTop -> glassFillBottom`, `glassBorder` at `0.5 dp`, `tabBarInsetTop` / `tabBarInsetBottom` via `KInsetHighlight`) with **zero `BackdropFilter` or live blur** inside lists or grids. Solid `surfaceMuted` fallback on `highContrast` / `KEffects.glass = false`.
+Every category icon container (and account icon container) uses `KCategoryTile` (`BorderRadius.circular(size / 2)`), which delegates directly to `KGlassControlSurface`:
 - **Plain white (`ink`) monochrome icons everywhere** — all per-category colours/tints (`categoryHues`, `namedCategoryHues`, `categoryTileFillAlpha`) are removed. Amount colours (`received` green for income/refunds) stay unchanged.
 - **`"Needs category"`** uses the same glass circle with a muted `textSecondary` icon.
 - **Icon proportions:** `28 dp` icon box inside a `44 dp` circle (`categoryIconBoxRatio = 28 / 44`), scaling proportionally for all circle sizes (`40 -> 25.5`, `48 -> 30.5`). Vector `KIcon`s inside `KCategoryTile` use `strokeWidth = 1.05` to match the custom PNG line weight.
-- **Selected state in pickers:** `2 dp` `ink` outer ring plus a check mark (trailing check in rows; `18 dp` check badge in the icon picker grid) so selection never relies on colour alone.
+- **Selected state in pickers:** `2 dp` `ink` outer ring (`ringWidth: KStroke.focus`) plus a check mark (trailing check in rows; `18 dp` check badge in the icon picker grid) so selection never relies on colour alone.
 
 **Money rules**
 - Spent: `ink`, true minus (`U+2212`). Received / Refund: `received` green, `+`. Transfer: `textSecondary`, inline `swap` icon.
@@ -52,19 +61,20 @@ Every category icon container uses the single shared circular glass-style compon
 
 ## 2. Typography (`lib/ui/tokens/text.dart`)
 
-- **UI font:** `Geist` (`400`, `500`, `600`, bundled in `assets/fonts/`). **Display serif:** `InstrumentSerif` (`400`, bundled in `assets/fonts/`, `fontFamilyFallback: ['Geist']` so `₹` always renders crisply). No remote font downloads.
-- All monetary values use `FontFeature.tabularFigures()`.
+- **Single font family (updated 2026-12-25, owner decision):** `Geist` (`400`, `500`, `600`, bundled in `assets/fonts/`). `Instrument Serif` and its font/licence files are permanently removed. No remote font downloads and no per-screen font overrides.
+- Hero amounts, names, headings, splash wordmark, and month titles use `Geist` SemiBold (`w600`). All amount styles use `FontFeature.tabularFigures()`, and slightly tight negative letter spacing is applied only on large sizes (`>= 28 dp`).
 
 | Token | Font / Size / LH | Weight / Tracking | Use |
 |---|---|---|---|
-| `serifHero` | `InstrumentSerif` `76 / 76` | `400`, `-2.28`, `tnum` | Home hero total (capped at `130%` text scale) |
-| `serifSplash` | `InstrumentSerif` `60 / 60` | `400`, `-0.6` | Splash wordmark |
-| `serifOnboarding` | `InstrumentSerif` `44 / 46.2` | `400` | Onboarding & Profile headlines |
-| `serifMonth` | `InstrumentSerif` `34 / 34` | `400` | Insights month switcher title |
-| `serifGreeting` | `InstrumentSerif` `32 / 33.6` | `400` | Home greeting name |
+| `displayHero` | `Geist` `56 / 58.8` | `600`, `-1.68`, `tnum` | Home hero total (capped at `130%` text scale) |
+| `splashWordmark` | `Geist` `52 / 54.6` | `600`, `-1.3` | Splash wordmark |
+| `display` | `Geist` `40 / 44` | `600`, `-1.0` | About wordmark / `displayMedium` |
+| `onboardingTitle` | `Geist` `38 / 41.8` | `600`, `-0.95` | Onboarding & Profile headlines |
+| `monthTitle` | `Geist` `30 / 33` | `600`, `-0.75` | Insights month switcher title / `displaySmall` |
+| `greetingName` | `Geist` `30 / 33` | `600`, `-0.75` | Home greeting name (wraps; never truncated) |
 | `hero` | `Geist` `48 / 56` | `600`, `-0.72`, `tnum` | Sans hero token |
-| `addHero` / `detailAmount` | `Geist` `48 / 72` | `600`, `-1.2` (`addHero`), `tnum` | Add sheet & Detail hero amounts |
-| `title` | `Geist` `34 / 40` | `600`, `-0.85` | Tab screen titles (`Activity`, `Insights`, `More`) |
+| `addHero` / `detailAmount` | `Geist` `48 / 72` | `600`, `-1.2`, `tnum` | Add sheet, Accounts total & Detail hero amounts |
+| `title` / `titleAmount` | `Geist` `34 / 40` | `600`, `-0.85` (`tnum` on `titleAmount`) | Tab screen titles & Insights selected-day figure |
 | `keypadKey` | `Geist` `24 / 36` | `500`, `tnum` | Amount keypad keys |
 | `sectionTitle` | `Geist` `20 / 30` | `600` | Section & sheet headers |
 | `emptyTitle` / `homeStat` | `Geist` `18 / 24`–`27` | `600` / `500 tnum` | Empty-state titles; Home Received/Net stats |

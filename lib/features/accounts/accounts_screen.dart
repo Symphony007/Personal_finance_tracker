@@ -88,18 +88,17 @@ class AccountsScreen extends ConsumerWidget {
                 minWidth: KSize.touchMin,
                 minHeight: KSize.touchMin,
                 borderRadius: BorderRadius.circular(KRadius.pill),
-                builder: (context, state) => Container(
+                builder: (context, state) => SizedBox(
                   width: KSize.touchMin,
                   height: KSize.touchMin,
-                  decoration: BoxDecoration(
-                    color: state.pressed ? p.surfaceMuted : KColors.transparent,
+                  child: KGlassControlSurface(
                     borderRadius: BorderRadius.circular(KRadius.pill),
-                    border: state.focused
-                        ? Border.all(color: p.ink, width: KStroke.focus)
-                        : null,
+                    pressed: state.pressed,
+                    focused: state.focused,
+                    child: Center(
+                      child: KIcon('plus', size: KSpace.xl, color: p.ink),
+                    ),
                   ),
-                  alignment: Alignment.center,
-                  child: KIcon('plus', size: KSpace.xl, color: p.ink),
                 ),
               ),
             ),
@@ -112,13 +111,19 @@ class AccountsScreen extends ConsumerWidget {
           const SizedBox(height: KSpace.xs),
           Align(
             alignment: Alignment.centerLeft,
-            child: KAmountText(
-              amount: total.format(),
-              tone: total.isNegative ? KAmountTone.spent : KAmountTone.transfer,
-              colorOverride: total.isNegative ? p.destructive : p.ink,
-              style: KAmountStyle.addHero,
-              textAlign: TextAlign.left,
-              animateChanges: false,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: KAmountText(
+                amount: total.format(),
+                tone: total.isNegative
+                    ? KAmountTone.spent
+                    : KAmountTone.transfer,
+                colorOverride: total.isNegative ? p.destructive : p.ink,
+                style: KAmountStyle.addHero,
+                textAlign: TextAlign.left,
+                animateChanges: false,
+              ),
             ),
           ),
           const SizedBox(height: KSpace.xs),
@@ -142,19 +147,28 @@ class AccountsScreen extends ConsumerWidget {
               message: 'Add a Cash or UPI account to track balances.',
             )
           else
-            for (var i = 0; i < overview.active.length; i++)
-              _AccountRow(
-                item: overview.active[i],
-                showDivider: i < overview.active.length - 1,
-                onTap: () => unawaited(
-                  _openEditSheet(
-                    context,
-                    ref,
-                    overview.active[i],
-                    overview.active.length,
-                  ),
-                ),
+            KGlassControlSurface(
+              borderRadius: BorderRadius.circular(KRadius.card),
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < overview.active.length; i++)
+                    _AccountRow(
+                      item: overview.active[i],
+                      showDivider: i < overview.active.length - 1,
+                      onTap: () => unawaited(
+                        _openEditSheet(
+                          context,
+                          ref,
+                          overview.active[i],
+                          overview.active.length,
+                        ),
+                      ),
+                    ),
+                ],
               ),
+            ),
           if (overview.archived.isNotEmpty) ...[
             const SizedBox(height: KSpace.xxl),
             Semantics(
@@ -165,25 +179,34 @@ class AccountsScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: KSpace.sm),
-            for (var i = 0; i < overview.archived.length; i++)
-              _AccountRow(
-                item: overview.archived[i],
-                showDivider: i < overview.archived.length - 1,
-                archived: true,
-                onTap: () => unawaited(
-                  _openEditSheet(
-                    context,
-                    ref,
-                    overview.archived[i],
-                    overview.active.length,
-                  ),
-                ),
+            KGlassControlSurface(
+              borderRadius: BorderRadius.circular(KRadius.card),
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < overview.archived.length; i++)
+                    _AccountRow(
+                      item: overview.archived[i],
+                      showDivider: i < overview.archived.length - 1,
+                      archived: true,
+                      onTap: () => unawaited(
+                        _openEditSheet(
+                          context,
+                          ref,
+                          overview.archived[i],
+                          overview.active.length,
+                        ),
+                      ),
+                    ),
+                ],
               ),
+            ),
           ],
           const SizedBox(height: KSpace.xxl),
           KButton(
             label: 'Add account',
-            variant: KButtonVariant.secondary,
+            variant: KButtonVariant.primary,
             leadingIcon: const KIcon('plus', size: KSpace.lg),
             fullWidth: true,
             onPressed: () => unawaited(_openAddSheet(context, ref)),
@@ -241,19 +264,12 @@ class _AccountRow extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: KSize.txTile,
-                  height: KSize.txTile,
-                  decoration: BoxDecoration(
-                    color: p.surfaceMuted,
-                    borderRadius: BorderRadius.circular(KRadius.tile),
-                  ),
-                  alignment: Alignment.center,
-                  child: KIcon(
-                    account.kind == AccountKind.cash ? 'wallet' : 'bank',
-                    size: KSpace.xl,
-                    color: archived ? p.textSecondary : p.ink,
-                  ),
+                KCategoryTile(
+                  iconName: account.kind == AccountKind.cash
+                      ? 'wallet'
+                      : 'bank',
+                  size: KSize.txTile,
+                  isMuted: archived,
                 ),
                 const SizedBox(width: KSpace.md),
                 Expanded(

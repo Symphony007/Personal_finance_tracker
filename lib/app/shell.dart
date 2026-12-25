@@ -316,7 +316,8 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
                                           excluding:
                                               isSubRoute || i != activeIdx,
                                           child: TickerMode(
-                                            enabled: isTabVisible,
+                                            enabled:
+                                                isTabVisible && !_sheetOpen,
                                             child: pages[i],
                                           ),
                                         ),

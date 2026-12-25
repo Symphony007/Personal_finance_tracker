@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/app/app.dart';
 import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/providers.dart';
+import 'package:koshya/app/router.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/data/memory/demo_data.dart';
 import 'package:koshya/data/repositories/repositories.dart';
@@ -158,12 +159,21 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
   }
 }
 
-class _KoshyaPreviewShell extends ConsumerWidget {
+class _KoshyaPreviewShell extends ConsumerStatefulWidget {
   const _KoshyaPreviewShell({
     required this.demoState,
     required this.onDemoStateChanged,
   });
 
+  final DemoState demoState;
+  final ValueChanged<DemoState> onDemoStateChanged;
+
+  @override
+  ConsumerState<_KoshyaPreviewShell> createState() =>
+      _KoshyaPreviewShellState();
+}
+
+class _KoshyaPreviewShellState extends ConsumerState<_KoshyaPreviewShell> {
   static const double _frameWidth = 393;
   static const double _frameHeight = 852;
   static const double _desktopFrameBreakpoint = 520;
@@ -172,8 +182,16 @@ class _KoshyaPreviewShell extends ConsumerWidget {
     bottom: 34,
   );
 
-  final DemoState demoState;
-  final ValueChanged<DemoState> onDemoStateChanged;
+  final KPopupRouteTracker _popupTracker = KPopupRouteTracker();
+
+  @override
+  void dispose() {
+    _popupTracker.dispose();
+    super.dispose();
+  }
+
+  DemoState get demoState => widget.demoState;
+  ValueChanged<DemoState> get onDemoStateChanged => widget.onDemoStateChanged;
 
   List<KoshyaDevTool> _previewDevTools() {
     if (!kDebugMode) return const [];
@@ -287,7 +305,7 @@ class _KoshyaPreviewShell extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final usePhoneFrame = kIsWeb || screenWidth >= _desktopFrameBreakpoint;
 
@@ -295,6 +313,9 @@ class _KoshyaPreviewShell extends ConsumerWidget {
       title: 'Koshya Preview',
       debugShowCheckedModeBanner: false,
       theme: KoshyaTheme.dark,
+      navigatorObservers: [
+        KPopupRouteObserver(_popupTracker.count, tracker: _popupTracker),
+      ],
       home: usePhoneFrame
           ? Scaffold(
               backgroundColor: KColors.dark.canvas,
@@ -326,6 +347,7 @@ class _KoshyaPreviewShell extends ConsumerWidget {
                               clipBehavior: Clip.antiAlias,
                               child: KoshyaApp(
                                 devTools: _previewDevTools(),
+                                popupRouteTracker: _popupTracker,
                                 builder: (appContext, child) => MediaQuery(
                                   data: MediaQuery.of(appContext).copyWith(
                                     size: const Size(_frameWidth, _frameHeight),
@@ -367,7 +389,10 @@ class _KoshyaPreviewShell extends ConsumerWidget {
                     child: MediaQuery.removePadding(
                       context: context,
                       removeTop: true,
-                      child: KoshyaApp(devTools: _previewDevTools()),
+                      child: KoshyaApp(
+                        devTools: _previewDevTools(),
+                        popupRouteTracker: _popupTracker,
+                      ),
                     ),
                   ),
                 ],

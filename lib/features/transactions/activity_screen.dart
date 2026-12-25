@@ -13,6 +13,7 @@ import 'package:koshya/features/transactions/activity_formatters.dart';
 import 'package:koshya/features/transactions/add_transaction_sheet.dart';
 import 'package:koshya/features/transactions/category_picker_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
+import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -283,46 +284,44 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                         minHeight: KSize.touchMin,
                         borderRadius: BorderRadius.circular(KRadius.pill),
                         builder: (context, state) {
-                          return Container(
-                            width: KSize.touchMin,
-                            height: KSize.touchMin,
-                            decoration: BoxDecoration(
-                              color: state.pressed
-                                  ? context.kColors.silver
-                                  : KColors.transparent,
-                              borderRadius: BorderRadius.circular(KRadius.pill),
-                              border: state.focused
-                                  ? Border.all(
-                                      color: context.kColors.ink,
-                                      width: KStroke.focus,
-                                    )
-                                  : null,
-                            ),
-                            alignment: Alignment.center,
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                KIcon(
-                                  'sliders',
-                                  size: KGlassMetrics.searchIconSize,
-                                  color: hasSheetFilter
-                                      ? context.kColors.ink
-                                      : context.kColors.textSecondary,
-                                ),
-                                if (hasSheetFilter)
-                                  Positioned(
-                                    right: -2,
-                                    top: -2,
-                                    child: Container(
-                                      width: KGlassMetrics.activeDotSize,
-                                      height: KGlassMetrics.activeDotSize,
-                                      decoration: BoxDecoration(
-                                        color: context.kColors.ink,
-                                        shape: BoxShape.circle,
-                                      ),
+                          return KGlassControlSurface(
+                            borderRadius: BorderRadius.circular(KRadius.pill),
+                            variant: hasSheetFilter
+                                ? KGlassControlVariant.selected
+                                : KGlassControlVariant.subtle,
+                            pressed: state.pressed,
+                            focused: state.focused,
+                            strongRing: hasSheetFilter,
+                            child: SizedBox(
+                              width: KSize.touchMin,
+                              height: KSize.touchMin,
+                              child: Center(
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    KIcon(
+                                      'sliders',
+                                      size: KGlassMetrics.searchIconSize,
+                                      color: hasSheetFilter
+                                          ? context.kColors.ink
+                                          : context.kColors.textSecondary,
                                     ),
-                                  ),
-                              ],
+                                    if (hasSheetFilter)
+                                      Positioned(
+                                        right: -2,
+                                        top: -2,
+                                        child: Container(
+                                          width: KGlassMetrics.activeDotSize,
+                                          height: KGlassMetrics.activeDotSize,
+                                          decoration: BoxDecoration(
+                                            color: context.kColors.ink,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
                             ),
                           );
                         },
@@ -519,37 +518,35 @@ class _RemovableFilterChip extends StatelessWidget {
         builder: (context, state) => Center(
           widthFactor: 1.0,
           heightFactor: 1.0,
-          child: Container(
-            constraints: const BoxConstraints(
-              minHeight: KGlassMetrics.chipVisualHeight,
-            ),
+          child: KGlassControlSurface(
+            borderRadius: BorderRadius.circular(KRadius.pill),
+            variant: KGlassControlVariant.selected,
+            pressed: state.pressed,
+            focused: state.focused,
+            strongRing: true,
             padding: const EdgeInsets.symmetric(
               horizontal: KSpace.md,
               vertical: KSpace.xs,
             ),
-            decoration: BoxDecoration(
-              color: state.pressed
-                  ? Color.lerp(p.ink, p.surface, 0.24)!
-                  : p.ink,
-              borderRadius: BorderRadius.circular(KRadius.pill),
-              border: state.focused
-                  ? Border.all(color: p.borderStrong, width: KStroke.focus)
-                  : null,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: label.contains(RegExp(r'\s')) ? null : 1,
-                    softWrap: label.contains(RegExp(r'\s')),
-                    style: KText.chip.copyWith(color: p.onInk),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: KGlassMetrics.chipVisualHeight - KSpace.sm,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: label.contains(RegExp(r'\s')) ? null : 1,
+                      softWrap: label.contains(RegExp(r'\s')),
+                      style: KText.chip.copyWith(color: p.ink),
+                    ),
                   ),
-                ),
-                const SizedBox(width: KSpace.xs),
-                KIcon('x', size: KSpace.md, color: p.onInk),
-              ],
+                  const SizedBox(width: KSpace.xs),
+                  KIcon('x', size: KSpace.md, color: p.ink),
+                ],
+              ),
             ),
           ),
         ),
@@ -788,27 +785,46 @@ class _ActivityDateHeaderDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    // Keep 92% opaque canvasSticky (no blur) for WCAG AA contrast and zero
-    // scrolling blur cost (documented deviation from bg-canvas/60 backdrop-blur-xl).
-    return Container(
-      color: context.kColors.canvasSticky,
+    final p = context.kColors;
+    final showMask = overlapsContent || shrinkOffset > 0;
+    final ambientDy = KAmbientGlowScope.dyOf(context);
+    final viewportSize = MediaQuery.sizeOf(context);
+    final ambientOn = KEffectsScope.effectiveOf(context).ambient;
+
+    final labelRow = Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: KSpace.xl,
         vertical: KGlassMetrics.headerGap,
       ),
-      alignment: Alignment.centerLeft,
-      child: Semantics(
-        header: true,
-        child: Text(
-          label,
-          maxLines: 1,
-          softWrap: false,
-          overflow: TextOverflow.ellipsis,
-          style: KText.dateHeader.copyWith(
-            color: context.kColors.textSecondary,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Semantics(
+          header: true,
+          child: Text(
+            label,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: KText.dateHeader.copyWith(color: p.textSecondary),
           ),
         ),
       ),
+    );
+
+    if (!showMask) {
+      return labelRow;
+    }
+
+    // Blend seamlessly into the ambient glow with zero BackdropFilter:
+    // repaint only the deterministic radial glow layer aligned to screen Y
+    // behind a soft canvas wash so scrolled rows underneath stay unreadable
+    // while no solid black band cuts through the glow.
+    return _BlendedStickyHeaderBackdrop(
+      palette: p,
+      viewportSize: viewportSize,
+      ambientDy: ambientDy,
+      ambientOn: ambientOn,
+      child: labelRow,
     );
   }
 
@@ -817,6 +833,115 @@ class _ActivityDateHeaderDelegate extends SliverPersistentHeaderDelegate {
     return label != oldDelegate.label ||
         textScaler != oldDelegate.textScaler ||
         textDirection != oldDelegate.textDirection;
+  }
+}
+
+class _BlendedStickyHeaderBackdrop extends StatelessWidget {
+  const _BlendedStickyHeaderBackdrop({
+    required this.palette,
+    required this.viewportSize,
+    required this.ambientDy,
+    required this.ambientOn,
+    required this.child,
+  });
+
+  final KPalette palette;
+  final Size viewportSize;
+  final double ambientDy;
+  final bool ambientOn;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ambientOn) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              palette.canvas,
+              palette.canvas.withValues(alpha: 0.94),
+              palette.canvas.withValues(alpha: 0.0),
+            ],
+            stops: const [0.0, 0.78, 1.0],
+          ),
+        ),
+        child: child,
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final renderObj = context.findRenderObject();
+        double headerY = 0;
+        if (renderObj is RenderBox && renderObj.attached) {
+          headerY = renderObj.localToGlobal(Offset.zero).dy;
+        }
+        return ClipRect(
+          child: CustomPaint(
+            painter: _StickyAmbientHeaderPainter(
+              palette: palette,
+              viewportSize: viewportSize,
+              ambientOffsetY: ambientDy - headerY,
+            ),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StickyAmbientHeaderPainter extends CustomPainter {
+  const _StickyAmbientHeaderPainter({
+    required this.palette,
+    required this.viewportSize,
+    required this.ambientOffsetY,
+  });
+
+  final KPalette palette;
+  final Size viewportSize;
+  final double ambientOffsetY;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    // Opaque canvas + exact aligned ambient glow keeps scrolled rows fully
+    // unreadable underneath while eliminating the flat black band.
+    canvas.saveLayer(
+      rect,
+      Paint()..color = palette.canvas.withValues(alpha: 1.0),
+    );
+    canvas.drawRect(rect, Paint()..color = palette.canvas);
+    canvas.save();
+    canvas.translate(0, ambientOffsetY);
+    paintAmbientEllipses(canvas, viewportSize, palette);
+    canvas.restore();
+    // Feather the bottom 22% so rows fade softly instead of hitting a hard cut.
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            palette.canvas.withValues(alpha: 0.96),
+            palette.canvas.withValues(alpha: 0.94),
+            palette.canvas.withValues(alpha: 0.0),
+          ],
+          stops: const [0.0, 0.78, 1.0],
+        ).createShader(rect),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _StickyAmbientHeaderPainter oldDelegate) {
+    return oldDelegate.palette != palette ||
+        oldDelegate.viewportSize != viewportSize ||
+        (oldDelegate.ambientOffsetY - ambientOffsetY).abs() > 0.5;
   }
 }
 

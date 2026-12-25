@@ -1,5 +1,6 @@
 import 'package:koshya/ui/components/k_button.dart';
 import 'package:koshya/ui/components/k_icon.dart';
+import 'package:koshya/ui/components/k_surfaces.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,19 +31,19 @@ class KEmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
+          SizedBox(
             width: KSize.input,
             height: KSize.input,
-            decoration: BoxDecoration(
-              color: p.surfaceMuted,
+            child: KGlassControlSurface(
               borderRadius: BorderRadius.circular(KRadius.pill),
-            ),
-            alignment: Alignment.center,
-            child: IconTheme(
-              data: IconThemeData(color: p.textSecondary, size: KSpace.xxl),
-              child:
-                  icon ??
-                  KIcon('tag', color: p.textSecondary, size: KSpace.xxl),
+              child: Center(
+                child: IconTheme(
+                  data: IconThemeData(color: p.textSecondary, size: KSpace.xxl),
+                  child:
+                      icon ??
+                      KIcon('tag', color: p.textSecondary, size: KSpace.xxl),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: KSpace.lg),

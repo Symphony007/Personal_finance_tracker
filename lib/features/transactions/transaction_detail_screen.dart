@@ -349,8 +349,13 @@ class TransactionDetailScreen extends ConsumerWidget {
       if (canEditCategory)
         (
           label: 'Category',
-          value: Row(
-            mainAxisSize: MainAxisSize.min,
+          value: Wrap(
+            spacing: KSpace.sm,
+            runSpacing: KSpace.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: MediaQuery.textScalerOf(context).scale(1.0) > 1.3
+                ? WrapAlignment.start
+                : WrapAlignment.end,
             children: [
               KCategoryTile(
                 iconName: cat == null
@@ -359,15 +364,12 @@ class TransactionDetailScreen extends ConsumerWidget {
                 size: KSize.iconCircle,
                 isMuted: cat == null,
               ),
-              const SizedBox(width: KSpace.sm),
-              Flexible(
-                child: KChip(
-                  label: cat?.name ?? 'Needs category',
-                  variant: cat != null
-                      ? KChipVariant.selected
-                      : KChipVariant.standard,
-                  onPressed: () => unawaited(pickCategory()),
-                ),
+              KChip(
+                label: cat?.name ?? 'Needs category',
+                variant: cat != null
+                    ? KChipVariant.selected
+                    : KChipVariant.standard,
+                onPressed: () => unawaited(pickCategory()),
               ),
             ],
           ),
@@ -422,12 +424,16 @@ class TransactionDetailScreen extends ConsumerWidget {
           const SizedBox(height: KSpace.xs),
           Align(
             alignment: Alignment.centerLeft,
-            child: KAmountText(
-              amount: amountText,
-              tone: tone,
-              style: KAmountStyle.addHero,
-              textAlign: TextAlign.left,
-              animateChanges: false,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: KAmountText(
+                amount: amountText,
+                tone: tone,
+                style: KAmountStyle.addHero,
+                textAlign: TextAlign.left,
+                animateChanges: false,
+              ),
             ),
           ),
           const SizedBox(height: KSpace.md),
@@ -435,14 +441,11 @@ class TransactionDetailScreen extends ConsumerWidget {
             spacing: KSpace.sm,
             runSpacing: KSpace.xs,
             children: [
-              Container(
+              KGlassControlSurface(
+                borderRadius: BorderRadius.circular(KRadius.pill),
                 padding: const EdgeInsets.symmetric(
                   horizontal: KSpace.md,
                   vertical: KSpace.xs + 2,
-                ),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(KRadius.pill),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -453,26 +456,25 @@ class TransactionDetailScreen extends ConsumerWidget {
                       color: isRefund && !tx.isVoided ? p.received : p.ink,
                     ),
                     const SizedBox(width: KGlassMetrics.chipIconGap),
-                    Text(
-                      tx.isVoided
-                          ? 'Failed / reversed'
-                          : (isRefund ? 'Refund' : 'Confirmed'),
-                      style: KText.dateHeader.copyWith(
-                        color: isRefund && !tx.isVoided ? p.received : p.ink,
+                    Flexible(
+                      child: Text(
+                        tx.isVoided
+                            ? 'Failed / reversed'
+                            : (isRefund ? 'Refund' : 'Confirmed'),
+                        style: KText.dateHeader.copyWith(
+                          color: isRefund && !tx.isVoided ? p.received : p.ink,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
               if (isExpense && refundedPaise > 0)
-                Container(
+                KGlassControlSurface(
+                  borderRadius: BorderRadius.circular(KRadius.pill),
                   padding: const EdgeInsets.symmetric(
                     horizontal: KSpace.md,
                     vertical: KSpace.xs + 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(KRadius.pill),
                   ),
                   child: Text(
                     'Refunded ${Money.fromPaise(refundedPaise).format()}',
@@ -493,21 +495,34 @@ class TransactionDetailScreen extends ConsumerWidget {
                         top: BorderSide(color: p.hairline, width: KStroke.thin),
                       ),
               ),
-              child: Row(
-                children: [
-                  Text(
-                    rows[i].label,
-                    style: KText.body.copyWith(color: p.textSecondary),
-                  ),
-                  const SizedBox(width: KSpace.lg),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: rows[i].value,
+              child: MediaQuery.textScalerOf(context).scale(1.0) > 1.3
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          rows[i].label,
+                          style: KText.body.copyWith(color: p.textSecondary),
+                        ),
+                        const SizedBox(height: KSpace.xs),
+                        rows[i].value,
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Text(
+                          rows[i].label,
+                          style: KText.body.copyWith(color: p.textSecondary),
+                        ),
+                        const SizedBox(width: KSpace.lg),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: rows[i].value,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
             ),
           if (isExpense && linkedRefunds.isNotEmpty) ...[
             const SizedBox(height: KSpace.xxl),
@@ -539,7 +554,7 @@ class TransactionDetailScreen extends ConsumerWidget {
             if (remainingRefundablePaise > 0)
               KButton(
                 label: 'Add refund',
-                variant: KButtonVariant.secondary,
+                variant: KButtonVariant.primary,
                 leadingIcon: const KIcon('repeat', size: KSpace.lg + 2),
                 fullWidth: true,
                 onPressed: () => unawaited(

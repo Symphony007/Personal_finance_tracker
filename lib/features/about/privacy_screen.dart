@@ -106,14 +106,7 @@ class _PrivacyDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: KSpace.xl),
-      child: Divider(
-        height: KStroke.thin,
-        thickness: KStroke.thin,
-        color: context.kColors.hairline,
-      ),
-    );
+    return const SizedBox(height: KSpace.lg);
   }
 }
 
@@ -131,43 +124,47 @@ class _PrivacySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            KIcon(iconName, size: KSpace.lg, color: p.textSecondary),
-            const SizedBox(width: KSpace.sm),
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: KText.sectionTitle.copyWith(color: p.ink),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: KSpace.md),
-        for (var i = 0; i < points.length; i++) ...[
-          if (i > 0) const SizedBox(height: KSpace.sm),
+    return KGlassControlSurface(
+      borderRadius: BorderRadius.circular(KRadius.card),
+      padding: const EdgeInsets.all(KSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text('·', style: KText.body.copyWith(color: p.textSecondary)),
+              KIcon(iconName, size: KSpace.lg, color: p.textSecondary),
               const SizedBox(width: KSpace.sm),
               Expanded(
-                child: Text(
-                  points[i],
-                  style: KText.body.copyWith(color: p.textSecondary),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: KText.sectionTitle.copyWith(color: p.ink),
+                  ),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: KSpace.md),
+          for (var i = 0; i < points.length; i++) ...[
+            if (i > 0) const SizedBox(height: KSpace.sm),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('·', style: KText.body.copyWith(color: p.textSecondary)),
+                const SizedBox(width: KSpace.sm),
+                Expanded(
+                  child: Text(
+                    points[i],
+                    style: KText.body.copyWith(color: p.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

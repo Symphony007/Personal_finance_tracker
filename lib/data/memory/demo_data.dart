@@ -71,7 +71,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
       note: 'Monthly salary credit',
     ),
     newCategoryName: 'Salary',
-    iconKey: 'briefcase',
+    iconKey: 'wallet',
   );
   await save(
     TransactionDraft(
@@ -105,7 +105,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
       note: 'UI design consultation invoice',
     ),
     newCategoryName: 'Freelance',
-    iconKey: 'laptop',
+    iconKey: 'tech_gadgets',
   );
 
   // 2) Core daily expenses (~6 expense categories = 8 total categories).
@@ -119,7 +119,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
       note: 'Swiggy lunch order',
     ),
     newCategoryName: 'Food & Dining',
-    iconKey: 'utensils',
+    iconKey: 'food_dining',
   );
 
   // Partial refund on the Swiggy lunch order, reusing Food & Dining.
@@ -155,7 +155,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
           useCash: false,
           note: 'DMart monthly groceries',
           category: 'Groceries',
-          icon: 'shopping-basket',
+          icon: 'groceries',
         ),
         (
           daysAgo: 81,
@@ -164,7 +164,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
           useCash: true,
           note: 'Morning cutting chai and bun',
           category: 'Coffee & Chai',
-          icon: 'coffee',
+          icon: 'food_dining',
         ),
         (
           daysAgo: 78,
@@ -173,7 +173,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
           useCash: false,
           note: 'Broadband fiber bill',
           category: 'Bills & Recharge',
-          icon: 'receipt',
+          icon: 'bills_utilities',
         ),
         (
           daysAgo: 73,
@@ -182,7 +182,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
           useCash: false,
           note: 'Metro card topup',
           category: 'Transport',
-          icon: 'train',
+          icon: 'transport',
         ),
         (
           daysAgo: 69,
@@ -191,7 +191,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
           useCash: false,
           note: 'Pharmacy vitamins',
           category: 'Health & Care',
-          icon: 'heart-pulse',
+          icon: 'health',
         ),
         (
           daysAgo: 64,
@@ -462,7 +462,7 @@ Future<KoshyaRepositories> buildHeavyRepositories({
   const expenseCategories = <({String name, String icon, List<String> notes})>[
     (
       name: 'Food & Dining',
-      icon: 'utensils',
+      icon: 'food_dining',
       notes: [
         'Swiggy lunch order',
         'Dinner with friends',
@@ -473,7 +473,7 @@ Future<KoshyaRepositories> buildHeavyRepositories({
     ),
     (
       name: 'Groceries',
-      icon: 'shopping-basket',
+      icon: 'groceries',
       notes: [
         'DMart groceries',
         'Zepto vegetables',
@@ -484,7 +484,7 @@ Future<KoshyaRepositories> buildHeavyRepositories({
     ),
     (
       name: 'Coffee & Chai',
-      icon: 'coffee',
+      icon: 'food_dining',
       notes: [
         'Morning cutting chai',
         'Evening masala chai',
@@ -494,7 +494,7 @@ Future<KoshyaRepositories> buildHeavyRepositories({
     ),
     (
       name: 'Transport',
-      icon: 'train',
+      icon: 'transport',
       notes: [
         'Metro card topup',
         'Rapido auto commute',
@@ -505,7 +505,7 @@ Future<KoshyaRepositories> buildHeavyRepositories({
     ),
     (
       name: 'Bills & Recharge',
-      icon: 'receipt',
+      icon: 'bills_utilities',
       notes: [
         'Broadband fiber bill',
         'Prepaid mobile recharge',
@@ -515,7 +515,7 @@ Future<KoshyaRepositories> buildHeavyRepositories({
     ),
     (
       name: 'Health & Care',
-      icon: 'heart-pulse',
+      icon: 'health',
       notes: [
         'Pharmacy medicines',
         'Clinic consultation',
@@ -525,7 +525,7 @@ Future<KoshyaRepositories> buildHeavyRepositories({
     ),
     (
       name: 'Shopping',
-      icon: 'shopping-bag',
+      icon: 'shopping_clothing',
       notes: [
         'Amazon household item',
         'Flipkart cables',
@@ -535,7 +535,7 @@ Future<KoshyaRepositories> buildHeavyRepositories({
     ),
     (
       name: 'Entertainment',
-      icon: 'film',
+      icon: 'social',
       notes: [
         'Movie tickets',
         'Streaming subscription',
@@ -548,17 +548,17 @@ Future<KoshyaRepositories> buildHeavyRepositories({
   const incomeCategories = <({String name, String icon, List<String> notes})>[
     (
       name: 'Salary',
-      icon: 'briefcase',
+      icon: 'wallet',
       notes: ['Monthly salary credit', 'Performance bonus'],
     ),
     (
       name: 'Freelance',
-      icon: 'laptop',
+      icon: 'tech_gadgets',
       notes: ['Design consultation invoice', 'Website audit fee'],
     ),
     (
       name: 'Interest',
-      icon: 'percent',
+      icon: 'coin',
       notes: ['Savings interest credit', 'FD quarterly payout'],
     ),
   ];
@@ -762,7 +762,7 @@ Future<KoshyaRepositories> buildFigmaReferenceRepositories({
       note: 'Amazon order',
     ),
     newCategoryName: 'Shopping',
-    iconKey: 'shopping-bag',
+    iconKey: 'shopping_clothing',
   );
 
   // 10 Nov (today - 4 days)
@@ -776,7 +776,7 @@ Future<KoshyaRepositories> buildFigmaReferenceRepositories({
       note: 'Dinner at Barbeque Nation',
     ),
     newCategoryName: 'Food & Dining',
-    iconKey: 'utensils',
+    iconKey: 'food_dining',
   );
 
   // 12 Nov (today - 2 days) — order reversed by time DESC: refund, Jio, Auto
@@ -790,7 +790,7 @@ Future<KoshyaRepositories> buildFigmaReferenceRepositories({
       note: 'Auto rickshaw',
     ),
     newCategoryName: 'Transport',
-    iconKey: 'car',
+    iconKey: 'transport',
   );
   await save(
     TransactionDraft(
@@ -802,7 +802,7 @@ Future<KoshyaRepositories> buildFigmaReferenceRepositories({
       note: 'Jio recharge',
     ),
     newCategoryName: 'Bills',
-    iconKey: 'receipt',
+    iconKey: 'bills_utilities',
   );
   await save(
     TransactionDraft(
@@ -839,7 +839,7 @@ Future<KoshyaRepositories> buildFigmaReferenceRepositories({
       note: 'BigBasket order',
     ),
     newCategoryName: 'Groceries',
-    iconKey: 'shopping-basket',
+    iconKey: 'groceries',
   );
   await save(
     TransactionDraft(
@@ -851,7 +851,7 @@ Future<KoshyaRepositories> buildFigmaReferenceRepositories({
       note: 'Salary, Acme Pvt Ltd',
     ),
     newCategoryName: 'Salary',
-    iconKey: 'coins',
+    iconKey: 'coin',
   );
 
   // Today — Blue Tokai Coffee, Uber to office, Paid to R. Menon

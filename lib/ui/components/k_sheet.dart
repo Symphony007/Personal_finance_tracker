@@ -105,9 +105,12 @@ class _KSheetState extends State<KSheet> with SingleTickerProviderStateMixin {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
-            label: 'Drag handle, swipe down to close',
+            button: true,
+            label: 'Drag handle, swipe down or tap to close',
+            excludeSemantics: true,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
+              onTap: widget.onClose,
               onVerticalDragStart: _onDragStart,
               onVerticalDragUpdate: _onDragUpdate,
               onVerticalDragEnd: _onDragEnd,

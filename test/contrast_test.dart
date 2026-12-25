@@ -221,6 +221,43 @@ void _verifyPalette(
       );
     }
   }
+
+  // Unified non-blurred glass controls (inputs, chips, settings groups) over
+  // canvas + brightest ambient glow, plus selected navBead inside glass sheets.
+  for (final backdrop in <String, Color>{
+    'black': const Color(0xFF000000),
+    'ambient1': glassBackdrops['ambient1']!,
+  }.entries) {
+    final controlTop = Color.alphaBlend(p.glassFillTop, backdrop.value);
+    final controlBottom = Color.alphaBlend(p.glassFillBottom, backdrop.value);
+    final secTop = _contrastRatio(p.textSecondary, controlTop);
+    final secBottom = _contrastRatio(p.textSecondary, controlBottom);
+    final inkTop = _contrastRatio(p.ink, controlTop);
+    // ignore: avoid_print
+    print(
+      '[$themeName] control textSecondary top/bottom over ${backdrop.key}: '
+      '${secTop.toStringAsFixed(2)}:1 / ${secBottom.toStringAsFixed(2)}:1 (ink ${inkTop.toStringAsFixed(2)}:1)',
+    );
+    expect(secTop, greaterThanOrEqualTo(4.5));
+    expect(secBottom, greaterThanOrEqualTo(4.5));
+    expect(inkTop, greaterThanOrEqualTo(4.5));
+  }
+  for (final backdrop in glassBackdrops.entries) {
+    final sheetTop = Color.alphaBlend(p.glassSheetFillTop, backdrop.value);
+    final controlInSheet = Color.alphaBlend(p.glassFillTop, sheetTop);
+    final beadInSheet = Color.alphaBlend(p.navBead, sheetTop);
+    final inkCtrl = _contrastRatio(p.ink, controlInSheet);
+    final inkBead = _contrastRatio(p.ink, beadInSheet);
+    final secCtrl = _contrastRatio(p.textSecondary, controlInSheet);
+    // ignore: avoid_print
+    print(
+      '[$themeName] sheet control ink/sec & selected bead ink over ${backdrop.key}: '
+      '${inkCtrl.toStringAsFixed(2)}:1 / ${secCtrl.toStringAsFixed(2)}:1 / ${inkBead.toStringAsFixed(2)}:1',
+    );
+    expect(inkCtrl, greaterThanOrEqualTo(4.5));
+    expect(secCtrl, greaterThanOrEqualTo(4.5));
+    expect(inkBead, greaterThanOrEqualTo(4.5));
+  }
 }
 
 void main() {

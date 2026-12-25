@@ -19,6 +19,7 @@ class KoshyaApp extends ConsumerStatefulWidget {
     this.builder,
     this.devTools = const [],
     this.initialLocation,
+    this.popupRouteTracker,
   });
 
   /// Optional wrapper around the router navigator (for example, to inject
@@ -31,6 +32,10 @@ class KoshyaApp extends ConsumerStatefulWidget {
   /// Optional initial route (e.g. `/onboarding` on first launch before `runApp`).
   final String? initialLocation;
 
+  /// Optional shared popup tracker when [KoshyaApp] is hosted inside an outer
+  /// `MaterialApp` (such as `lib/main_preview.dart`).
+  final KPopupRouteTracker? popupRouteTracker;
+
   @override
   ConsumerState<KoshyaApp> createState() => _KoshyaAppState();
 }
@@ -40,7 +45,10 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp>
   late final GoRouter _router = createKoshyaRouter(
     devTools: widget.devTools,
     initialLocation: widget.initialLocation,
+    popupRouteTracker: widget.popupRouteTracker,
   );
+
+  bool _appVisible = true;
 
   @override
   void initState() {
@@ -51,6 +59,10 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final visible = state == AppLifecycleState.resumed;
+    if (visible != _appVisible && mounted) {
+      setState(() => _appVisible = visible);
+    }
     final lockController = ref.read(appLockControllerProvider.notifier);
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
@@ -100,11 +112,17 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp>
                 ? Stack(
                     fit: StackFit.expand,
                     children: [
-                      Offstage(offstage: true, child: wrapped),
-                      const AppLockScreen(),
+                      TickerMode(
+                        enabled: false,
+                        child: Offstage(offstage: true, child: wrapped),
+                      ),
+                      TickerMode(
+                        enabled: _appVisible,
+                        child: const AppLockScreen(),
+                      ),
                     ],
                   )
-                : wrapped,
+                : TickerMode(enabled: _appVisible, child: wrapped),
           );
         },
       ),

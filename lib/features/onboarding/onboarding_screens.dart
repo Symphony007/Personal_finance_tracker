@@ -105,7 +105,7 @@ class _SplashScreenState extends State<SplashScreen>
                   0.80,
                   Text(
                     'Koshya',
-                    style: KText.serifSplash.copyWith(color: p.ink),
+                    style: KText.splashWordmark.copyWith(color: p.ink),
                   ),
                 ),
                 const SizedBox(height: KSpace.lg),
@@ -293,52 +293,65 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     final animDur = reduceMotion
                         ? KMotion.reduceMotion
                         : KMotion.onboardingSlide;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KSpace.xl,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Center(
-                              child: AnimatedOpacity(
+                    return LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KSpace.xl,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: KSpace.lg,
+                                ),
+                                child: Center(
+                                  child: AnimatedOpacity(
+                                    opacity: active ? 1.0 : 0.0,
+                                    duration: animDur,
+                                    curve: KMotion.apple,
+                                    child: AnimatedScale(
+                                      scale: active || reduceMotion
+                                          ? 1.0
+                                          : 0.90,
+                                      duration: animDur,
+                                      curve: KMotion.apple,
+                                      child: _OnboardingLayers(variant: k),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              AnimatedOpacity(
                                 opacity: active ? 1.0 : 0.0,
                                 duration: animDur,
                                 curve: KMotion.apple,
-                                child: AnimatedScale(
-                                  scale: active || reduceMotion ? 1.0 : 0.90,
-                                  duration: animDur,
-                                  curve: KMotion.apple,
-                                  child: _OnboardingLayers(variant: k),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _slides[k].title,
+                                      style: KText.onboardingTitle.copyWith(
+                                        color: p.ink,
+                                      ),
+                                    ),
+                                    const SizedBox(height: KSpace.md),
+                                    Text(
+                                      _slides[k].body,
+                                      style: KText.input.copyWith(
+                                        color: p.textSecondary,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ),
+                            ],
                           ),
-                          AnimatedOpacity(
-                            opacity: active ? 1.0 : 0.0,
-                            duration: animDur,
-                            curve: KMotion.apple,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _slides[k].title,
-                                  style: KText.serifOnboarding.copyWith(
-                                    color: p.ink,
-                                  ),
-                                ),
-                                const SizedBox(height: KSpace.md),
-                                Text(
-                                  _slides[k].body,
-                                  style: KText.input.copyWith(
-                                    color: p.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     );
                   },
@@ -661,76 +674,107 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       backgroundColor: p.canvas,
       body: KAmbientGlow(
         paused: true,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            KSpace.xl,
-            topPad,
-            KSpace.xl,
-            bottomPad + media.viewInsets.bottom,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: KSpace.xxl),
-              Text(
-                'Make it yours',
-                style: KText.serifOnboarding.copyWith(color: p.ink),
-              ),
-              const SizedBox(height: KSpace.sm),
-              Text(
-                'Just a name. You can change it any time.',
-                style: KText.input.copyWith(color: p.textSecondary),
-              ),
-              const SizedBox(height: KSpace.xxxl),
-              Center(
-                child: KAvatar(
-                  name: _nameController.text.isEmpty
-                      ? 'K'
-                      : _nameController.text,
-                  size: KGlassMetrics.avatarProfile,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              KSpace.xl,
+              topPad,
+              KSpace.xl,
+              bottomPad + media.viewInsets.bottom,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: math.max(
+                  0.0,
+                  constraints.maxHeight -
+                      topPad -
+                      bottomPad -
+                      media.viewInsets.bottom,
                 ),
               ),
-              const SizedBox(height: KSpace.xxxl),
-              KTextField(
-                label: 'Your name',
-                hintText: 'e.g. Aarav',
-                controller: _nameController,
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _finish(),
-              ),
-              const SizedBox(height: KSpace.lg),
-              Row(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  KIcon('lock', size: KSpace.lg, color: p.textSecondary),
-                  const SizedBox(width: KSpace.sm),
-                  Expanded(
-                    child: Text(
-                      'You can add a PIN or fingerprint lock later in More → App lock.',
-                      style: KText.secondary.copyWith(color: p.textSecondary),
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: KSpace.xxl),
+                      Text(
+                        'Make it yours',
+                        style: KText.onboardingTitle.copyWith(color: p.ink),
+                      ),
+                      const SizedBox(height: KSpace.sm),
+                      Text(
+                        'Just a name. You can change it any time.',
+                        style: KText.input.copyWith(color: p.textSecondary),
+                      ),
+                      const SizedBox(height: KSpace.xxxl),
+                      Center(
+                        child: KAvatar(
+                          name: _nameController.text.isEmpty
+                              ? 'K'
+                              : _nameController.text,
+                          size: KGlassMetrics.avatarProfile,
+                        ),
+                      ),
+                      const SizedBox(height: KSpace.xxxl),
+                      KTextField(
+                        label: 'Your name',
+                        hintText: 'e.g. Aarav',
+                        controller: _nameController,
+                        onChanged: (_) => setState(() {}),
+                        onSubmitted: (_) => _finish(),
+                      ),
+                      const SizedBox(height: KSpace.lg),
+                      Row(
+                        children: [
+                          KIcon(
+                            'lock',
+                            size: KSpace.lg,
+                            color: p.textSecondary,
+                          ),
+                          const SizedBox(width: KSpace.sm),
+                          Expanded(
+                            child: Text(
+                              'You can add a PIN or fingerprint lock later in More → App lock.',
+                              style: KText.secondary.copyWith(
+                                color: p.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: KSpace.lg),
+                      Row(
+                        children: [
+                          KIcon(
+                            'shield',
+                            size: KSpace.lg,
+                            color: p.textSecondary,
+                          ),
+                          const SizedBox(width: KSpace.sm),
+                          Expanded(
+                            child: Text(
+                              'No account needed. Your data stays on this phone.',
+                              style: KText.secondary.copyWith(
+                                color: p.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: KSpace.xl),
+                    ],
+                  ),
+                  KButton(
+                    label: 'Get started',
+                    fullWidth: true,
+                    onPressed: _finish,
                   ),
                 ],
               ),
-              const SizedBox(height: KSpace.lg),
-              Row(
-                children: [
-                  KIcon('shield', size: KSpace.lg, color: p.textSecondary),
-                  const SizedBox(width: KSpace.sm),
-                  Expanded(
-                    child: Text(
-                      'No account needed. Your data stays on this phone.',
-                      style: KText.secondary.copyWith(color: p.textSecondary),
-                    ),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              KButton(
-                label: 'Get started',
-                fullWidth: true,
-                onPressed: _finish,
-              ),
-            ],
+            ),
           ),
         ),
       ),

@@ -28,16 +28,11 @@ class KCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.kColors;
     final radius = BorderRadius.circular(KRadius.card);
     if (onTap == null && enabled) {
-      return Container(
+      return KGlassControlSurface(
+        borderRadius: radius,
         padding: padding,
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: radius,
-          boxShadow: kCardShadows(p),
-        ),
         child: child,
       );
     }
@@ -54,28 +49,18 @@ class KCard extends StatelessWidget {
         minHeight: KSize.touchMin,
         borderRadius: radius,
         builder: (context, state) {
-          final targetBg = state.disabled
-              ? p.surfaceMuted
-              : (state.pressed ? p.surfaceMuted : p.surface);
-          return TweenAnimationBuilder<Color?>(
-            tween: ColorTween(end: targetBg),
-            duration: state.duration,
-            curve: state.curve,
-            builder: (context, animatedBg, _) {
-              return Container(
-                width: double.infinity,
-                padding: padding,
-                decoration: BoxDecoration(
-                  color: animatedBg ?? targetBg,
-                  borderRadius: radius,
-                  border: state.focused
-                      ? Border.all(color: p.ink, width: KStroke.focus)
-                      : null,
-                  boxShadow: state.focused ? null : kCardShadows(p),
-                ),
-                child: child,
-              );
-            },
+          return SizedBox(
+            width: double.infinity,
+            child: KGlassControlSurface(
+              borderRadius: radius,
+              variant: state.disabled
+                  ? KGlassControlVariant.disabled
+                  : KGlassControlVariant.standard,
+              pressed: state.pressed,
+              focused: state.focused,
+              padding: padding,
+              child: child,
+            ),
           );
         },
       ),
@@ -93,7 +78,7 @@ class KCard extends StatelessWidget {
         const SizedBox(height: KSpace.xs),
         Text(
           disabledReason!,
-          style: KText.caption.copyWith(color: p.textSecondary),
+          style: KText.caption.copyWith(color: context.kColors.textSecondary),
         ),
       ],
     );
