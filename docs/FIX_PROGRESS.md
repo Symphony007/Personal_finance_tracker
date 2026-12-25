@@ -12,7 +12,7 @@ Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `
 
 | ID | Summary | Status | Commit | Notes |
 |---|---|---|---|---|
-| `FIN-1` | Validate `existingTx` and active refund invariants on save/edit (+ UI kind/maxDate lock) | pending | — | |
+| `FIN-1` | Validate `existingTx` and active refund invariants on save/edit (+ UI kind/maxDate lock) | fixed | pending | Enforced in validator, Drift, InMemory, and Add sheet |
 | `FIN-2` | Fix `StateError: No element` on clock rollback / future-dated rows | pending | — | |
 | `FIN-3` | Negative net Spent sign & label (`Net refund`, never `+₹X` Spent) | pending | — | |
 | `FIN-4` | Surface negative-net / refund-only categories separately so totals reconcile | pending | — | |

@@ -216,7 +216,10 @@ class _AddTransactionSheetBodyState
     }
   }
 
-  Future<void> _pickDate(AddTransactionState state) async {
+  Future<void> _pickDate(
+    AddTransactionState state, {
+    LocalDate? earliestRefundDate,
+  }) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final controller = ref.read(addTransactionControllerProvider.notifier);
     final logic = controller.logic;
@@ -229,7 +232,17 @@ class _AddTransactionSheetBodyState
       state.occurredOn.day,
     );
     final first = DateTime(minDate.year, minDate.month, minDate.day);
-    final last = DateTime(today.year, today.month, today.day);
+    final rawLast = DateTime(today.year, today.month, today.day);
+    final refundCap = earliestRefundDate == null
+        ? null
+        : DateTime(
+            earliestRefundDate.year,
+            earliestRefundDate.month,
+            earliestRefundDate.day,
+          );
+    final last = (refundCap != null && refundCap.isBefore(rawLast))
+        ? (refundCap.isBefore(first) ? first : refundCap)
+        : rawLast;
     final safeInitial = initial.isAfter(last)
         ? last
         : (initial.isBefore(first) ? first : initial);
@@ -643,9 +656,42 @@ class _AddTransactionSheetBodyState
                           ),
                         ],
                         selectedValue: state.kind,
-                        onChanged: state.isSaving ? null : controller.setKind,
+                        onChanged:
+                            state.isSaving ||
+                                (state.editingBaseline?.kind ==
+                                        AddTransactionKind.spent &&
+                                    ref
+                                        .watch(
+                                          linkedRefundsProvider(
+                                            state.editingBaseline!.id,
+                                          ),
+                                        )
+                                        .isNotEmpty)
+                            ? null
+                            : controller.setKind,
                       ),
                     ),
+                    if (state.editingBaseline?.kind ==
+                            AddTransactionKind.spent &&
+                        ref
+                            .watch(
+                              linkedRefundsProvider(state.editingBaseline!.id),
+                            )
+                            .isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          KSpace.xl,
+                          KSpace.xs,
+                          KSpace.xl,
+                          0,
+                        ),
+                        child: Text(
+                          'Type is locked while this expense has refunds.',
+                          style: KText.caption.copyWith(
+                            color: context.kColors.textSecondary,
+                          ),
+                        ),
+                      ),
 
                     // 4. Amount in 48/72 hero style (instant update, no count-up)
                     Padding(
@@ -713,7 +759,28 @@ class _AddTransactionSheetBodyState
                             ),
                             onPressed: state.isSaving
                                 ? null
-                                : () => unawaited(_pickDate(state)),
+                                : () {
+                                    final baseline = state.editingBaseline;
+                                    LocalDate? earliestRefund;
+                                    if (baseline != null &&
+                                        baseline.kind ==
+                                            AddTransactionKind.spent) {
+                                      for (final r in ref.read(
+                                        linkedRefundsProvider(baseline.id),
+                                      )) {
+                                        if (earliestRefund == null ||
+                                            r.occurredOn < earliestRefund) {
+                                          earliestRefund = r.occurredOn;
+                                        }
+                                      }
+                                    }
+                                    unawaited(
+                                      _pickDate(
+                                        state,
+                                        earliestRefundDate: earliestRefund,
+                                      ),
+                                    );
+                                  },
                           ),
                           if (state.kind == AddTransactionKind.transfer) ...[
                             const SizedBox(width: KSpace.sm),

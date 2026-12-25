@@ -32,6 +32,26 @@ class InMemoryTransactionRepository implements TransactionRepository {
           ? _store.transactions[draft.refundOfId!]
           : null;
 
+      final existingTx = draft.id != null
+          ? _store.transactions[draft.id!]
+          : null;
+      LocalDate? earliestActiveRefundDate;
+      var hasActiveRefunds = false;
+      if (existingTx != null && existingTx.type == TransactionType.expense) {
+        for (final tx in _store.transactions.values) {
+          if (tx.isDeleted ||
+              tx.type != TransactionType.refund ||
+              tx.refundOfId != existingTx.id) {
+            continue;
+          }
+          hasActiveRefunds = true;
+          if (earliestActiveRefundDate == null ||
+              tx.occurredOn < earliestActiveRefundDate) {
+            earliestActiveRefundDate = tx.occurredOn;
+          }
+        }
+      }
+
       final existingRefundTotal = draft.refundOfId != null
           ? _sumConfirmedRefundsFor(
               draft.refundOfId!,
@@ -50,6 +70,9 @@ class InMemoryTransactionRepository implements TransactionRepository {
         toAccount: toAccount,
         category: existingCategory,
         refundTarget: refundTarget,
+        existingTransaction: existingTx,
+        hasActiveRefunds: hasActiveRefunds,
+        earliestActiveRefundDate: earliestActiveRefundDate,
         existingConfirmedRefundsTotal: existingRefundTotal,
         existingExpenseRefundsTotal: existingExpenseRefundsTotal,
       );
@@ -93,9 +116,6 @@ class InMemoryTransactionRepository implements TransactionRepository {
         }
       }
 
-      final existingTx = draft.id != null
-          ? _store.transactions[draft.id!]
-          : null;
       final txId = existingTx?.id ?? draft.id ?? _store.idGenerator.nextId();
 
       final savedTx = Transaction(

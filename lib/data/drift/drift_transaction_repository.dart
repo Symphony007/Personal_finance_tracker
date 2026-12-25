@@ -46,6 +46,32 @@ class DriftTransactionRepository implements TransactionRepository {
               _db.transactions,
             )..where((t) => t.id.equals(draft.refundOfId!))).getSingleOrNull();
 
+      final existingTxRow = draft.id == null
+          ? null
+          : await (_db.select(
+              _db.transactions,
+            )..where((t) => t.id.equals(draft.id!))).getSingleOrNull();
+      final existingTx = existingTxRow == null
+          ? null
+          : transactionFromRow(existingTxRow);
+
+      final activeRefundRows =
+          (existingTx != null && existingTx.type == TransactionType.expense)
+          ? await (_db.select(_db.transactions)
+                  ..where(
+                    (t) =>
+                        t.type.equals(TransactionType.refund.name) &
+                        t.refundOfId.equals(existingTx.id) &
+                        t.deletedAt.isNull(),
+                  )
+                  ..orderBy([(t) => OrderingTerm.asc(t.occurredOn)]))
+                .get()
+          : const <TransactionRow>[];
+      final hasActiveRefunds = activeRefundRows.isNotEmpty;
+      final earliestActiveRefundDate = activeRefundRows.isEmpty
+          ? null
+          : LocalDate.parse(activeRefundRows.first.occurredOn);
+
       final existingRefundTotal = draft.refundOfId == null
           ? Money.zero
           : await _sumConfirmedRefundsFor(
@@ -68,6 +94,9 @@ class DriftTransactionRepository implements TransactionRepository {
         refundTarget: refundTargetRow == null
             ? null
             : transactionFromRow(refundTargetRow),
+        existingTransaction: existingTx,
+        hasActiveRefunds: hasActiveRefunds,
+        earliestActiveRefundDate: earliestActiveRefundDate,
         existingConfirmedRefundsTotal: existingRefundTotal,
         existingExpenseRefundsTotal: existingExpenseRefundsTotal,
       );
@@ -133,12 +162,6 @@ class DriftTransactionRepository implements TransactionRepository {
           resolvedCategory = created;
         }
       }
-
-      final existingTxRow = draft.id == null
-          ? null
-          : await (_db.select(
-              _db.transactions,
-            )..where((t) => t.id.equals(draft.id!))).getSingleOrNull();
 
       final txId = existingTxRow?.id ?? draft.id ?? _db.idGenerator.nextId();
       final createdAt = existingTxRow == null
