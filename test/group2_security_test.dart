@@ -10,7 +10,6 @@ import 'package:koshya/data/drift/database_safety.dart';
 import 'package:koshya/data/drift/drift_backup_service.dart';
 import 'package:koshya/data/local/file_app_prefs_repository.dart';
 import 'package:koshya/data/memory/in_memory_app_lock.dart';
-import 'package:koshya/data/repositories/app_lock_repository.dart';
 import 'package:koshya/domain/app_lock/app_lock.dart';
 import 'package:koshya/domain/backup/backup.dart';
 import 'package:koshya/domain/clock.dart';
