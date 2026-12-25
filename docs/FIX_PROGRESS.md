@@ -33,7 +33,7 @@ Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `
 | `SEC-4` | File-size pre-check before `readAsBytes()`, tighter Argon2id header caps, JSON caps | fixed | pending | 50 MiB limit + streaming magic-byte check, 64 MiB/6 iters/p=4 Argon2id caps, JSON/string/record caps |
 | `SEC-6` | `runWithLockSuspended` max timeout (+ evaluate `persistAcrossBackgrounding`) | fixed | pending | 5 min max for picker, 60s max for biometrics; persistAcrossBackgrounding left unchanged (OEM hang unverified) |
 | `SEC-7` | Align `PrivacyScreen` copy strictly with actual behavior | fixed | pending | Updated SharedPreferences wrapping, resetOnError=false, off-by-default flags, 30s grace, Class 2 biometric note, cache cleanup, reboot clock caveat |
-| `SEC-8` | Describe `BIOMETRIC_WEAK` / UI-only gate limitation accurately | pending | — | Keep biometrics as is |
+| `SEC-8` | Describe `BIOMETRIC_WEAK` / UI-only gate limitation accurately | fixed | pending | Updated AppLockSettingsScreen + PrivacyScreen wording; biometrics unchanged |
 | `SEC-9` | Avoid leaving restored encrypted `.koshya` copies in `file_picker` cache | fixed | pending | Calls FilePicker.clearTemporaryFiles() in finally; real-device cache check unverified |
 | `SEC-10` | `enableIMEPersonalizedLearning: false`, `verifyPin()` re-entrancy, `ExcludeFocus` when locked, orphaned `.pre_restore.bak` cleanup, cipher allowlist, payload guards, `MainActivity.kt` type guard | pending | — | Keep existing installs/keys untouched |
 | `REL-3` | Safe handling of corrupt `koshya_prefs.json` + surface write errors | pending | — | |

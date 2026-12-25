@@ -267,7 +267,7 @@ class _AppLockSettingsScreenState extends ConsumerState<AppLockSettingsScreen> {
                 iconName: 'shield',
                 title: 'Fingerprint / face unlock',
                 subtitle: lockState.biometricAvailable
-                    ? 'Use biometrics when unlocking Koshya.'
+                    ? 'Uses Android\'s biometric prompt (including Class 2 / weak face or fingerprint where offered) to unlock the screen. Your PIN stays protected with Argon2id.'
                     : 'Set up biometrics in Android Settings to use this.',
                 trailing: KToggle(
                   value: lockState.isBiometricEnabled,
