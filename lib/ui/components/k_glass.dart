@@ -38,6 +38,18 @@ class KGlass extends StatelessWidget {
   final Color? borderColor;
   final bool showShadow;
 
+  static final Map<(double, double), ImageFilter> _filterCache =
+      <(double, double), ImageFilter>{};
+
+  static ImageFilter _cachedFilter(double sigma, double saturation) =>
+      _filterCache.putIfAbsent(
+        (sigma, saturation),
+        () => ImageFilter.compose(
+          outer: ColorFilter.matrix(cssSaturationColorMatrix(saturation)),
+          inner: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
@@ -88,10 +100,7 @@ class KGlass extends StatelessWidget {
         ? ClipRRect(
             borderRadius: borderRadius,
             child: BackdropFilter(
-              filter: ImageFilter.compose(
-                outer: ColorFilter.matrix(cssSaturationColorMatrix(saturation)),
-                inner: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-              ),
+              filter: _cachedFilter(sigma, saturation),
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
