@@ -14,7 +14,7 @@ Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `
 |---|---|---|---|---|
 | `FIN-1` | Validate `existingTx` and active refund invariants on save/edit (+ UI kind/maxDate lock) | fixed | pending | Enforced in validator, Drift, InMemory, and Add sheet |
 | `FIN-2` | Fix `StateError: No element` on clock rollback / future-dated rows | fixed | pending | Extended latest month and guarded activeDays |
-| `FIN-3` | Negative net Spent sign & label (`Net refund`, never `+₹X` Spent) | pending | — | |
+| `FIN-3` | Negative net Spent sign & label (`Net refund`, never `+₹X` Spent) | fixed | pending | Labeled Net refund in Home and Insights |
 | `FIN-4` | Surface negative-net / refund-only categories separately so totals reconcile | pending | — | |
 | `FIN-5` | Fix `Money._absDivMod100` for `_minInt` (`-2^63`) | fixed | pending | Fixed Euclidean modulo inversion |
 | `FIN-6` | Equal day-window comparison in `CategoryComparison` & `computeMonthOverMonthDeltaPercent` | pending | — | |

@@ -283,9 +283,11 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _StackedStatRow(
-                  label: 'Spent',
-                  value: Money.fromPaise(-spentPaise).formatSigned(),
-                  color: p.ink,
+                  label: spentPaise < 0 ? 'Net refund' : 'Spent',
+                  value: spentPaise < 0
+                      ? Money.fromPaise(-spentPaise).format()
+                      : Money.fromPaise(-spentPaise).formatSigned(),
+                  color: spentPaise < 0 ? p.received : p.ink,
                   showDivider: true,
                 ),
                 _StackedStatRow(
@@ -306,9 +308,11 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
             Row(
               children: [
                 _StatTile(
-                  label: 'Spent',
-                  value: Money.fromPaise(-spentPaise).formatSigned(),
-                  color: p.ink,
+                  label: spentPaise < 0 ? 'Net refund' : 'Spent',
+                  value: spentPaise < 0
+                      ? Money.fromPaise(-spentPaise).format()
+                      : Money.fromPaise(-spentPaise).formatSigned(),
+                  color: spentPaise < 0 ? p.received : p.ink,
                   showLeftBorder: false,
                 ),
                 _StatTile(

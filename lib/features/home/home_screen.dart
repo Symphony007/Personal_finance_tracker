@@ -174,9 +174,10 @@ class HomeScreen extends ConsumerWidget {
     final nextEnabled = canNavigateNextMonth(months, effectiveMonth);
 
     final scaleLarge = MediaQuery.textScalerOf(context).scale(1.0) > 1.3;
+    final isNetRefund = spentPaise < 0;
     final sparkSummary =
         'Cumulative spending trend for ${monthFullName(effectiveMonth.month)}. '
-        'Spent ${Money.fromPaise(spentPaise).format()} '
+        '${isNetRefund ? 'Net refund ${Money.fromPaise(-spentPaise).format()}' : 'Spent ${Money.fromPaise(spentPaise).format()}'} '
         'across ${effectiveSummary.activeDays} '
         '${effectiveSummary.activeDays == 1 ? 'day' : 'days'}'
         '${effectiveSummary.projectedMonthEndPaise != null ? ', projected ${Money.fromPaise(effectiveSummary.projectedMonthEndPaise!).format()} this month' : ''}.';
@@ -263,7 +264,9 @@ class HomeScreen extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Spent in ${monthFullName(effectiveMonth.month)}',
+                        isNetRefund
+                            ? 'Net refund in ${monthFullName(effectiveMonth.month)}'
+                            : 'Spent in ${monthFullName(effectiveMonth.month)}',
                         style: KText.secondary.copyWith(color: p.textSecondary),
                       ),
                     ),
@@ -287,9 +290,11 @@ class HomeScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: KSpace.xs),
                 KCountUp(
-                  value: Money.fromPaise(spentPaise),
+                  value: Money.fromPaise(
+                    isNetRefund ? -spentPaise : spentPaise,
+                  ),
                   style: KText.displayHero,
-                  color: p.ink,
+                  color: isNetRefund ? p.received : p.ink,
                 ),
                 const SizedBox(height: KSpace.md),
                 Wrap(
