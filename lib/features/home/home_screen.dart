@@ -29,7 +29,9 @@ List<Transaction> _selectTopFiveRecent(List<Transaction> txs) {
     } else if (bt != null) {
       return 1;
     }
-    return b.createdAt.compareTo(a.createdAt);
+    final createdCmp = b.createdAt.compareTo(a.createdAt);
+    if (createdCmp != 0) return createdCmp;
+    return b.id.compareTo(a.id);
   }
 
   final top = <Transaction>[];
@@ -369,6 +371,16 @@ class HomeScreen extends ConsumerWidget {
                       ),
                   ],
                 ),
+                if (effectiveSummary.refundsPaise > 0) ...[
+                  const SizedBox(height: KSpace.sm),
+                  Text(
+                    'Refunds: ${Money.fromPaise(-effectiveSummary.refundsPaise).formatSigned()} reduced this month\'s total (chart shows gross daily expenses).',
+                    style: KText.secondary.copyWith(
+                      color: p.textSecondary,
+                      fontFeatures: KText.rowAmount.fontFeatures,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: KSpace.xs),
                 KSparkline(
                   key: ValueKey<String>(
@@ -376,6 +388,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   values: dailySpent,
                   monthLabel: monthShortName(effectiveMonth.month),
+                  activeDay: effectiveSummary.activeDays,
                   showProjection:
                       effectiveSummary.projectedMonthEndPaise != null,
                   semanticLabel: sparkSummary,
