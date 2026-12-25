@@ -60,7 +60,11 @@ class AboutScreen extends ConsumerWidget {
           Center(
             child: Column(
               children: [
-                const KLogoMark(size: KSize.txRowMin, animate: false),
+                const KLogoMark(
+                  size: KSize.txRowMin,
+                  animate: false,
+                  semanticLabel: '',
+                ),
                 const SizedBox(height: KSpace.lg),
                 Text(
                   'Koshya',

@@ -223,9 +223,7 @@ class HomeScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  Semantics(
-                    label: name.isEmpty ? 'Profile' : 'Profile, $name',
-                    excludeSemantics: true,
+                  ExcludeSemantics(
                     child: Container(
                       padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(

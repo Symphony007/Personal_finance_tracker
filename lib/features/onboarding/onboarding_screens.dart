@@ -386,8 +386,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ],
                     ),
                     const Spacer(),
-                    SizedBox(
-                      width: 120,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 120),
                       child: KButton(
                         label: _index < _slides.length - 1
                             ? 'Next'

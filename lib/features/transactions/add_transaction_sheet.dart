@@ -477,8 +477,8 @@ class _AddTransactionSheetBodyState
 
     final headerRow = Padding(
       padding: const EdgeInsets.symmetric(horizontal: KSpace.xl),
-      child: SizedBox(
-        height: KSize.txTile,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: KSize.touchMin),
         child: Row(
           children: [
             Expanded(
@@ -494,57 +494,43 @@ class _AddTransactionSheetBodyState
             ),
             const SizedBox(width: KSpace.sm),
             SizedBox(
-              width: KSize.txTile,
-              height: KSize.txTile,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  Positioned(
-                    left: -(KSize.touchMin - KSize.txTile) / 2,
-                    top: -(KSize.touchMin - KSize.txTile) / 2,
-                    width: KSize.touchMin,
-                    height: KSize.touchMin,
-                    child: Focus(
-                      focusNode: _closeFocusNode,
-                      child: Semantics(
-                        button: true,
-                        label: 'Close',
-                        excludeSemantics: true,
-                        child: KInteractiveSurface(
-                          onTap: () => unawaited(_attemptDismiss(state)),
-                          minWidth: KSize.touchMin,
-                          minHeight: KSize.touchMin,
-                          borderRadius: BorderRadius.circular(KRadius.pill),
-                          builder: (context, interactive) {
-                            return Center(
-                              child: SizedBox(
-                                width: KSize.txTile,
-                                height: KSize.txTile,
-                                child: KGlassControlSurface(
-                                  borderRadius: BorderRadius.circular(
-                                    KRadius.pill,
-                                  ),
-                                  pressed: interactive.pressed,
-                                  focused: interactive.focused,
-                                  child: Center(
-                                    child: ExcludeSemantics(
-                                      child: KIcon(
-                                        'x',
-                                        size: KSpace.xl,
-                                        color: context.kColors.ink,
-                                      ),
-                                    ),
-                                  ),
+              width: KSize.touchMin,
+              height: KSize.touchMin,
+              child: Focus(
+                focusNode: _closeFocusNode,
+                child: Semantics(
+                  button: true,
+                  label: 'Close',
+                  excludeSemantics: true,
+                  child: KInteractiveSurface(
+                    onTap: () => unawaited(_attemptDismiss(state)),
+                    minWidth: KSize.touchMin,
+                    minHeight: KSize.touchMin,
+                    borderRadius: BorderRadius.circular(KRadius.pill),
+                    builder: (context, interactive) {
+                      return Center(
+                        child: SizedBox(
+                          width: KSize.txTile,
+                          height: KSize.txTile,
+                          child: KGlassControlSurface(
+                            borderRadius: BorderRadius.circular(KRadius.pill),
+                            pressed: interactive.pressed,
+                            focused: interactive.focused,
+                            child: Center(
+                              child: ExcludeSemantics(
+                                child: KIcon(
+                                  'x',
+                                  size: KSpace.xl,
+                                  color: context.kColors.ink,
                                 ),
                               ),
-                            );
-                          },
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
-                ],
+                ),
               ),
             ),
           ],
@@ -802,6 +788,7 @@ class _AddTransactionSheetBodyState
                                       ),
                                     ),
                             ),
+                            const SizedBox(width: KSpace.sm),
                             Semantics(
                               button: true,
                               enabled:
@@ -837,7 +824,11 @@ class _AddTransactionSheetBodyState
                                         child: KIcon(
                                           'swap',
                                           size: KSpace.lg,
-                                          color: context.kColors.ink,
+                                          color:
+                                              state.isSaving ||
+                                                  state.toAccountId == null
+                                              ? context.kColors.textSecondary
+                                              : context.kColors.ink,
                                         ),
                                       ),
                                     ),
@@ -845,6 +836,7 @@ class _AddTransactionSheetBodyState
                                 ),
                               ),
                             ),
+                            const SizedBox(width: KSpace.sm),
                             KChip(
                               label:
                                   'To: ${allAccountsById[state.toAccountId]?.name ?? 'Select'}',
