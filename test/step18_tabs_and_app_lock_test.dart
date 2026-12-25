@@ -256,6 +256,9 @@ void main() {
         final c = ProviderContainer(
           overrides: [
             clockProvider.overrideWithValue(clock),
+            monotonicClockProvider.overrideWithValue(
+              () => clock.nowUtc().millisecondsSinceEpoch,
+            ),
             appLockStoreProvider.overrideWithValue(store),
             biometricAuthClientProvider.overrideWithValue(bio),
             initialAppLockSnapshotProvider.overrideWithValue(snap),

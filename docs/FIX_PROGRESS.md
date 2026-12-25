@@ -29,7 +29,7 @@ Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `
 
 | ID | Summary | Status | Commit | Notes |
 |---|---|---|---|---|
-| `SEC-3` | Monotonic clock for 30s background lock, 2s overlay grace, and wrong-PIN cooldown | pending | — | |
+| `SEC-3` | Monotonic clock for 30s background lock, 2s overlay grace, and wrong-PIN cooldown | fixed | pending | Stopwatch monotonic timing for background lock, grace, and in-session cooldown; cross-reboot cooldown still uses wall clock to preserve storage format |
 | `SEC-4` | File-size pre-check before `readAsBytes()`, tighter Argon2id header caps, JSON caps | pending | — | Keep existing default backups valid |
 | `SEC-6` | `runWithLockSuspended` max timeout (+ evaluate `persistAcrossBackgrounding`) | pending | — | |
 | `SEC-7` | Align `PrivacyScreen` copy strictly with actual behavior | pending | — | |

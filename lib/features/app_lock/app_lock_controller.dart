@@ -5,6 +5,16 @@ import 'package:koshya/data/repositories/app_lock_repository.dart';
 import 'package:koshya/domain/app_lock/app_lock.dart';
 import 'package:koshya/domain/storage_error.dart';
 
+final Stopwatch _processMonotonicWatch = Stopwatch()..start();
+
+int _defaultMonotonicMs() => _processMonotonicWatch.elapsedMilliseconds;
+
+/// Monotonic millisecond clock used for background lock timing, overlay grace,
+/// and in-session PIN cooldown so wall-clock changes cannot bypass them.
+final monotonicClockProvider = Provider<int Function()>(
+  (ref) => _defaultMonotonicMs,
+);
+
 /// Persistence boundary for app lock settings & persistent delay state.
 final appLockStoreProvider = Provider<AppLockStore>(
   (ref) => InMemoryAppLockStore(),
@@ -112,9 +122,11 @@ final class PinCheckFailure extends PinCheckResult {
 /// external overlay suppression (file picker / biometric dialog), salted
 /// Argon2id PIN hashing, and persistent increasing wrong-PIN cooldowns.
 class AppLockController extends Notifier<AppLockState> {
-  DateTime? _backgroundedAtUtc;
+  int? _backgroundedAtMs;
   int _suspendedDepth = 0;
-  DateTime? _lastSuspendedExitUtc;
+  int? _lastSuspendedExitMs;
+  int? _cooldownAnchorMs;
+  int _cooldownRemainingAtAnchorSec = 0;
   bool _runCryptoInIsolate = true;
 
   /// Configurable for deterministic unit tests (runs Argon2id inline with
@@ -130,6 +142,17 @@ class AppLockController extends Notifier<AppLockState> {
       initialAppLockUnlockedAfterSwapProvider,
     );
     final enabled = snapshot.config.enabled && snapshot.config.hasPinHash;
+    final initialWait = remainingCooldownSeconds(
+      snapshot.attempts,
+      ref.read(clockProvider).nowUtc(),
+    );
+    if (initialWait > 0) {
+      _cooldownAnchorMs = ref.read(monotonicClockProvider)();
+      _cooldownRemainingAtAnchorSec = initialWait;
+    } else {
+      _cooldownAnchorMs = null;
+      _cooldownRemainingAtAnchorSec = 0;
+    }
     return AppLockState(
       config: snapshot.config,
       attempts: snapshot.attempts,
@@ -155,46 +178,47 @@ class AppLockController extends Notifier<AppLockState> {
   /// without counting time away as backgrounding Koshya.
   Future<T> runWithLockSuspended<T>(Future<T> Function() action) async {
     _suspendedDepth++;
-    _backgroundedAtUtc = null;
+    _backgroundedAtMs = null;
     try {
       return await action();
     } finally {
       _suspendedDepth = (_suspendedDepth - 1).clamp(0, 100);
-      _backgroundedAtUtc = null;
-      _lastSuspendedExitUtc = ref.read(clockProvider).nowUtc();
+      _backgroundedAtMs = null;
+      _lastSuspendedExitMs = ref.read(monotonicClockProvider)();
     }
   }
 
   /// Called when the app moves to `paused` or `hidden`.
   void onAppBackgrounded() {
     if (!state.isEnabled || _suspendedDepth > 0) return;
-    _backgroundedAtUtc ??= ref.read(clockProvider).nowUtc();
+    _backgroundedAtMs ??= ref.read(monotonicClockProvider)();
   }
 
   /// Called when the app returns to `resumed`. Locks only after `>= 30 s` in
-  /// the background and never right after returning from the app's own file
-  /// picker or biometric dialog.
+  /// the background (measured monotonically) and never right after returning
+  /// from the app's own file picker or biometric dialog.
   void onAppResumed() {
-    final now = ref.read(clockProvider).nowUtc();
+    final nowMs = ref.read(monotonicClockProvider)();
     if (_suspendedDepth > 0) {
-      _backgroundedAtUtc = null;
+      _backgroundedAtMs = null;
       return;
     }
-    final lastExit = _lastSuspendedExitUtc;
-    if (lastExit != null &&
-        now.difference(lastExit).inMilliseconds <
-            kAppLockOverlayGraceSeconds * 1000) {
-      _backgroundedAtUtc = null;
-      return;
+    final lastExit = _lastSuspendedExitMs;
+    if (lastExit != null) {
+      final sinceExit = nowMs - lastExit;
+      if (sinceExit >= 0 && sinceExit < kAppLockOverlayGraceSeconds * 1000) {
+        _backgroundedAtMs = null;
+        return;
+      }
     }
-    final bgAt = _backgroundedAtUtc;
-    _backgroundedAtUtc = null;
-    if (shouldLockAfterBackground(
-      lockEnabled: state.isEnabled,
-      backgroundedAtUtc: bgAt,
-      resumedAtUtc: now,
-    )) {
-      state = state.copyWith(isLocked: true);
+    final bgAt = _backgroundedAtMs;
+    _backgroundedAtMs = null;
+    if (state.isEnabled && bgAt != null) {
+      final elapsedMs = nowMs - bgAt;
+      if (elapsedMs < 0 ||
+          elapsedMs >= kBackgroundLockThresholdSeconds * 1000) {
+        state = state.copyWith(isLocked: true);
+      }
     }
   }
 
@@ -228,6 +252,7 @@ class AppLockController extends Notifier<AppLockState> {
     await ref
         .read(appLockStoreProvider)
         .saveAttempts(AppLockAttemptState.clean);
+    _clearCooldownAnchor();
     state = state.copyWith(
       config: config,
       attempts: AppLockAttemptState.clean,
@@ -235,11 +260,41 @@ class AppLockController extends Notifier<AppLockState> {
     );
   }
 
-  /// Returns whole seconds left in any active wrong-PIN cooldown.
-  int currentCooldownSeconds() => remainingCooldownSeconds(
-    state.attempts,
-    ref.read(clockProvider).nowUtc(),
-  );
+  /// Returns whole seconds left in any active wrong-PIN cooldown, using the
+  /// monotonic anchor when available so in-session wall-clock jumps cannot
+  /// bypass the delay.
+  int currentCooldownSeconds() {
+    final wallSecs = remainingCooldownSeconds(
+      state.attempts,
+      ref.read(clockProvider).nowUtc(),
+    );
+    final anchorMs = _cooldownAnchorMs;
+    if (anchorMs == null || _cooldownRemainingAtAnchorSec <= 0) {
+      return wallSecs;
+    }
+    final elapsedMs = ref.read(monotonicClockProvider)() - anchorMs;
+    if (elapsedMs < 0) return _cooldownRemainingAtAnchorSec;
+    final elapsedSec = elapsedMs ~/ 1000;
+    final monoSecs = (_cooldownRemainingAtAnchorSec - elapsedSec).clamp(
+      0,
+      kMaxPinCooldownSeconds,
+    );
+    return monoSecs > wallSecs ? monoSecs : wallSecs;
+  }
+
+  void _clearCooldownAnchor() {
+    _cooldownAnchorMs = null;
+    _cooldownRemainingAtAnchorSec = 0;
+  }
+
+  void _setCooldownAnchor(int seconds) {
+    if (seconds <= 0) {
+      _clearCooldownAnchor();
+      return;
+    }
+    _cooldownAnchorMs = ref.read(monotonicClockProvider)();
+    _cooldownRemainingAtAnchorSec = seconds;
+  }
 
   /// Verifies [pin] against the stored salted Argon2id hash, enforcing and
   /// persisting increasing cooldowns across restarts on wrong entries.
@@ -248,8 +303,7 @@ class AppLockController extends Notifier<AppLockState> {
     String pin, {
     bool unlockOnSuccess = false,
   }) async {
-    final now = ref.read(clockProvider).nowUtc();
-    final waitSecs = remainingCooldownSeconds(state.attempts, now);
+    final waitSecs = currentCooldownSeconds();
     if (waitSecs > 0) {
       return PinCheckFailure(
         message:
@@ -302,6 +356,7 @@ class AppLockController extends Notifier<AppLockState> {
           failedAttempts: state.attempts.failedAttempts,
         );
       }
+      _clearCooldownAnchor();
       state = state.copyWith(
         attempts: AppLockAttemptState.clean,
         isLocked: unlockOnSuccess ? false : state.isLocked,
@@ -331,6 +386,7 @@ class AppLockController extends Notifier<AppLockState> {
       nextAttempts,
       ref.read(clockProvider).nowUtc(),
     );
+    _setCooldownAnchor(cooldown);
     state = state.copyWith(attempts: nextAttempts, isVerifying: false);
 
     final String message;
@@ -368,6 +424,7 @@ class AppLockController extends Notifier<AppLockState> {
       } catch (_) {
         return BiometricAuthOutcome.failed;
       }
+      _clearCooldownAnchor();
       state = state.copyWith(
         attempts: AppLockAttemptState.clean,
         isLocked: false,
@@ -420,7 +477,8 @@ class AppLockController extends Notifier<AppLockState> {
     final verified = await verifyPin(currentPin);
     if (verified is PinCheckFailure) return verified;
     await ref.read(appLockStoreProvider).clearConfig();
-    _backgroundedAtUtc = null;
+    _backgroundedAtMs = null;
+    _clearCooldownAnchor();
     state = state.copyWith(
       config: AppLockConfig.disabled,
       attempts: AppLockAttemptState.clean,
