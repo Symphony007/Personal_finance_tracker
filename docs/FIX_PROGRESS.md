@@ -46,7 +46,7 @@ Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `
 |---|---|---|---|---|
 | `A11Y-1` | Fix Add sheet zero-amount hero contrast (`p.silver` -> `p.textSecondary`) | fixed | pending | Uses textSecondary (>= 4.83:1 in sheets) |
 | `A11Y-2` | Add sheet close hit-box `44->48`, control gaps, `pin_pad`/`onboarding` 200% scale fixes, `KLogoMark` double-announce, disabled `Swap` tint, inert Home avatar | fixed | pending | Fixed all 6 a11y defects cleanly |
-| `PERF-1` | Home `_QuickActionPill` -> `KGlassControlSurface`; hoist `TextPainter` in `KTxRow` | pending | — | |
+| `PERF-1` | Home `_QuickActionPill` -> `KGlassControlSurface`; hoist `TextPainter` in `KTxRow` | fixed | pending | Removed 3 live BackdropFilters from Home scroll view and hoisted TextPainter out of TweenAnimationBuilder |
 | `PERF-2` | `KFloatingTabBar` TextPainter cache, `KButton` unused animations, `KGlass`/`KTopFade` filter cache, `KSparkline` list equality, `KAmbientGlow` | pending | — | |
 | `PROD-1` | Hide `Review inbox` from release builds (keep code); move `Database health` under About (recovery screens intact); remove hardcoded preview categories in Insights; fix Home greeting/empty title, duplicate `+` on Accounts, Onboarding slide 1 copy & Replay back, Restore confirm `"Learned hints"` / `"REPLACES"`, `about_screen.dart` fallback | pending | — | Keep splash route & `assets/logo_splash.png` |
 

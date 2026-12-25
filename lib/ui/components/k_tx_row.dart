@@ -72,6 +72,18 @@ class KTxRow extends StatelessWidget {
     Widget buildRow(KInteractiveVisualState state) {
       final textScaler = MediaQuery.textScalerOf(context);
       final textDirection = Directionality.of(context);
+      final amountPainter = TextPainter(
+        text: TextSpan(text: amountText, style: KText.rowAmount),
+        maxLines: 1,
+        textDirection: textDirection,
+        textScaler: textScaler,
+      )..layout();
+      final extraTransferW = isTransfer
+          ? KGlassMetrics.transferIconSize + KSpace.xs
+          : 0.0;
+      final neededAmountW = amountPainter.width + extraTransferW;
+      amountPainter.dispose();
+
       final bg = state.pressed ? p.liftPressed : KColors.transparent;
       final duration = state.reduceMotion
           ? KMotion.reduceMotion
@@ -90,18 +102,6 @@ class KTxRow extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: KSpace.md),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final amountPainter = TextPainter(
-                      text: TextSpan(text: amountText, style: KText.rowAmount),
-                      maxLines: 1,
-                      textDirection: textDirection,
-                      textScaler: textScaler,
-                    )..layout();
-                    final extraTransferW = isTransfer
-                        ? KGlassMetrics.transferIconSize + KSpace.xs
-                        : 0.0;
-                    final neededAmountW = amountPainter.width + extraTransferW;
-                    amountPainter.dispose();
-
                     final availableForTitle =
                         constraints.maxWidth -
                         KSize.txTile -

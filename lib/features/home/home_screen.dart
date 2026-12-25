@@ -850,9 +850,10 @@ class _QuickActionPill extends StatelessWidget {
         minHeight: KSize.touchMin,
         borderRadius: radius,
         builder: (context, state) => Center(
-          child: KGlass(
-            variant: KGlassVariant.tabBar,
+          child: KGlassControlSurface(
             borderRadius: radius,
+            pressed: state.pressed,
+            focused: state.focused,
             child: Container(
               height: KGlassMetrics.quickActionHeight,
               padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
