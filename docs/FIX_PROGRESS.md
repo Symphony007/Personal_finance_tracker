@@ -17,7 +17,7 @@ Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `
 | `FIN-3` | Negative net Spent sign & label (`Net refund`, never `+₹X` Spent) | fixed | pending | Labeled Net refund in Home and Insights |
 | `FIN-4` | Surface negative-net / refund-only categories separately so totals reconcile | fixed | pending | Added refundCategories + Credits / refunds section |
 | `FIN-5` | Fix `Money._absDivMod100` for `_minInt` (`-2^63`) | fixed | pending | Fixed Euclidean modulo inversion |
-| `FIN-6` | Equal day-window comparison in `CategoryComparison` & `computeMonthOverMonthDeltaPercent` | pending | — | |
+| `FIN-6` | Equal day-window comparison in `CategoryComparison` & `computeMonthOverMonthDeltaPercent` | fixed | pending | Sliced both months to daysCompared and skipped negative current |
 | `FIN-7` | Home refund note, sparkline projection alignment, and `id DESC` tie-breaker | pending | — | |
 | `FIN-8` | Show `Voided` badge on voided refunds in Expense Detail | pending | — | |
 | `FIN-9` | `Money.parse` comma/trailing-dot, `parseOpeningBalanceInput`, amount search `.00`/spaces, case-insensitive account sort, refund-of-deleted category parity, `created_at` tie-break, category % | pending | — | Keep existing valid data accepted |

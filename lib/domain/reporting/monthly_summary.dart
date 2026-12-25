@@ -207,9 +207,15 @@ int? computeMonthOverMonthDeltaPercent({
   required MonthlySummary? previous,
 }) {
   if (previous == null || current.activeDays <= 0) return null;
-  final prevSameDays = previous.spentThroughDay(current.activeDays);
-  if (prevSameDays <= 0) return null;
-  final diff = current.spentPaise - prevSameDays;
+  final daysCompared = math.min(
+    current.activeDays,
+    previous.dailySpentPaise.length,
+  );
+  if (daysCompared <= 0) return null;
+  final curSameDays = current.spentThroughDay(daysCompared);
+  final prevSameDays = previous.spentThroughDay(daysCompared);
+  if (curSameDays < 0 || prevSameDays <= 0) return null;
+  final diff = curSameDays - prevSameDays;
   return _roundHalfAwayFromZero(diff * 100, prevSameDays);
 }
 
@@ -439,6 +445,10 @@ InsightsSnapshot buildInsightsSnapshot({
       effectiveMonth.year == today.year && effectiveMonth.month == today.month
       ? today.day.clamp(1, curAcc.daysInMonth)
       : curAcc.daysInMonth;
+  final daysCompared = prevAcc == null
+      ? curActiveDays
+      : math.min(curActiveDays, prevAcc.daysInMonth);
+  final curSameDaysByCat = <String?, int>{};
   final prevSameDaysByCat = <String?, int>{};
 
   for (final tx in transactions) {
@@ -459,9 +469,10 @@ InsightsSnapshot buildInsightsSnapshot({
     switch (tx.type) {
       case TransactionType.expense:
         acc.addExpense(dayIdx, tx.amount.paise, tx.categoryId);
-        if (isPrev && tx.occurredOn.day <= curActiveDays) {
-          prevSameDaysByCat[tx.categoryId] =
-              (prevSameDaysByCat[tx.categoryId] ?? 0) + tx.amount.paise;
+        if (tx.occurredOn.day <= daysCompared) {
+          final targetMap = isCur ? curSameDaysByCat : prevSameDaysByCat;
+          targetMap[tx.categoryId] =
+              (targetMap[tx.categoryId] ?? 0) + tx.amount.paise;
         }
       case TransactionType.refund:
         final originalExpense = tx.refundOfId == null
@@ -469,9 +480,10 @@ InsightsSnapshot buildInsightsSnapshot({
             : txById[tx.refundOfId!];
         final resolvedCategoryId = tx.categoryId ?? originalExpense?.categoryId;
         acc.addRefund(dayIdx, tx.amount.paise, resolvedCategoryId);
-        if (isPrev && tx.occurredOn.day <= curActiveDays) {
-          prevSameDaysByCat[resolvedCategoryId] =
-              (prevSameDaysByCat[resolvedCategoryId] ?? 0) - tx.amount.paise;
+        if (tx.occurredOn.day <= daysCompared) {
+          final targetMap = isCur ? curSameDaysByCat : prevSameDaysByCat;
+          targetMap[resolvedCategoryId] =
+              (targetMap[resolvedCategoryId] ?? 0) - tx.amount.paise;
         }
       case TransactionType.income:
         acc.addIncome(dayIdx, tx.amount.paise, tx.categoryId);
@@ -487,28 +499,27 @@ InsightsSnapshot buildInsightsSnapshot({
       curSummary.activeDays > 0 &&
       curSummary.categories.isNotEmpty) {
     final topCat = curSummary.categories.first;
+    final curAmount = curSameDaysByCat[topCat.categoryId] ?? 0;
     final prevAmount = prevSameDaysByCat[topCat.categoryId];
-    if (prevAmount != null &&
+    if (curAmount >= 0 &&
+        prevAmount != null &&
         prevAmount > 0 &&
-        topCat.amountPaise != prevAmount) {
+        curAmount != prevAmount) {
       final pctChange = _roundHalfAwayFromZero(
-        (topCat.amountPaise - prevAmount) * 100,
+        (curAmount - prevAmount) * 100,
         prevAmount,
       );
       if (pctChange != 0) {
         comparison = CategoryComparison(
           categoryId: topCat.categoryId,
           previousMonth: prevSummary.month,
-          currentAmountPaise: topCat.amountPaise,
+          currentAmountPaise: curAmount,
           previousAmountPaise: prevAmount,
           percentChange: pctChange,
-          daysCompared: math.min(
-            curSummary.activeDays,
-            prevSummary.dailySpentPaise.length,
-          ),
+          daysCompared: daysCompared,
           isFullMonthComparison:
-              curSummary.activeDays >= curSummary.dailySpentPaise.length &&
-              curSummary.activeDays >= prevSummary.dailySpentPaise.length,
+              daysCompared >= curSummary.dailySpentPaise.length &&
+              daysCompared >= prevSummary.dailySpentPaise.length,
         );
       }
     }
