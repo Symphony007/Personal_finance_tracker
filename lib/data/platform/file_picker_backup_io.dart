@@ -35,35 +35,42 @@ class NativeBackupFilePicker implements BackupFilePicker {
       dialogTitle: 'Choose Koshya backup',
     );
     if (file == null) return null;
-    final len = await file.length();
-    if (len != null && len > kMaxBackupFileBytes) {
-      throw const FormatException(
-        'This file is too large to be a Koshya backup.',
-      );
-    }
-    final builder = BytesBuilder(copy: false);
-    var total = 0;
-    var checkedMagic = false;
-    await for (final chunk in file.readAsByteStream()) {
-      total += chunk.length;
-      if (total > kMaxBackupFileBytes) {
+    try {
+      final len = await file.length();
+      if (len != null && len > kMaxBackupFileBytes) {
         throw const FormatException(
           'This file is too large to be a Koshya backup.',
         );
       }
-      builder.add(chunk);
-      if (!checkedMagic && total >= kBackupMagicBytes.length) {
-        final head = builder.toBytes();
-        for (var i = 0; i < kBackupMagicBytes.length; i++) {
-          if (head[i] != kBackupMagicBytes[i]) {
-            // Return just the short head so callers surface invalidEnvelope
-            // without reading the rest of a huge non-backup file.
-            return Uint8List.sublistView(head, 0, kBackupMagicBytes.length);
-          }
+      final builder = BytesBuilder(copy: false);
+      var total = 0;
+      var checkedMagic = false;
+      await for (final chunk in file.readAsByteStream()) {
+        total += chunk.length;
+        if (total > kMaxBackupFileBytes) {
+          throw const FormatException(
+            'This file is too large to be a Koshya backup.',
+          );
         }
-        checkedMagic = true;
+        builder.add(chunk);
+        if (!checkedMagic && total >= kBackupMagicBytes.length) {
+          final head = builder.toBytes();
+          for (var i = 0; i < kBackupMagicBytes.length; i++) {
+            if (head[i] != kBackupMagicBytes[i]) {
+              // Return just the short head so callers surface invalidEnvelope
+              // without reading the rest of a huge non-backup file.
+              return Uint8List.sublistView(head, 0, kBackupMagicBytes.length);
+            }
+          }
+          checkedMagic = true;
+        }
       }
+      return builder.takeBytes();
+    } finally {
+      // Best-effort cleanup of the encrypted copy file_picker places in cacheDir.
+      try {
+        await FilePicker.clearTemporaryFiles();
+      } catch (_) {}
     }
-    return builder.takeBytes();
   }
 }

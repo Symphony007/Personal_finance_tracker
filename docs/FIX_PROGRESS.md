@@ -34,7 +34,7 @@ Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `
 | `SEC-6` | `runWithLockSuspended` max timeout (+ evaluate `persistAcrossBackgrounding`) | fixed | pending | 5 min max for picker, 60s max for biometrics; persistAcrossBackgrounding left unchanged (OEM hang unverified) |
 | `SEC-7` | Align `PrivacyScreen` copy strictly with actual behavior | pending | — | |
 | `SEC-8` | Describe `BIOMETRIC_WEAK` / UI-only gate limitation accurately | pending | — | Keep biometrics as is |
-| `SEC-9` | Avoid leaving restored encrypted `.koshya` copies in `file_picker` cache | pending | — | |
+| `SEC-9` | Avoid leaving restored encrypted `.koshya` copies in `file_picker` cache | fixed | pending | Calls FilePicker.clearTemporaryFiles() in finally; real-device cache check unverified |
 | `SEC-10` | `enableIMEPersonalizedLearning: false`, `verifyPin()` re-entrancy, `ExcludeFocus` when locked, orphaned `.pre_restore.bak` cleanup, cipher allowlist, payload guards, `MainActivity.kt` type guard | pending | — | Keep existing installs/keys untouched |
 | `REL-3` | Safe handling of corrupt `koshya_prefs.json` + surface write errors | pending | — | |
 | `REL-4` | WAL checkpoint & retention limit in `createPreMigrationSafetyCopy` | pending | — | No schema change |
