@@ -81,49 +81,12 @@ void main() {
         expect(s.height, greaterThanOrEqualTo(48));
       }
     });
-
-    testWidgets('interactive KCard and KListRow meet 48x48', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        _wrap(
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              KCard(
-                onTap: () {},
-                semanticLabel: 'Summary',
-                child: const Text('Card'),
-              ),
-              const SizedBox(height: KSpace.sm),
-              KListRow(
-                title: 'Lunch',
-                subtitle: 'Food',
-                trailingAmount: '−₹200',
-                onTap: () {},
-              ),
-            ],
-          ),
-        ),
-      );
-
-      expect(
-        tester.getSize(find.byType(KCard)).height,
-        greaterThanOrEqualTo(48),
-      );
-      expect(
-        tester.getSize(find.byType(KListRow)).height,
-        greaterThanOrEqualTo(64),
-      );
-    });
   });
 
   group('Disabled behaviour and U2 reason', () {
     testWidgets('disabled components do not fire callbacks and show reason', (
       WidgetTester tester,
     ) async {
-      var tapped = false;
-
       await tester.pumpWidget(
         _wrap(
           SingleChildScrollView(
@@ -149,18 +112,6 @@ void main() {
                   onChanged: null,
                   disabledReason: 'Locked',
                 ),
-                KCard(
-                  onTap: () => tapped = true,
-                  enabled: false,
-                  disabledReason: 'Card disabled',
-                  child: const Text('Disabled card'),
-                ),
-                KListRow(
-                  title: 'Row',
-                  enabled: false,
-                  disabledReason: 'Row disabled',
-                  onTap: () => tapped = true,
-                ),
               ],
             ),
           ),
@@ -170,21 +121,16 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.tap(find.text('Old'));
       await tester.tap(find.text('B'));
-      await tester.tap(find.text('Disabled card'));
-      await tester.tap(find.text('Row'));
       await tester.pump();
 
-      expect(tapped, isFalse);
       expect(find.text('Enter amount'), findsOneWidget);
       expect(find.text('Archived'), findsOneWidget);
       expect(find.text('Locked'), findsOneWidget);
-      expect(find.text('Card disabled'), findsOneWidget);
-      expect(find.text('Row disabled'), findsOneWidget);
     });
   });
 
   group('Accessibility semantics', () {
-    testWidgets('components expose proper semantics and KListRow is one node', (
+    testWidgets('components expose proper semantics', (
       WidgetTester tester,
     ) async {
       final semanticsHandle = tester.ensureSemantics();
@@ -208,12 +154,6 @@ void main() {
                   selectedValue: 'spent',
                   onChanged: (_) {},
                 ),
-                KListRow(
-                  title: 'Dinner',
-                  subtitle: 'Food · Cash',
-                  trailingAmount: '−₹450',
-                  onTap: () {},
-                ),
               ],
             ),
           ),
@@ -223,13 +163,6 @@ void main() {
         expect(find.bySemanticsLabel('Suggested: Food'), findsOneWidget);
         expect(find.bySemanticsLabel('Spent'), findsOneWidget);
         expect(find.bySemanticsLabel('Received'), findsOneWidget);
-
-        // KListRow merges title, subtitle, and trailingAmount into one semantic node.
-        final rowFinder = find.bySemanticsLabel('Dinner, Food · Cash, −₹450');
-        expect(rowFinder, findsOneWidget);
-        final rowNode = tester.getSemantics(rowFinder);
-        expect(rowNode.childrenCount, 0);
-        expect(rowNode.getSemanticsData().flagsCollection.isButton, isTrue);
       } finally {
         semanticsHandle.dispose();
       }
@@ -364,12 +297,6 @@ void main() {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   KButton(label: 'Btn', onPressed: () {}),
-                  KCard(
-                    onTap: () {},
-                    semanticLabel: 'Card',
-                    child: const Text('CardTap'),
-                  ),
-                  KListRow(title: 'RowTap', onTap: () {}),
                   KChip(label: 'ChipTap', onPressed: () {}),
                   KSegmentedControl<String>(
                     options: const [
@@ -387,8 +314,6 @@ void main() {
       );
 
       await tester.tap(find.text('Btn'));
-      await tester.tap(find.text('CardTap'));
-      await tester.tap(find.text('RowTap'));
       await tester.pumpAndSettle();
       expect(haptics, isEmpty);
 
@@ -431,12 +356,6 @@ void main() {
                       selectedValue: selected,
                       onChanged: (v) => setState(() => selected = v),
                     ),
-                    KCard(
-                      onTap: () {},
-                      semanticLabel: 'CardRM',
-                      child: const Text('CardRM'),
-                    ),
-                    KListRow(title: 'RowRM', onTap: () {}),
                   ],
                 );
               },

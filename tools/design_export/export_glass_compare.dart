@@ -15,7 +15,7 @@ import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'test_helpers.dart';
+import '../../test/test_helpers.dart';
 
 const bool _enabled = bool.fromEnvironment('EXPORT_GLASS_COMPARE');
 const String _phase = String.fromEnvironment('PHASE', defaultValue: 'after');
@@ -115,9 +115,6 @@ void main() {
                 ),
                 keywordHintRepositoryProvider.overrideWithValue(
                   livedIn.keywordHints,
-                ),
-                initialPendingReviewItemsProvider.overrideWithValue(
-                  kFigmaReferenceReviewItems,
                 ),
               ],
               child: KoshyaApp(initialLocation: initialLocation),

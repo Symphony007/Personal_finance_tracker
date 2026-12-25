@@ -17,7 +17,7 @@ import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'test_helpers.dart';
+import '../../test/test_helpers.dart';
 
 const bool _exportEnabled = bool.fromEnvironment('EXPORT_SCREENSHOTS');
 const String _outDir = 'docs/design_reference/flutter_screens';
@@ -205,24 +205,8 @@ void main() {
       for (final s in ['dark']) {
         final theme = KoshyaTheme.dark;
 
-        // 00_splash, 01_onboarding, 02_profile
+        // 01_onboarding, 02_profile
         final introKey = GlobalKey();
-        await tester.pumpWidget(
-          RepaintBoundary(
-            key: introKey,
-            child: MaterialApp(
-              debugShowCheckedModeBanner: false,
-              theme: theme,
-              home: KEffectsScope(
-                config: const KEffectsConfig(ambientDrift: false),
-                child: SplashScreen(onDone: () {}),
-              ),
-            ),
-          ),
-        );
-        await tester.pump(const Duration(milliseconds: 950));
-        await _savePngAndCompare(tester, introKey, '${s}_00_splash.png');
-
         await tester.pumpWidget(
           RepaintBoundary(
             key: introKey,
@@ -286,15 +270,8 @@ void main() {
                   keywordHintRepositoryProvider.overrideWithValue(
                     repos.keywordHints,
                   ),
-                  if (figmaMode) ...[
+                  if (figmaMode)
                     initialProfileNameProvider.overrideWithValue('Aarav'),
-                    initialPendingReviewItemsProvider.overrideWithValue(
-                      kFigmaReferenceReviewItems,
-                    ),
-                    referenceMonthSeriesProvider.overrideWithValue(
-                      buildFigmaReferenceMonthSeries(),
-                    ),
-                  ],
                 ],
                 child: const KoshyaApp(),
               ),
@@ -303,9 +280,7 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        final figma = await buildFigmaReferenceRepositories(
-          clock: _pinnedClock,
-        );
+        final figma = await buildLivedInRepositories(clock: _pinnedClock);
         final key = GlobalKey();
         await pumpApp(figma, key);
         await _savePngAndCompare(tester, key, '${s}_03_home.png');

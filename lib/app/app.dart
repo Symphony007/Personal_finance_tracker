@@ -2,32 +2,32 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koshya/app/app_licenses.dart';
-import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/router.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/features/app_lock/app_lock_controller.dart';
 import 'package:koshya/features/app_lock/app_lock_screen.dart';
+import 'package:koshya/features/intro/intro_video_screen.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Root widget for Koshya configured with dark-only theming, edge-to-edge
-/// light-icon system bars, lifecycle-aware app lock gate, and router.
+/// light-icon system bars, cold-start intro video, lifecycle-aware app lock
+/// gate, and router.
 class KoshyaApp extends ConsumerStatefulWidget {
   const KoshyaApp({
     super.key,
     this.builder,
-    this.devTools = const [],
     this.initialLocation,
     this.popupRouteTracker,
+    this.playIntroOnStart = false,
+    this.introVideoPlayerFactory,
+    this.onIntroFinished,
   });
 
   /// Optional wrapper around the router navigator (for example, to inject
   /// emulated safe-area insets inside a desktop preview frame).
   final TransitionBuilder? builder;
-
-  /// Debug-only screens registered by the active entry point.
-  final List<KoshyaDevTool> devTools;
 
   /// Optional initial route (e.g. `/onboarding` on first launch before `runApp`).
   final String? initialLocation;
@@ -36,6 +36,16 @@ class KoshyaApp extends ConsumerStatefulWidget {
   /// `MaterialApp` (such as `lib/main_preview.dart`).
   final KPopupRouteTracker? popupRouteTracker;
 
+  /// Plays the bundled muted intro video once on cold start when true.
+  final bool playIntroOnStart;
+
+  /// Optional factory override for unit/widget tests of [IntroVideoOverlay].
+  final IntroVideoPlayerFactory? introVideoPlayerFactory;
+
+  /// Notifies the host entry point once the intro has finished/skipped so it
+  /// will not replay across rebuilds or database swaps.
+  final VoidCallback? onIntroFinished;
+
   @override
   ConsumerState<KoshyaApp> createState() => _KoshyaAppState();
 }
@@ -43,12 +53,20 @@ class KoshyaApp extends ConsumerStatefulWidget {
 class _KoshyaAppState extends ConsumerState<KoshyaApp>
     with WidgetsBindingObserver {
   late final GoRouter _router = createKoshyaRouter(
-    devTools: widget.devTools,
     initialLocation: widget.initialLocation,
     popupRouteTracker: widget.popupRouteTracker,
   );
 
   bool _appVisible = true;
+  late bool _showingIntro = widget.playIntroOnStart;
+
+  void _handleIntroFinished() {
+    if (!mounted) return;
+    if (_showingIntro) {
+      setState(() => _showingIntro = false);
+    }
+    widget.onIntroFinished?.call();
+  }
 
   @override
   void initState() {
@@ -106,26 +124,44 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp>
               widget.builder?.call(appContext, child) ??
               child ??
               const SizedBox.shrink();
+          final content = isLocked
+              ? Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ExcludeFocus(
+                      excluding: true,
+                      child: TickerMode(
+                        enabled: false,
+                        child: Offstage(offstage: true, child: wrapped),
+                      ),
+                    ),
+                    TickerMode(
+                      enabled: _appVisible && !_showingIntro,
+                      child: const AppLockScreen(),
+                    ),
+                  ],
+                )
+              : TickerMode(
+                  enabled: _appVisible && !_showingIntro,
+                  child: wrapped,
+                );
           return KEffectsScope(
             config: effects,
-            child: isLocked
+            child: _showingIntro
                 ? Stack(
                     fit: StackFit.expand,
                     children: [
                       ExcludeFocus(
                         excluding: true,
-                        child: TickerMode(
-                          enabled: false,
-                          child: Offstage(offstage: true, child: wrapped),
-                        ),
+                        child: IgnorePointer(ignoring: true, child: content),
                       ),
-                      TickerMode(
-                        enabled: _appVisible,
-                        child: const AppLockScreen(),
+                      IntroVideoOverlay(
+                        playerFactory: widget.introVideoPlayerFactory,
+                        onFinished: _handleIntroFinished,
                       ),
                     ],
                   )
-                : TickerMode(enabled: _appVisible, child: wrapped),
+                : content,
           );
         },
       ),

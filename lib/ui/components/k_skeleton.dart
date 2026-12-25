@@ -32,7 +32,7 @@ class KSkeletonBox extends StatelessWidget {
   }
 }
 
-/// Static placeholder matching [KListRow] geometry without shimmer or pulse.
+/// Static placeholder matching transaction row geometry without shimmer or pulse.
 class KSkeletonRow extends StatelessWidget {
   const KSkeletonRow({super.key, this.showDivider = false});
 

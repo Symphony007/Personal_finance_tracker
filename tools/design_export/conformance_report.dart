@@ -17,7 +17,7 @@ import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'test_helpers.dart';
+import '../../test/test_helpers.dart';
 
 const bool _runConformance = bool.fromEnvironment('RUN_CONFORMANCE');
 const String _specDir = 'docs/design_reference/render/spec';
@@ -615,26 +615,7 @@ void main() {
       for (final s in ['dark']) {
         final theme = KoshyaTheme.dark;
 
-        // 00_splash, 01_onboarding, 02_profile
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: theme,
-            home: KEffectsScope(
-              config: const KEffectsConfig(ambientDrift: false),
-              child: SplashScreen(onDone: () {}),
-            ),
-          ),
-        );
-        await tester.pump(const Duration(milliseconds: 950));
-        results.add(
-          _compareScreen(
-            '${s}_00_splash',
-            _loadSpec('${s}_00_splash'),
-            _collectTextNodes(tester),
-            _collectBoxNodes(tester),
-          ),
-        );
-
+        // 01_onboarding, 02_profile
         await tester.pumpWidget(
           MaterialApp(
             theme: theme,
@@ -697,15 +678,8 @@ void main() {
                 keywordHintRepositoryProvider.overrideWithValue(
                   repos.keywordHints,
                 ),
-                if (figmaMode) ...[
+                if (figmaMode)
                   initialProfileNameProvider.overrideWithValue('Aarav'),
-                  initialPendingReviewItemsProvider.overrideWithValue(
-                    kFigmaReferenceReviewItems,
-                  ),
-                  referenceMonthSeriesProvider.overrideWithValue(
-                    buildFigmaReferenceMonthSeries(),
-                  ),
-                ],
               ],
               child: const KoshyaApp(),
             ),
@@ -722,9 +696,7 @@ void main() {
           ),
         );
 
-        final figma = await buildFigmaReferenceRepositories(
-          clock: _pinnedClock,
-        );
+        final figma = await buildLivedInRepositories(clock: _pinnedClock);
         await pumpApp(figma);
         snap('03_home');
 

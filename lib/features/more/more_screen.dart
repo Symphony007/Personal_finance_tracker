@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/features/app_lock/app_lock_controller.dart';
 import 'package:koshya/features/backup/backup_sheets.dart';
@@ -19,9 +18,7 @@ import 'package:material_ui/material_ui.dart';
 /// - Footer omits hard-coded version: `"Koshya · Private, local-first"`.
 ///   Real OS-reported version and build number live inside `About Koshya`.
 class MoreScreen extends ConsumerWidget {
-  const MoreScreen({super.key, this.devTools = const []});
-
-  final List<KoshyaDevTool> devTools;
+  const MoreScreen({super.key});
 
   Future<void> _openEditProfileName(
     BuildContext context,
@@ -263,14 +260,7 @@ class MoreScreen extends ConsumerWidget {
                       iconName: 'book',
                       label: 'About Koshya',
                       showChevron: true,
-                      showDivider: true,
                       onTap: () => context.push('/more/about'),
-                    ),
-                    _MoreRow(
-                      iconName: 'sparkle',
-                      label: 'Replay introduction',
-                      showChevron: true,
-                      onTap: () => context.push('/onboarding'),
                     ),
                   ],
                 ),
@@ -278,42 +268,6 @@ class MoreScreen extends ConsumerWidget {
             ],
           ),
         ),
-        if (kDebugMode && devTools.isNotEmpty) ...[
-          const SizedBox(height: KSpace.xxl),
-          KStaggerItem(
-            index: 4,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: KSpace.sm),
-                  child: Text(
-                    'Developer',
-                    style: KText.dateHeader.copyWith(color: p.textSecondary),
-                  ),
-                ),
-                KGlassControlSurface(
-                  borderRadius: BorderRadius.circular(KRadius.card),
-                  padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < devTools.length; i++)
-                        _MoreRow(
-                          iconName: 'sparkle',
-                          label: devTools[i].label,
-                          showChevron: true,
-                          showDivider: i < devTools.length - 1,
-                          onTap: () =>
-                              context.push('/more/${devTools[i].routeSegment}'),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
         const SizedBox(height: KSpace.xxl),
         Text(
           'Koshya · Private, local-first',

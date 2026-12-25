@@ -393,7 +393,6 @@ void main() {
       final detailId = salarySave.transaction.id;
 
       final routes = <String>[
-        '/splash',
         '/onboarding',
         '/profile',
         '/home',
@@ -439,11 +438,7 @@ void main() {
             ),
           ),
         );
-        if (route == '/splash') {
-          await tester.pump(const Duration(milliseconds: 950));
-        } else {
-          await tester.pumpAndSettle();
-        }
+        await tester.pumpAndSettle();
         expect(
           tester.takeException(),
           isNull,

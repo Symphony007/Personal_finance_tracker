@@ -66,57 +66,26 @@ final _homeDataProvider =
           ref.watch(transactionsStreamProvider).asData?.value ??
           const <Transaction>[];
       final selectedMonth = ref.watch(selectedMonthProvider);
-      final refSeries = ref.watch(referenceMonthSeriesProvider);
 
-      final txMonths = availableMonths(transactions: txs, today: today);
-      final months = refSeries == null
-          ? txMonths
-          : (<YearMonth>{...txMonths, ...refSeries.map((s) => s.month)}.toList()
-              ..sort());
+      final months = availableMonths(transactions: txs, today: today);
       final effectiveMonth = months.contains(selectedMonth)
           ? selectedMonth
           : months.last;
       final monthIdx = months.indexOf(effectiveMonth);
 
-      final summary = computeMonthlySummary(
+      final effectiveSummary = computeMonthlySummary(
         transactions: txs,
         month: effectiveMonth,
         today: today,
       );
       final prevMonth = monthIdx > 0 ? months[monthIdx - 1] : null;
-      final prevSummary = prevMonth == null
+      final prevEffectiveSummary = prevMonth == null
           ? null
           : computeMonthlySummary(
               transactions: txs,
               month: prevMonth,
               today: today,
             );
-
-      final refMatch = refSeries
-          ?.where((s) => s.month == effectiveMonth)
-          .firstOrNull;
-      final prevRefMatch = prevMonth == null
-          ? null
-          : refSeries?.where((s) => s.month == prevMonth).firstOrNull;
-
-      final effectiveSummary = refMatch != null
-          ? MonthlySummary.fromDailySeries(
-              month: effectiveMonth,
-              dailySpentPaise: refMatch.dailySpentPaise,
-              dailyReceivedPaise: refMatch.dailyReceivedPaise,
-              activeDay: refMatch.activeDay,
-            )
-          : summary;
-      final prevEffectiveSummary = prevMonth == null
-          ? null
-          : (prevRefMatch != null
-                ? MonthlySummary.fromDailySeries(
-                    month: prevMonth,
-                    dailySpentPaise: prevRefMatch.dailySpentPaise,
-                    dailyReceivedPaise: prevRefMatch.dailyReceivedPaise,
-                    activeDay: prevRefMatch.activeDay,
-                  )
-                : prevSummary);
 
       final deltaPercent = computeMonthOverMonthDeltaPercent(
         current: effectiveSummary,

@@ -36,17 +36,18 @@ abstract final class KMotion {
   static const categoryBarGrow = Duration(milliseconds: 700);
   static const sparklineDraw = Duration(milliseconds: 900);
   static const sparklineScrub = Duration(milliseconds: 120);
-  static const splashLogoDraw = Duration(milliseconds: 900);
-  static const splashWordmarkDelay = Duration(milliseconds: 250);
-  static const splashTaglineDelay = Duration(milliseconds: 450);
+  static const logoReveal = Duration(milliseconds: 900);
+  static const introFade = Duration(milliseconds: 250);
 
   static const reduceMotion = Duration(milliseconds: 100);
 
-  /// Auto-dismiss and splash display lifetimes (not animation durations).
+  /// Auto-dismiss and intro watchdog lifetimes (not animation durations).
   static const toastDisplay = Duration(seconds: 4);
   static const toastUndoDisplay = Duration(seconds: 6);
   static const appLockCooldownTick = Duration(seconds: 1);
-  static const splashAutoAdvance = Duration(milliseconds: 2600);
+  static const introInitTimeout = Duration(milliseconds: 2500);
+  static const introStallTimeout = Duration(milliseconds: 1500);
+  static const introHardMaxDuration = Duration(milliseconds: 4500);
   static const sheetDragSettle = Duration(milliseconds: 250);
 
   /// Slow transform/opacity loop periods for opt-in ambient effects only.
@@ -117,9 +118,8 @@ abstract final class KMotion {
     categoryBarGrow,
     sparklineDraw,
     sparklineScrub,
-    splashLogoDraw,
-    splashWordmarkDelay,
-    splashTaglineDelay,
+    logoReveal,
+    introFade,
     reduceMotion,
   ];
 }

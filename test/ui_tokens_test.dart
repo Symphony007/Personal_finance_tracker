@@ -92,7 +92,6 @@ void main() {
         KText.hero,
         KText.addHero,
         KText.displayHero,
-        KText.splashWordmark,
         KText.onboardingTitle,
         KText.greetingName,
         KText.display,

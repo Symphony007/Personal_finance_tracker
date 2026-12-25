@@ -1,23 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/native.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:koshya/app/providers.dart';
-import 'package:koshya/app/theme.dart';
 import 'package:koshya/data/drift/database_safety.dart';
 import 'package:koshya/data/drift/drift_repositories.dart';
 import 'package:koshya/data/drift/koshya_database.dart';
 import 'package:koshya/data/repositories/repositories.dart';
-import 'package:koshya/dev/database_check_screen.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/id_generator.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/main.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
@@ -490,14 +484,7 @@ void main() {
       expect(liveIndexNames, equals(dumpedIndexes));
     });
 
-    test('20,000 transaction performance sanity & debug filename safety guard', () async {
-      final prodFile = File(p.join(tempDir.path, kReleaseDatabaseFileName));
-      prodFile.writeAsBytesSync(const [1, 2, 3]);
-      await expectLater(
-        () => deleteDebugDatabaseFiles(prodFile),
-        throwsStateError,
-      );
-
+    test('20,000 transaction performance sanity', () async {
       final debugDbFile = File(p.join(tempDir.path, kDebugDatabaseFileName));
       final opened = await openEncryptedKoshyaDatabaseAtFile(
         dbFile: debugDbFile,
@@ -510,22 +497,41 @@ void main() {
       addTearDown(opened.repositories.dispose);
       final accounts = await opened.repositories.accounts.watchAccounts().first;
 
-      await expectLater(
-        () => insertBulkTestRows(
-          db: opened.database,
-          databasePath: prodFile.path,
-          account: accounts.first,
-          count: 10,
-        ),
-        throwsStateError,
-      );
-
-      final insertMs = await insertBulkTestRows(
-        db: opened.database,
-        databasePath: debugDbFile.path,
-        account: accounts.first,
-        count: 20000,
-      );
+      final insertSw = Stopwatch()..start();
+      final db = opened.database;
+      final nowIso = db.clock.nowUtc().toIso8601String();
+      final today = db.clock.today();
+      await db.transaction(() async {
+        const count = 20000;
+        const chunkSize = 2000;
+        for (var offset = 0; offset < count; offset += chunkSize) {
+          final end = (offset + chunkSize < count) ? offset + chunkSize : count;
+          await db.batch((b) {
+            final rows = <TransactionsCompanion>[
+              for (var i = offset; i < end; i++)
+                TransactionsCompanion.insert(
+                  id: db.idGenerator.nextId(),
+                  type: TransactionType.expense.name,
+                  status: TransactionStatus.confirmed.name,
+                  amountPaise: ((i % 500) + 10) * 100,
+                  occurredOn: today.addDays(-(i % 90)).toIsoString(),
+                  occurredTime: Value(
+                    '${(8 + (i % 12)).toString().padLeft(2, '0')}:'
+                    '${(i % 60).toString().padLeft(2, '0')}',
+                  ),
+                  accountId: accounts.first.id,
+                  note: Value('Bulk row #${i + 1}'),
+                  source: TransactionSource.manual.name,
+                  createdAt: nowIso,
+                  updatedAt: nowIso,
+                ),
+            ];
+            b.insertAll(db.transactions, rows);
+          });
+        }
+      });
+      insertSw.stop();
+      final insertMs = insertSw.elapsedMilliseconds;
 
       final recentSw = Stopwatch()..start();
       final recent20 = await opened.repositories.transactions
@@ -595,112 +601,23 @@ void main() {
       },
     );
 
-    testWidgets(
-      'DatabaseCheckScreen exercises Add sample expense via Drift TransactionRepository',
-      (tester) async {
-        final dbFile = File(p.join(tempDir.path, kDebugDatabaseFileName));
-        final hexKey = generateDatabaseHexKey256();
-        final db = KoshyaDatabase(
-          NativeDatabase(
-            dbFile,
-            setup: (rawDb) => configureEncryptedSqlite(rawDb, hexKey),
-          ),
-          databaseFile: dbFile,
-        );
-        final repos = createDriftRepositories(db);
-        await tester.runAsync(() => repos.accounts.watchAccounts().first);
-
-        try {
-          await tester.pumpWidget(
-            ProviderScope(
-              overrides: [
-                accountRepositoryProvider.overrideWithValue(repos.accounts),
-                categoryRepositoryProvider.overrideWithValue(repos.categories),
-                transactionRepositoryProvider.overrideWithValue(
-                  repos.transactions,
-                ),
-                keywordHintRepositoryProvider.overrideWithValue(
-                  repos.keywordHints,
-                ),
-                databaseStatusProvider.overrideWithValue(
-                  DatabaseStatusInfo(
-                    openElapsedMs: 12,
-                    activeCipher: kKoshyaCipherName,
-                    databasePath: dbFile.path,
-                  ),
-                ),
-              ],
-              child: MaterialApp(
-                theme: KoshyaTheme.dark,
-                home: DatabaseCheckScreen(
-                  database: db,
-                  onResetDebugDatabase: () async {},
-                ),
-              ),
-            ),
-          );
-
-          Future<void> pumpUntilFound(Finder finder) async {
-            for (var i = 0; i < 20; i++) {
-              await tester.pump();
-              if (finder.evaluate().isNotEmpty) return;
-              await tester.runAsync(
-                () => Future<void>.delayed(const Duration(milliseconds: 20)),
-              );
-            }
-          }
-
-          await pumpUntilFound(
-            find.text('Counts: 0 transactions · 0 categories · 2 accounts'),
-          );
-
-          expect(find.text('File: koshya_debug.sqlite'), findsOneWidget);
-          expect(
-            find.text('Counts: 0 transactions · 0 categories · 2 accounts'),
-            findsOneWidget,
-          );
-
-          await tester.tap(find.text('Add sample expense'));
-          await pumpUntilFound(find.text('Masala chai & snack #1'));
-          await pumpUntilFound(
-            find.text('Counts: 1 transactions · 1 categories · 2 accounts'),
-          );
-
-          expect(find.text('Masala chai & snack #1'), findsOneWidget);
-          expect(
-            find.text('Counts: 1 transactions · 1 categories · 2 accounts'),
-            findsOneWidget,
-          );
-        } finally {
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.pump(const Duration(seconds: 1));
-          await tester.runAsync(repos.dispose);
-        }
-      },
-    );
-
-    test('boundary check: main_preview, repositories, and debug guards remain isolated', () {
+    test('boundary check: main_preview, main, and repositories stay clean of dev screens', () {
       final preview = File('lib/main_preview.dart').readAsStringSync();
       expect(preview.contains('lib/data/drift'), isFalse);
       expect(preview.contains('package:koshya/data/drift'), isFalse);
       expect(preview.contains('package:drift'), isFalse);
-      final devImports = RegExp(r'''package:koshya/dev/([^\s;'"]+)''')
-          .allMatches(preview)
-          .map((m) => m.group(1)!)
-          .toList();
-      for (final rel in devImports) {
-        expect(
-          rel.startsWith('shared/'),
-          isTrue,
-          reason:
-              'main_preview.dart may only import pure tools in lib/dev/shared/',
-        );
-      }
+      expect(preview.contains('package:koshya/dev/'), isFalse);
+      expect(preview.contains('DesignSystemGalleryScreen'), isFalse);
+      expect(preview.contains('EffectsDebugScreen'), isFalse);
+      expect(preview.contains('ShowpieceScreen'), isFalse);
 
       final mainSrc = File('lib/main.dart').readAsStringSync();
-      expect(mainSrc.contains('kDebugMode ? _buildDebugTools'), isTrue);
-      expect(mainSrc.contains('DatabaseCheckScreen'), isTrue);
-      expect(kDebugMode, isTrue);
+      expect(mainSrc.contains('package:koshya/dev/'), isFalse);
+      expect(mainSrc.contains('DatabaseCheckScreen'), isFalse);
+      expect(mainSrc.contains('DesignSystemGalleryScreen'), isFalse);
+      expect(mainSrc.contains('EffectsDebugScreen'), isFalse);
+      expect(mainSrc.contains('ShowpieceScreen'), isFalse);
+      expect(Directory('lib/dev').existsSync(), isFalse);
 
       final txRepoSrc = File('lib/data/drift/drift_transaction_repository.dart')
           .readAsStringSync();

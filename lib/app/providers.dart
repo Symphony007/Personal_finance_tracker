@@ -49,22 +49,6 @@ final keywordHintRepositoryProvider = Provider<KeywordHintRepository>(
   ),
 );
 
-/// Lightweight metadata about the currently opened database (contains no keys).
-class DatabaseStatusInfo {
-  const DatabaseStatusInfo({
-    required this.openElapsedMs,
-    required this.activeCipher,
-    required this.databasePath,
-  });
-
-  final int openElapsedMs;
-  final String activeCipher;
-  final String databasePath;
-}
-
-/// Optional metadata exposed to debug-only diagnostics (`lib/dev/`).
-final databaseStatusProvider = Provider<DatabaseStatusInfo?>((ref) => null);
-
 /// Reactive stream of active accounts.
 final accountsStreamProvider = StreamProvider<List<Account>>((ref) {
   return ref.watch(accountRepositoryProvider).watchAccounts();
@@ -291,26 +275,6 @@ final selectedMonthProvider =
       SelectedMonthController.new,
     );
 
-/// Optional preview override for TSX reference Home/Insights chart parity.
-/// `null` in the real app (always computes live from repository transactions).
-class ReferenceMonthSeries {
-  const ReferenceMonthSeries({
-    required this.month,
-    required this.dailySpentPaise,
-    required this.dailyReceivedPaise,
-    required this.activeDay,
-  });
-
-  final YearMonth month;
-  final List<int> dailySpentPaise;
-  final List<int> dailyReceivedPaise;
-  final int activeDay;
-}
-
-final referenceMonthSeriesProvider = Provider<List<ReferenceMonthSeries>?>(
-  (ref) => null,
-);
-
 /// Memoized single-pass Insights snapshot derived from active transactions,
 /// [selectedMonthProvider], and [clockProvider]. Avoids re-scanning thousands
 /// of rows when tapping daily bars or switching Spent / Received.
@@ -320,14 +284,9 @@ final insightsSnapshotProvider = Provider<InsightsSnapshot>((ref) {
   final txs =
       ref.watch(transactionsStreamProvider).asData?.value ??
       const <Transaction>[];
-  final refSeries = ref.watch(referenceMonthSeriesProvider);
-  final extraMonths = refSeries == null
-      ? const <YearMonth>[]
-      : [for (final s in refSeries) s.month];
   return buildInsightsSnapshot(
     transactions: txs,
     selectedMonth: selectedMonth,
     today: today,
-    extraMonths: extraMonths,
   );
 });

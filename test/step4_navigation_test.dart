@@ -102,12 +102,23 @@ void main() {
           home: Scaffold(
             body: Stack(
               children: [
-                KTabPageScaffold(
-                  title: 'Scroll check',
+                ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    KSpace.xl,
+                    KSpace.xl,
+                    KSpace.xl,
+                    KSize.scrollBottomPad,
+                  ),
                   children: [
                     for (var i = 0; i < 20; i++)
-                      KListRow(title: 'Item $i', trailingAmount: '₹$i'),
-                    const KListRow(title: 'Last item', trailingAmount: '₹999'),
+                      SizedBox(
+                        height: KSize.listRowMin,
+                        child: Text('Item $i'),
+                      ),
+                    const SizedBox(
+                      height: KSize.listRowMin,
+                      child: Text('Last item'),
+                    ),
                   ],
                 ),
                 Positioned(
@@ -214,10 +225,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(selectedTabProvider), KoshyaTab.home);
-      expect(
-        find.text('No transactions yet'),
-        findsOneWidget,
-      );
+      expect(find.text('No transactions yet'), findsOneWidget);
 
       final popScopeWhenHome = tester.widget<PopScope>(popScopeFinder);
       expect(popScopeWhenHome.canPop, isTrue);
@@ -254,26 +262,18 @@ void main() {
       final moreSource = File('lib/features/more/more_screen.dart')
           .readAsStringSync();
       final routerSource = File('lib/app/router.dart').readAsStringSync();
-      expect(mainSource.contains('kDebugMode'), isTrue);
+      expect(mainSource.contains('package:koshya/dev/'), isFalse);
+      expect(mainSource.contains('DesignSystemGalleryScreen'), isFalse);
       expect(moreSource.contains('if (kDebugMode'), isTrue);
-      expect(routerSource.contains('if (kDebugMode)'), isTrue);
+      expect(routerSource.contains('devTools'), isFalse);
+      expect(routerSource.contains('/splash'), isFalse);
       expect(previewSource.contains('lib/dev/'), isFalse);
-      final devImports = RegExp(r'''package:koshya/dev/([^\s;'"]+)''')
-          .allMatches(previewSource)
-          .map((m) => m.group(1)!)
-          .toList();
-      for (final rel in devImports) {
-        expect(
-          rel.startsWith('shared/'),
-          isTrue,
-          reason:
-              'Preview may only import pure-Dart/UI tools in lib/dev/shared/',
-        );
-      }
+      expect(previewSource.contains('package:koshya/dev/'), isFalse);
       expect(previewSource.contains('package:drift/'), isFalse);
       expect(previewSource.contains('dart:io'), isFalse);
       expect(routerSource.contains('package:koshya/dev/'), isFalse);
       expect(moreSource.contains('package:koshya/dev/'), isFalse);
+      expect(Directory('lib/dev').existsSync(), isFalse);
       expect(kDebugMode, isTrue);
     });
   });
