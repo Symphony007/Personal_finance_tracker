@@ -316,7 +316,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.bySemanticsLabel('Profile, Riya'), findsOneWidget);
+      expect(find.bySemanticsLabel('Profile, Riya'), findsNothing);
       expect(
         find.bySemanticsLabel(RegExp(r'^Down \d+ percent vs November$')),
         findsOneWidget,

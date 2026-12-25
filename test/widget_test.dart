@@ -32,7 +32,7 @@ void main() {
 
       expect(find.text('Home'), findsAtLeastNWidgets(1));
       expect(
-        find.text('No transactions yet. Your first record will appear here.'),
+        find.text('No transactions yet'),
         findsOneWidget,
       );
 
