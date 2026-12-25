@@ -243,7 +243,10 @@ class _MonthAccumulator {
   int smallCount = 0;
   int smallTotal = 0;
 
+  int maxDayInMonth = 0;
+
   void addExpense(int dayIdx, int amountPaise, String? categoryId) {
+    if (dayIdx + 1 > maxDayInMonth) maxDayInMonth = dayIdx + 1;
     grossExpenses += amountPaise;
     dailySpent[dayIdx] += amountPaise;
     spentByCategory[categoryId] =
@@ -255,6 +258,7 @@ class _MonthAccumulator {
   }
 
   void addRefund(int dayIdx, int amountPaise, String? resolvedCategoryId) {
+    if (dayIdx + 1 > maxDayInMonth) maxDayInMonth = dayIdx + 1;
     refunds += amountPaise;
     dailyRefunds[dayIdx] += amountPaise;
     spentByCategory[resolvedCategoryId] =
@@ -262,6 +266,7 @@ class _MonthAccumulator {
   }
 
   void addIncome(int dayIdx, int amountPaise, String? categoryId) {
+    if (dayIdx + 1 > maxDayInMonth) maxDayInMonth = dayIdx + 1;
     received += amountPaise;
     dailyReceived[dayIdx] += amountPaise;
     receivedByCategory[categoryId] =
@@ -269,9 +274,13 @@ class _MonthAccumulator {
   }
 
   MonthlySummary build(LocalDate? earliestDate) {
-    final activeDays = month.year == today.year && month.month == today.month
+    final baseActiveDays =
+        month.year == today.year && month.month == today.month
         ? today.day.clamp(1, daysInMonth)
         : daysInMonth;
+    final activeDays = math
+        .max(baseActiveDays, maxDayInMonth)
+        .clamp(1, daysInMonth);
     return MonthlySummary(
       month: month,
       spentPaise: grossExpenses - refunds,
@@ -307,10 +316,11 @@ List<CategorySpendSummary> _buildCategoryList(Map<String?, int> raw) {
   ];
 }
 
-List<YearMonth> _monthsFromRange(YearMonth earliest, YearMonth current) {
+List<YearMonth> _monthsFromRange(YearMonth earliest, YearMonth latest) {
+  if (earliest.compareTo(latest) > 0) return [latest];
   final months = <YearMonth>[];
   var cursor = earliest;
-  while (cursor.compareTo(current) <= 0) {
+  while (cursor.compareTo(latest) <= 0) {
     months.add(cursor);
     cursor = cursor.nextMonth();
   }
@@ -369,18 +379,25 @@ InsightsSnapshot buildInsightsSnapshot({
   final currentMonth = YearMonth.fromLocalDate(today);
   var earliestDate = null as LocalDate?;
   var earliestMonth = currentMonth;
+  var latestMonth = currentMonth;
 
   final txById = <String, Transaction>{};
   for (final tx in transactions) {
     txById[tx.id] = tx;
     if (tx.isDeleted || tx.isVoided) continue;
+    final ym = YearMonth.fromLocalDate(tx.occurredOn);
     if (earliestDate == null || tx.occurredOn.compareTo(earliestDate) < 0) {
       earliestDate = tx.occurredOn;
-      earliestMonth = YearMonth.fromLocalDate(tx.occurredOn);
+    }
+    if (ym.compareTo(earliestMonth) < 0) {
+      earliestMonth = ym;
+    }
+    if (ym.compareTo(latestMonth) > 0) {
+      latestMonth = ym;
     }
   }
 
-  final baseMonths = _monthsFromRange(earliestMonth, currentMonth);
+  final baseMonths = _monthsFromRange(earliestMonth, latestMonth);
   final months = extraMonths.isEmpty
       ? baseMonths
       : (<YearMonth>{...baseMonths, ...extraMonths}.toList()..sort());
@@ -489,12 +506,14 @@ List<YearMonth> availableMonths({
 }) {
   final current = YearMonth.fromLocalDate(today);
   var earliest = current;
+  var latest = current;
   for (final tx in transactions) {
     if (tx.isDeleted || tx.isVoided) continue;
     final ym = YearMonth.fromLocalDate(tx.occurredOn);
     if (ym.compareTo(earliest) < 0) earliest = ym;
+    if (ym.compareTo(latest) > 0) latest = ym;
   }
-  return _monthsFromRange(earliest, current);
+  return _monthsFromRange(earliest, latest);
 }
 
 /// Whether navigating to an earlier month is allowed (stops at first record).
