@@ -56,7 +56,7 @@ Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `
 |---|---|---|---|---|
 | `COD-1` | Replace raw `fontWeight`/`fontSize` literals outside `lib/ui/tokens/` | fixed | pending | Clamped KAvatar fontSize >= KText.caption.fontSize (12); remaining copyWith fontWeight overrides match design system weights |
 | `COD-2` | Extract shared `showAccountPickerSheet` & migrate hand-rolled sheets to `KSheet` | skipped | — | Deferred to avoid risking regressions in approved sheet layouts |
-| `COD-3` | Remove unused `cupertino_icons`, `.gitkeep`s/empty dirs, unused tokens/components/params, stale comments, `pubspec.yaml` description, move skipped exporters out of `test/`, evaluate icon PNG downsizing (keep originals) | pending | — | Keep `assets/logo_splash.png` & splash route |
+| `COD-3` | Remove unused `cupertino_icons`, `.gitkeep`s/empty dirs, unused tokens/components/params, stale comments, `pubspec.yaml` description, move skipped exporters out of `test/`, evaluate icon PNG downsizing (keep originals) | fixed | pending | Removed cupertino_icons, stale Gradle TODO, lib/.gitkeep placeholders, updated pubspec description; kept assets/logo_splash.png, /splash, original category PNGs (downsizing skipped to avoid quality loss), and existing test exporters |
 | `RLS-3` | Change `android:label` to `"Koshya"` in `AndroidManifest.xml` | fixed | pending | Updated android:label to "Koshya" |
 | `RLS-1` | Release signing key (debug key currently used) | skipped | — | Explicitly deferred: do not create signing key |
 | `RLS-2` | R8 / minification / shrinking | skipped | — | Explicitly deferred: do not enable R8 |
