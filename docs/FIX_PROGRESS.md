@@ -1,0 +1,62 @@
+# Koshya — Remaining Audit Fixes Progress
+
+**Branch:** `fix/audit-remaining` (branched from `fix/batch1-data-safety` at `293b5be`; do not merge into `main`)
+**Source audit:** `docs/FULL_AUDIT.md`
+**Batch 1 (already fixed on `fix/batch1-data-safety`):** `SEC-1`, `SEC-2`, `REL-1`, `REL-2`, `ERR-1`
+
+Status values: `pending`, `in_progress`, `fixed`, `not_reproduced`, `skipped`, `unverified`.
+
+---
+
+## Group 1 — Financial Correctness, SEC-5, PAR-1, PAR-2
+
+| ID | Summary | Status | Commit | Notes |
+|---|---|---|---|---|
+| `FIN-1` | Validate `existingTx` and active refund invariants on save/edit (+ UI kind/maxDate lock) | pending | — | |
+| `FIN-2` | Fix `StateError: No element` on clock rollback / future-dated rows | pending | — | |
+| `FIN-3` | Negative net Spent sign & label (`Net refund`, never `+₹X` Spent) | pending | — | |
+| `FIN-4` | Surface negative-net / refund-only categories separately so totals reconcile | pending | — | |
+| `FIN-5` | Fix `Money._absDivMod100` for `_minInt` (`-2^63`) | fixed | pending | Fixed Euclidean modulo inversion |
+| `FIN-6` | Equal day-window comparison in `CategoryComparison` & `computeMonthOverMonthDeltaPercent` | pending | — | |
+| `FIN-7` | Home refund note, sparkline projection alignment, and `id DESC` tie-breaker | pending | — | |
+| `FIN-8` | Show `Voided` badge on voided refunds in Expense Detail | pending | — | |
+| `FIN-9` | `Money.parse` comma/trailing-dot, `parseOpeningBalanceInput`, amount search `.00`/spaces, case-insensitive account sort, refund-of-deleted category parity, `created_at` tie-break, category % | pending | — | Keep existing valid data accepted |
+| `SEC-5` | Bound backup `amount_paise` / `opening_paise` / `hits` & BigInt refund/balance sums | pending | — | Must not reject legitimate existing data |
+| `PAR-1` | Drift `watchActivity` search includes inherited refund category | pending | — | |
+| `PAR-2` | Backup validator: allow `hits == 0`, add missing refund date/target, `nameKey`, account uniqueness checks | pending | — | Must not reject legitimate older backups |
+
+## Group 2 — Security & Reliability
+
+| ID | Summary | Status | Commit | Notes |
+|---|---|---|---|---|
+| `SEC-3` | Monotonic clock for 30s background lock, 2s overlay grace, and wrong-PIN cooldown | pending | — | |
+| `SEC-4` | File-size pre-check before `readAsBytes()`, tighter Argon2id header caps, JSON caps | pending | — | Keep existing default backups valid |
+| `SEC-6` | `runWithLockSuspended` max timeout (+ evaluate `persistAcrossBackgrounding`) | pending | — | |
+| `SEC-7` | Align `PrivacyScreen` copy strictly with actual behavior | pending | — | |
+| `SEC-8` | Describe `BIOMETRIC_WEAK` / UI-only gate limitation accurately | pending | — | Keep biometrics as is |
+| `SEC-9` | Avoid leaving restored encrypted `.koshya` copies in `file_picker` cache | pending | — | |
+| `SEC-10` | `enableIMEPersonalizedLearning: false`, `verifyPin()` re-entrancy, `ExcludeFocus` when locked, orphaned `.pre_restore.bak` cleanup, cipher allowlist, payload guards, `MainActivity.kt` type guard | pending | — | Keep existing installs/keys untouched |
+| `REL-3` | Safe handling of corrupt `koshya_prefs.json` + surface write errors | pending | — | |
+| `REL-4` | WAL checkpoint & retention limit in `createPreMigrationSafetyCopy` | pending | — | No schema change |
+| `PAR-3` | Schema constraint/index gaps (`deleteAccountIfUnused` `limit(1)` fixed; DB schema/indexes/triggers **skipped**) | pending | — | Schema changes forbidden |
+
+## Group 3 — Accessibility, Performance & Product
+
+| ID | Summary | Status | Commit | Notes |
+|---|---|---|---|---|
+| `A11Y-1` | Fix Add sheet zero-amount hero contrast (`p.silver` -> `p.textSecondary`) | pending | — | |
+| `A11Y-2` | Add sheet close hit-box `44->48`, control gaps, `pin_pad`/`onboarding` 200% scale fixes, `KLogoMark` double-announce, disabled `Swap` tint, inert Home avatar | pending | — | |
+| `PERF-1` | Home `_QuickActionPill` -> `KGlassControlSurface`; hoist `TextPainter` in `KTxRow` | pending | — | |
+| `PERF-2` | `KFloatingTabBar` TextPainter cache, `KButton` unused animations, `KGlass`/`KTopFade` filter cache, `KSparkline` list equality, `KAmbientGlow` | pending | — | |
+| `PROD-1` | Hide `Review inbox` from release builds (keep code); move `Database health` under About (recovery screens intact); remove hardcoded preview categories in Insights; fix Home greeting/empty title, duplicate `+` on Accounts, Onboarding slide 1 copy & Replay back, Restore confirm `"Learned hints"` / `"REPLACES"`, `about_screen.dart` fallback | pending | — | Keep splash route & `assets/logo_splash.png` |
+
+## Group 4 — Cleanup & Release Polish
+
+| ID | Summary | Status | Commit | Notes |
+|---|---|---|---|---|
+| `COD-1` | Replace raw `fontWeight`/`fontSize` literals outside `lib/ui/tokens/` | pending | — | |
+| `COD-2` | Extract shared `showAccountPickerSheet` & migrate hand-rolled sheets to `KSheet` | pending | — | |
+| `COD-3` | Remove unused `cupertino_icons`, `.gitkeep`s/empty dirs, unused tokens/components/params, stale comments, `pubspec.yaml` description, move skipped exporters out of `test/`, evaluate icon PNG downsizing (keep originals) | pending | — | Keep `assets/logo_splash.png` & splash route |
+| `RLS-3` | Change `android:label` to `"Koshya"` in `AndroidManifest.xml` | pending | — | Owner explicitly requested |
+| `RLS-1` | Release signing key (debug key currently used) | skipped | — | Explicitly deferred: do not create signing key |
+| `RLS-2` | R8 / minification / shrinking | skipped | — | Explicitly deferred: do not enable R8 |

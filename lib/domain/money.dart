@@ -253,8 +253,10 @@ class Money implements Comparable<Money> {
   static ({String rupees, int paise}) _absDivMod100(int signedPaise) {
     if (signedPaise == _minInt) {
       // Avoid negating _minInt (-2^63) since its magnitude exceeds _maxInt.
+      // Dart's `%` is Euclidean (0..99), so negative values invert non-zero remainders.
       final q = -(signedPaise ~/ 100);
-      final r = -(signedPaise % 100);
+      final rem = signedPaise % 100;
+      final r = rem == 0 ? 0 : 100 - rem;
       return (rupees: q.toString(), paise: r);
     }
     final magnitude = signedPaise < 0 ? -signedPaise : signedPaise;
