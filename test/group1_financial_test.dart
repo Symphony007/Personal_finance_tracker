@@ -9,7 +9,6 @@ import 'package:koshya/data/drift/database_safety.dart';
 import 'package:koshya/data/drift/drift_repositories.dart';
 import 'package:koshya/data/memory/in_memory_repositories.dart';
 import 'package:koshya/data/repositories/repositories.dart';
-import 'package:koshya/data/repositories/transaction_search.dart';
 import 'package:koshya/domain/backup/backup.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/models/models.dart';
