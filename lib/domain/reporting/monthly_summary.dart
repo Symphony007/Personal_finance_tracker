@@ -317,31 +317,59 @@ class _MonthAccumulator {
 List<CategorySpendSummary> _buildCategoryList(Map<String?, int> raw) {
   final positive = raw.entries.where((e) => e.value > 0).toList(growable: false)
     ..sort((a, b) => b.value.compareTo(a.value));
-  final total = positive.fold<int>(0, (s, e) => s + e.value);
-  return [
-    for (final entry in positive)
-      CategorySpendSummary(
-        categoryId: entry.key,
-        amountPaise: entry.value,
-        percent: total <= 0
-            ? 0
-            : _roundHalfAwayFromZero(entry.value * 100, total),
-      ),
-  ];
+  return _largestRemainderPercentages(positive);
 }
 
 List<CategorySpendSummary> _buildRefundCategoryList(Map<String?, int> raw) {
   final credits = raw.entries.where((e) => e.value < 0).toList(growable: false)
     ..sort((a, b) => a.value.compareTo(b.value)); // most negative first
-  final total = credits.fold<int>(0, (s, e) => s + (-e.value));
+  final positive = [
+    for (final entry in credits) MapEntry(entry.key, -entry.value),
+  ];
+  return _largestRemainderPercentages(positive);
+}
+
+/// Distributes integer percentages across [entries] using largest-remainder
+/// rounding (Hamilton method) so non-empty shares always sum to exactly 100%.
+List<CategorySpendSummary> _largestRemainderPercentages(
+  List<MapEntry<String?, int>> entries,
+) {
+  if (entries.isEmpty) return const [];
+  final total = entries.fold<int>(0, (s, e) => s + e.value);
+  if (total <= 0) {
+    return [
+      for (final e in entries)
+        CategorySpendSummary(
+          categoryId: e.key,
+          amountPaise: e.value,
+          percent: 0,
+        ),
+    ];
+  }
+  final floors = List<int>.filled(entries.length, 0);
+  final remainders = <({int index, int rem})>[];
+  var sum = 0;
+  for (var i = 0; i < entries.length; i++) {
+    final scaled = entries[i].value * 100;
+    final f = scaled ~/ total;
+    floors[i] = f;
+    sum += f;
+    remainders.add((index: i, rem: scaled % total));
+  }
+  var left = 100 - sum;
+  remainders.sort((a, b) {
+    final rc = b.rem.compareTo(a.rem);
+    return rc != 0 ? rc : a.index.compareTo(b.index);
+  });
+  for (var i = 0; i < left && i < remainders.length; i++) {
+    floors[remainders[i].index] += 1;
+  }
   return [
-    for (final entry in credits)
+    for (var i = 0; i < entries.length; i++)
       CategorySpendSummary(
-        categoryId: entry.key,
-        amountPaise: -entry.value,
-        percent: total <= 0
-            ? 0
-            : _roundHalfAwayFromZero((-entry.value) * 100, total),
+        categoryId: entries[i].key,
+        amountPaise: entries[i].value,
+        percent: floors[i],
       ),
   ];
 }

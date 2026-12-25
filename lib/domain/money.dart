@@ -286,7 +286,9 @@ class Money implements Comparable<Money> {
   }
 
   static final RegExp _digitsOnly = RegExp(r'^\d+$');
-  static final RegExp _intWithOptionalCommas = RegExp(r'^\d+(?:,\d+)*$');
+  static final RegExp _intWithOptionalCommas = RegExp(
+    r'^(?:\d+|\d{1,2}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+)$',
+  );
 
   @override
   int compareTo(Money other) => paise.compareTo(other.paise);

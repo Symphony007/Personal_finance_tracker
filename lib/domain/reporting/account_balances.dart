@@ -115,7 +115,13 @@ AccountsOverview computeAccountBalances({
 /// Parses an account opening balance string allowing `0`, positive, or
 /// negative (`-` or true minus `−`) amounts strictly via [Money.parse].
 MoneyParseResult parseOpeningBalanceInput(String raw) {
-  final trimmed = raw.trim();
+  var trimmed = raw.trim();
+  if (trimmed.isEmpty) {
+    return const MoneyParseSuccess(Money.zero);
+  }
+  if (trimmed.startsWith(Money.rupeeSymbol)) {
+    trimmed = trimmed.substring(Money.rupeeSymbol.length).trimLeft();
+  }
   if (trimmed.isEmpty) {
     return const MoneyParseSuccess(Money.zero);
   }

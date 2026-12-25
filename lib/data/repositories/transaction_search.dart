@@ -6,18 +6,23 @@ import 'package:koshya/domain/money.dart';
 String normalizeActivitySearchQuery(String? raw) =>
     raw?.trim().toLowerCase() ?? '';
 
-final RegExp _amountStripPattern = RegExp(r'[\u20B9,\s]+');
+final RegExp _amountStripPattern = RegExp(r'[\u20B9,]+');
 final RegExp _leadingSignPattern = RegExp(r'^[+\-\u2212]+');
 final RegExp _amountTokenPattern = RegExp(r'^(?:\d+(?:\.\d*)?|\.\d+)$');
 
 /// Extracts a plain numeric amount substring token from [normalizedQuery] when
 /// the user searches by amount (for example `"450"`, `"₹450.5"`, or
-/// `"1,24,350"`). Returns `null` for non-amount queries.
+/// `"1,24,350"`). Returns `null` for non-amount queries (including `"1 2"`).
 String? extractAmountSearchToken(String normalizedQuery) {
   if (normalizedQuery.isEmpty) return null;
-  final stripped = normalizedQuery
-      .replaceAll(_amountStripPattern, '')
-      .replaceFirst(_leadingSignPattern, '');
+  var s = normalizedQuery.trim();
+  if (s.startsWith(Money.minusSign) || s.startsWith('-') || s.startsWith('+')) {
+    s = s.replaceFirst(_leadingSignPattern, '').trimLeft();
+  }
+  if (s.startsWith(Money.rupeeSymbol)) {
+    s = s.substring(Money.rupeeSymbol.length).trimLeft();
+  }
+  final stripped = s.replaceAll(_amountStripPattern, '');
   if (!_amountTokenPattern.hasMatch(stripped)) return null;
   return stripped;
 }
@@ -35,6 +40,15 @@ String amountSearchText(Money amount) {
   return '$rupees.${paise.toString().padLeft(2, '0')}';
 }
 
+/// Full 2-decimal ungrouped text (`450.00`) so searching `"450.00"` matches
+/// whole-rupee amounts as well.
+String amountSearchTextWithPaise(Money amount) {
+  final absPaise = amount.paise.abs();
+  final rupees = absPaise ~/ 100;
+  final paise = absPaise % 100;
+  return '$rupees.${paise.toString().padLeft(2, '0')}';
+}
+
 /// Matches [tx] against [normalizedQuery] across description/note, category
 /// name, and (when [amountToken] is non-null) integer-derived amount text.
 bool matchesActivitySearch({
@@ -49,9 +63,12 @@ bool matchesActivitySearch({
       categoryName.toLowerCase().contains(normalizedQuery)) {
     return true;
   }
-  if (amountToken != null &&
-      amountSearchText(tx.amount).contains(amountToken)) {
-    return true;
+  if (amountToken != null) {
+    if (amountSearchText(tx.amount).contains(amountToken)) return true;
+    if (amountToken.contains('.') &&
+        amountSearchTextWithPaise(tx.amount).contains(amountToken)) {
+      return true;
+    }
   }
   return false;
 }

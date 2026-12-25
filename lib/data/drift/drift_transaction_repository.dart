@@ -345,13 +345,19 @@ class DriftTransactionRepository implements TransactionRepository {
         final amountToken = extractAmountSearchToken(normalizedQuery);
         if (amountToken != null) {
           final amountPattern = _likePattern(amountToken);
-          final amountMatch = const CustomExpression<String>(
-            "CASE WHEN transactions.amount_paise % 100 = 0 "
-            "THEN CAST(transactions.amount_paise / 100 AS TEXT) "
-            "ELSE CAST(transactions.amount_paise / 100 AS TEXT) || '.' || "
-            "substr('00' || (transactions.amount_paise % 100), -2) END",
-          ).like(amountPattern, escapeChar: r'\');
-          searchPred = searchPred | amountMatch;
+          final amountExpr = amountToken.contains('.')
+              ? const CustomExpression<String>(
+                  "CAST(transactions.amount_paise / 100 AS TEXT) || '.' || "
+                  "substr('00' || (transactions.amount_paise % 100), -2)",
+                )
+              : const CustomExpression<String>(
+                  "CASE WHEN transactions.amount_paise % 100 = 0 "
+                  "THEN CAST(transactions.amount_paise / 100 AS TEXT) "
+                  "ELSE CAST(transactions.amount_paise / 100 AS TEXT) || '.' || "
+                  "substr('00' || (transactions.amount_paise % 100), -2) END",
+                );
+          searchPred =
+              searchPred | amountExpr.like(amountPattern, escapeChar: r'\');
         }
         pred = pred & searchPred;
       }
