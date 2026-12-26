@@ -129,7 +129,10 @@ class _KSheetState extends State<KSheet> with SingleTickerProviderStateMixin {
               ),
             ),
           ),
-          if (maxH == null) widget.child else Expanded(child: widget.child),
+          if (maxH == null)
+            Flexible(child: widget.child)
+          else
+            Expanded(child: widget.child),
         ],
       ),
     );

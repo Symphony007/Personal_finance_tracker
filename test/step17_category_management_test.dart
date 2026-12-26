@@ -497,6 +497,69 @@ void main() {
         expect(find.text('Food'), findsNothing);
       },
     );
+
+    testWidgets(
+      'delete sheet scrolls without overflow when 15 Spent categories exist',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final repos = await createInMemoryRepositories(clock: fixedClock);
+        addTearDown(repos.dispose);
+        final accounts = await repos.accounts.ensureDefaults();
+        final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
+
+        for (var i = 1; i <= 15; i++) {
+          await repos.transactions.saveTransaction(
+            TransactionDraft(
+              type: TransactionType.expense,
+              amount: Money.fromRupees(100),
+              occurredOn: fixedClock.today(),
+              accountId: cash.id,
+              note: 'Spend $i',
+            ),
+            newCategory: NewCategoryInput(name: 'Category $i'),
+          );
+        }
+
+        await tester.pumpWidget(_buildApp(repos: repos, clock: fixedClock));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.bySemanticsLabel('More'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Categories'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Category 1'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete category'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+
+        final sheet = find.byType(BottomSheet).last;
+        final scroll = find.descendant(
+          of: sheet,
+          matching: find.byType(Scrollable),
+        );
+        final deleteBtn = find.descendant(
+          of: sheet,
+          matching: find.text('Move and delete'),
+        );
+        await tester.scrollUntilVisible(
+          deleteBtn,
+          200,
+          scrollable: scroll.first,
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(deleteBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Category 1'), findsNothing);
+      },
+    );
   });
 
   group('Part C: Drift integration (hints cascade, Insights, Activity, Refunds, Backup/Restore)', () {
