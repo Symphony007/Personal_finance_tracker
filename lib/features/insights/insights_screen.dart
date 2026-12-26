@@ -320,7 +320,6 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
           if (categoryRows.isEmpty &&
               (!isSpent || summary.refundCategories.isEmpty))
             KEmptyState(
-              icon: const KIcon('chart', size: KSpace.xxl),
               title: isSpent ? 'No spending yet' : 'Nothing received yet',
               message: isSpent
                   ? 'No expenses recorded in $monthName yet.'

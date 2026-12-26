@@ -1,5 +1,4 @@
 import 'package:koshya/ui/components/k_button.dart';
-import 'package:koshya/ui/components/k_icon.dart';
 import 'package:koshya/ui/components/k_surfaces.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,27 +25,36 @@ class KEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
+    final hasIcon = icon != null;
     return Padding(
-      padding: const EdgeInsets.all(KSpace.xxl),
+      padding: hasIcon
+          ? const EdgeInsets.all(KSpace.xxl)
+          : const EdgeInsets.symmetric(
+              horizontal: KSpace.xxl,
+              vertical: KSpace.xxxl,
+            ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
-            width: KSize.input,
-            height: KSize.input,
-            child: KGlassControlSurface(
-              borderRadius: BorderRadius.circular(KRadius.pill),
-              child: Center(
-                child: IconTheme(
-                  data: IconThemeData(color: p.textSecondary, size: KSpace.xxl),
-                  child:
-                      icon ??
-                      KIcon('tag', color: p.textSecondary, size: KSpace.xxl),
+          if (hasIcon) ...[
+            SizedBox(
+              width: KSize.input,
+              height: KSize.input,
+              child: KGlassControlSurface(
+                borderRadius: BorderRadius.circular(KRadius.pill),
+                child: Center(
+                  child: IconTheme(
+                    data: IconThemeData(
+                      color: p.textSecondary,
+                      size: KSpace.xxl,
+                    ),
+                    child: icon!,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: KSpace.lg),
+            const SizedBox(height: KSpace.lg),
+          ],
           Text(
             title,
             textAlign: TextAlign.center,
