@@ -614,6 +614,7 @@ class AddTransactionLogic {
     required List<Account> accounts,
     Transaction? mostRecentTransaction,
   }) {
+    if (_state.isEditing) return;
     final eligibleIds = accounts
         .where(
           (a) =>

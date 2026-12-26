@@ -576,4 +576,88 @@ void main() {
       expect(find.text('HDFC UPI'), findsWidgets);
     },
   );
+
+  test(
+    'BUG-2: editing transactions with archived accounts preserves accounts when streams emit',
+    () async {
+      final clock = FixedClock(
+        utcNow: DateTime.utc(2026, 12, 26, 12, 0),
+        today: LocalDate(2026, 12, 26),
+      );
+      final repos = await createInMemoryRepositories(clock: clock);
+      addTearDown(repos.dispose);
+      final defaults = await repos.accounts.ensureDefaults();
+      final cash = defaults.firstWhere((a) => a.kind == AccountKind.cash);
+      final upi = defaults.firstWhere((a) => a.kind == AccountKind.upi);
+      final oldBank = (await repos.accounts.createAccount(
+        name: 'Old Bank',
+        kind: AccountKind.upi,
+        openingBalance: Money.zero,
+      ) as AccountActionSuccess).account!;
+      final oldWallet = (await repos.accounts.createAccount(
+        name: 'Old Wallet',
+        kind: AccountKind.cash,
+        openingBalance: Money.zero,
+      ) as AccountActionSuccess).account!;
+
+      final expense = (await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(500),
+          occurredOn: LocalDate(2026, 12, 20),
+          accountId: oldBank.id,
+          note: 'Bill',
+        ),
+      ) as SaveTransactionSuccess).transaction;
+      final transfer = (await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.transfer,
+          amount: Money.fromRupees(200),
+          occurredOn: LocalDate(2026, 12, 21),
+          accountId: oldBank.id,
+          toAccountId: oldWallet.id,
+          note: 'Move',
+        ),
+      ) as SaveTransactionSuccess).transaction;
+
+      await repos.accounts.archiveAccount(oldBank.id);
+      await repos.accounts.archiveAccount(oldWallet.id);
+
+      final activeAccounts = [cash, upi];
+      final expenseLogic = AddTransactionLogic(
+        transactionRepository: repos.transactions,
+        clock: clock,
+        initialAccounts: activeAccounts,
+        editingTransaction: expense,
+      );
+      expenseLogic.applyContextDefaults(
+        accounts: activeAccounts,
+        mostRecentTransaction: null,
+      );
+      expect(expenseLogic.state.selectedAccountId, oldBank.id);
+
+      final transferLogic = AddTransactionLogic(
+        transactionRepository: repos.transactions,
+        clock: clock,
+        initialAccounts: activeAccounts,
+        editingTransaction: transfer,
+      );
+      transferLogic.applyContextDefaults(
+        accounts: activeAccounts,
+        mostRecentTransaction: null,
+      );
+      expect(transferLogic.state.selectedAccountId, oldBank.id);
+      expect(transferLogic.state.toAccountId, oldWallet.id);
+
+      // Saving a note-only edit must keep archived accounts unchanged.
+      expenseLogic.setNote('Bill updated');
+      final savedExp = await expenseLogic.save() as SaveTransactionSuccess;
+      expect(savedExp.transaction.accountId, oldBank.id);
+
+      transferLogic.setNote('Move updated');
+      final savedTr = await transferLogic.save() as SaveTransactionSuccess;
+      expect(savedTr.transaction.accountId, oldBank.id);
+      expect(savedTr.transaction.toAccountId, oldWallet.id);
+    },
+  );
 }
