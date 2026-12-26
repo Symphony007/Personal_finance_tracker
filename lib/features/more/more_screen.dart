@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koshya/app/providers.dart';
+import 'package:koshya/app/sample_mode.dart';
 import 'package:koshya/features/app_lock/app_lock_controller.dart';
 import 'package:koshya/features/backup/backup_sheets.dart';
 import 'package:koshya/features/more/edit_profile_name_sheet.dart';
@@ -39,10 +40,14 @@ class MoreScreen extends ConsumerWidget {
         ? 'Cash & UPI'
         : '$activeAccountCount active';
     final lastBackupAt = ref.watch(lastBackupAtProvider);
-    final appLockEnabled = ref.watch(appLockControllerProvider).isEnabled;
-    final lastBackupLabel = lastBackupAt == null
-        ? 'No backup yet'
-        : 'Last: ${formatBackupDate(lastBackupAt)}';
+    final isSampleMode = ref.watch(isSampleModeProvider);
+    final appLockEnabled =
+        !isSampleMode && ref.watch(appLockControllerProvider).isEnabled;
+    final lastBackupLabel = isSampleMode
+        ? 'Unavailable'
+        : (lastBackupAt == null
+              ? 'No backup yet'
+              : 'Last: ${formatBackupDate(lastBackupAt)}');
     final media = MediaQuery.of(context);
     final topPad = math.max(
       KGlassMetrics.screenTopPad,
@@ -182,9 +187,21 @@ class MoreScreen extends ConsumerWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.only(bottom: KSpace.sm),
-                child: Text(
-                  'Privacy & data',
-                  style: KText.dateHeader.copyWith(color: p.textSecondary),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Privacy & data',
+                      style: KText.dateHeader.copyWith(color: p.textSecondary),
+                    ),
+                    if (isSampleMode) ...[
+                      const SizedBox(height: KSpace.xs),
+                      Text(
+                        kSampleModeDisabledMessage,
+                        style: KText.caption.copyWith(color: p.textSecondary),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               KGlassControlSurface(
@@ -196,26 +213,34 @@ class MoreScreen extends ConsumerWidget {
                     _MoreRow(
                       iconName: 'lock',
                       label: 'App lock',
-                      trailingText: appLockEnabled ? 'On' : 'Off',
-                      showChevron: true,
+                      trailingText: isSampleMode
+                          ? 'Unavailable'
+                          : (appLockEnabled ? 'On' : 'Off'),
+                      showChevron: !isSampleMode,
                       showDivider: true,
-                      onTap: () => context.push('/more/app-lock'),
+                      onTap: isSampleMode
+                          ? null
+                          : () => context.push('/more/app-lock'),
                     ),
                     _MoreRow(
                       iconName: 'download',
                       label: 'Export my data',
                       trailingText: lastBackupLabel,
-                      showChevron: true,
+                      showChevron: !isSampleMode,
                       showDivider: true,
-                      onTap: () =>
-                          unawaited(showExportBackupFlow(context, ref)),
+                      onTap: isSampleMode
+                          ? null
+                          : () => unawaited(showExportBackupFlow(context, ref)),
                     ),
                     _MoreRow(
                       iconName: 'shield',
                       label: 'Restore backup',
-                      showChevron: true,
-                      onTap: () =>
-                          unawaited(showRestoreBackupFlow(context, ref)),
+                      trailingText: isSampleMode ? 'Unavailable' : null,
+                      showChevron: !isSampleMode,
+                      onTap: isSampleMode
+                          ? null
+                          : () =>
+                                unawaited(showRestoreBackupFlow(context, ref)),
                     ),
                   ],
                 ),
