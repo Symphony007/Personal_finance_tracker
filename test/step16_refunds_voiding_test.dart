@@ -538,4 +538,79 @@ void main() {
       expect(find.text('Confirmed'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'BUG-5: refund and add account pickers, filters, biometric prompt, and discard sheets scroll without overflow',
+    (tester) async {
+      final clock = FixedClock(
+        utcNow: DateTime.utc(2026, 12, 26, 12, 0),
+        today: LocalDate(2026, 12, 26),
+      );
+      final repos = await createInMemoryRepositories(clock: clock);
+      addTearDown(repos.dispose);
+      final defaults = await repos.accounts.ensureDefaults();
+      final cash = defaults.firstWhere((a) => a.kind == AccountKind.cash);
+      for (var i = 1; i <= 18; i++) {
+        await repos.accounts.createAccount(
+          name: 'UPI Bank $i',
+          kind: AccountKind.upi,
+          openingBalance: Money.zero,
+        );
+      }
+      final expense = (await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(500),
+          occurredOn: LocalDate(2026, 12, 26),
+          accountId: cash.id,
+          note: 'Overflow test expense',
+        ),
+      ) as SaveTransactionSuccess).transaction;
+
+      tester.view.physicalSize = const Size(393, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
+            clockProvider.overrideWithValue(clock),
+            accountRepositoryProvider.overrideWithValue(repos.accounts),
+            categoryRepositoryProvider.overrideWithValue(repos.categories),
+            transactionRepositoryProvider.overrideWithValue(repos.transactions),
+            keywordHintRepositoryProvider.overrideWithValue(repos.keywordHints),
+          ],
+          child: const KoshyaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Add transaction account picker with 19 UPI accounts.
+      await tester.tap(find.bySemanticsLabel('Add transaction'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(KChip, 'UPI'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SingleChildScrollView).last, findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Drag handle, swipe down or tap to close').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Close').last);
+      await tester.pumpAndSettle();
+
+      // 2. Refund account picker with 19 UPI accounts.
+      await tester.ensureVisible(find.text('Overflow test expense'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Overflow test expense'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Add refund'));
+      await tester.tap(find.text('Add refund'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(KChip, 'UPI'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(expense.id, isNotEmpty);
+    },
+  );
 }

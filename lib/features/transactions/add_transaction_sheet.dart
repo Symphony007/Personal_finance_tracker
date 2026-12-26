@@ -6,6 +6,7 @@ import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/category_name.dart';
 import 'package:koshya/domain/models/models.dart';
+import 'package:koshya/features/transactions/account_picker_sheet.dart';
 import 'package:koshya/features/transactions/add_transaction_controller.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/features/transactions/category_picker_sheets.dart';
@@ -381,14 +382,12 @@ class _AddTransactionSheetBodyState
     required ValueChanged<String> onSelected,
   }) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final pickedId = await showKoshyaSheet<String>(
+    final pickedId = await showAccountPickerSheet(
       context,
-      builder: (_) => _AccountPickerSheet(
-        title: title,
-        accounts: choices,
-        selectedId: selectedId,
-        disabledId: disabledId,
-      ),
+      title: title,
+      accounts: choices,
+      selectedId: selectedId,
+      disabledId: disabledId,
     );
     if (pickedId != null && mounted) {
       onSelected(pickedId);
@@ -1268,121 +1267,6 @@ class _AddTransactionSheetBodyState
   }
 }
 
-class _AccountPickerSheet extends StatelessWidget {
-  const _AccountPickerSheet({
-    required this.title,
-    required this.accounts,
-    required this.selectedId,
-    required this.disabledId,
-  });
-
-  final String title;
-  final List<Account> accounts;
-  final String? selectedId;
-  final String? disabledId;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.kColors;
-    return KSheet(
-      onClose: () => Navigator.of(context).pop(),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KSpace.xl,
-            KSpace.xs,
-            KSpace.xl,
-            KSpace.xxl,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: KText.sectionTitle.copyWith(color: p.ink),
-                ),
-              ),
-              const SizedBox(height: KSpace.md),
-              for (var i = 0; i < accounts.length; i++) ...[
-                Builder(
-                  builder: (_) {
-                    final account = accounts[i];
-                    final isSelected = account.id == selectedId;
-                    final isDisabled = account.id == disabledId;
-                    return Semantics(
-                      button: true,
-                      enabled: !isDisabled,
-                      selected: isSelected,
-                      label: account.name,
-                      excludeSemantics: true,
-                      child: KInteractiveSurface(
-                        onTap: isDisabled
-                            ? null
-                            : () => Navigator.of(context).pop(account.id),
-                        minWidth: KSize.touchMin,
-                        minHeight: KSize.input,
-                        builder: (context, state) => KGlassControlSurface(
-                          borderRadius: BorderRadius.circular(KRadius.input),
-                          variant: isDisabled
-                              ? KGlassControlVariant.disabled
-                              : (isSelected
-                                    ? KGlassControlVariant.selected
-                                    : KGlassControlVariant.subtle),
-                          pressed: state.pressed,
-                          focused: state.focused,
-                          strongRing: isSelected,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: KSpace.sm,
-                            vertical: KSpace.md,
-                          ),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minHeight: KSize.input - KSpace.xl,
-                            ),
-                            child: Row(
-                              children: [
-                                KCategoryTile(
-                                  iconName: account.kind == AccountKind.cash
-                                      ? 'wallet'
-                                      : 'bank',
-                                  size: KSize.iconCircle,
-                                  selected: isSelected,
-                                  disabled: isDisabled,
-                                ),
-                                const SizedBox(width: KSpace.md),
-                                Expanded(
-                                  child: Text(
-                                    account.name,
-                                    style: KText.input.copyWith(
-                                      color: isDisabled
-                                          ? p.textSecondary
-                                          : p.ink,
-                                    ),
-                                  ),
-                                ),
-                                if (isSelected)
-                                  KIcon('check', size: KSpace.xl, color: p.ink),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _DiscardEntrySheet extends StatelessWidget {
   const _DiscardEntrySheet({required this.isEditing});
 
@@ -1390,61 +1274,66 @@ class _DiscardEntrySheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return KGlass(
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(KRadius.sheet),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
       ),
-      solidFallbackColor: context.kColors.surface,
-      fillTop: context.kColors.glassSheetFillTop,
-      fillBottom: context.kColors.glassSheetFillBottom,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KSpace.xl,
-            KSpace.md,
-            KSpace.xl,
-            KSpace.xxl,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _SheetDragHandle(),
-              const SizedBox(height: KSpace.lg),
-              Semantics(
-                header: true,
-                child: Text(
-                  isEditing ? 'Discard changes?' : 'Discard this entry?',
-                  style: KText.sectionTitle.copyWith(
-                    color: context.kColors.ink,
+      child: KGlass(
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(KRadius.sheet),
+        ),
+        solidFallbackColor: context.kColors.surface,
+        fillTop: context.kColors.glassSheetFillTop,
+        fillBottom: context.kColors.glassSheetFillBottom,
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              KSpace.xl,
+              KSpace.md,
+              KSpace.xl,
+              KSpace.xxl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _SheetDragHandle(),
+                const SizedBox(height: KSpace.lg),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    isEditing ? 'Discard changes?' : 'Discard this entry?',
+                    style: KText.sectionTitle.copyWith(
+                      color: context.kColors.ink,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: KSpace.sm),
-              Text(
-                isEditing
-                    ? 'The changes you made will not be saved.'
-                    : 'The amount or note you entered will not be saved.',
-                style: KText.secondary.copyWith(
-                  color: context.kColors.textSecondary,
+                const SizedBox(height: KSpace.sm),
+                Text(
+                  isEditing
+                      ? 'The changes you made will not be saved.'
+                      : 'The amount or note you entered will not be saved.',
+                  style: KText.secondary.copyWith(
+                    color: context.kColors.textSecondary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: KSpace.xl),
-              KButton(
-                label: 'Discard',
-                variant: KButtonVariant.destructive,
-                fullWidth: true,
-                onPressed: () => Navigator.of(context).pop(true),
-              ),
-              const SizedBox(height: KSpace.sm),
-              KButton(
-                label: 'Keep editing',
-                variant: KButtonVariant.secondary,
-                fullWidth: true,
-                onPressed: () => Navigator.of(context).pop(false),
-              ),
-            ],
+                const SizedBox(height: KSpace.xl),
+                KButton(
+                  label: 'Discard',
+                  variant: KButtonVariant.destructive,
+                  fullWidth: true,
+                  onPressed: () => Navigator.of(context).pop(true),
+                ),
+                const SizedBox(height: KSpace.sm),
+                KButton(
+                  label: 'Keep editing',
+                  variant: KButtonVariant.secondary,
+                  fullWidth: true,
+                  onPressed: () => Navigator.of(context).pop(false),
+                ),
+              ],
+            ),
           ),
         ),
       ),

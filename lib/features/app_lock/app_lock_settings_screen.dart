@@ -474,7 +474,7 @@ class _EnableBiometricPromptSheet extends StatelessWidget {
       onClose: () => Navigator.of(context).pop(false),
       child: SafeArea(
         top: false,
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             KSpace.xl,
             KSpace.xs,

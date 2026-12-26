@@ -623,23 +623,27 @@ class _ActivityFiltersSheet extends ConsumerWidget {
         filterState.maxAmountPaiseExclusive != null ||
         filterState.categoryFilter is! AllCategoriesFilter;
 
-    return KGlass(
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(KRadius.sheet),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
       ),
-      solidFallbackColor: p.surface,
-      fillTop: p.glassSheetFillTop,
-      fillBottom: p.glassSheetFillBottom,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KSpace.xl,
-            KSpace.md,
-            KSpace.xl,
-            KGlassMetrics.bottomHomePad,
-          ),
-          child: Column(
+      child: KGlass(
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(KRadius.sheet),
+        ),
+        solidFallbackColor: p.surface,
+        fillTop: p.glassSheetFillTop,
+        fillBottom: p.glassSheetFillBottom,
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              KSpace.xl,
+              KSpace.md,
+              KSpace.xl,
+              KGlassMetrics.bottomHomePad,
+            ),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -754,6 +758,7 @@ class _ActivityFiltersSheet extends ConsumerWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

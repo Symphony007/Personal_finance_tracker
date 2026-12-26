@@ -6,6 +6,7 @@ import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/domain/storage_error.dart';
+import 'package:koshya/features/transactions/account_picker_sheet.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -154,13 +155,11 @@ class _RefundSheetState extends State<_RefundSheet> {
 
   Future<void> _pickAccountFromList(String title, List<Account> choices) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final pickedId = await showKoshyaSheet<String>(
+    final pickedId = await showAccountPickerSheet(
       context,
-      builder: (_) => _RefundAccountPickerSheet(
-        title: title,
-        accounts: choices,
-        selectedId: _accountId,
-      ),
+      title: title,
+      accounts: choices,
+      selectedId: _accountId,
     );
     if (pickedId != null && mounted) {
       setState(() {
@@ -375,104 +374,6 @@ class _RefundSheetState extends State<_RefundSheet> {
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RefundAccountPickerSheet extends StatelessWidget {
-  const _RefundAccountPickerSheet({
-    required this.title,
-    required this.accounts,
-    required this.selectedId,
-  });
-
-  final String title;
-  final List<Account> accounts;
-  final String? selectedId;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.kColors;
-    return KSheet(
-      onClose: () => Navigator.of(context).pop(),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KSpace.xl,
-            KSpace.xs,
-            KSpace.xl,
-            KSpace.xxl,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: KText.sectionTitle.copyWith(color: p.ink),
-                ),
-              ),
-              const SizedBox(height: KSpace.md),
-              for (var i = 0; i < accounts.length; i++)
-                Semantics(
-                  button: true,
-                  selected: accounts[i].id == selectedId,
-                  label: accounts[i].name,
-                  excludeSemantics: true,
-                  child: KInteractiveSurface(
-                    onTap: () => Navigator.of(context).pop(accounts[i].id),
-                    minWidth: KSize.touchMin,
-                    minHeight: KSize.input,
-                    builder: (context, state) {
-                      final isSelected = accounts[i].id == selectedId;
-                      return KGlassControlSurface(
-                        borderRadius: BorderRadius.circular(KRadius.input),
-                        variant: isSelected
-                            ? KGlassControlVariant.selected
-                            : KGlassControlVariant.subtle,
-                        pressed: state.pressed,
-                        focused: state.focused,
-                        strongRing: isSelected,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: KSpace.sm,
-                          vertical: KSpace.md,
-                        ),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: KSize.input - KSpace.xl,
-                          ),
-                          child: Row(
-                            children: [
-                              KCategoryTile(
-                                iconName: accounts[i].kind == AccountKind.cash
-                                    ? 'wallet'
-                                    : 'bank',
-                                size: KSize.iconCircle,
-                                selected: isSelected,
-                              ),
-                              const SizedBox(width: KSpace.md),
-                              Expanded(
-                                child: Text(
-                                  accounts[i].name,
-                                  style: KText.input.copyWith(color: p.ink),
-                                ),
-                              ),
-                              if (isSelected)
-                                KIcon('check', size: KSpace.xl, color: p.ink),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-            ],
           ),
         ),
       ),
