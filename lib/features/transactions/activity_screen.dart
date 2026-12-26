@@ -128,7 +128,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     final controller = ref.read(activityControllerProvider.notifier);
     final pageAsync = ref.watch(activityPageProvider);
     final hasAnyAsync = ref.watch(hasAnyTransactionsProvider);
-    final accountsAsync = ref.watch(accountsStreamProvider);
+    final accountsAsync = ref.watch(allAccountsStreamProvider);
     final categoriesAsync = ref.watch(allCategoriesStreamProvider);
     final today = ref.watch(clockProvider).today();
 

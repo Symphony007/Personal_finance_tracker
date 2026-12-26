@@ -828,5 +828,52 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'BUG-6: Activity shows archived account name instead of Account',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final repos = await createInMemoryRepositories(clock: fixedClock);
+        addTearDown(repos.dispose);
+        await repos.accounts.ensureDefaults();
+        final oldAcc = (await repos.accounts.createAccount(
+          name: 'Old HDFC',
+          kind: AccountKind.upi,
+          openingBalance: Money.zero,
+        ) as AccountActionSuccess).account!;
+        await repos.transactions.saveTransaction(
+          TransactionDraft(
+            type: TransactionType.expense,
+            amount: Money.fromRupees(250),
+            occurredOn: fixedClock.today(),
+            accountId: oldAcc.id,
+            note: 'Metro card',
+          ),
+        );
+        await repos.accounts.archiveAccount(oldAcc.id);
+
+        // Activity screen
+        await tester.pumpWidget(
+          _buildActivityHost(repos: repos, clock: fixedClock),
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Old HDFC'), findsOneWidget);
+
+        // Home Recent
+        await tester.pumpWidget(
+          _buildActivityHost(
+            repos: repos,
+            clock: fixedClock,
+            useFullShell: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Old HDFC'), findsOneWidget);
+      },
+    );
   });
 }

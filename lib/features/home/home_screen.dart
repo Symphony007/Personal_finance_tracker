@@ -119,7 +119,7 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.kColors;
     final name = ref.watch(profileNameProvider).trim();
-    final accountsAsync = ref.watch(accountsStreamProvider);
+    final accountsAsync = ref.watch(allAccountsStreamProvider);
     final categoriesAsync = ref.watch(allCategoriesStreamProvider);
     final reviewItems = ref.watch(pendingReviewItemsProvider);
     final data = ref.watch(_homeDataProvider);
