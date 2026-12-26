@@ -134,12 +134,16 @@ abstract final class KToast {
     required String message,
     String? undoLabel,
     VoidCallback? onUndo,
+    OverlayState? overlay,
   }) {
     dismissImmediately();
 
-    final overlay = Overlay.of(context, rootOverlay: true);
-    final view = View.of(context);
-    final textDirection = Directionality.of(context);
+    final targetOverlay = overlay ?? Overlay.of(context, rootOverlay: true);
+    final overlayCtx = overlay != null && overlay.mounted
+        ? overlay.context
+        : context;
+    final view = View.of(overlayCtx);
+    final textDirection = Directionality.of(overlayCtx);
     final hasUndo = onUndo != null;
     final displayDuration = hasUndo
         ? KMotion.toastUndoDisplay
@@ -163,7 +167,7 @@ abstract final class KToast {
 
     session = _KToastSession(entry: entry, displayDuration: displayDuration);
     _active = session;
-    overlay.insert(entry);
+    targetOverlay.insert(entry);
     SemanticsService.sendAnnouncement(view, message, textDirection);
   }
 

@@ -48,12 +48,35 @@ Future<void> showRefundSheet(
   if (editingRefund != null) {
     KToast.show(context, message: 'Saved refund');
   } else {
+    final rootOverlay = Overlay.of(context, rootOverlay: true);
     KToast.show(
       context,
       message: 'Added refund ${saved.amount.format()}',
       undoLabel: 'Undo',
       onUndo: () {
-        unawaited(txRepo.softDelete(saved.id));
+        unawaited(() async {
+          try {
+            final undoRes = await txRepo.softDelete(saved.id);
+            if (undoRes case TransactionActionFailure(:final message)
+                when rootOverlay.mounted) {
+              KToast.show(
+                rootOverlay.context,
+                overlay: rootOverlay,
+                message: message,
+              );
+            }
+          } catch (error) {
+            if (!rootOverlay.mounted) return;
+            KToast.show(
+              rootOverlay.context,
+              overlay: rootOverlay,
+              message: describeStorageWriteError(
+                error,
+                fallback: 'Could not undo refund.',
+              ),
+            );
+          }
+        }());
       },
     );
   }

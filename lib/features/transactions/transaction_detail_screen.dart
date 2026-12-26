@@ -268,9 +268,11 @@ class TransactionDetailScreen extends ConsumerWidget {
         KToast.show(context, message: message);
         return;
       }
+      final rootOverlay = Overlay.of(context, rootOverlay: true);
       _goBack(context);
       KToast.show(
-        context,
+        rootOverlay.context,
+        overlay: rootOverlay,
         message: 'Deleted',
         undoLabel: 'Undo',
         onUndo: () {
@@ -278,13 +280,18 @@ class TransactionDetailScreen extends ConsumerWidget {
             try {
               final undoRes = await txRepo.undoDelete(tx.id);
               if (undoRes case TransactionActionFailure(:final message)
-                  when context.mounted) {
-                KToast.show(context, message: message);
+                  when rootOverlay.mounted) {
+                KToast.show(
+                  rootOverlay.context,
+                  overlay: rootOverlay,
+                  message: message,
+                );
               }
             } catch (error) {
-              if (!context.mounted) return;
+              if (!rootOverlay.mounted) return;
               KToast.show(
-                context,
+                rootOverlay.context,
+                overlay: rootOverlay,
                 message: describeStorageWriteError(
                   error,
                   fallback: 'Could not undo delete.',

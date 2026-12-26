@@ -503,5 +503,115 @@ void main() {
         expect(find.text('This record may have been removed.'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'BUG-10: Undo delete failure toast still shows after Detail pops',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final ctx = await pumpApp(tester);
+        final accounts = await ctx.repos.accounts.ensureDefaults();
+        await ctx.repos.transactions.saveTransaction(
+          TransactionDraft(
+            type: TransactionType.expense,
+            amount: Money.fromRupees(500),
+            occurredOn: LocalDate(2026, 11, 14),
+            accountId: accounts.first.id,
+            note: 'Big Bazaar',
+          ),
+        );
+        final failingRepo = _FailingUndoTransactionRepo(ctx.repos.transactions);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            key: UniqueKey(),
+            overrides: [
+              kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
+              clockProvider.overrideWithValue(ctx.clock),
+              accountRepositoryProvider.overrideWithValue(ctx.repos.accounts),
+              categoryRepositoryProvider.overrideWithValue(
+                ctx.repos.categories,
+              ),
+              transactionRepositoryProvider.overrideWithValue(failingRepo),
+              keywordHintRepositoryProvider.overrideWithValue(
+                ctx.repos.keywordHints,
+              ),
+            ],
+            child: const KoshyaApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Big Bazaar'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Delete'));
+        await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Undo'), findsOneWidget);
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Undo failed on busy storage'), findsOneWidget);
+      },
+    );
   });
+}
+
+class _FailingUndoTransactionRepo implements TransactionRepository {
+  _FailingUndoTransactionRepo(this._inner);
+
+  final TransactionRepository _inner;
+
+  @override
+  Future<SaveTransactionResult> saveTransaction(
+    TransactionDraft draft, {
+    NewCategoryInput? newCategory,
+    String? rejectedCategoryId,
+  }) => _inner.saveTransaction(
+    draft,
+    newCategory: newCategory,
+    rejectedCategoryId: rejectedCategoryId,
+  );
+
+  @override
+  Stream<List<Transaction>> watchTransactions([
+    TransactionQueryFilter filter = const TransactionQueryFilter(),
+  ]) => _inner.watchTransactions(filter);
+
+  @override
+  Stream<List<Transaction>> watchRecent({int limit = 10}) =>
+      _inner.watchRecent(limit: limit);
+
+  @override
+  Stream<ActivityPage> watchActivity(
+    ActivityQuery query, {
+    required int limit,
+  }) => _inner.watchActivity(query, limit: limit);
+
+  @override
+  Future<Transaction?> getById(String id, {bool includeDeleted = false}) =>
+      _inner.getById(id, includeDeleted: includeDeleted);
+
+  @override
+  Future<TransactionActionResult> softDelete(String id) =>
+      _inner.softDelete(id);
+
+  @override
+  Future<TransactionActionResult> undoDelete(String id) async =>
+      const TransactionActionFailure(
+        [],
+        message: 'Undo failed on busy storage',
+      );
+
+  @override
+  Future<TransactionActionResult> markVoided(String id) =>
+      _inner.markVoided(id);
+
+  @override
+  Future<TransactionActionResult> unmarkVoided(String id) =>
+      _inner.unmarkVoided(id);
 }

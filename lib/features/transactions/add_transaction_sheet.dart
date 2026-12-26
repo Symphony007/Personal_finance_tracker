@@ -6,6 +6,7 @@ import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/domain/category_name.dart';
 import 'package:koshya/domain/models/models.dart';
+import 'package:koshya/domain/storage_error.dart';
 import 'package:koshya/features/transactions/account_picker_sheet.dart';
 import 'package:koshya/features/transactions/add_transaction_controller.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
@@ -88,12 +89,35 @@ Future<void> showAddTransactionSheet(
       KToast.show(context, message: 'Saved');
     } else {
       final amountLabel = result.transaction.amount.format();
+      final rootOverlay = Overlay.of(context, rootOverlay: true);
       KToast.show(
         context,
         message: 'Added $amountLabel · ${result.kind.label}',
         undoLabel: 'Undo',
         onUndo: () {
-          unawaited(txRepo.softDelete(result.transaction.id));
+          unawaited(() async {
+            try {
+              final undoRes = await txRepo.softDelete(result.transaction.id);
+              if (undoRes case TransactionActionFailure(:final message)
+                  when rootOverlay.mounted) {
+                KToast.show(
+                  rootOverlay.context,
+                  overlay: rootOverlay,
+                  message: message,
+                );
+              }
+            } catch (error) {
+              if (!rootOverlay.mounted) return;
+              KToast.show(
+                rootOverlay.context,
+                overlay: rootOverlay,
+                message: describeStorageWriteError(
+                  error,
+                  fallback: 'Could not undo entry.',
+                ),
+              );
+            }
+          }());
         },
       );
     }
