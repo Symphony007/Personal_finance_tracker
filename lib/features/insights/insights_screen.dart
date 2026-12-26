@@ -109,7 +109,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                   ? 'Needs category'
                   : (categoriesById[row.categoryId!]?.name ?? 'Needs category'),
               iconName: row.categoryId == null
-                  ? 'tag'
+                  ? 'needs_category'
                   : iconNameForCategoryKey(
                       categoriesById[row.categoryId!]?.iconKey,
                       name: categoriesById[row.categoryId!]?.name,
@@ -363,7 +363,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                   amountText: Money.fromPaise(refRow.amountPaise).format(),
                   amountTone: KAmountTone.received,
                   iconName: refRow.categoryId == null
-                      ? 'tag'
+                      ? 'needs_category'
                       : iconNameForCategoryKey(
                           categoriesById[refRow.categoryId!]?.iconKey,
                           name: categoriesById[refRow.categoryId!]?.name,

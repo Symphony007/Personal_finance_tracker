@@ -58,7 +58,7 @@ List<dynamic> buildSampleModeOverrides({
     ),
     clockProvider.overrideWithValue(clock),
     initialOnboardingCompletedProvider.overrideWithValue(true),
-    initialProfileNameProvider.overrideWithValue(''),
+    initialProfileNameProvider.overrideWithValue('Aarav'),
     initialLastBackupAtProvider.overrideWithValue(null),
     initialHideInRecentsProvider.overrideWithValue(false),
     initialAppLockSnapshotProvider.overrideWithValue(

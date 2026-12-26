@@ -70,7 +70,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
       note: 'Monthly salary credit',
     ),
     newCategoryName: 'Salary',
-    iconKey: 'wallet',
+    iconKey: 'salary',
   );
   await save(
     TransactionDraft(
@@ -104,7 +104,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
       note: 'UI design consultation invoice',
     ),
     newCategoryName: 'Freelance',
-    iconKey: 'tech_gadgets',
+    iconKey: 'freelance',
   );
 
   // 2) Core daily expenses (~6 expense categories = 8 total categories).
@@ -162,8 +162,8 @@ Future<KoshyaRepositories> buildLivedInRepositories({
           paise: 0,
           useCash: true,
           note: 'Morning cutting chai and bun',
-          category: 'Coffee & Chai',
-          icon: 'food_dining',
+          category: 'Food & Dining',
+          icon: null,
         ),
         (
           daysAgo: 78,
@@ -171,8 +171,8 @@ Future<KoshyaRepositories> buildLivedInRepositories({
           paise: 0,
           useCash: false,
           note: 'Broadband fiber bill',
-          category: 'Bills & Recharge',
-          icon: 'bills_utilities',
+          category: 'Internet & Subscriptions',
+          icon: 'internet_subscriptions',
         ),
         (
           daysAgo: 73,
@@ -189,7 +189,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
           paise: 0,
           useCash: false,
           note: 'Pharmacy vitamins',
-          category: 'Health & Care',
+          category: 'Health (Medicines)',
           icon: 'health',
         ),
         (
@@ -225,7 +225,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
           paise: 0,
           useCash: true,
           note: 'Evening masala chai',
-          category: 'Coffee & Chai',
+          category: 'Food & Dining',
           icon: null,
         ),
         (
@@ -234,8 +234,8 @@ Future<KoshyaRepositories> buildLivedInRepositories({
           paise: 0,
           useCash: false,
           note: 'Prepaid mobile recharge',
-          category: 'Bills & Recharge',
-          icon: null,
+          category: 'Bills & Utilities',
+          icon: 'bills_utilities',
         ),
         (
           daysAgo: 37,
@@ -252,7 +252,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
           paise: 0,
           useCash: true,
           note: 'Tender coconut stall',
-          category: 'Coffee & Chai',
+          category: 'Food & Dining',
           icon: null,
         ),
         (
@@ -270,7 +270,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
           paise: 0,
           useCash: false,
           note: 'Clinic consultation',
-          category: 'Health & Care',
+          category: 'Health (Medicines)',
           icon: null,
         ),
         (
@@ -288,7 +288,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
           paise: 0,
           useCash: false,
           note: 'Electricity BESCOM bill',
-          category: 'Bills & Recharge',
+          category: 'Bills & Utilities',
           icon: null,
         ),
         (
@@ -306,7 +306,7 @@ Future<KoshyaRepositories> buildLivedInRepositories({
           paise: 0,
           useCash: true,
           note: 'Filter coffee',
-          category: 'Coffee & Chai',
+          category: 'Food & Dining',
           icon: null,
         ),
         (
@@ -482,13 +482,13 @@ Future<KoshyaRepositories> buildHeavyRepositories({
       ],
     ),
     (
-      name: 'Coffee & Chai',
-      icon: 'food_dining',
+      name: 'Personal Care',
+      icon: 'personal_care',
       notes: [
-        'Morning cutting chai',
-        'Evening masala chai',
-        'Filter coffee',
-        'Cold brew stop',
+        'Haircut and grooming',
+        'Face wash and sunscreen',
+        'Soaps and shampoo',
+        'Grooming essentials',
       ],
     ),
     (
@@ -503,62 +503,62 @@ Future<KoshyaRepositories> buildHeavyRepositories({
       ],
     ),
     (
-      name: 'Bills & Recharge',
+      name: 'Bills & Utilities',
       icon: 'bills_utilities',
       notes: [
-        'Broadband fiber bill',
-        'Prepaid mobile recharge',
         'Electricity BESCOM bill',
+        'Prepaid mobile recharge',
+        'Gas cylinder refill',
         'Water utility bill',
       ],
     ),
     (
-      name: 'Health & Care',
+      name: 'Health (Medicines)',
       icon: 'health',
       notes: [
         'Pharmacy medicines',
         'Clinic consultation',
-        'Dental checkup',
-        'Personal care essentials',
+        'Vitamins refill',
+        'First-aid essentials',
       ],
     ),
     (
-      name: 'Shopping',
+      name: 'Shopping & Clothing',
       icon: 'shopping_clothing',
       notes: [
         'Amazon household item',
-        'Flipkart cables',
+        'Cotton shirts',
         'Myntra essentials',
-        'Bookstore purchase',
+        'Everyday footwear',
       ],
     ),
     (
-      name: 'Entertainment',
+      name: 'Social',
       icon: 'social',
-      notes: [
-        'Movie tickets',
-        'Streaming subscription',
-        'Weekend bowling',
-        'Concert pass',
-      ],
+      notes: ['Movie tickets', 'Weekend outing', 'Team lunch', 'Concert pass'],
     ),
   ];
 
   const incomeCategories = <({String name, String icon, List<String> notes})>[
     (
       name: 'Salary',
-      icon: 'wallet',
+      icon: 'salary',
       notes: ['Monthly salary credit', 'Performance bonus'],
     ),
     (
       name: 'Freelance',
-      icon: 'tech_gadgets',
+      icon: 'freelance',
       notes: ['Design consultation invoice', 'Website audit fee'],
     ),
     (
-      name: 'Interest',
-      icon: 'coin',
-      notes: ['Savings interest credit', 'FD quarterly payout'],
+      name: 'Pocket Money',
+      icon: 'pocket_money',
+      notes: ['Monthly allowance', 'Family pocket money'],
+    ),
+    (
+      name: 'Repayment',
+      icon: 'debt_return',
+      notes: ['Friend repaid dinner split', 'Shared trip repayment'],
     ),
   ];
 
@@ -648,9 +648,9 @@ Future<KoshyaRepositories> buildHeavyRepositories({
           ? 'Misc merchant #${i + 1}'
           : spec.notes[rng.nextInt(spec.notes.length)];
       final rupees = switch (spec.name) {
-        'Coffee & Chai' => 15 + rng.nextInt(140),
+        'Personal Care' => 90 + rng.nextInt(550),
         'Transport' => 20 + rng.nextInt(380),
-        'Bills & Recharge' => 299 + rng.nextInt(2400),
+        'Bills & Utilities' => 299 + rng.nextInt(2400),
         'Groceries' => 120 + rng.nextInt(2800),
         _ => 45 + rng.nextInt(1800),
       };

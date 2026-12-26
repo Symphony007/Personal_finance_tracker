@@ -105,8 +105,8 @@ final class PendingNewCategorySelected extends SelectedCategory {
 /// `"All categories"`.
 const int kMaxQuickCategoryChips = 5;
 
-/// Number of quick category chips filled from ready-made **Spent** choices on
-/// a new install (or while fewer than 4 active Spent categories exist).
+/// Number of quick category chips filled from ready-made choices on a new
+/// install (or while fewer than 4 active categories exist for that kind).
 const int kInitialSpentPresetChips = 4;
 
 /// Single item displayed in the quick category chip strip under the note.
@@ -137,9 +137,9 @@ final class QuickPendingCustomCategoryChip extends QuickCategoryChipItem {
 /// [kMaxQuickCategoryChips]):
 /// - Active categories of the current kind come first (in usage order: recent
 ///   then frequent then alphabetical).
-/// - For **Spent** only, fills up to [kInitialSpentPresetChips] total chips
-///   from ready-made choices not already matching an existing or archived
-///   expense category. **Received** shows only the user's own categories.
+/// - For **Spent** and **Received**, fills up to [kInitialSpentPresetChips]
+///   total chips from ready-made choices not already matching an existing or
+///   archived category of that kind.
 /// - Ensures the currently selected category (including one picked from
 ///   `"All categories"`, an archived category on an edited record, or a custom
 ///   `+ New` category) always appears selected within the 5-chip cap.
@@ -153,6 +153,7 @@ List<QuickCategoryChipItem> buildQuickCategoryChips({
   if (targetKind == null) return const <QuickCategoryChipItem>[];
 
   final isSpent = kind == AddTransactionKind.spent;
+  final isReceived = kind == AddTransactionKind.received;
   final sameKindActive = activeCategories
       .where((c) => !c.isArchived && c.kind == targetKind)
       .toList(growable: false);
@@ -171,8 +172,10 @@ List<QuickCategoryChipItem> buildQuickCategoryChips({
     }
   }
 
-  if (isSpent && items.length < kInitialSpentPresetChips) {
-    final presets = availableSpentPresets(sameKindAll);
+  if ((isSpent || isReceived) && items.length < kInitialSpentPresetChips) {
+    final presets = isSpent
+        ? availableSpentPresets(sameKindAll)
+        : availableReceivedPresets(sameKindAll);
     for (final preset in presets) {
       if (items.length >= kInitialSpentPresetChips) break;
       if (shownPresetKeys.add(preset.nameKey)) {
@@ -199,11 +202,14 @@ List<QuickCategoryChipItem> buildQuickCategoryChips({
     case PendingNewCategorySelected(:final name, :final iconKey):
       final pendingKey = normalizeCategoryNameKey(name);
       if (!shownPresetKeys.contains(pendingKey)) {
-        final matchingPreset = isSpent
+        final presetList = isSpent
             ? kSpentCategoryPresets
-                  .where((p) => p.nameKey == pendingKey)
-                  .firstOrNull
-            : null;
+            : (isReceived
+                  ? kReceivedCategoryPresets
+                  : const <CategoryPreset>[]);
+        final matchingPreset = presetList
+            .where((p) => p.nameKey == pendingKey)
+            .firstOrNull;
         final chipItem = matchingPreset != null
             ? QuickPresetCategoryChip(matchingPreset)
             : QuickPendingCustomCategoryChip(name: name, iconKey: iconKey);
@@ -807,12 +813,12 @@ class AddTransactionLogic {
     );
   }
 
-  /// Toggles a ready-made **Spent** choice (never persisted until Save).
+  /// Toggles a ready-made choice (never persisted until Save).
   void togglePresetCategory(
     CategoryPreset preset, {
     required List<Category> categories,
   }) {
-    if (_state.isSaving || _state.kind != AddTransactionKind.spent) return;
+    if (_state.isSaving || _state.kind.categoryKind == null) return;
     final current = _state.selectedCategory;
     if (current is PendingNewCategorySelected &&
         normalizeCategoryNameKey(current.name) == preset.nameKey) {
@@ -826,12 +832,12 @@ class AddTransactionLogic {
     );
   }
 
-  /// Explicitly selects a ready-made **Spent** choice from the picker sheet.
+  /// Explicitly selects a ready-made choice from the picker sheet.
   void selectPresetCategory(
     CategoryPreset preset, {
     required List<Category> categories,
   }) {
-    if (_state.isSaving || _state.kind != AddTransactionKind.spent) return;
+    if (_state.isSaving || _state.kind.categoryKind == null) return;
     setCustomNewCategory(
       rawName: preset.name,
       categories: categories,

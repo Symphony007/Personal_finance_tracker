@@ -155,6 +155,103 @@ void main() {
         await tester.drag(pager, const Offset(-300, 0), warnIfMissed: false);
         await tester.pumpAndSettle();
         expect(container.read(selectedTabProvider), KoshyaTab.activity);
+
+        // Close Add sheet, then swipe across ALL 4 tabs forwards & backwards.
+        await tester.tap(find.bySemanticsLabel('Close'));
+        await tester.pumpAndSettle();
+        await tester.drag(pager, const Offset(-300, 0));
+        await tester.pumpAndSettle();
+        expect(container.read(selectedTabProvider), KoshyaTab.insights);
+
+        await tester.drag(find.text('Insights').first, const Offset(-300, 0));
+        await tester.pumpAndSettle();
+        expect(container.read(selectedTabProvider), KoshyaTab.more);
+
+        // Swipe back More -> Insights -> Activity -> Home.
+        await tester.drag(pager, const Offset(300, 0));
+        await tester.pumpAndSettle();
+        expect(container.read(selectedTabProvider), KoshyaTab.insights);
+
+        await tester.drag(find.text('Insights').first, const Offset(300, 0));
+        await tester.pumpAndSettle();
+        expect(container.read(selectedTabProvider), KoshyaTab.activity);
+
+        await tester.drag(pager, const Offset(300, 0));
+        await tester.pumpAndSettle();
+        expect(container.read(selectedTabProvider), KoshyaTab.home);
+
+        // Mid-animation swipe takeover: tap More, interrupt immediately with a
+        // rightward drag toward Insights/Activity, verify it does not drop.
+        await tester.tap(find.bySemanticsLabel('More'));
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.drag(pager, const Offset(320, 0));
+        await tester.pumpAndSettle();
+        expect(container.read(selectedTabProvider), isNot(KoshyaTab.more));
+      },
+    );
+
+    testWidgets(
+      'Home transfer pill uses self_transfer icon and Needs category row uses needs_category icon',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final clock = FixedClock(
+          utcNow: DateTime.utc(2026, 12, 24, 10, 0),
+          today: LocalDate(2026, 12, 24),
+        );
+        final repos = await createInMemoryRepositories(clock: clock);
+        addTearDown(repos.dispose);
+        final accounts = await repos.accounts.ensureDefaults();
+        final upi = accounts.firstWhere((a) => a.kind == AccountKind.upi);
+        final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
+        await repos.transactions.saveTransaction(
+          TransactionDraft(
+            type: TransactionType.expense,
+            amount: Money.fromRupees(120),
+            occurredOn: LocalDate(2026, 12, 24),
+            accountId: upi.id,
+            note: 'Mystery spend',
+          ),
+        );
+        await repos.transactions.saveTransaction(
+          TransactionDraft(
+            type: TransactionType.transfer,
+            amount: Money.fromRupees(500),
+            occurredOn: LocalDate(2026, 12, 23),
+            accountId: upi.id,
+            toAccountId: cash.id,
+            note: 'ATM cash',
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
+              clockProvider.overrideWithValue(clock),
+              accountRepositoryProvider.overrideWithValue(repos.accounts),
+              categoryRepositoryProvider.overrideWithValue(repos.categories),
+              transactionRepositoryProvider.overrideWithValue(
+                repos.transactions,
+              ),
+              keywordHintRepositoryProvider.overrideWithValue(
+                repos.keywordHints,
+              ),
+            ],
+            child: const KoshyaApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final icons = tester
+            .widgetList<KIcon>(find.byType(KIcon))
+            .map((w) => w.name)
+            .toList();
+        expect(icons, contains('self_transfer'));
+        expect(icons, contains('needs_category'));
       },
     );
   });

@@ -303,7 +303,7 @@ class _AddTransactionSheetBodyState
       selectedCategoryId: selectedId,
       selectedPresetName: selectedPresetName,
       kind: categoryKind,
-      includePresets: categoryKind == CategoryKind.expense,
+      includePresets: true,
     );
     if (choice == null || !mounted) return;
     final controller = ref.read(addTransactionControllerProvider.notifier);
@@ -1095,8 +1095,17 @@ class _AddTransactionSheetBodyState
     final selectedPendingKey = selected is PendingNewCategorySelected
         ? normalizeCategoryNameKey(selected.name)
         : null;
-    final isSpent = state.kind == AddTransactionKind.spent;
-    final hasArchivedOfKind = allSameKindCategories.any((c) => c.isArchived);
+    final showAllCategoriesChip =
+        state.kind.categoryKind != null ||
+        activeCategories.isNotEmpty ||
+        allSameKindCategories.any((c) => c.isArchived);
+
+    const categoryChipPadding = EdgeInsets.fromLTRB(
+      KSpace.xs,
+      KSpace.xs,
+      KSpace.lg,
+      KSpace.xs,
+    );
 
     final quickItems = buildQuickCategoryChips(
       kind: state.kind,
@@ -1113,10 +1122,16 @@ class _AddTransactionSheetBodyState
             variant: selectedExistingId == category.id
                 ? KChipVariant.selected
                 : KChipVariant.standard,
+            minVisualHeight: KSize.touchMin,
+            contentPadding: categoryChipPadding,
             leadingIcon: ExcludeSemantics(
-              child: KIcon(
-                iconNameForCategoryKey(category.iconKey, name: category.name),
-                size: KSpace.lg,
+              child: KCategoryTile(
+                iconName: iconNameForCategoryKey(
+                  category.iconKey,
+                  name: category.name,
+                ),
+                size: KSize.iconCircle,
+                selected: selectedExistingId == category.id,
               ),
             ),
             onPressed: state.isSaving
@@ -1128,8 +1143,14 @@ class _AddTransactionSheetBodyState
             variant: selectedPendingKey == preset.nameKey
                 ? KChipVariant.selected
                 : KChipVariant.standard,
+            minVisualHeight: KSize.touchMin,
+            contentPadding: categoryChipPadding,
             leadingIcon: ExcludeSemantics(
-              child: KIcon(preset.iconKey, size: KSpace.lg),
+              child: KCategoryTile(
+                iconName: preset.iconKey,
+                size: KSize.iconCircle,
+                selected: selectedPendingKey == preset.nameKey,
+              ),
             ),
             onPressed: state.isSaving
                 ? null
@@ -1138,10 +1159,13 @@ class _AddTransactionSheetBodyState
           QuickPendingCustomCategoryChip(:final name, :final iconKey) => KChip(
             label: name,
             variant: KChipVariant.selected,
+            minVisualHeight: KSize.touchMin,
+            contentPadding: categoryChipPadding,
             leadingIcon: ExcludeSemantics(
-              child: KIcon(
-                iconNameForCategoryKey(iconKey, name: name),
-                size: KSpace.lg,
+              child: KCategoryTile(
+                iconName: iconNameForCategoryKey(iconKey, name: name),
+                size: KSize.iconCircle,
+                selected: true,
               ),
             ),
             onPressed: state.isSaving
@@ -1149,9 +1173,10 @@ class _AddTransactionSheetBodyState
                 : controller.clearCategorySelection,
           ),
         },
-      if (isSpent || activeCategories.isNotEmpty || hasArchivedOfKind)
+      if (showAllCategoriesChip)
         KChip(
           label: 'All categories',
+          minVisualHeight: KSize.touchMin,
           onPressed: state.isSaving
               ? null
               : () => unawaited(
@@ -1160,8 +1185,9 @@ class _AddTransactionSheetBodyState
         ),
       KChip(
         label: 'New',
+        minVisualHeight: KSize.touchMin,
         leadingIcon: const ExcludeSemantics(
-          child: KIcon('plus', size: KSpace.lg),
+          child: KIcon('plus', size: KSpace.xl),
         ),
         onPressed: state.isSaving
             ? null

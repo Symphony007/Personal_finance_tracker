@@ -539,8 +539,10 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
         })
         .toList(growable: false);
 
-    final presets = widget.includePresets && widget.kind == CategoryKind.expense
-        ? availableSpentPresets(widget.categories)
+    final presets = widget.includePresets && widget.kind != null
+        ? (widget.kind == CategoryKind.expense
+                  ? availableSpentPresets(widget.categories)
+                  : availableReceivedPresets(widget.categories))
               .where((preset) {
                 if (needle.isEmpty && rawNeedle.isEmpty) return true;
                 if (preset.name.toLowerCase().contains(rawNeedle)) return true;
@@ -621,7 +623,7 @@ class _AllCategoriesSheetBodyState extends State<_AllCategoriesSheetBody> {
                         ),
                       _PickerCategoryRow(
                         title: widget.noneLabel,
-                        iconName: 'tag',
+                        iconName: 'needs_category',
                         isMuted: true,
                         selected: noneSelected,
                         showDivider: filtered.isNotEmpty,

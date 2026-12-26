@@ -623,9 +623,11 @@ void main() {
             expect(find.text('₹2,000'), findsOneWidget);
             expect(find.text('Refund · Shopping · UPI'), findsOneWidget);
             expect(find.text('+₹100'), findsOneWidget);
-            // Transfer shows swap icon inline with the amount (tile + inline icon).
+            // Transfer shows self_transfer icon in tile and inline with the amount.
             expect(
-              find.byWidgetPredicate((w) => w is KIcon && w.name == 'swap'),
+              find.byWidgetPredicate(
+                (w) => w is KIcon && w.name == 'self_transfer',
+              ),
               findsNWidgets(2),
             );
             // Sticky date header uses SliverPersistentHeader with pinned: true

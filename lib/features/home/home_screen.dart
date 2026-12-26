@@ -485,7 +485,7 @@ class HomeScreen extends ConsumerWidget {
                       const SizedBox(height: KSpace.sm),
                       _QuickActionPill(
                         label: 'Transfer',
-                        iconName: 'swap',
+                        iconName: 'self_transfer',
                         onTap: () => unawaited(
                           showAddTransactionSheet(
                             context,
@@ -526,7 +526,7 @@ class HomeScreen extends ConsumerWidget {
                       Expanded(
                         child: _QuickActionPill(
                           label: 'Transfer',
-                          iconName: 'swap',
+                          iconName: 'self_transfer',
                           onTap: () => unawaited(
                             showAddTransactionSheet(
                               context,
@@ -723,10 +723,12 @@ class HomeScreen extends ConsumerWidget {
             TransactionType.transfer => 'Transfer',
           };
     final iconName = isTransfer
-        ? 'swap'
+        ? 'self_transfer'
         : isRefund
         ? 'repeat'
-        : iconNameForCategoryKey(cat?.iconKey, name: cat?.name);
+        : (cat == null
+              ? 'needs_category'
+              : iconNameForCategoryKey(cat.iconKey, name: cat.name));
 
     return KTxRow(
       title: title,

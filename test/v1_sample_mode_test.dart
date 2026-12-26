@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koshya/app/app.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/app/sample_mode.dart';
+import 'package:koshya/data/memory/demo_data.dart';
 import 'package:koshya/data/memory/in_memory_repositories.dart';
 import 'package:koshya/data/repositories/app_lock_repository.dart';
 import 'package:koshya/data/repositories/app_prefs_repository.dart';
@@ -13,6 +14,7 @@ import 'package:koshya/data/repositories/database_health_repository.dart';
 import 'package:koshya/domain/app_lock/app_lock.dart';
 import 'package:koshya/domain/app_prefs.dart';
 import 'package:koshya/domain/backup/backup.dart';
+import 'package:koshya/domain/category_presets.dart';
 import 'package:koshya/domain/clock.dart';
 import 'package:koshya/domain/integrity/database_health.dart';
 import 'package:koshya/domain/models/models.dart';
@@ -290,9 +292,14 @@ void main() {
       expect(find.text('Sample data'), findsOneWidget);
       expect(find.text('Exit'), findsOneWidget);
       expect(find.text('No transactions yet'), findsNothing);
+      expect(find.text('Aarav'), findsOneWidget);
+      expect(find.text('there'), findsNothing);
+      expect(find.textContaining('Coffee & Chai'), findsNothing);
+      expect(find.textContaining('Bills & Recharge'), findsNothing);
+      expect(find.textContaining('Health & Care'), findsNothing);
 
       // Edit profile name in-memory inside sample mode (must not touch real prefs).
-      await tester.tap(find.bySemanticsLabel('Set your name'));
+      await tester.tap(find.bySemanticsLabel('Aarav, edit name'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Temp Explorer');
       await tester.tap(find.text('Save'));
@@ -445,6 +452,87 @@ void main() {
       expect(find.text('Sample data'), findsOneWidget);
       expect(find.text('Exit'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  test('Sample data (lived-in and heavy) creates only ready-made preset categories', () async {
+    final allowedExpense = kSpentCategoryPresets.map((p) => p.name).toSet();
+    final allowedIncome = kReceivedCategoryPresets.map((p) => p.name).toSet();
+    final clock = FixedClock(
+      utcNow: DateTime.utc(2026, 12, 26, 9, 0),
+      today: LocalDate(2026, 12, 26),
+    );
+
+    final livedIn = await buildLivedInRepositories(clock: clock);
+    addTearDown(livedIn.dispose);
+    final livedInCats = await livedIn.categories.watchCategories().first;
+    expect(livedInCats, isNotEmpty);
+    for (final cat in livedInCats) {
+      final allowed = cat.kind == CategoryKind.expense
+          ? allowedExpense
+          : allowedIncome;
+      expect(
+        allowed.contains(cat.name),
+        isTrue,
+        reason: 'Unexpected non-preset category in lived-in demo: ${cat.name}',
+      );
+    }
+
+    final heavy = await buildHeavyRepositories(clock: clock, count: 600);
+    addTearDown(heavy.dispose);
+    final heavyCats = await heavy.categories.watchCategories().first;
+    expect(heavyCats, isNotEmpty);
+    for (final cat in heavyCats) {
+      final allowed = cat.kind == CategoryKind.expense
+          ? allowedExpense
+          : allowedIncome;
+      expect(
+        allowed.contains(cat.name),
+        isTrue,
+        reason: 'Unexpected non-preset category in heavy demo: ${cat.name}',
+      );
+    }
+  });
+
+  test(
+    'Sample data (lived-in and heavy) creates only ready-made preset categories',
+    () async {
+      final allowedExpense = kSpentCategoryPresets.map((p) => p.name).toSet();
+      final allowedIncome = kReceivedCategoryPresets.map((p) => p.name).toSet();
+      final clock = FixedClock(
+        utcNow: DateTime.utc(2026, 12, 26, 9, 0),
+        today: LocalDate(2026, 12, 26),
+      );
+
+      final livedIn = await buildLivedInRepositories(clock: clock);
+      addTearDown(livedIn.dispose);
+      final livedInCats = await livedIn.categories.watchCategories().first;
+      expect(livedInCats, isNotEmpty);
+      for (final cat in livedInCats) {
+        final allowed = cat.kind == CategoryKind.expense
+            ? allowedExpense
+            : allowedIncome;
+        expect(
+          allowed.contains(cat.name),
+          isTrue,
+          reason: 'Unexpected non-preset category in lived-in demo: ${cat.name}',
+        );
+      }
+
+      final heavy = await buildHeavyRepositories(clock: clock, count: 600);
+      addTearDown(heavy.dispose);
+      final heavyCats = await heavy.categories.watchCategories().first;
+      expect(heavyCats, isNotEmpty);
+      for (final cat in heavyCats) {
+        final allowed = cat.kind == CategoryKind.expense
+            ? allowedExpense
+            : allowedIncome;
+        expect(
+          allowed.contains(cat.name),
+          isTrue,
+          reason: 'Unexpected non-preset category in heavy demo: ${cat.name}',
+        );
+      }
     },
   );
 }
