@@ -17,10 +17,10 @@ import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Shared plain-language explanation shown when backup, restore, or app lock
-/// settings are disabled during sample-data exploration.
+/// Shared plain-language explanation shown when backup, restore, or changing
+/// app lock settings is disabled during sample-data exploration.
 const String kSampleModeDisabledMessage =
-    'Backup, restore and app lock are disabled in sample mode. Sample data lives in memory only and disappears when you exit or restart.';
+    'Backup, restore and changing app lock settings are disabled in sample mode. Your app lock stays active, and your own data stays untouched.';
 
 /// Whether the active app subtree is running inside isolated in-memory sample
 /// data mode. Always `false` for the real app.
@@ -186,7 +186,7 @@ class _SampleBackupFilePicker implements BackupFilePicker {
 }
 
 /// Compact persistent indicator shown across all screens in sample mode, with
-/// an accessible **Exit** button returning to the name entry page.
+/// an accessible **Exit** button returning to the user's original app.
 class KSampleDataBanner extends StatelessWidget {
   const KSampleDataBanner({super.key, required this.onExit});
 

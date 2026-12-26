@@ -41,6 +41,7 @@ class MoreScreen extends ConsumerWidget {
         : '$activeAccountCount active';
     final lastBackupAt = ref.watch(lastBackupAtProvider);
     final isSampleMode = ref.watch(isSampleModeProvider);
+    final sampleActions = ref.watch(sampleModeActionsProvider);
     final appLockEnabled =
         !isSampleMode && ref.watch(appLockControllerProvider).isEnabled;
     final lastBackupLabel = isSampleMode
@@ -286,6 +287,50 @@ class MoreScreen extends ConsumerWidget {
             ],
           ),
         ),
+        if (sampleActions != null) ...[
+          const SizedBox(height: KSpace.xxl),
+          KStaggerItem(
+            index: 4,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: KSpace.sm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Sample data',
+                        style: KText.dateHeader.copyWith(
+                          color: p.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: KSpace.xs),
+                      Text(
+                        isSampleMode
+                            ? 'You are viewing sample data. Your own data stays untouched.'
+                            : 'Explore with example entries. Your own data stays untouched.',
+                        style: KText.caption.copyWith(color: p.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                KGlassControlSurface(
+                  borderRadius: BorderRadius.circular(KRadius.card),
+                  padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
+                  child: _MoreRow(
+                    iconName: isSampleMode ? 'left' : 'play',
+                    label: isSampleMode ? 'Back to my data' : 'Try sample data',
+                    showChevron: true,
+                    onTap: isSampleMode
+                        ? sampleActions.exit
+                        : () => unawaited(sampleActions.enter()),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: KSpace.xxl),
         Text(
           'Koshya · Private, local-first',

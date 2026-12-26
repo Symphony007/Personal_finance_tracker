@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koshya/app/navigation_state.dart';
 import 'package:koshya/app/providers.dart';
-import 'package:koshya/app/sample_mode.dart';
 import 'package:koshya/features/backup/backup_sheets.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
@@ -29,7 +28,6 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   late final TextEditingController _nameController;
-  bool _enteringSample = false;
 
   @override
   void initState() {
@@ -83,24 +81,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
-  Future<void> _exploreWithSampleData() async {
-    final actions = ref.read(sampleModeActionsProvider);
-    if (actions == null || _enteringSample) return;
-    setState(() => _enteringSample = true);
-    try {
-      await actions.enter();
-    } finally {
-      if (mounted) setState(() => _enteringSample = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
-    final canExploreSample =
-        !ref.watch(initialOnboardingCompletedProvider) &&
-        !ref.watch(isSampleModeProvider) &&
-        ref.watch(sampleModeActionsProvider) != null;
     final media = MediaQuery.of(context);
     final topPad = math.max(
       KGlassMetrics.screenTopPad,
@@ -221,19 +204,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         fullWidth: true,
                         onPressed: () => unawaited(_restoreFromBackup()),
                       ),
-                      if (canExploreSample) ...[
-                        const SizedBox(height: KSpace.sm),
-                        KButton(
-                          label: _enteringSample
-                              ? 'Loading sample data…'
-                              : 'Explore with sample data',
-                          variant: KButtonVariant.ghost,
-                          fullWidth: true,
-                          onPressed: _enteringSample
-                              ? null
-                              : () => unawaited(_exploreWithSampleData()),
-                        ),
-                      ],
                     ],
                   ),
                 ],

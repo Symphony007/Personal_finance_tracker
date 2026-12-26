@@ -419,6 +419,632 @@ Future<KoshyaRepositories> buildLivedInRepositories({
   return repos;
 }
 
+/// Builds the deterministic "Sample mode" dataset covering ~2.5–3 months
+/// relative to [clock] (`today`), using **every** ready-made category and icon
+/// (all 15 Spent presets + all 4 Received presets), both account types (`Cash`
+/// and `UPI`), transfers in both directions, partial refunds, `"Needs category"`
+/// entries, a voided payment, spends under ₹50, and one soft-deleted entry.
+Future<KoshyaRepositories> buildSampleModeRepositories({
+  Clock? clock,
+  int seed = 20261226,
+}) async {
+  final activeClock = clock ?? const SystemClock();
+  final rng = Random(seed);
+  final repos = await createInMemoryRepositories(
+    clock: activeClock,
+    idGenerator: RandomUuidGenerator(random: rng),
+  );
+
+  final accounts = await repos.accounts.ensureDefaults();
+  final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
+  final upi = accounts.firstWhere((a) => a.kind == AccountKind.upi);
+  final today = activeClock.today();
+
+  final categoryIds = <String, String>{};
+
+  Future<Transaction> save(
+    TransactionDraft draft, {
+    String? categoryName,
+    String? iconKey,
+  }) async {
+    final existingId = categoryName == null ? null : categoryIds[categoryName];
+    final effectiveDraft = existingId == null
+        ? draft
+        : TransactionDraft(
+            id: draft.id,
+            type: draft.type,
+            status: draft.status,
+            amount: draft.amount,
+            occurredOn: draft.occurredOn,
+            occurredTime: draft.occurredTime,
+            accountId: draft.accountId,
+            toAccountId: draft.toAccountId,
+            categoryId: existingId,
+            refundOfId: draft.refundOfId,
+            note: draft.note,
+            source: draft.source,
+          );
+    final result = await repos.transactions.saveTransaction(
+      effectiveDraft,
+      newCategory: (categoryName == null || existingId != null)
+          ? null
+          : NewCategoryInput(name: categoryName, iconKey: iconKey),
+    );
+    return switch (result) {
+      SaveTransactionSuccess(:final transaction) => () {
+        if (categoryName != null &&
+            existingId == null &&
+            transaction.categoryId != null) {
+          categoryIds[categoryName] = transaction.categoryId!;
+        }
+        return transaction;
+      }(),
+      SaveTransactionFailure(:final message) => throw StateError(
+        'Sample mode seed failed: $message',
+      ),
+    };
+  }
+
+  // 1) All 4 Received ready-made categories & icons.
+  const receivedEntries =
+      <
+        ({
+          int daysAgo,
+          int rupees,
+          int paise,
+          bool useCash,
+          String note,
+          String category,
+          String icon,
+        })
+      >[
+        (
+          daysAgo: 63,
+          rupees: 68500,
+          paise: 0,
+          useCash: false,
+          note: 'Monthly salary credit',
+          category: 'Salary',
+          icon: 'salary',
+        ),
+        (
+          daysAgo: 32,
+          rupees: 68500,
+          paise: 0,
+          useCash: false,
+          note: 'Monthly salary credit',
+          category: 'Salary',
+          icon: 'salary',
+        ),
+        (
+          daysAgo: 3,
+          rupees: 68500,
+          paise: 0,
+          useCash: false,
+          note: 'Monthly salary credit',
+          category: 'Salary',
+          icon: 'salary',
+        ),
+        (
+          daysAgo: 19,
+          rupees: 12500,
+          paise: 0,
+          useCash: false,
+          note: 'UI design consultation invoice',
+          category: 'Freelance',
+          icon: 'freelance',
+        ),
+        (
+          daysAgo: 48,
+          rupees: 3000,
+          paise: 0,
+          useCash: true,
+          note: 'Monthly pocket money',
+          category: 'Pocket Money',
+          icon: 'pocket_money',
+        ),
+        (
+          daysAgo: 8,
+          rupees: 1400,
+          paise: 0,
+          useCash: false,
+          note: 'Friend repaid dinner split',
+          category: 'Repayment',
+          icon: 'debt_return',
+        ),
+      ];
+
+  for (var i = 0; i < receivedEntries.length; i++) {
+    final item = receivedEntries[i];
+    await save(
+      TransactionDraft(
+        type: TransactionType.income,
+        amount: Money.fromRupees(item.rupees, item.paise),
+        occurredOn: today.addDays(-item.daysAgo),
+        occurredTime: LocalTime(10 + (i % 7), (10 + i * 11) % 60),
+        accountId: item.useCash ? cash.id : upi.id,
+        note: item.note,
+      ),
+      categoryName: item.category,
+      iconKey: item.icon,
+    );
+  }
+
+  // 2) Two refundable expenses (Food & Dining + Shopping & Clothing).
+  final refundableLunch = await save(
+    TransactionDraft(
+      type: TransactionType.expense,
+      amount: Money.fromRupees(480),
+      occurredOn: today.addDays(-12),
+      occurredTime: LocalTime(13, 35),
+      accountId: upi.id,
+      note: 'Swiggy lunch order',
+    ),
+    categoryName: 'Food & Dining',
+    iconKey: 'food_dining',
+  );
+  await save(
+    TransactionDraft(
+      type: TransactionType.refund,
+      amount: Money.fromRupees(120),
+      occurredOn: today.addDays(-10),
+      occurredTime: LocalTime(18, 05),
+      accountId: upi.id,
+      categoryId: refundableLunch.categoryId,
+      refundOfId: refundableLunch.id,
+      note: 'Swiggy missing item refund',
+    ),
+  );
+
+  final refundableShirts = await save(
+    TransactionDraft(
+      type: TransactionType.expense,
+      amount: Money.fromRupees(1899),
+      occurredOn: today.addDays(-44),
+      occurredTime: LocalTime(15, 10),
+      accountId: upi.id,
+      note: 'Myntra cotton shirts',
+    ),
+    categoryName: 'Shopping & Clothing',
+    iconKey: 'shopping_clothing',
+  );
+  await save(
+    TransactionDraft(
+      type: TransactionType.refund,
+      amount: Money.fromRupees(450),
+      occurredOn: today.addDays(-38),
+      occurredTime: LocalTime(11, 25),
+      accountId: upi.id,
+      categoryId: refundableShirts.categoryId,
+      refundOfId: refundableShirts.id,
+      note: 'Returned one shirt size mismatch',
+    ),
+  );
+
+  // 3) All 15 Spent ready-made categories & icons + "Needs category" entries.
+  const expenseEntries =
+      <
+        ({
+          int daysAgo,
+          int rupees,
+          int paise,
+          bool useCash,
+          String note,
+          String? category,
+          String? icon,
+        })
+      >[
+        (
+          daysAgo: 82,
+          rupees: 40,
+          paise: 0,
+          useCash: true,
+          note: 'Morning cutting chai and bun',
+          category: 'Food & Dining',
+          icon: 'food_dining',
+        ),
+        (
+          daysAgo: 79,
+          rupees: 1420,
+          paise: 50,
+          useCash: false,
+          note: 'DMart monthly groceries',
+          category: 'Groceries',
+          icon: 'groceries',
+        ),
+        (
+          daysAgo: 76,
+          rupees: 899,
+          paise: 0,
+          useCash: false,
+          note: 'Broadband fiber bill',
+          category: 'Internet & Subscriptions',
+          icon: 'internet_subscriptions',
+        ),
+        (
+          daysAgo: 74,
+          rupees: 145,
+          paise: 0,
+          useCash: false,
+          note: 'Metro card topup',
+          category: 'Transport',
+          icon: 'transport',
+        ),
+        (
+          daysAgo: 71,
+          rupees: 649,
+          paise: 0,
+          useCash: false,
+          note: 'Dart programming book',
+          category: 'Education',
+          icon: 'education',
+        ),
+        (
+          daysAgo: 69,
+          rupees: 360,
+          paise: 0,
+          useCash: false,
+          note: 'Pharmacy vitamins',
+          category: 'Health (Medicines)',
+          icon: 'health',
+        ),
+        (
+          daysAgo: 67,
+          rupees: 780,
+          paise: 0,
+          useCash: false,
+          note: 'Kitchen jars and detergent',
+          category: 'Household',
+          icon: 'household',
+        ),
+        (
+          daysAgo: 64,
+          rupees: 25,
+          paise: 0,
+          useCash: true,
+          note: 'BMTC bus ticket',
+          category: 'Transport',
+          icon: 'transport',
+        ),
+        (
+          daysAgo: 61,
+          rupees: 1200,
+          paise: 0,
+          useCash: false,
+          note: 'Monthly gym membership',
+          category: 'Fitness & Sports',
+          icon: 'fitness_sports',
+        ),
+        (
+          daysAgo: 59,
+          rupees: 640,
+          paise: 0,
+          useCash: false,
+          note: 'Dinner at darshini',
+          category: 'Food & Dining',
+          icon: 'food_dining',
+        ),
+        (
+          daysAgo: 55,
+          rupees: 320,
+          paise: 0,
+          useCash: true,
+          note: 'Haircut and grooming',
+          category: 'Personal Care',
+          icon: 'personal_care',
+        ),
+        (
+          daysAgo: 52,
+          rupees: 1180,
+          paise: 75,
+          useCash: false,
+          note: 'Zepto fresh vegetables',
+          category: 'Groceries',
+          icon: 'groceries',
+        ),
+        (
+          daysAgo: 50,
+          rupees: 499,
+          paise: 0,
+          useCash: false,
+          note: 'Indie PC game sale',
+          category: 'Games',
+          icon: 'games',
+        ),
+        (
+          daysAgo: 46,
+          rupees: 119,
+          paise: 0,
+          useCash: false,
+          note: 'Music streaming plan',
+          category: 'Internet & Subscriptions',
+          icon: 'internet_subscriptions',
+        ),
+        (
+          daysAgo: 41,
+          rupees: 719,
+          paise: 0,
+          useCash: false,
+          note: 'Prepaid mobile recharge',
+          category: 'Bills & Utilities',
+          icon: 'bills_utilities',
+        ),
+        (
+          daysAgo: 39,
+          rupees: 899,
+          paise: 0,
+          useCash: false,
+          note: 'USB-C fast charging cable',
+          category: 'Tech & Gadgets',
+          icon: 'tech_gadgets',
+        ),
+        (
+          daysAgo: 37,
+          rupees: 220,
+          paise: 0,
+          useCash: false,
+          note: 'Auto ride from station',
+          category: 'Transport',
+          icon: 'transport',
+        ),
+        (
+          daysAgo: 35,
+          rupees: 720,
+          paise: 0,
+          useCash: false,
+          note: 'Movie tickets with friends',
+          category: 'Social',
+          icon: 'social',
+        ),
+        (
+          daysAgo: 30,
+          rupees: 400,
+          paise: 0,
+          useCash: false,
+          note: 'Badminton court booking',
+          category: 'Fitness & Sports',
+          icon: 'fitness_sports',
+        ),
+        (
+          daysAgo: 28,
+          rupees: 1650,
+          paise: 0,
+          useCash: false,
+          note: 'BigBasket pantry restock',
+          category: 'Groceries',
+          icon: 'groceries',
+        ),
+        (
+          daysAgo: 27,
+          rupees: 999,
+          paise: 0,
+          useCash: false,
+          note: 'Design course module',
+          category: 'Education',
+          icon: 'education',
+        ),
+        (
+          daysAgo: 26,
+          rupees: 460,
+          paise: 0,
+          useCash: true,
+          note: 'Cleaning supplies refill',
+          category: 'Household',
+          icon: 'household',
+        ),
+        (
+          daysAgo: 24,
+          rupees: 490,
+          paise: 0,
+          useCash: false,
+          note: 'Clinic consultation',
+          category: 'Health (Medicines)',
+          icon: 'health',
+        ),
+        (
+          daysAgo: 22,
+          rupees: 45,
+          paise: 0,
+          useCash: true,
+          note: 'Bakery veg puff',
+          category: 'Food & Dining',
+          icon: 'food_dining',
+        ),
+        (
+          daysAgo: 20,
+          rupees: 540,
+          paise: 0,
+          useCash: false,
+          note: 'Face wash and sunscreen',
+          category: 'Personal Care',
+          icon: 'personal_care',
+        ),
+        (
+          daysAgo: 17,
+          rupees: 350,
+          paise: 0,
+          useCash: true,
+          note: 'Shoe repair and tailoring',
+          category: 'Repairs & Services',
+          icon: 'repairs_services',
+        ),
+        (
+          daysAgo: 16,
+          rupees: 899,
+          paise: 0,
+          useCash: false,
+          note: 'Broadband fiber bill',
+          category: 'Internet & Subscriptions',
+          icon: 'internet_subscriptions',
+        ),
+        (
+          daysAgo: 15,
+          rupees: 1340,
+          paise: 0,
+          useCash: false,
+          note: 'Electricity BESCOM bill',
+          category: 'Bills & Utilities',
+          icon: 'bills_utilities',
+        ),
+        (
+          daysAgo: 14,
+          rupees: 1299,
+          paise: 0,
+          useCash: false,
+          note: 'Everyday footwear',
+          category: 'Shopping & Clothing',
+          icon: 'shopping_clothing',
+        ),
+        (
+          daysAgo: 11,
+          rupees: 580,
+          paise: 0,
+          useCash: false,
+          note: 'Weekend cafe hangout',
+          category: 'Social',
+          icon: 'social',
+        ),
+        (
+          daysAgo: 9,
+          rupees: 185,
+          paise: 50,
+          useCash: false,
+          note: 'Rapido auto commute',
+          category: 'Transport',
+          icon: 'transport',
+        ),
+        (
+          daysAgo: 6,
+          rupees: 40,
+          paise: 0,
+          useCash: true,
+          note: 'Umbrella repair shop',
+          category: 'Repairs & Services',
+          icon: 'repairs_services',
+        ),
+        (
+          daysAgo: 2,
+          rupees: 780,
+          paise: 0,
+          useCash: false,
+          note: 'Fresh fruit and dairy',
+          category: 'Groceries',
+          icon: 'groceries',
+        ),
+        (
+          daysAgo: 1,
+          rupees: 295,
+          paise: 0,
+          useCash: false,
+          note: 'South Indian tiffin',
+          category: 'Food & Dining',
+          icon: 'food_dining',
+        ),
+        // Needs category entries (categoryId == null).
+        (
+          daysAgo: 18,
+          rupees: 350,
+          paise: 0,
+          useCash: false,
+          note: 'UPI paid to Ramesh',
+          category: null,
+          icon: null,
+        ),
+        (
+          daysAgo: 7,
+          rupees: 180,
+          paise: 0,
+          useCash: true,
+          note: 'Local market misc',
+          category: null,
+          icon: null,
+        ),
+        (
+          daysAgo: 0,
+          rupees: 48,
+          paise: 0,
+          useCash: true,
+          note: 'Corner store change',
+          category: null,
+          icon: null,
+        ),
+      ];
+
+  for (var i = 0; i < expenseEntries.length; i++) {
+    final item = expenseEntries[i];
+    final minute = (15 + rng.nextInt(45)) % 60;
+    final hour = 8 + (i % 13);
+    await save(
+      TransactionDraft(
+        type: TransactionType.expense,
+        amount: Money.fromRupees(item.rupees, item.paise),
+        occurredOn: today.addDays(-item.daysAgo),
+        occurredTime: LocalTime(hour, minute),
+        accountId: item.useCash ? cash.id : upi.id,
+        note: item.note,
+      ),
+      categoryName: item.category,
+      iconKey: item.icon,
+    );
+  }
+
+  // 4) Transfers in both directions.
+  await save(
+    TransactionDraft(
+      type: TransactionType.transfer,
+      amount: Money.fromRupees(2000),
+      occurredOn: today.addDays(-14),
+      occurredTime: LocalTime(17, 20),
+      accountId: upi.id,
+      toAccountId: cash.id,
+      note: 'ATM cash withdrawal',
+    ),
+  );
+  await save(
+    TransactionDraft(
+      type: TransactionType.transfer,
+      amount: Money.fromRupees(500),
+      occurredOn: today.addDays(-4),
+      occurredTime: LocalTime(11, 45),
+      accountId: cash.id,
+      toAccountId: upi.id,
+      note: 'Cash deposit to bank',
+    ),
+  );
+
+  // 5) Voided payment (kept visible & labelled, excluded from totals).
+  final toVoid = await save(
+    TransactionDraft(
+      type: TransactionType.expense,
+      amount: Money.fromRupees(650),
+      occurredOn: today.addDays(-5),
+      occurredTime: LocalTime(19, 45),
+      accountId: upi.id,
+      note: 'Failed ticket checkout',
+    ),
+    categoryName: 'Transport',
+    iconKey: 'transport',
+  );
+  await repos.transactions.markVoided(toVoid.id);
+
+  // 6) Soft-deleted entry (excluded from default lists).
+  final toDelete = await save(
+    TransactionDraft(
+      type: TransactionType.expense,
+      amount: Money.fromRupees(95),
+      occurredOn: today.addDays(-4),
+      occurredTime: LocalTime(14, 10),
+      accountId: upi.id,
+      note: 'Duplicate entry removed',
+    ),
+    categoryName: 'Food & Dining',
+    iconKey: 'food_dining',
+  );
+  await repos.transactions.softDelete(toDelete.id);
+
+  return repos;
+}
+
 /// Builds a deterministic "Heavy (5,000)" dataset spanning ~12 months relative
 /// to [clock] (`today`), with a realistic mix of Spent, Received, Transfer,
 /// Refund, voided, and "Needs category" entries for scrolling/filter tests.
