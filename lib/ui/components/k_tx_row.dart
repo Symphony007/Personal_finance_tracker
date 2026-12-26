@@ -51,7 +51,7 @@ class KTxRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               KIcon(
-                'swap',
+                'self_transfer',
                 size: KGlassMetrics.transferIconSize,
                 color: p.textSecondary,
               ),

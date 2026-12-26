@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,9 +10,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// Root navigation shell with app-wide [KAmbientGlow] + [KPaperGrain] (paused
 /// during scroll and while any popup/sheet route is open), a persistent
-/// swipeable 4-tab horizontal pager (warmed up after the first frame so
-/// startup stays instant and tab switches never rebuild from scratch), static
-/// [KTopFade], synced floating glass tab bar, and back-to-Home handling.
+/// swipeable 4-tab `PageView` (warmed up after the first frame so startup stays
+/// instant and tab switches never rebuild from scratch), static [KTopFade],
+/// synced floating glass tab bar, and back-to-Home handling.
 class KoshyaShell extends ConsumerStatefulWidget {
   const KoshyaShell({
     super.key,
@@ -27,7 +26,7 @@ class KoshyaShell extends ConsumerStatefulWidget {
   final Widget child;
 
   /// Optional persistent 4-tab pages `[Home, Activity, Insights, More]`.
-  /// When provided, the shell renders them in a swipeable horizontal pager
+  /// When provided, the shell renders them in a swipeable horizontal `PageView`
   /// whose scroll offsets and filters survive swipes, taps, and sub-routes.
   final List<Widget>? tabPages;
   final Object? routeKey;
@@ -40,19 +39,14 @@ class KoshyaShell extends ConsumerStatefulWidget {
 
 class _KoshyaShellState extends ConsumerState<KoshyaShell> {
   final FocusNode _addButtonFocusNode = FocusNode();
-  final ScrollController _pagerController = ScrollController();
+  late final PageController _pageController;
   final Set<int> _warmedTabs = <int>{};
 
   Timer? _scrollResumeTimer;
   bool _isScrolling = false;
   bool _sheetOpen = false;
   bool _isUserDraggingPager = false;
-  bool _isProgrammaticScroll = false;
-  int _scrollFromIdx = 0;
-  int _scrollToIdx = 0;
-  int _scrollGen = 0;
   double? _swipePage;
-  double _lastViewportWidth = 0;
   KoshyaTab _lastTab = KoshyaTab.home;
   int _warmupStep = 0;
 
@@ -62,6 +56,7 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
     _sheetOpen = (widget.popupRouteCount?.value ?? 0) > 0;
     widget.popupRouteCount?.addListener(_handlePopupCountChange);
     _lastTab = ref.read(selectedTabProvider);
+    _pageController = PageController(initialPage: _lastTab.index);
     _warmedTabs.add(_lastTab.index);
     if (widget.tabPages != null && widget.tabPages!.isNotEmpty) {
       _scheduleNextWarmup();
@@ -128,29 +123,45 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
     return false;
   }
 
+  double? _currentPageValue(int maxIdx) {
+    if (!_pageController.hasClients) return null;
+    final pos = _pageController.position;
+    if (!pos.hasPixels || !pos.hasViewportDimension) return null;
+    final w = pos.viewportDimension;
+    if (w <= 0) return null;
+    return (pos.pixels / w).clamp(0.0, maxIdx.toDouble());
+  }
+
   bool _handlePagerNotification(ScrollNotification notification) {
     if (notification.depth != 0) return false;
-    final w = _lastViewportWidth;
-    if (w <= 0) return false;
+    final pages = widget.tabPages;
+    final maxIdx = (pages != null && pages.isNotEmpty) ? pages.length - 1 : 3;
 
-    if (notification is ScrollStartNotification) {
-      if (notification.dragDetails != null && !_isProgrammaticScroll) {
+    if (notification is ScrollStartNotification ||
+        notification is ScrollUpdateNotification) {
+      final hasUserDrag =
+          (notification is ScrollStartNotification &&
+              notification.dragDetails != null) ||
+          (notification is ScrollUpdateNotification &&
+              notification.dragDetails != null);
+      if (hasUserDrag) {
+        // Any user drag immediately takes over, even mid-animation after a tap,
+        // so consecutive swipes never get dropped or snap back.
         _isUserDraggingPager = true;
-        final nextPage = (_pagerController.offset / w).clamp(0.0, 3.0);
-        if (_swipePage != nextPage) {
-          setState(() => _swipePage = nextPage);
-        }
       }
-    } else if (notification is ScrollUpdateNotification) {
       if (_isUserDraggingPager) {
-        final nextPage = (_pagerController.offset / w).clamp(0.0, 3.0);
-        if (_swipePage != nextPage) {
+        final nextPage = _currentPageValue(maxIdx);
+        if (nextPage != null && nextPage != _swipePage) {
           setState(() => _swipePage = nextPage);
         }
       }
     } else if (notification is ScrollEndNotification) {
       if (_isUserDraggingPager) {
-        final settledIdx = (_pagerController.offset / w).round().clamp(0, 3);
+        final page = _currentPageValue(maxIdx);
+        final settledIdx = (page ?? _lastTab.index.toDouble()).round().clamp(
+          0,
+          maxIdx,
+        );
         final settledTab = KoshyaTab.values[settledIdx];
         final prevTab = ref.read(selectedTabProvider);
         _isUserDraggingPager = false;
@@ -167,38 +178,27 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
   }
 
   void _syncPagerToTab(KoshyaTab target, {required bool animate}) {
-    final w = _lastViewportWidth;
-    if (w <= 0 || !_pagerController.hasClients) return;
-    final targetOffset = target.index * w;
-    if ((_pagerController.offset - targetOffset).abs() < 0.5) return;
+    if (!_pageController.hasClients) return;
+    final currentPage = _currentPageValue(
+      ((widget.tabPages?.length ?? 4) - 1).clamp(0, 3),
+    );
+    if (currentPage != null && (currentPage - target.index).abs() < 0.01) {
+      return;
+    }
 
     _warmedTabs.add(target.index);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     if (!animate || reduceMotion) {
-      _pagerController.jumpTo(targetOffset);
+      _isUserDraggingPager = false;
+      _pageController.jumpToPage(target.index);
       return;
     }
-    final pages = widget.tabPages;
-    final maxIdx = (pages != null && pages.isNotEmpty) ? pages.length - 1 : 3;
-    final currentIdx = (_pagerController.offset / w).round().clamp(0, maxIdx);
-    final gen = ++_scrollGen;
-    setState(() {
-      _isProgrammaticScroll = true;
-      _scrollFromIdx = math.min(currentIdx, target.index);
-      _scrollToIdx = math.max(currentIdx, target.index);
-    });
     unawaited(
-      _pagerController
-          .animateTo(
-            targetOffset,
-            duration: KMotion.screenIn,
-            curve: KMotion.apple,
-          )
-          .whenComplete(() {
-            if (mounted && gen == _scrollGen) {
-              setState(() => _isProgrammaticScroll = false);
-            }
-          }),
+      _pageController.animateToPage(
+        target.index,
+        duration: KMotion.screenIn,
+        curve: KMotion.apple,
+      ),
     );
   }
 
@@ -206,7 +206,7 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
   void dispose() {
     _scrollResumeTimer?.cancel();
     widget.popupRouteCount?.removeListener(_handlePopupCountChange);
-    _pagerController.dispose();
+    _pageController.dispose();
     _addButtonFocusNode.dispose();
     super.dispose();
   }
@@ -219,6 +219,7 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
 
     _warmedTabs.add(tab.index);
     _lastTab = tab;
+    _isUserDraggingPager = false;
     if (_swipePage != null) {
       setState(() => _swipePage = null);
     }
@@ -259,91 +260,59 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
       }
     }
 
-    final contentLayer = (pages == null || pages.isEmpty)
-        ? widget.child
-        : LayoutBuilder(
-            builder: (context, constraints) {
-              final w = constraints.maxWidth;
-              if (w > 0 && (w - _lastViewportWidth).abs() > 0.5) {
-                final hadPreviousWidth = _lastViewportWidth > 0;
-                _lastViewportWidth = w;
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted || !_pagerController.hasClients) return;
-                  final target = selectedTab.index * w;
-                  if (!hadPreviousWidth ||
-                      (!_isUserDraggingPager &&
-                          (_pagerController.offset - target).abs() > 0.5)) {
-                    _pagerController.jumpTo(target);
-                  }
-                });
-              }
+    final disableSwipe = _sheetOpen || isSubRoute;
+    final activeIdx = _swipePage?.round() ?? selectedTab.index;
 
-              final disableSwipe = _sheetOpen || isSubRoute;
-              final activeIdx = _swipePage?.round() ?? selectedTab.index;
-              final pager = NotificationListener<ScrollNotification>(
-                onNotification: _handlePagerNotification,
-                child: SingleChildScrollView(
-                  key: const ValueKey<String>('k_tab_pager'),
-                  controller: _pagerController,
-                  scrollDirection: Axis.horizontal,
-                  physics: disableSwipe
-                      ? const NeverScrollableScrollPhysics()
-                      : const PageScrollPhysics(
-                          parent: ClampingScrollPhysics(),
-                        ),
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < pages.length; i++)
-                        SizedBox(
-                          width: w,
-                          height: constraints.maxHeight,
-                          child: _warmedTabs.contains(i)
-                              ? (() {
-                                  final isTabVisible =
-                                      !isSubRoute &&
-                                      (_swipePage != null
-                                          ? (i - _swipePage!).abs() < 1.01
-                                          : _isProgrammaticScroll
-                                          ? (i >= _scrollFromIdx &&
-                                                i <= _scrollToIdx)
-                                          : i == selectedTab.index);
-                                  return Offstage(
-                                    offstage: !isTabVisible,
-                                    child: RepaintBoundary(
-                                      child: IgnorePointer(
-                                        ignoring: isSubRoute || i != activeIdx,
-                                        child: ExcludeSemantics(
-                                          excluding:
-                                              isSubRoute || i != activeIdx,
-                                          child: TickerMode(
-                                            enabled:
-                                                isTabVisible && !_sheetOpen,
-                                            child: pages[i],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                })()
-                              : const SizedBox.shrink(),
-                        ),
-                    ],
+    final Widget contentLayer;
+    if (pages == null || pages.isEmpty) {
+      contentLayer = widget.child;
+    } else {
+      final pager = NotificationListener<ScrollNotification>(
+        onNotification: _handlePagerNotification,
+        child: PageView.builder(
+          key: const ValueKey<String>('k_tab_pager'),
+          controller: _pageController,
+          itemCount: pages.length,
+          physics: disableSwipe
+              ? const NeverScrollableScrollPhysics()
+              : const PageScrollPhysics(parent: ClampingScrollPhysics()),
+          itemBuilder: (context, i) {
+            _warmedTabs.add(i);
+            final isTabActive = !isSubRoute && i == activeIdx;
+            final isTabVisible =
+                !isSubRoute &&
+                (_swipePage != null
+                    ? (i - _swipePage!).abs() < 1.01
+                    : i == selectedTab.index);
+            return _KeepAliveTabPage(
+              child: RepaintBoundary(
+                child: IgnorePointer(
+                  ignoring: !isTabActive,
+                  child: ExcludeSemantics(
+                    excluding: !isTabActive,
+                    child: TickerMode(
+                      enabled:
+                          (isTabVisible || _isUserDraggingPager) && !_sheetOpen,
+                      child: pages[i],
+                    ),
                   ),
                 ),
-              );
+              ),
+            );
+          },
+        ),
+      );
 
-              // Keep `widget.child` (the ShellRoute Navigator) mounted at all
-              // times so `go_router`'s back-button lookup never hits a null
-              // `shellNavigatorKey.currentState`.
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  Offstage(offstage: !isSubRoute, child: widget.child),
-                  Offstage(offstage: isSubRoute, child: pager),
-                ],
-              );
-            },
-          );
+      // Keep `widget.child` (the ShellRoute Navigator) mounted at all times so
+      // `go_router`'s back-button lookup never hits a null navigator key.
+      contentLayer = Stack(
+        fit: StackFit.expand,
+        children: [
+          Offstage(offstage: !isSubRoute, child: widget.child),
+          Offstage(offstage: isSubRoute, child: pager),
+        ],
+      );
+    }
 
     return PopScope(
       canPop: selectedTab == KoshyaTab.home && !isSubRoute,
@@ -387,5 +356,26 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
         ),
       ),
     );
+  }
+}
+
+class _KeepAliveTabPage extends StatefulWidget {
+  const _KeepAliveTabPage({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAliveTabPage> createState() => _KeepAliveTabPageState();
+}
+
+class _KeepAliveTabPageState extends State<_KeepAliveTabPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

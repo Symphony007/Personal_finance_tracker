@@ -1,7 +1,5 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koshya/app/theme.dart';
-import 'package:koshya/dev/shared/showpiece_screen.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
@@ -179,43 +177,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(KSparkline), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('ShowpieceScreen renders without overflow at 320x640 and 2.0x', (
-    WidgetTester tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 640);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MediaQuery(
-          data: const MediaQueryData(
-            size: Size(320, 640),
-            textScaler: TextScaler.linear(2.0),
-            disableAnimations: true,
-          ),
-          child: MaterialApp(
-            theme: KoshyaTheme.dark,
-            home: const ShowpieceScreen(),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.text('Hero amount comparison'), findsOneWidget);
-
-    // Scroll down to verify KCountUp, KAmbientGlow, and KSparkline sections.
-    await tester.drag(find.byType(ListView), const Offset(0, -1600));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-
-    await tester.drag(find.byType(ListView), const Offset(0, -1600));
-    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,9 +1,5 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:koshya/app/theme.dart';
-import 'package:koshya/dev/shared/effects_debug_screen.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
-import 'package:material_ui/material_ui.dart';
 
 void main() {
   test(
@@ -29,41 +25,6 @@ void main() {
       expect(highContrastOnly.glass, isFalse);
       expect(highContrastOnly.ambient, isTrue);
       expect(highContrastOnly.countUp, isTrue);
-    },
-  );
-
-  testWidgets(
-    'EffectsDebugScreen toggles switches and displays fallback readout',
-    (WidgetTester tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MediaQuery(
-            data: const MediaQueryData(
-              highContrast: true,
-              disableAnimations: true,
-            ),
-            child: MaterialApp(
-              theme: KoshyaTheme.dark,
-              home: const EffectsDebugScreen(),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('glass: OFF (fallback: highContrast)'), findsOneWidget);
-      expect(
-        find.text('ambient: OFF (fallback: reduceMotion)'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('countUp: OFF (fallback: reduceMotion)'),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.text('Frosted glass'));
-      await tester.pumpAndSettle();
-      expect(find.text('glass: OFF'), findsOneWidget);
     },
   );
 }

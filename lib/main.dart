@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/app/app.dart';
-import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/data/drift/database_safety.dart';
@@ -21,9 +20,6 @@ import 'package:koshya/data/platform/secure_app_lock_store.dart';
 import 'package:koshya/data/repositories/app_lock_repository.dart';
 import 'package:koshya/data/repositories/app_prefs_repository.dart';
 import 'package:koshya/data/repositories/backup_service.dart';
-import 'package:koshya/dev/database_check_screen.dart';
-import 'package:koshya/dev/shared/effects_debug_screen.dart';
-import 'package:koshya/dev/shared/showpiece_screen.dart';
 import 'package:koshya/domain/app_lock/app_lock.dart';
 import 'package:koshya/domain/app_prefs.dart';
 import 'package:koshya/domain/backup/backup.dart';
@@ -32,7 +28,6 @@ import 'package:koshya/features/app_lock/app_lock_controller.dart';
 import 'package:koshya/features/backup/backup_sheets.dart';
 import 'package:koshya/features/integrity/database_health_screen.dart';
 import 'package:koshya/ui/components/components.dart';
-import 'package:koshya/ui/design_system_gallery_screen.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -174,6 +169,7 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
   late AppLockStartupSnapshot _appLockSnapshot = widget.initialAppLock;
   bool _unlockedAfterSwap = false;
   bool _swapReopenFailed = false;
+  bool _introCompleted = false;
   final DatabaseKeyStore _keyStore = SecureDatabaseKeyStore();
   final BackupFilePicker _backupFilePicker = const NativeBackupFilePicker();
   String? _postRestoreInitialLocation;
@@ -249,51 +245,6 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
     );
   }
 
-  Future<void> _resetDebugDatabase() async {
-    final current = _openedDb;
-    final dbFile = File(current.databasePath);
-    await current.repositories.dispose();
-    await deleteDebugDatabaseFiles(dbFile);
-    final reopened = await openDefaultKoshyaDatabase(isReleaseMode: false);
-    if (!mounted) {
-      await reopened.repositories.dispose();
-      return;
-    }
-    setState(() {
-      _openedDb = reopened;
-      _postRestoreInitialLocation = null;
-      _unlockedAfterSwap = true;
-    });
-  }
-
-  List<KoshyaDevTool> _buildDebugTools(OpenedKoshyaDatabase db) {
-    return [
-      KoshyaDevTool(
-        label: 'Design system gallery',
-        routeSegment: 'gallery',
-        builder: (_) => const DesignSystemGalleryScreen(),
-      ),
-      KoshyaDevTool(
-        label: 'Effects',
-        routeSegment: 'effects',
-        builder: (_) => const EffectsDebugScreen(),
-      ),
-      KoshyaDevTool(
-        label: 'Showpiece',
-        routeSegment: 'showpiece',
-        builder: (_) => const ShowpieceScreen(),
-      ),
-      KoshyaDevTool(
-        label: 'Database check',
-        routeSegment: 'db-check',
-        builder: (_) => DatabaseCheckScreen(
-          database: db.database,
-          onResetDebugDatabase: _resetDebugDatabase,
-        ),
-      ),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final db = _openedDb;
@@ -310,7 +261,7 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
     final backupService = _buildBackupService(db);
     final startLocation =
         _postRestoreInitialLocation ??
-        (_currentPrefs.onboardingCompleted ? null : '/onboarding');
+        (_currentPrefs.onboardingCompleted ? null : '/profile');
     return ProviderScope(
       key: ValueKey(db),
       overrides: [
@@ -350,17 +301,15 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
         keywordHintRepositoryProvider.overrideWithValue(
           db.repositories.keywordHints,
         ),
-        databaseStatusProvider.overrideWithValue(
-          DatabaseStatusInfo(
-            openElapsedMs: db.openElapsedMs,
-            activeCipher: db.activeCipher,
-            databasePath: db.databasePath,
-          ),
-        ),
       ],
       child: KoshyaApp(
-        devTools: kDebugMode ? _buildDebugTools(db) : const [],
         initialLocation: startLocation,
+        playIntroOnStart: !_introCompleted,
+        onIntroFinished: () {
+          if (mounted && !_introCompleted) {
+            setState(() => _introCompleted = true);
+          }
+        },
       ),
     );
   }

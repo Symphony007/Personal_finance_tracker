@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koshya/app/navigation_state.dart';
+import 'package:koshya/app/sample_mode.dart';
 import 'package:koshya/data/repositories/app_lock_repository.dart';
 import 'package:koshya/domain/app_lock/app_lock.dart';
 import 'package:koshya/domain/storage_error.dart';
@@ -27,11 +28,13 @@ class _AppLockSettingsScreenState extends ConsumerState<AppLockSettingsScreen> {
   @override
   void initState() {
     super.initState();
-    unawaited(
-      ref
-          .read(appLockControllerProvider.notifier)
-          .refreshBiometricAvailability(),
-    );
+    if (!ref.read(isSampleModeProvider)) {
+      unawaited(
+        ref
+            .read(appLockControllerProvider.notifier)
+            .refreshBiometricAvailability(),
+      );
+    }
   }
 
   void _goBack(BuildContext context) {
@@ -224,8 +227,6 @@ class _AppLockSettingsScreenState extends ConsumerState<AppLockSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.kColors;
-    final lockState = ref.watch(appLockControllerProvider);
-    final hideInRecents = ref.watch(hideInRecentsProvider);
     final media = MediaQuery.of(context);
     final topPad = math.max(
       KGlassMetrics.screenTopPad,
@@ -233,6 +234,27 @@ class _AppLockSettingsScreenState extends ConsumerState<AppLockSettingsScreen> {
     );
     final bottomPad =
         KGlassMetrics.scrollBottomPadTsx + media.viewPadding.bottom;
+
+    if (ref.watch(isSampleModeProvider)) {
+      return SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(KSpace.xl, topPad, KSpace.xl, bottomPad),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            KBackBar(title: 'App lock', onBack: () => _goBack(context)),
+            const SizedBox(height: KSpace.xxxl),
+            const KEmptyState(
+              icon: KIcon('lock', size: KSpace.xxl),
+              title: 'Disabled in sample mode',
+              message: kSampleModeDisabledMessage,
+            ),
+          ],
+        ),
+      );
+    }
+
+    final lockState = ref.watch(appLockControllerProvider);
+    final hideInRecents = ref.watch(hideInRecentsProvider);
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(KSpace.xl, topPad, KSpace.xl, bottomPad),

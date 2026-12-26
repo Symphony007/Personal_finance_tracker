@@ -74,12 +74,13 @@ class KIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final resolvedColor =
         color ?? IconTheme.of(context).color ?? context.kColors.ink;
-    if (kCustomCategoryIconKeySet.contains(name)) {
+    if (kAllCustomPngIconKeySet.contains(name)) {
       final dpr = MediaQuery.devicePixelRatioOf(context);
       final cachePx = (size * dpr).round().clamp(16, 512);
+      final fileName = kCustomIconAssetFileMap[name] ?? '$name.png';
       return ExcludeSemantics(
         child: Image.asset(
-          'assets/category_icons/$name.png',
+          'assets/category_icons/$fileName',
           width: size,
           height: size,
           cacheWidth: cachePx,
@@ -178,7 +179,7 @@ const Map<String, String> kLegacyCategoryIconByName = <String, String>{
 String kIconNameForCategory({String? name, String? iconKey}) {
   final trimmedKey = iconKey?.trim();
   if (trimmedKey != null && trimmedKey.isNotEmpty) {
-    if (kCustomCategoryIconKeySet.contains(trimmedKey)) return trimmedKey;
+    if (kAllCustomPngIconKeySet.contains(trimmedKey)) return trimmedKey;
     if (KIcon.allNames.contains(trimmedKey)) return trimmedKey;
     final legacy = kLegacyDomainIconKeyMap[trimmedKey];
     if (legacy != null) return legacy;

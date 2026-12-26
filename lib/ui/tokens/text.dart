@@ -42,15 +42,6 @@ abstract final class KText {
     fontFeatures: _tabular,
   );
 
-  /// Splash wordmark (`Geist` SemiBold `52px`, tight tracking).
-  static const splashWordmark = TextStyle(
-    fontFamily: 'Geist',
-    fontSize: 52,
-    height: 1.05,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -1.3,
-  );
-
   /// Onboarding / Profile headline (`Geist` SemiBold `38px`, tight tracking).
   static const onboardingTitle = TextStyle(
     fontFamily: 'Geist',
@@ -243,7 +234,6 @@ abstract final class KText {
     hero,
     addHero,
     displayHero,
-    splashWordmark,
     onboardingTitle,
     greetingName,
     display,

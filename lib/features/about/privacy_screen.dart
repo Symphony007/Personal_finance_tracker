@@ -60,6 +60,7 @@ class PrivacyScreen extends StatelessWidget {
             title: 'Permissions and why',
             points: [
               'Biometrics (USE_BIOMETRIC, plus legacy USE_FINGERPRINT for older Android): used only if you enable fingerprint or face unlock. Koshya never receives or stores your biometric data.',
+              'Intro video playback (ACCESS_NETWORK_STATE, WAKE_LOCK): added automatically by Android\'s Media3 video player library used to play the bundled intro video. Koshya makes no network requests and has no INTERNET permission in release builds.',
               'No broad storage permission: when exporting or restoring a backup, Android\'s system file picker grants access only to the single file you choose. Temporary encrypted cache copies created by the picker are cleared after reading on a best-effort basis.',
               'No INTERNET permission in release builds. (Debug and profile developer builds include it only for Flutter tools.)',
               'No SMS, contacts, camera, microphone, location, or notification permissions.',

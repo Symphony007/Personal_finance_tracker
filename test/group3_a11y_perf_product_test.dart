@@ -234,10 +234,12 @@ void main() {
           overrides: [
             kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
           ],
-          child: const MaterialApp(home: Scaffold(body: OnboardingScreen())),
+          child: const MaterialApp(home: Scaffold(body: ProfileScreen())),
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Make it yours'), findsOneWidget);
+      expect(find.text('Restore from backup'), findsOneWidget);
       expect(find.textContaining('Categories follow quietly'), findsNothing);
     },
   );

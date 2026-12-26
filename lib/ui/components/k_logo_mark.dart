@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 /// Decoded at display size × device pixel ratio, clipped to a rounded square,
 /// and edged with a subtle hairline ring so it separates cleanly on the dark
 /// canvas. When [animate] is true (and reduce-motion is off), performs a single
-/// subtle fade-and-scale entrance using [KMotion.splashLogoDraw] / [KMotion.apple].
+/// subtle fade-and-scale entrance using [KMotion.logoReveal] / [KMotion.apple].
 class KLogoMark extends StatefulWidget {
   const KLogoMark({
     super.key,
@@ -33,7 +33,7 @@ class _KLogoMarkState extends State<KLogoMark>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: KMotion.splashLogoDraw,
+      duration: KMotion.logoReveal,
     );
   }
 

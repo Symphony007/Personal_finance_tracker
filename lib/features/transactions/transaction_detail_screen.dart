@@ -186,7 +186,7 @@ class TransactionDetailScreen extends ConsumerWidget {
         categories: categories,
         selectedCategoryId: tx.categoryId,
         kind: kind,
-        includePresets: kind == CategoryKind.expense,
+        includePresets: true,
       );
       if (choice == null || !context.mounted) return;
       final ({String? categoryId, NewCategoryInput? newCategory})? change =
@@ -432,7 +432,7 @@ class TransactionDetailScreen extends ConsumerWidget {
             children: [
               KCategoryTile(
                 iconName: cat == null
-                    ? 'tag'
+                    ? 'needs_category'
                     : iconNameForCategoryKey(cat.iconKey, name: cat.name),
                 size: KSize.iconCircle,
                 isMuted: cat == null,
@@ -455,7 +455,7 @@ class TransactionDetailScreen extends ConsumerWidget {
             children: [
               KCategoryTile(
                 iconName: cat == null
-                    ? 'tag'
+                    ? 'needs_category'
                     : iconNameForCategoryKey(cat.iconKey, name: cat.name),
                 size: KSize.iconCircle,
                 isMuted: cat == null,

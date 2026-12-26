@@ -9,6 +9,7 @@ import 'package:koshya/app/providers.dart';
 import 'package:koshya/domain/models/models.dart';
 import 'package:koshya/domain/money.dart';
 import 'package:koshya/domain/reporting/monthly_summary.dart';
+import 'package:koshya/features/more/edit_profile_name_sheet.dart';
 import 'package:koshya/features/transactions/add_transaction_logic.dart';
 import 'package:koshya/features/transactions/add_transaction_sheet.dart';
 import 'package:koshya/ui/components/components.dart';
@@ -66,57 +67,26 @@ final _homeDataProvider =
           ref.watch(transactionsStreamProvider).asData?.value ??
           const <Transaction>[];
       final selectedMonth = ref.watch(selectedMonthProvider);
-      final refSeries = ref.watch(referenceMonthSeriesProvider);
 
-      final txMonths = availableMonths(transactions: txs, today: today);
-      final months = refSeries == null
-          ? txMonths
-          : (<YearMonth>{...txMonths, ...refSeries.map((s) => s.month)}.toList()
-              ..sort());
+      final months = availableMonths(transactions: txs, today: today);
       final effectiveMonth = months.contains(selectedMonth)
           ? selectedMonth
           : months.last;
       final monthIdx = months.indexOf(effectiveMonth);
 
-      final summary = computeMonthlySummary(
+      final effectiveSummary = computeMonthlySummary(
         transactions: txs,
         month: effectiveMonth,
         today: today,
       );
       final prevMonth = monthIdx > 0 ? months[monthIdx - 1] : null;
-      final prevSummary = prevMonth == null
+      final prevEffectiveSummary = prevMonth == null
           ? null
           : computeMonthlySummary(
               transactions: txs,
               month: prevMonth,
               today: today,
             );
-
-      final refMatch = refSeries
-          ?.where((s) => s.month == effectiveMonth)
-          .firstOrNull;
-      final prevRefMatch = prevMonth == null
-          ? null
-          : refSeries?.where((s) => s.month == prevMonth).firstOrNull;
-
-      final effectiveSummary = refMatch != null
-          ? MonthlySummary.fromDailySeries(
-              month: effectiveMonth,
-              dailySpentPaise: refMatch.dailySpentPaise,
-              dailyReceivedPaise: refMatch.dailyReceivedPaise,
-              activeDay: refMatch.activeDay,
-            )
-          : summary;
-      final prevEffectiveSummary = prevMonth == null
-          ? null
-          : (prevRefMatch != null
-                ? MonthlySummary.fromDailySeries(
-                    month: prevMonth,
-                    dailySpentPaise: prevRefMatch.dailySpentPaise,
-                    dailyReceivedPaise: prevRefMatch.dailyReceivedPaise,
-                    activeDay: prevRefMatch.activeDay,
-                  )
-                : prevSummary);
 
       final deltaPercent = computeMonthOverMonthDeltaPercent(
         current: effectiveSummary,
@@ -204,7 +174,7 @@ class HomeScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header: Greeting + ringed Avatar
+          // Header: Circular glass profile avatar + Greeting & Name
           KStaggerItem(
             index: 0,
             child: ConstrainedBox(
@@ -212,6 +182,26 @@ class HomeScreen extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  Semantics(
+                    button: true,
+                    label: name.isEmpty ? 'Set your name' : '$name, edit name',
+                    excludeSemantics: true,
+                    child: KInteractiveSurface(
+                      onTap: () => unawaited(
+                        showEditProfileNameSheet(context, ref, name),
+                      ),
+                      minWidth: KSize.touchMin,
+                      minHeight: KSize.touchMin,
+                      borderRadius: BorderRadius.circular(KRadius.pill),
+                      builder: (context, state) => KGlassAvatar(
+                        name: name,
+                        size: KSize.touchMin,
+                        pressed: state.pressed,
+                        focused: state.focused,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: KSpace.md),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -228,30 +218,6 @@ class HomeScreen extends ConsumerWidget {
                           style: KText.greetingName.copyWith(color: p.ink),
                         ),
                       ],
-                    ),
-                  ),
-                  ExcludeSemantics(
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: p.hairline,
-                            spreadRadius: KStroke.thin,
-                          ),
-                          BoxShadow(
-                            color: p.shadow.withValues(alpha: 0.25),
-                            offset: const Offset(0, 6),
-                            blurRadius: 16,
-                            spreadRadius: -6,
-                          ),
-                        ],
-                      ),
-                      child: KAvatar(
-                        name: name.isEmpty ? 'K' : name,
-                        size: KSize.iconCircle,
-                      ),
                     ),
                   ),
                 ],
@@ -519,7 +485,7 @@ class HomeScreen extends ConsumerWidget {
                       const SizedBox(height: KSpace.sm),
                       _QuickActionPill(
                         label: 'Transfer',
-                        iconName: 'swap',
+                        iconName: 'self_transfer',
                         onTap: () => unawaited(
                           showAddTransactionSheet(
                             context,
@@ -560,7 +526,7 @@ class HomeScreen extends ConsumerWidget {
                       Expanded(
                         child: _QuickActionPill(
                           label: 'Transfer',
-                          iconName: 'swap',
+                          iconName: 'self_transfer',
                           onTap: () => unawaited(
                             showAddTransactionSheet(
                               context,
@@ -757,10 +723,12 @@ class HomeScreen extends ConsumerWidget {
             TransactionType.transfer => 'Transfer',
           };
     final iconName = isTransfer
-        ? 'swap'
+        ? 'self_transfer'
         : isRefund
         ? 'repeat'
-        : iconNameForCategoryKey(cat?.iconKey, name: cat?.name);
+        : (cat == null
+              ? 'needs_category'
+              : iconNameForCategoryKey(cat.iconKey, name: cat.name));
 
     return KTxRow(
       title: title,

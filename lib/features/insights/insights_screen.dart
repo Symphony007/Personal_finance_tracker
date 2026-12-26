@@ -64,24 +64,12 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
         ref.watch(allCategoriesStreamProvider).asData?.value ??
         const <Category>[];
     final categoriesById = {for (final c in categories) c.id: c};
-    final refSeries = ref.watch(referenceMonthSeriesProvider);
 
     final months = snapshot.months;
     final effectiveMonth = snapshot.selectedMonth;
     final monthIdx = months.indexOf(effectiveMonth);
     final summary = snapshot.summary;
-
-    final refMatch = refSeries
-        ?.where((s) => s.month == effectiveMonth)
-        .firstOrNull;
-    final effectiveSummary = refMatch != null
-        ? MonthlySummary.fromDailySeries(
-            month: effectiveMonth,
-            dailySpentPaise: refMatch.dailySpentPaise,
-            dailyReceivedPaise: refMatch.dailyReceivedPaise,
-            activeDay: refMatch.activeDay,
-          )
-        : summary;
+    final effectiveSummary = summary;
     final isSpent = _kind == _InsightKind.spent;
     final dailyValues = isSpent
         ? effectiveSummary.dailySpentPaise
@@ -110,48 +98,29 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
               ? Money.fromPaise(-dayVal).formatSigned()
               : Money.fromPaise(dayVal).formatSigned());
 
-    // Honest category breakdown from real records (or reference percentages
-    // only when `referenceMonthSeriesProvider` is active in preview).
+    // Honest category breakdown from real records.
     final liveCats = isSpent ? summary.categories : summary.receivedCategories;
-    final categoryRows = refMatch != null && isSpent && spentPaise > 0
-        ? <({String? id, String name, String iconName, Money amount, int pct})>[
-            for (final pair in const <(String, int)>[
-              ('Food & Dining', 32),
-              ('Groceries', 24),
-              ('Transport', 14),
-              ('Shopping', 12),
-              ('Bills', 10),
-              ('Health', 8),
-            ])
-              (
-                id: null,
-                name: pair.$1,
-                iconName: kIconNameForCategory(name: pair.$1),
-                amount: Money.fromPaise((spentPaise * pair.$2) ~/ 100),
-                pct: pair.$2,
-              ),
-          ]
-        : <({String? id, String name, String iconName, Money amount, int pct})>[
-            for (final row in liveCats)
-              (
-                id: row.categoryId,
-                name: row.categoryId == null
-                    ? 'Needs category'
-                    : (categoriesById[row.categoryId!]?.name ??
-                          'Needs category'),
-                iconName: row.categoryId == null
-                    ? 'tag'
-                    : iconNameForCategoryKey(
-                        categoriesById[row.categoryId!]?.iconKey,
-                        name: categoriesById[row.categoryId!]?.name,
-                      ),
-                amount: Money.fromPaise(row.amountPaise),
-                pct: row.percent,
-              ),
-          ];
+    final categoryRows =
+        <({String? id, String name, String iconName, Money amount, int pct})>[
+          for (final row in liveCats)
+            (
+              id: row.categoryId,
+              name: row.categoryId == null
+                  ? 'Needs category'
+                  : (categoriesById[row.categoryId!]?.name ?? 'Needs category'),
+              iconName: row.categoryId == null
+                  ? 'needs_category'
+                  : iconNameForCategoryKey(
+                      categoriesById[row.categoryId!]?.iconKey,
+                      name: categoriesById[row.categoryId!]?.name,
+                    ),
+              amount: Money.fromPaise(row.amountPaise),
+              pct: row.percent,
+            ),
+        ];
 
     // Neutral comparison card derived strictly from domain integer math.
-    final cmp = isSpent && refMatch == null ? snapshot.comparison : null;
+    final cmp = isSpent ? snapshot.comparison : null;
     final comparisonCard = cmp == null
         ? null
         : () {
@@ -368,17 +337,13 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                 ),
                 amount: row.amount,
                 percent: row.pct,
-                onTap: refMatch != null
-                    ? null
-                    : () => _openCategoryInActivity(
-                        month: effectiveMonth,
-                        categoryId: row.id,
-                        isSpent: isSpent,
-                      ),
+                onTap: () => _openCategoryInActivity(
+                  month: effectiveMonth,
+                  categoryId: row.id,
+                  isSpent: isSpent,
+                ),
               ),
-            if (isSpent &&
-                refMatch == null &&
-                summary.refundCategories.isNotEmpty) ...[
+            if (isSpent && summary.refundCategories.isNotEmpty) ...[
               const SizedBox(height: KSpace.xl),
               Semantics(
                 header: true,
@@ -398,7 +363,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                   amountText: Money.fromPaise(refRow.amountPaise).format(),
                   amountTone: KAmountTone.received,
                   iconName: refRow.categoryId == null
-                      ? 'tag'
+                      ? 'needs_category'
                       : iconNameForCategoryKey(
                           categoriesById[refRow.categoryId!]?.iconKey,
                           name: categoriesById[refRow.categoryId!]?.name,
@@ -412,7 +377,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                 ),
             ],
           ],
-          if (summary.smallSpendsCount > 0 || refMatch != null) ...[
+          if (summary.smallSpendsCount > 0) ...[
             const SizedBox(height: KSpace.xxl),
             Container(
               padding: const EdgeInsets.only(top: KSpace.xl),
@@ -430,9 +395,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                   ),
                   const SizedBox(height: KSpace.xs),
                   Text(
-                    refMatch != null
-                        ? 'Transactions under \u20B950: 23 this month, \u20B9680 total'
-                        : 'Transactions under \u20B950: ${summary.smallSpendsCount} this month, ${summary.smallSpendsTotal.format()} total',
+                    'Transactions under \u20B950: ${summary.smallSpendsCount} this month, ${summary.smallSpendsTotal.format()} total',
                     style: KText.rowAmount.copyWith(color: p.ink),
                   ),
                   const SizedBox(height: KSpace.xs),
@@ -445,9 +408,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                     label: 'See small spends',
                     variant: KButtonVariant.secondary,
                     fullWidth: true,
-                    onPressed: refMatch != null
-                        ? null
-                        : () => _openSmallSpendsInActivity(effectiveMonth),
+                    onPressed: () => _openSmallSpendsInActivity(effectiveMonth),
                   ),
                 ],
               ),

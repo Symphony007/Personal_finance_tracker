@@ -1125,7 +1125,7 @@ class _DeleteCategorySheetState extends State<_DeleteCategorySheet> {
                 _DestinationCategoryRow(
                   title: 'Needs category',
                   subtitle: 'Leave uncategorised',
-                  iconName: 'tag',
+                  iconName: 'needs_category',
                   isMuted: true,
                   selected: _moveToCategoryId == null,
                   showDivider: sorted.isNotEmpty,

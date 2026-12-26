@@ -576,11 +576,11 @@ void main() {
           overrides: [
             kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
           ],
-          child: const MaterialApp(home: OnboardingScreen()),
+          child: const MaterialApp(home: ProfileScreen()),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Restore backup'), findsOneWidget);
+      expect(find.text('Restore from backup'), findsOneWidget);
     },
   );
 }

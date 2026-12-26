@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/app/providers.dart';
+import 'package:koshya/app/sample_mode.dart';
 import 'package:koshya/data/repositories/backup_service.dart';
 import 'package:koshya/domain/backup/backup.dart';
 import 'package:koshya/domain/models/models.dart';
@@ -29,6 +30,10 @@ String _formatElapsedSeconds(int elapsedMs) {
 /// passphrase confirmation → Argon2id + AES-256-GCM off UI thread → OS save
 /// dialog (`Koshya-YYYY-MM-DD.koshya`, zero unencrypted temp file).
 Future<void> showExportBackupFlow(BuildContext context, WidgetRef ref) async {
+  if (ref.read(isSampleModeProvider)) {
+    KToast.show(context, message: kSampleModeDisabledMessage);
+    return;
+  }
   final backupService = ref.read(backupServiceProvider);
   final filePicker = ref.read(backupFilePickerProvider);
 
@@ -77,6 +82,10 @@ Future<bool> showRestoreBackupFlow(
   WidgetRef ref, {
   bool fromOnboarding = false,
 }) async {
+  if (ref.read(isSampleModeProvider)) {
+    KToast.show(context, message: kSampleModeDisabledMessage);
+    return false;
+  }
   final backupService = ref.read(backupServiceProvider);
   final filePicker = ref.read(backupFilePickerProvider);
 

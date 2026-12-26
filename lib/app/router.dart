@@ -1,6 +1,4 @@
-import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
-import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/navigation_state.dart';
 import 'package:koshya/app/shell.dart';
 import 'package:koshya/features/about/about_screen.dart';
@@ -132,7 +130,6 @@ class KPopupRouteObserver extends NavigatorObserver {
 /// style simultaneous page transitions using `CustomTransitionPage` (avoiding
 /// any `shellNavigatorKey` collision while keeping `KFloatingTabBar` anchored).
 GoRouter createKoshyaRouter({
-  List<KoshyaDevTool> devTools = const [],
   ValueNotifier<int>? popupRouteCount,
   KPopupRouteTracker? popupRouteTracker,
   String? initialLocation,
@@ -211,16 +208,6 @@ GoRouter createKoshyaRouter({
     observers: [KPopupRouteObserver(popupNotifier, tracker: popupRouteTracker)],
     routes: [
       GoRoute(
-        path: '/splash',
-        parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const SplashScreen(),
-      ),
-      GoRoute(
-        path: '/onboarding',
-        parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const OnboardingScreen(),
-      ),
-      GoRoute(
         path: '/profile',
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const ProfileScreen(),
@@ -230,11 +217,11 @@ GoRouter createKoshyaRouter({
         builder: (context, state, child) => KoshyaShell(
           popupRouteCount: popupNotifier,
           routeKey: state.uri.path,
-          tabPages: [
-            const HomeScreen(),
-            const ActivityScreen(),
-            const InsightsScreen(),
-            MoreScreen(devTools: kDebugMode ? devTools : const []),
+          tabPages: const [
+            HomeScreen(),
+            ActivityScreen(),
+            InsightsScreen(),
+            MoreScreen(),
           ],
           child: child,
         ),
@@ -322,13 +309,6 @@ GoRouter createKoshyaRouter({
                 pageBuilder: (context, state) =>
                     shellPage(state, const AboutScreen(), isPush: true),
               ),
-              if (kDebugMode)
-                for (final tool in devTools)
-                  GoRoute(
-                    path: tool.routeSegment,
-                    parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => tool.builder(context),
-                  ),
             ],
           ),
         ],

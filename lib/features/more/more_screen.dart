@@ -4,10 +4,11 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/providers.dart';
+import 'package:koshya/app/sample_mode.dart';
 import 'package:koshya/features/app_lock/app_lock_controller.dart';
 import 'package:koshya/features/backup/backup_sheets.dart';
+import 'package:koshya/features/more/edit_profile_name_sheet.dart';
 import 'package:koshya/ui/components/components.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,23 +20,13 @@ import 'package:material_ui/material_ui.dart';
 /// - Footer omits hard-coded version: `"Koshya · Private, local-first"`.
 ///   Real OS-reported version and build number live inside `About Koshya`.
 class MoreScreen extends ConsumerWidget {
-  const MoreScreen({super.key, this.devTools = const []});
-
-  final List<KoshyaDevTool> devTools;
+  const MoreScreen({super.key});
 
   Future<void> _openEditProfileName(
     BuildContext context,
     WidgetRef ref,
     String currentName,
-  ) async {
-    final updatedName = await showKoshyaSheet<String>(
-      context,
-      builder: (_) => _EditProfileNameSheet(initialName: currentName),
-    );
-    if (updatedName != null) {
-      await ref.read(profileNameProvider.notifier).setName(updatedName);
-    }
-  }
+  ) => showEditProfileNameSheet(context, ref, currentName);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,10 +40,15 @@ class MoreScreen extends ConsumerWidget {
         ? 'Cash & UPI'
         : '$activeAccountCount active';
     final lastBackupAt = ref.watch(lastBackupAtProvider);
-    final appLockEnabled = ref.watch(appLockControllerProvider).isEnabled;
-    final lastBackupLabel = lastBackupAt == null
-        ? 'No backup yet'
-        : 'Last: ${formatBackupDate(lastBackupAt)}';
+    final isSampleMode = ref.watch(isSampleModeProvider);
+    final sampleActions = ref.watch(sampleModeActionsProvider);
+    final appLockEnabled =
+        !isSampleMode && ref.watch(appLockControllerProvider).isEnabled;
+    final lastBackupLabel = isSampleMode
+        ? 'Unavailable'
+        : (lastBackupAt == null
+              ? 'No backup yet'
+              : 'Last: ${formatBackupDate(lastBackupAt)}');
     final media = MediaQuery.of(context);
     final topPad = math.max(
       KGlassMetrics.screenTopPad,
@@ -192,9 +188,21 @@ class MoreScreen extends ConsumerWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.only(bottom: KSpace.sm),
-                child: Text(
-                  'Privacy & data',
-                  style: KText.dateHeader.copyWith(color: p.textSecondary),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Privacy & data',
+                      style: KText.dateHeader.copyWith(color: p.textSecondary),
+                    ),
+                    if (isSampleMode) ...[
+                      const SizedBox(height: KSpace.xs),
+                      Text(
+                        kSampleModeDisabledMessage,
+                        style: KText.caption.copyWith(color: p.textSecondary),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               KGlassControlSurface(
@@ -206,26 +214,34 @@ class MoreScreen extends ConsumerWidget {
                     _MoreRow(
                       iconName: 'lock',
                       label: 'App lock',
-                      trailingText: appLockEnabled ? 'On' : 'Off',
-                      showChevron: true,
+                      trailingText: isSampleMode
+                          ? 'Unavailable'
+                          : (appLockEnabled ? 'On' : 'Off'),
+                      showChevron: !isSampleMode,
                       showDivider: true,
-                      onTap: () => context.push('/more/app-lock'),
+                      onTap: isSampleMode
+                          ? null
+                          : () => context.push('/more/app-lock'),
                     ),
                     _MoreRow(
                       iconName: 'download',
                       label: 'Export my data',
                       trailingText: lastBackupLabel,
-                      showChevron: true,
+                      showChevron: !isSampleMode,
                       showDivider: true,
-                      onTap: () =>
-                          unawaited(showExportBackupFlow(context, ref)),
+                      onTap: isSampleMode
+                          ? null
+                          : () => unawaited(showExportBackupFlow(context, ref)),
                     ),
                     _MoreRow(
                       iconName: 'shield',
                       label: 'Restore backup',
-                      showChevron: true,
-                      onTap: () =>
-                          unawaited(showRestoreBackupFlow(context, ref)),
+                      trailingText: isSampleMode ? 'Unavailable' : null,
+                      showChevron: !isSampleMode,
+                      onTap: isSampleMode
+                          ? null
+                          : () =>
+                                unawaited(showRestoreBackupFlow(context, ref)),
                     ),
                   ],
                 ),
@@ -263,14 +279,7 @@ class MoreScreen extends ConsumerWidget {
                       iconName: 'book',
                       label: 'About Koshya',
                       showChevron: true,
-                      showDivider: true,
                       onTap: () => context.push('/more/about'),
-                    ),
-                    _MoreRow(
-                      iconName: 'sparkle',
-                      label: 'Replay introduction',
-                      showChevron: true,
-                      onTap: () => context.push('/onboarding'),
                     ),
                   ],
                 ),
@@ -278,7 +287,7 @@ class MoreScreen extends ConsumerWidget {
             ],
           ),
         ),
-        if (kDebugMode && devTools.isNotEmpty) ...[
+        if (sampleActions != null) ...[
           const SizedBox(height: KSpace.xxl),
           KStaggerItem(
             index: 4,
@@ -287,27 +296,35 @@ class MoreScreen extends ConsumerWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(bottom: KSpace.sm),
-                  child: Text(
-                    'Developer',
-                    style: KText.dateHeader.copyWith(color: p.textSecondary),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Sample data',
+                        style: KText.dateHeader.copyWith(
+                          color: p.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: KSpace.xs),
+                      Text(
+                        isSampleMode
+                            ? 'You are viewing sample data. Your own data stays untouched.'
+                            : 'Explore with example entries. Your own data stays untouched.',
+                        style: KText.caption.copyWith(color: p.textSecondary),
+                      ),
+                    ],
                   ),
                 ),
                 KGlassControlSurface(
                   borderRadius: BorderRadius.circular(KRadius.card),
                   padding: const EdgeInsets.symmetric(horizontal: KSpace.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < devTools.length; i++)
-                        _MoreRow(
-                          iconName: 'sparkle',
-                          label: devTools[i].label,
-                          showChevron: true,
-                          showDivider: i < devTools.length - 1,
-                          onTap: () =>
-                              context.push('/more/${devTools[i].routeSegment}'),
-                        ),
-                    ],
+                  child: _MoreRow(
+                    iconName: isSampleMode ? 'left' : 'play',
+                    label: isSampleMode ? 'Back to my data' : 'Try sample data',
+                    showChevron: true,
+                    onTap: isSampleMode
+                        ? sampleActions.exit
+                        : () => unawaited(sampleActions.enter()),
                   ),
                 ),
               ],
@@ -445,86 +462,6 @@ class _MoreRow extends StatelessWidget {
           color: p.hairline,
         ),
       ],
-    );
-  }
-}
-
-class _EditProfileNameSheet extends StatefulWidget {
-  const _EditProfileNameSheet({required this.initialName});
-
-  final String initialName;
-
-  @override
-  State<_EditProfileNameSheet> createState() => _EditProfileNameSheetState();
-}
-
-class _EditProfileNameSheetState extends State<_EditProfileNameSheet> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initialName,
-  );
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    Navigator.of(context).pop(_controller.text.trim());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.kColors;
-    final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
-    final displayName = _controller.text.trim();
-    return KSheet(
-      onClose: () => Navigator.of(context).pop(),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            KSpace.xl,
-            KSpace.xs,
-            KSpace.xl,
-            KSpace.xxl + viewInsetsBottom,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'Your name',
-                    style: KText.sectionTitle.copyWith(color: p.ink),
-                  ),
-                ),
-                const SizedBox(height: KSpace.lg),
-                Center(
-                  child: KAvatar(
-                    name: displayName.isEmpty ? 'You' : displayName,
-                    size: KGlassMetrics.avatarMore,
-                  ),
-                ),
-                const SizedBox(height: KSpace.lg),
-                KTextField(
-                  label: 'Your name',
-                  hintText: 'e.g. Aarav',
-                  hideLabel: true,
-                  controller: _controller,
-                  textInputAction: TextInputAction.done,
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => _save(),
-                ),
-                const SizedBox(height: KSpace.lg),
-                KButton(label: 'Save', fullWidth: true, onPressed: _save),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

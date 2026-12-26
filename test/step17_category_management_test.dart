@@ -79,7 +79,7 @@ void main() {
   );
 
   group('Part B: quick category chips logic', () {
-    test('fresh install fills Spent to 4 presets, Received shows 0, archived suppresses preset', () {
+    test('fresh install fills Spent and Received to 4 presets, archived suppresses preset', () {
       final freshSpent = buildQuickCategoryChips(
         kind: AddTransactionKind.spent,
         activeCategories: const [],
@@ -95,7 +95,25 @@ void main() {
         allCategories: const [],
         selected: const NoCategorySelected(),
       );
-      expect(freshReceived, isEmpty);
+      expect(freshReceived, hasLength(4));
+      expect(
+        freshReceived
+            .map((c) => (c as QuickPresetCategoryChip).preset.name)
+            .toList(),
+        ['Salary', 'Freelance', 'Pocket Money', 'Repayment'],
+      );
+
+      final archivedSalary = _cat(
+        'c_salary',
+        'Salary',
+        kind: CategoryKind.income,
+        archivedAt: DateTime.utc(2026, 12, 20),
+      );
+      expect(
+        availableReceivedPresets([archivedSalary])
+            .any((p) => p.name == 'Salary'),
+        isFalse,
+      );
 
       final archivedFood = _cat(
         'c_food',

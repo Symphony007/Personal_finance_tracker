@@ -3,8 +3,8 @@ import 'package:koshya/domain/models/category.dart';
 
 /// Custom monochrome PNG category icons stored under `assets/category_icons/`.
 ///
-/// Each file is a trimmed, centered 512x512 RGBA white alpha mask tinted at
-/// runtime with its category colour and decoded at display pixel size.
+/// Each file is a 512x512 RGBA white alpha mask tinted at runtime and decoded
+/// at display pixel size. Includes the 15 Spent icons and 4 Received icons.
 const List<String> kCustomCategoryIconKeys = <String>[
   'food_dining',
   'groceries',
@@ -21,9 +21,33 @@ const List<String> kCustomCategoryIconKeys = <String>[
   'education',
   'tech_gadgets',
   'repairs_services',
+  'salary',
+  'freelance',
+  'pocket_money',
+  'debt_return',
 ];
 
-/// Fast lookup set for the 15 custom PNG category icon keys.
+/// System-only custom monochrome PNG icons (used for Transfers and
+/// `"Needs category"`, not offered in the custom category icon picker).
+const List<String> kSystemCustomIconKeys = <String>[
+  'self_transfer',
+  'needs_category',
+];
+
+/// Exact filename overrides for PNG assets whose owner-provided filenames
+/// contain spaces.
+const Map<String, String> kCustomIconAssetFileMap = <String, String>{
+  'pocket_money': 'pocket money.png',
+  'self_transfer': 'self transfer.png',
+};
+
+/// Fast lookup set for all custom PNG icons (19 category + 2 system).
+final Set<String> kAllCustomPngIconKeySet = Set<String>.unmodifiable(<String>[
+  ...kCustomCategoryIconKeys,
+  ...kSystemCustomIconKeys,
+]);
+
+/// Fast lookup set for the 19 custom PNG category icon keys.
 final Set<String> kCustomCategoryIconKeySet = Set<String>.unmodifiable(
   kCustomCategoryIconKeys,
 );
@@ -255,22 +279,54 @@ const List<CategoryPreset> kSpentCategoryPresets = <CategoryPreset>[
   ),
 ];
 
+/// The 4 ready-made choices offered for **Received** entries only (never
+/// seeded; created only when a transaction using one is saved).
+const List<CategoryPreset> kReceivedCategoryPresets = <CategoryPreset>[
+  CategoryPreset(
+    name: 'Salary',
+    iconKey: 'salary',
+    aliases: <String>['salaries'],
+  ),
+  CategoryPreset(
+    name: 'Freelance',
+    iconKey: 'freelance',
+    aliases: <String>['freelancing'],
+  ),
+  CategoryPreset(
+    name: 'Pocket Money',
+    iconKey: 'pocket_money',
+    aliases: <String>['pocketmoney'],
+  ),
+  CategoryPreset(
+    name: 'Repayment',
+    iconKey: 'debt_return',
+    aliases: <String>['debt return', 'repayments'],
+  ),
+];
+
 /// Finds the matching [CategoryPreset] for an exact or clearly equivalent
 /// category [name], without modifying the user's stored category name.
-CategoryPreset? matchCategoryPresetByName(String? name) {
+CategoryPreset? matchCategoryPresetByName(String? name, {CategoryKind? kind}) {
   if (name == null) return null;
   final key = normalizeCategoryNameKey(name);
   if (key.isEmpty) return null;
-  for (final preset in kSpentCategoryPresets) {
-    if (preset.matchesNormalizedKey(key)) return preset;
+  if (kind == null || kind == CategoryKind.expense) {
+    for (final preset in kSpentCategoryPresets) {
+      if (preset.matchesNormalizedKey(key)) return preset;
+    }
+  }
+  if (kind == null || kind == CategoryKind.income) {
+    for (final preset in kReceivedCategoryPresets) {
+      if (preset.matchesNormalizedKey(key)) return preset;
+    }
   }
   return null;
 }
 
 /// Returns the matching custom PNG `icon_key` for an existing category [name]
 /// (exact or clearly equivalent name), or `null` if none matches.
-String? resolveCustomCategoryIconForName(String? name) =>
-    matchCategoryPresetByName(name)?.iconKey;
+String? resolveCustomCategoryIconForName(String? name, {CategoryKind? kind}) =>
+    matchCategoryPresetByName(name, kind: kind)?.iconKey;
 
 /// Returns the ready-made Spent choices that are not already represented by an
 /// existing expense category (active OR archived) in [existingCategories].
@@ -289,9 +345,27 @@ List<CategoryPreset> availableSpentPresets(List<Category> existingCategories) {
       .toList(growable: false);
 }
 
+/// Returns the ready-made Received choices that are not already represented by
+/// an existing income category (active OR archived) in [existingCategories].
+List<CategoryPreset> availableReceivedPresets(
+  List<Category> existingCategories,
+) {
+  final existingIncomeKeys = <String>{
+    for (final c in existingCategories)
+      if (c.kind == CategoryKind.income) c.nameKey,
+  };
+  return kReceivedCategoryPresets
+      .where((preset) {
+        for (final key in preset.allNormalizedKeys) {
+          if (existingIncomeKeys.contains(key)) return false;
+        }
+        return true;
+      })
+      .toList(growable: false);
+}
+
 /// Checks whether [rawName] duplicates an existing category of [kind] by exact
-/// normalized `nameKey` or by matching the same ready-made preset/alias group
-/// (for `expense` only).
+/// normalized `nameKey` or by matching the same ready-made preset/alias group.
 ///
 /// When [includeArchived] is `true`, archived categories are checked too
 /// (used by rename/merge duplicate detection and preset suppression).
@@ -313,16 +387,14 @@ Category? findDuplicateCategoryForName({
       return c;
     }
   }
-  if (kind == CategoryKind.expense) {
-    final targetPreset = matchCategoryPresetByName(rawName);
-    if (targetPreset != null) {
-      for (final c in categories) {
-        if (c.id == excludeCategoryId) continue;
-        if (!includeArchived && c.isArchived) continue;
-        if (c.kind != kind) continue;
-        if (targetPreset.matchesNormalizedKey(c.nameKey)) {
-          return c;
-        }
+  final targetPreset = matchCategoryPresetByName(rawName, kind: kind);
+  if (targetPreset != null) {
+    for (final c in categories) {
+      if (c.id == excludeCategoryId) continue;
+      if (!includeArchived && c.isArchived) continue;
+      if (c.kind != kind) continue;
+      if (targetPreset.matchesNormalizedKey(c.nameKey)) {
+        return c;
       }
     }
   }

@@ -715,8 +715,13 @@ class _ActivityFiltersSheet extends ConsumerWidget {
                     variant: filterState.categoryFilter is! AllCategoriesFilter
                         ? KChipVariant.selected
                         : KChipVariant.standard,
-                    leadingIcon: const ExcludeSemantics(
-                      child: KIcon('tag', size: KSpace.lg),
+                    leadingIcon: ExcludeSemantics(
+                      child: KIcon(
+                        filterState.categoryFilter is NeedsCategoryFilter
+                            ? 'needs_category'
+                            : 'tag',
+                        size: KSpace.lg,
+                      ),
                     ),
                     onPressed: () => unawaited(
                       _pickCategory(context, ref, filterState.categoryFilter),
@@ -1042,7 +1047,7 @@ class _ActivityTransactionRow extends StatelessWidget {
     };
 
     final iconName = isTransfer
-        ? 'swap'
+        ? 'self_transfer'
         : (isRefund
               ? 'repeat'
               : (category != null
@@ -1050,7 +1055,7 @@ class _ActivityTransactionRow extends StatelessWidget {
                         category.iconKey,
                         name: category.name,
                       )
-                    : 'tag'));
+                    : 'needs_category'));
 
     final semanticLabel = buildActivityRowSemanticLabel(
       tx: tx,

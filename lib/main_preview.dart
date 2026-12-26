@@ -3,21 +3,17 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koshya/app/app.dart';
-import 'package:koshya/app/dev_tools.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/app/router.dart';
 import 'package:koshya/app/theme.dart';
 import 'package:koshya/data/memory/demo_data.dart';
 import 'package:koshya/data/repositories/repositories.dart';
-import 'package:koshya/dev/shared/effects_debug_screen.dart';
-import 'package:koshya/dev/shared/showpiece_screen.dart';
 import 'package:koshya/ui/components/components.dart';
-import 'package:koshya/ui/design_system_gallery_screen.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Preview data preset toggle for `main_preview.dart`.
-enum DemoState { freshInstall, livedIn, figmaReference, heavy }
+enum DemoState { freshInstall, livedIn, heavy }
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,10 +32,8 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
   DemoState _demoState = DemoState.freshInstall;
   KoshyaRepositories? _freshRepos;
   KoshyaRepositories? _livedInRepos;
-  KoshyaRepositories? _figmaRepos;
   KoshyaRepositories? _heavyRepos;
   bool _buildingHeavy = false;
-  bool _buildingFigma = false;
 
   @override
   void initState() {
@@ -63,18 +57,6 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
 
   Future<void> _selectDemoState(DemoState next) async {
     setState(() => _demoState = next);
-    if (next == DemoState.figmaReference &&
-        _figmaRepos == null &&
-        !_buildingFigma) {
-      _buildingFigma = true;
-      final figma = await buildFigmaReferenceRepositories();
-      _buildingFigma = false;
-      if (!mounted) {
-        await figma.dispose();
-        return;
-      }
-      setState(() => _figmaRepos = figma);
-    }
     if (next == DemoState.heavy && _heavyRepos == null && !_buildingHeavy) {
       _buildingHeavy = true;
       final heavy = await buildHeavyRepositories();
@@ -91,15 +73,12 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
   void dispose() {
     final fresh = _freshRepos;
     final livedIn = _livedInRepos;
-    final figma = _figmaRepos;
     final heavy = _heavyRepos;
     _freshRepos = null;
     _livedInRepos = null;
-    _figmaRepos = null;
     _heavyRepos = null;
     if (fresh != null) unawaited(fresh.dispose());
     if (livedIn != null) unawaited(livedIn.dispose());
-    if (figma != null) unawaited(figma.dispose());
     if (heavy != null) unawaited(heavy.dispose());
     super.dispose();
   }
@@ -109,7 +88,6 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
     final activeRepos = switch (_demoState) {
       DemoState.freshInstall => _freshRepos,
       DemoState.livedIn => _livedInRepos,
-      DemoState.figmaReference => _figmaRepos,
       DemoState.heavy => _heavyRepos,
     };
 
@@ -141,15 +119,6 @@ class _KoshyaPreviewAppState extends State<KoshyaPreviewApp> {
         keywordHintRepositoryProvider.overrideWithValue(
           activeRepos.keywordHints,
         ),
-        if (_demoState == DemoState.figmaReference) ...[
-          initialProfileNameProvider.overrideWithValue('Aarav'),
-          initialPendingReviewItemsProvider.overrideWithValue(
-            kFigmaReferenceReviewItems,
-          ),
-          referenceMonthSeriesProvider.overrideWithValue(
-            buildFigmaReferenceMonthSeries(),
-          ),
-        ],
       ],
       child: _KoshyaPreviewShell(
         demoState: _demoState,
@@ -193,27 +162,6 @@ class _KoshyaPreviewShellState extends ConsumerState<_KoshyaPreviewShell> {
   DemoState get demoState => widget.demoState;
   ValueChanged<DemoState> get onDemoStateChanged => widget.onDemoStateChanged;
 
-  List<KoshyaDevTool> _previewDevTools() {
-    if (!kDebugMode) return const [];
-    return [
-      KoshyaDevTool(
-        label: 'Design system gallery',
-        routeSegment: 'gallery',
-        builder: (_) => const DesignSystemGalleryScreen(),
-      ),
-      KoshyaDevTool(
-        label: 'Effects',
-        routeSegment: 'effects',
-        builder: (_) => const EffectsDebugScreen(),
-      ),
-      KoshyaDevTool(
-        label: 'Showpiece',
-        routeSegment: 'showpiece',
-        builder: (_) => const ShowpieceScreen(),
-      ),
-    ];
-  }
-
   Widget _buildPresetControls(BuildContext context, WidgetRef ref) {
     final txCount = ref.watch(transactionsStreamProvider).value?.length ?? 0;
     final catCount = ref.watch(categoriesStreamProvider).value?.length ?? 0;
@@ -231,10 +179,6 @@ class _KoshyaPreviewShellState extends ConsumerState<_KoshyaPreviewShell> {
                 label: 'Fresh install',
               ),
               KSegmentOption(value: DemoState.livedIn, label: 'Lived-in'),
-              KSegmentOption(
-                value: DemoState.figmaReference,
-                label: 'Figma reference',
-              ),
               KSegmentOption(value: DemoState.heavy, label: 'Heavy (5,000)'),
             ],
             selectedValue: demoState,
@@ -279,13 +223,6 @@ class _KoshyaPreviewShellState extends ConsumerState<_KoshyaPreviewShell> {
                   ? KChipVariant.selected
                   : KChipVariant.standard,
               onPressed: () => onDemoStateChanged(DemoState.livedIn),
-            ),
-            KChip(
-              label: 'Figma reference',
-              variant: demoState == DemoState.figmaReference
-                  ? KChipVariant.selected
-                  : KChipVariant.standard,
-              onPressed: () => onDemoStateChanged(DemoState.figmaReference),
             ),
             KChip(
               label: 'Heavy (5,000)',
@@ -346,7 +283,6 @@ class _KoshyaPreviewShellState extends ConsumerState<_KoshyaPreviewShell> {
                               ),
                               clipBehavior: Clip.antiAlias,
                               child: KoshyaApp(
-                                devTools: _previewDevTools(),
                                 popupRouteTracker: _popupTracker,
                                 builder: (appContext, child) => MediaQuery(
                                   data: MediaQuery.of(appContext).copyWith(
@@ -389,10 +325,7 @@ class _KoshyaPreviewShellState extends ConsumerState<_KoshyaPreviewShell> {
                     child: MediaQuery.removePadding(
                       context: context,
                       removeTop: true,
-                      child: KoshyaApp(
-                        devTools: _previewDevTools(),
-                        popupRouteTracker: _popupTracker,
-                      ),
+                      child: KoshyaApp(popupRouteTracker: _popupTracker),
                     ),
                   ),
                 ],

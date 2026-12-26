@@ -49,63 +49,59 @@ void main() {
     },
   );
 
-  testWidgets(
-    'KGlass tabBar variant, KInkSurface, and KHeroSurface render cleanly in Dark',
-    (WidgetTester tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: KoshyaTheme.dark,
-          home: Scaffold(
-            body: Column(
-              children: [
-                KGlass(
-                  variant: KGlassVariant.tabBar,
-                  borderRadius: BorderRadius.circular(KRadius.pill),
-                  child: const SizedBox(
-                    width: 200,
-                    height: 60,
-                    child: Center(child: Text('Tab')),
-                  ),
+  testWidgets('KGlass tabBar variant and KInkSurface render cleanly in Dark', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: KoshyaTheme.dark,
+        home: Scaffold(
+          body: Column(
+            children: [
+              KGlass(
+                variant: KGlassVariant.tabBar,
+                borderRadius: BorderRadius.circular(KRadius.pill),
+                child: const SizedBox(
+                  width: 200,
+                  height: 60,
+                  child: Center(child: Text('Tab')),
                 ),
-                const KInkSurface(
-                  child: SizedBox(
-                    width: 120,
-                    height: 52,
-                    child: Center(child: Text('Save')),
-                  ),
+              ),
+              const KInkSurface(
+                child: SizedBox(
+                  width: 120,
+                  height: 52,
+                  child: Center(child: Text('Save')),
                 ),
-                const KHeroSurface(
-                  child: SizedBox(width: 240, height: 120, child: Text('Hero')),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-      );
-      expect(tester.takeException(), isNull);
-      expect(find.byType(BackdropFilter), findsOneWidget);
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byType(BackdropFilter), findsOneWidget);
 
-      // High contrast removes BackdropFilter on tabBar glass too.
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: KoshyaTheme.dark,
-          home: MediaQuery(
-            data: const MediaQueryData(highContrast: true),
-            child: Scaffold(
-              body: KEffectsScope(
-                config: const KEffectsConfig(glass: true),
-                child: KGlass(
-                  variant: KGlassVariant.tabBar,
-                  borderRadius: BorderRadius.circular(KRadius.pill),
-                  child: const Text('Solid'),
-                ),
+    // High contrast removes BackdropFilter on tabBar glass too.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: KoshyaTheme.dark,
+        home: MediaQuery(
+          data: const MediaQueryData(highContrast: true),
+          child: Scaffold(
+            body: KEffectsScope(
+              config: const KEffectsConfig(glass: true),
+              child: KGlass(
+                variant: KGlassVariant.tabBar,
+                borderRadius: BorderRadius.circular(KRadius.pill),
+                child: const Text('Solid'),
               ),
             ),
           ),
         ),
-      );
-      expect(find.byType(BackdropFilter), findsNothing);
-      expect(kCardShadows(KColors.dark), hasLength(1));
-    },
-  );
+      ),
+    );
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(kCardShadows(KColors.dark), hasLength(1));
+  });
 }
