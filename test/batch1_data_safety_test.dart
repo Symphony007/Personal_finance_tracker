@@ -541,6 +541,89 @@ void main() {
           expect(await dbFile.exists(), isTrue);
         },
       );
+
+      test(
+        'BUG-8: cleanup error deleting .pre_restore.bak after successful restore does not roll back',
+        () async {
+          final tempDir = Directory.systemTemp.createTempSync(
+            'koshya_bug8_cleanup_',
+          );
+          addTearDown(() => tempDir.deleteSync(recursive: true));
+          final dbFile = File(p.join(tempDir.path, 'live.sqlite'));
+          final stagingFile = File(p.join(tempDir.path, 'staging.sqlite'));
+          final keyStore = _FakeKeyStore(value: generateDatabaseHexKey256());
+          final prefsRepo = InMemoryAppPrefsRepository();
+          final clock = FixedClock(
+            utcNow: DateTime.utc(2026, 12, 26, 10, 0),
+            today: LocalDate(2026, 12, 26),
+          );
+
+          final liveDb = await openEncryptedKoshyaDatabaseAtFile(
+            dbFile: dbFile,
+            keyStore: keyStore,
+            clock: clock,
+          );
+          final liveAccs = await liveDb.repositories.accounts.ensureDefaults();
+          await liveDb.repositories.transactions.saveTransaction(
+            TransactionDraft(
+              type: TransactionType.expense,
+              amount: Money.fromRupees(100),
+              occurredOn: clock.today(),
+              accountId: liveAccs.first.id,
+              note: 'OLD DB ROW',
+            ),
+          );
+
+          final stagingDb = await openEncryptedKoshyaDatabaseAtFile(
+            dbFile: stagingFile,
+            keyStore: keyStore,
+            clock: clock,
+          );
+          final stagingAccs = await stagingDb.repositories.accounts
+              .ensureDefaults();
+          await stagingDb.repositories.transactions.saveTransaction(
+            TransactionDraft(
+              type: TransactionType.expense,
+              amount: Money.fromRupees(999),
+              occurredOn: clock.today(),
+              accountId: stagingAccs.first.id,
+              note: 'RESTORED ROW',
+            ),
+          );
+          await stagingDb.repositories.dispose();
+
+          var deleteCalls = 0;
+          final swapped = await swapEncryptedDatabaseAtomically(
+            currentDb: liveDb,
+            stagingFile: stagingFile,
+            keyStore: keyStore,
+            prefsRepo: prefsRepo,
+            restoredPrefs: const BackupPrefs(
+              profileName: 'Restored',
+              onboardingCompleted: true,
+            ),
+            clock: clock,
+            deleteBackupFileForTesting: (_) async {
+              deleteCalls++;
+              throw const FileSystemException('Simulated cleanup IO lock');
+            },
+          );
+          if (swapped.opened != null) {
+            addTearDown(swapped.opened!.repositories.dispose);
+          }
+
+          expect(deleteCalls, greaterThan(0));
+          expect(swapped.result, isA<BackupOperationSuccess<void>>());
+          expect(swapped.opened, isNotNull);
+          final notes =
+              (await swapped.opened!.repositories.transactions
+                      .watchTransactions()
+                      .first)
+                  .map((t) => t.note)
+                  .toSet();
+          expect(notes, contains('RESTORED ROW'));
+        },
+      );
     },
   );
 

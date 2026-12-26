@@ -82,10 +82,13 @@ Future<OpenedKoshyaDatabase> openEncryptedKoshyaDatabaseAtFile({
   IdGenerator? idGenerator,
   Random? random,
   int pathResolveMs = 0,
+  bool recoverInterruptedRestore = true,
 }) async {
   final stopwatch = Stopwatch()..start();
   await dbFile.parent.create(recursive: true);
-  await recoverInterruptedRestoreIfNeeded(dbFile);
+  if (recoverInterruptedRestore) {
+    await recoverInterruptedRestoreIfNeeded(dbFile);
+  }
 
   final keystoreSw = Stopwatch()..start();
   final hexKey = await resolveOrCreateDatabaseKey(

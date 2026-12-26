@@ -536,12 +536,14 @@ swapEncryptedDatabaseAtomically({
   required AppPrefsRepository prefsRepo,
   required BackupPrefs restoredPrefs,
   Clock? clock,
+  Future<void> Function(File file)? deleteBackupFileForTesting,
 }) async {
   final dbFile = File(currentDb.databasePath);
   final bakFile = File('${dbFile.path}.pre_restore.bak');
   final sidecarBaks = <(File orig, File bak)>[];
   var movedOldToBak = false;
   var movedStagingToLive = false;
+  OpenedKoshyaDatabase? reopened;
 
   Future<OpenedKoshyaDatabase?> tryReopenOld() async {
     try {
@@ -590,10 +592,11 @@ swapEncryptedDatabaseAtomically({
     await stagingFile.rename(dbFile.path);
     movedStagingToLive = true;
 
-    final reopened = await openEncryptedKoshyaDatabaseAtFile(
+    reopened = await openEncryptedKoshyaDatabaseAtFile(
       dbFile: dbFile,
       keyStore: keyStore,
       clock: clock,
+      recoverInterruptedRestore: false,
     );
     // Final smoke check before discarding the old database backup.
     await reopened.database.customSelect('SELECT count(*) FROM account;').get();
@@ -602,17 +605,12 @@ swapEncryptedDatabaseAtomically({
       profileName: restoredPrefs.profileName,
       onboardingCompleted: true,
     );
-
-    if (await bakFile.exists()) {
-      await bakFile.delete();
-    }
-    for (final (_, sidecarBak) in sidecarBaks) {
-      if (await sidecarBak.exists()) {
-        await sidecarBak.delete();
-      }
-    }
-    return (opened: reopened, result: const BackupOperationSuccess<void>(null));
   } catch (_) {
+    if (reopened != null) {
+      try {
+        await reopened.repositories.dispose();
+      } catch (_) {}
+    }
     if (movedStagingToLive) {
       try {
         await _deleteDbAndSidecars(dbFile);
@@ -644,6 +642,23 @@ swapEncryptedDatabaseAtomically({
       ),
     );
   }
+
+  // Post-swap cleanup: swap has already succeeded; never roll back or touch
+  // the newly opened database if removing old backup files fails.
+  final deleteBak = deleteBackupFileForTesting ?? (File f) => f.delete();
+  try {
+    if (await bakFile.exists()) {
+      await deleteBak(bakFile);
+    }
+  } catch (_) {}
+  for (final (_, sidecarBak) in sidecarBaks) {
+    try {
+      if (await sidecarBak.exists()) {
+        await deleteBak(sidecarBak);
+      }
+    } catch (_) {}
+  }
+  return (opened: reopened, result: const BackupOperationSuccess<void>(null));
 }
 
 /// Restores a validated backup when the existing database cannot be opened
