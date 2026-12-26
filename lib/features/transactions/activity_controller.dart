@@ -309,24 +309,133 @@ final activityControllerProvider =
       ActivityController.new,
     );
 
-/// Reactive paged stream for the current Activity query and limit.
-final activityPageProvider = StreamProvider<ActivityPage>((ref) {
+/// Filters already-loaded newest-first [transactions] synchronously using the
+/// exact same rules as `TransactionRepository.watchActivity` so changing
+/// segments, filters, search, or page limits never flashes a loading skeleton
+/// or stale rows from a previous query.
+ActivityPage filterActivityPage({
+  required List<Transaction> transactions,
+  required Map<String, Category> categoriesById,
+  required ActivityQuery query,
+  required int limit,
+}) {
+  final normalizedQuery = normalizeActivitySearchQuery(query.searchText);
+  final amountToken = extractAmountSearchToken(normalizedQuery);
+  final txsById = query.includeLinkedRefunds
+      ? {for (final tx in transactions) tx.id: tx}
+      : null;
+
+  final items = <Transaction>[];
+  var hasMore = false;
+
+  for (final tx in transactions) {
+    if (tx.isDeleted) continue;
+    if (query.confirmedOnly && !tx.isConfirmed) continue;
+    if (query.maxAmountPaiseExclusive != null &&
+        tx.amount.paise >= query.maxAmountPaiseExclusive!) {
+      continue;
+    }
+    switch (query.kind) {
+      case ActivityKindFilter.all:
+        break;
+      case ActivityKindFilter.spent:
+        if (query.includeLinkedRefunds) {
+          if (tx.type != TransactionType.expense &&
+              tx.type != TransactionType.refund) {
+            continue;
+          }
+        } else if (tx.type != TransactionType.expense) {
+          continue;
+        }
+      case ActivityKindFilter.received:
+        if (tx.type != TransactionType.income) continue;
+      case ActivityKindFilter.transfer:
+        if (tx.type != TransactionType.transfer) continue;
+    }
+    if (query.dateRange != null && !query.dateRange!.contains(tx.occurredOn)) {
+      continue;
+    }
+    final resolvedCategoryId =
+        (query.includeLinkedRefunds &&
+            tx.type == TransactionType.refund &&
+            tx.categoryId == null &&
+            tx.refundOfId != null &&
+            txsById != null)
+        ? txsById[tx.refundOfId!]?.categoryId
+        : tx.categoryId;
+    switch (query.categoryFilter) {
+      case AllCategoriesFilter():
+        break;
+      case NeedsCategoryFilter():
+        if (resolvedCategoryId != null) continue;
+      case SpecificCategoryFilter(:final categoryId):
+        if (resolvedCategoryId != categoryId) continue;
+    }
+    if (normalizedQuery.isNotEmpty) {
+      final catName = resolvedCategoryId != null
+          ? categoriesById[resolvedCategoryId]?.name
+          : null;
+      if (!matchesActivitySearch(
+        tx: tx,
+        categoryName: catName,
+        normalizedQuery: normalizedQuery,
+        amountToken: amountToken,
+      )) {
+        continue;
+      }
+    }
+    if (items.length == limit) {
+      hasMore = true;
+      break;
+    }
+    items.add(tx);
+  }
+
+  return ActivityPage(items: items, hasMore: hasMore);
+}
+
+/// Synchronously derived Activity page from the already-loaded reactive
+/// transactions stream. Shows [AsyncLoading] only on the genuine first load
+/// before [transactionsStreamProvider] emits its initial snapshot.
+final activityPageProvider = Provider<AsyncValue<ActivityPage>>((ref) {
+  final txsAsync = ref.watch(transactionsStreamProvider);
+  if (!txsAsync.hasValue) {
+    if (txsAsync.hasError) {
+      return AsyncError<ActivityPage>(txsAsync.error!, txsAsync.stackTrace!);
+    }
+    return const AsyncLoading<ActivityPage>();
+  }
+
   final today = ref.watch(clockProvider).today();
   final key = ref.watch(
     activityControllerProvider.select(
       (s) => (query: s.toQuery(today), limit: s.limit),
     ),
   );
-  return ref
-      .watch(transactionRepositoryProvider)
-      .watchActivity(key.query, limit: key.limit);
+  final categories =
+      ref.watch(allCategoriesStreamProvider).asData?.value ??
+      const <Category>[];
+  final categoriesById = {for (final c in categories) c.id: c};
+
+  return AsyncData<ActivityPage>(
+    filterActivityPage(
+      transactions: txsAsync.requireValue,
+      categoriesById: categoriesById,
+      query: key.query,
+      limit: key.limit,
+    ),
+  );
 });
 
-/// Lightweight existence stream used to distinguish truly empty state from
-/// active-filter zero-result state.
-final hasAnyTransactionsProvider = StreamProvider<bool>((ref) {
-  return ref
-      .watch(transactionRepositoryProvider)
-      .watchActivity(const ActivityQuery(), limit: 1)
-      .map((page) => page.items.isNotEmpty);
+/// Lightweight existence flag derived from [transactionsStreamProvider] to
+/// distinguish truly empty state from active-filter zero-result state.
+final hasAnyTransactionsProvider = Provider<AsyncValue<bool>>((ref) {
+  final txsAsync = ref.watch(transactionsStreamProvider);
+  if (!txsAsync.hasValue) {
+    if (txsAsync.hasError) {
+      return AsyncError<bool>(txsAsync.error!, txsAsync.stackTrace!);
+    }
+    return const AsyncLoading<bool>();
+  }
+  return AsyncData<bool>(txsAsync.requireValue.isNotEmpty);
 });

@@ -132,6 +132,17 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     final categoriesAsync = ref.watch(allCategoriesStreamProvider);
     final today = ref.watch(clockProvider).today();
 
+    ref.listen<ActivityQuery>(
+      activityControllerProvider.select((s) => s.toQuery(today)),
+      (previous, next) {
+        if (previous == next) return;
+        if (_scrollController.hasClients &&
+            _scrollController.position.pixels > 0) {
+          _scrollController.jumpTo(0);
+        }
+      },
+    );
+
     _syncSearchController(filterState.searchInput);
 
     final activePage = pageAsync.asData?.value;
@@ -379,7 +390,6 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
             padding: EdgeInsets.symmetric(horizontal: KSpace.xl),
             sliver: SliverToBoxAdapter(
               child: KEmptyState(
-                icon: KIcon('x', size: KSpace.xxl),
                 title: 'Could not load activity',
                 message: 'Your transactions could not be read right now.',
               ),
@@ -396,7 +406,6 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                 sliver: SliverToBoxAdapter(
                   child: showNoResults
                       ? KEmptyState(
-                          icon: const KIcon('search', size: KSpace.xxl),
                           title: 'Nothing here',
                           message:
                               'No transactions match this search or filter.',
@@ -404,7 +413,6 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                           onAction: _clearAllFilters,
                         )
                       : KEmptyState(
-                          icon: const KIcon('list', size: KSpace.xxl),
                           title: 'Nothing to review yet',
                           message: 'Add your first spent or received entry to see it grouped by date here.',
                           actionLabel: 'Add transaction',

@@ -663,7 +663,6 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(height: KSpace.xs),
                 if (recentFive.isEmpty)
                   const KEmptyState(
-                    icon: KIcon('home', size: KSpace.xxl),
                     title: 'No transactions yet',
                     message: 'Your first record will appear here.',
                   )
