@@ -14,6 +14,7 @@ import 'package:koshya/data/repositories/repositories.dart';
 import 'package:koshya/features/app_lock/app_lock_controller.dart';
 import 'package:koshya/features/app_lock/app_lock_screen.dart';
 import 'package:koshya/features/intro/intro_video_screen.dart';
+import 'package:koshya/ui/components/k_toast.dart';
 import 'package:koshya/ui/effects/k_effects.dart';
 import 'package:koshya/ui/tokens/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +31,8 @@ class KoshyaApp extends ConsumerStatefulWidget {
     this.playIntroOnStart = false,
     this.introVideoPlayerFactory,
     this.onIntroFinished,
+    this.initialToastMessage,
+    this.onInitialToastShown,
   });
 
   /// Optional wrapper around the router navigator (for example, to inject
@@ -52,6 +55,13 @@ class KoshyaApp extends ConsumerStatefulWidget {
   /// Notifies the host entry point once the intro has finished/skipped so it
   /// will not replay across rebuilds or database swaps.
   final VoidCallback? onIntroFinished;
+
+  /// Optional one-shot toast displayed after mount (for example, `"Backup
+  /// restored"` after `_KoshyaDbHost` swaps the keyed `ProviderScope`).
+  final String? initialToastMessage;
+
+  /// Called once [initialToastMessage] has been displayed.
+  final VoidCallback? onInitialToastShown;
 
   @override
   ConsumerState<KoshyaApp> createState() => _KoshyaAppState();
@@ -244,6 +254,8 @@ class _KoshyaAppState extends ConsumerState<KoshyaApp>
       introVideoPlayerFactory: widget.introVideoPlayerFactory,
       appVisible: _appVisible,
       onIntroFinished: _handleIntroFinished,
+      initialToastMessage: widget.initialToastMessage,
+      onInitialToastShown: widget.onInitialToastShown,
       onEnterSampleMode: _enterSampleMode,
       onExitSampleMode: _exitSampleMode,
     );
@@ -260,6 +272,8 @@ class _KoshyaAppView extends ConsumerStatefulWidget {
     this.introVideoPlayerFactory,
     this.appVisible = true,
     this.onIntroFinished,
+    this.initialToastMessage,
+    this.onInitialToastShown,
     this.onEnterSampleMode,
     this.onExitSampleMode,
   });
@@ -271,6 +285,8 @@ class _KoshyaAppView extends ConsumerStatefulWidget {
   final IntroVideoPlayerFactory? introVideoPlayerFactory;
   final bool appVisible;
   final VoidCallback? onIntroFinished;
+  final String? initialToastMessage;
+  final VoidCallback? onInitialToastShown;
   final Future<void> Function()? onEnterSampleMode;
   final VoidCallback? onExitSampleMode;
 
@@ -298,6 +314,21 @@ class _KoshyaAppViewState extends ConsumerState<_KoshyaAppView> {
   void initState() {
     super.initState();
     registerKoshyaLicenses();
+    final initialToast = widget.initialToastMessage;
+    if (initialToast != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final rootOverlay =
+            _router.routerDelegate.navigatorKey.currentState?.overlay;
+        if (rootOverlay == null || !rootOverlay.mounted) return;
+        KToast.show(
+          rootOverlay.context,
+          overlay: rootOverlay,
+          message: initialToast,
+        );
+        widget.onInitialToastShown?.call();
+      });
+    }
   }
 
   @override

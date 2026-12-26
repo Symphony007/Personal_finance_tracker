@@ -168,6 +168,7 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
   late AppPrefs _currentPrefs = widget.initialPrefs;
   late AppLockStartupSnapshot _appLockSnapshot = widget.initialAppLock;
   bool _unlockedAfterSwap = false;
+  bool _pendingRestoredToast = false;
   bool _swapReopenFailed = false;
   bool _introCompleted = false;
   final DatabaseKeyStore _keyStore = SecureDatabaseKeyStore();
@@ -229,6 +230,7 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
       _unlockedAfterSwap = keepUnlocked;
       if (swapped.result is BackupOperationSuccess<void>) {
         _postRestoreInitialLocation = '/home';
+        _pendingRestoredToast = keepUnlocked;
       }
     });
     return swapped.result;
@@ -305,6 +307,14 @@ class _KoshyaDbHostState extends State<_KoshyaDbHost> {
       child: KoshyaApp(
         initialLocation: startLocation,
         playIntroOnStart: !_introCompleted,
+        initialToastMessage: _pendingRestoredToast ? 'Backup restored' : null,
+        onInitialToastShown: _pendingRestoredToast
+            ? () {
+                if (mounted && _pendingRestoredToast) {
+                  setState(() => _pendingRestoredToast = false);
+                }
+              }
+            : null,
         onIntroFinished: () {
           if (mounted && !_introCompleted) {
             setState(() => _introCompleted = true);

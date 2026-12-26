@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koshya/app/app.dart';
 import 'package:koshya/app/providers.dart';
 import 'package:koshya/data/drift/database_safety.dart';
 import 'package:koshya/data/drift/drift_backup_service.dart';
@@ -583,4 +584,191 @@ void main() {
       expect(find.text('Restore from backup'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'BUG-7: Backup restored toast appears after ProviderScope key swap',
+    (tester) async {
+      final clock = FixedClock(
+        utcNow: DateTime.utc(2026, 12, 26, 10, 0),
+        today: LocalDate(2026, 12, 26),
+      );
+      final payloadBytes = encodeBackupPayload(
+        BackupPayload(
+          formatVersion: 1,
+          appSchemaVersion: 1,
+          exportedAt: clock.nowUtc(),
+          prefs: const BackupPrefs(
+            profileName: 'Aarav',
+            onboardingCompleted: true,
+          ),
+          accounts: const [
+            Account(
+              id: 'a1',
+              name: 'Cash',
+              kind: AccountKind.cash,
+              openingBalance: Money.zero,
+            ),
+          ],
+          categories: const [],
+          transactions: const [],
+          keywordHints: const [],
+          pendingDetections: const [],
+        ),
+      );
+      final enc = (await tester.runAsync(
+        () => encryptBackupBytes(
+          plaintextBytes: payloadBytes,
+          passphrase: 'backup-pw-123',
+          memoryKib: 1024,
+          iterations: 1,
+          runInIsolate: false,
+        ),
+      ) as BackupOperationSuccess<Uint8List>).value;
+
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(_FakeSwapHost(backupBytes: enc, clock: clock));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsLabel('More').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Restore backup'));
+      await tester.tap(find.text('Restore backup'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'backup-pw-123');
+      await tester.tap(find.text('Verify backup'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Replace & restore'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Backup restored'), findsOneWidget);
+    },
+  );
+}
+
+class _FakeSwapHost extends StatefulWidget {
+  const _FakeSwapHost({required this.backupBytes, required this.clock});
+
+  final Uint8List backupBytes;
+  final Clock clock;
+
+  @override
+  State<_FakeSwapHost> createState() => _FakeSwapHostState();
+}
+
+class _FakeSwapHostState extends State<_FakeSwapHost> {
+  int _gen = 0;
+  bool _pendingRestoredToast = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return ProviderScope(
+      key: ValueKey(_gen),
+      overrides: [
+        kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
+        clockProvider.overrideWithValue(widget.clock),
+        backupServiceProvider.overrideWithValue(
+          _SwappingBackupService(
+            onApply: () {
+              setState(() {
+                _gen++;
+                _pendingRestoredToast = true;
+              });
+            },
+          ),
+        ),
+        backupFilePickerProvider.overrideWithValue(
+          _FixedBytesPicker(widget.backupBytes),
+        ),
+      ],
+      child: KoshyaApp(
+        initialLocation: _gen == 0 ? null : '/home',
+        initialToastMessage: _pendingRestoredToast ? 'Backup restored' : null,
+        onInitialToastShown: _pendingRestoredToast
+            ? () {
+                if (mounted && _pendingRestoredToast) {
+                  setState(() => _pendingRestoredToast = false);
+                }
+              }
+            : null,
+      ),
+    );
+  }
+}
+
+class _FixedBytesPicker implements BackupFilePicker {
+  _FixedBytesPicker(this.bytes);
+
+  final Uint8List bytes;
+
+  @override
+  Future<bool> saveEncryptedFile({
+    required String fileName,
+    required Uint8List bytes,
+  }) async => true;
+
+  @override
+  Future<Uint8List?> pickEncryptedFile() async => bytes;
+}
+
+class _SwappingBackupService implements BackupService {
+  _SwappingBackupService({required this.onApply});
+
+  final VoidCallback onApply;
+
+  @override
+  Future<BackupOperationResult<ExportBackupArtifact>> createEncryptedBackup({
+    required String passphrase,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<BackupOperationResult<PreparedRestore>> prepareRestore({
+    required Uint8List fileBytes,
+    required String passphrase,
+  }) async {
+    return BackupOperationSuccess(
+      PreparedRestore(
+        payload: BackupPayload(
+          formatVersion: 1,
+          appSchemaVersion: 1,
+          exportedAt: DateTime.utc(2026, 12, 26, 10, 0),
+          prefs: const BackupPrefs(
+            profileName: 'Aarav',
+            onboardingCompleted: true,
+          ),
+          accounts: const [],
+          categories: const [],
+          transactions: const [],
+          keywordHints: const [],
+          pendingDetections: const [],
+        ),
+        summary: BackupSummary(
+          formatVersion: 1,
+          exportedAt: DateTime.utc(2026, 12, 26, 10, 0),
+          accountCount: 1,
+          categoryCount: 0,
+          transactionCount: 0,
+          activeTransactionCount: 0,
+          deletedTransactionCount: 0,
+          voidedTransactionCount: 0,
+          keywordHintCount: 0,
+          pendingDetectionCount: 0,
+          earliestDate: null,
+          latestDate: null,
+        ),
+        elapsedMs: 10,
+      ),
+    );
+  }
+
+  @override
+  Future<BackupOperationResult<void>> applyRestore(
+    PreparedRestore prepared,
+  ) async {
+    onApply();
+    return const BackupOperationSuccess<void>(null);
+  }
 }
