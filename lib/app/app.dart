@@ -370,7 +370,10 @@ class _KoshyaAppViewState extends ConsumerState<_KoshyaAppView> {
                     ),
                     TickerMode(
                       enabled: widget.appVisible && !_showingIntro,
-                      child: const AppLockScreen(),
+                      child: AppLockScreen(
+                        autoPromptBiometric:
+                            widget.appVisible && !_showingIntro,
+                      ),
                     ),
                   ],
                 )

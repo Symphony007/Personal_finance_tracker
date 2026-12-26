@@ -137,12 +137,19 @@ class _FakeAppLockStore implements AppLockStore {
 }
 
 class _FakeBiometrics implements BiometricAuthClient {
-  @override
-  Future<bool> canUseBiometrics() async => false;
+  _FakeBiometrics({this.available = false});
+
+  final bool available;
+  int authenticateCalls = 0;
 
   @override
-  Future<BiometricAuthOutcome> authenticate({required String reason}) async =>
-      BiometricAuthOutcome.unavailable;
+  Future<bool> canUseBiometrics() async => available;
+
+  @override
+  Future<BiometricAuthOutcome> authenticate({required String reason}) async {
+    authenticateCalls++;
+    return BiometricAuthOutcome.canceled;
+  }
 }
 
 class _FakePrivacy implements ScreenPrivacyClient {
@@ -494,4 +501,85 @@ void main() {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     expect(pubspec.contains('- $kIntroVideoAssetPath'), isTrue);
   });
+
+  testWidgets(
+    'BUG-4: biometric prompt waits until intro finishes and no data shows before unlock',
+    (tester) async {
+      final clock = FixedClock(
+        utcNow: DateTime.utc(2026, 12, 26, 8, 0),
+        today: LocalDate(2026, 12, 26),
+      );
+      final repos = await createInMemoryRepositories(clock: clock);
+      addTearDown(repos.dispose);
+      final accounts = await repos.accounts.ensureDefaults();
+      await repos.transactions.saveTransaction(
+        TransactionDraft(
+          type: TransactionType.expense,
+          amount: Money.fromRupees(4321),
+          occurredOn: LocalDate(2026, 12, 26),
+          accountId: accounts.first.id,
+          note: 'Hidden until unlock',
+        ),
+      );
+
+      final player = _FakeIntroVideoPlayer();
+      final biometrics = _FakeBiometrics(available: true);
+      const lockConfig = AppLockConfig(
+        enabled: true,
+        hashBase64: 'dummy-hash',
+        saltBase64: 'dummy-salt',
+        biometricEnabled: true,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
+            clockProvider.overrideWithValue(clock),
+            appPrefsRepositoryProvider.overrideWithValue(
+              InMemoryAppPrefsRepository(),
+            ),
+            appLockStoreProvider.overrideWithValue(
+              _FakeAppLockStore(lockConfig),
+            ),
+            biometricAuthClientProvider.overrideWithValue(biometrics),
+            screenPrivacyClientProvider.overrideWithValue(_FakePrivacy()),
+            initialAppLockSnapshotProvider.overrideWithValue(
+              const AppLockStartupSnapshot(
+                config: lockConfig,
+                attempts: AppLockAttemptState.clean,
+                biometricAvailable: true,
+              ),
+            ),
+            accountRepositoryProvider.overrideWithValue(repos.accounts),
+            categoryRepositoryProvider.overrideWithValue(repos.categories),
+            transactionRepositoryProvider.overrideWithValue(repos.transactions),
+            keywordHintRepositoryProvider.overrideWithValue(repos.keywordHints),
+          ],
+          child: KoshyaApp(
+            playIntroOnStart: true,
+            introVideoPlayerFactory: () => player,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      // While intro is still playing: no biometric prompt and no app data.
+      expect(biometrics.authenticateCalls, 0);
+      expect(find.text('Hidden until unlock'), findsNothing);
+      expect(find.text('₹4,321'), findsNothing);
+
+      // Once intro finishes: prompt fires exactly once, app data still hidden.
+      player.emitProgress(const Duration(seconds: 3));
+      await tester.pump();
+      await tester.pump(KMotion.introFade);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unlock Koshya'), findsOneWidget);
+      expect(find.text('Hidden until unlock'), findsNothing);
+      expect(find.text('₹4,321'), findsNothing);
+      expect(biometrics.authenticateCalls, 1);
+    },
+  );
 }

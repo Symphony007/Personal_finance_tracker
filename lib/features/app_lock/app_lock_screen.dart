@@ -15,7 +15,9 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Never renders financial content behind it and never offers auto-erase.
 class AppLockScreen extends ConsumerStatefulWidget {
-  const AppLockScreen({super.key});
+  const AppLockScreen({super.key, this.autoPromptBiometric = true});
+
+  final bool autoPromptBiometric;
 
   @override
   ConsumerState<AppLockScreen> createState() => _AppLockScreenState();
@@ -32,10 +34,23 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
   void initState() {
     super.initState();
     _syncCooldownFromController();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _maybePromptBiometricOnce();
-    });
+    if (widget.autoPromptBiometric) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !widget.autoPromptBiometric) return;
+        _maybePromptBiometricOnce();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AppLockScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.autoPromptBiometric && widget.autoPromptBiometric) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !widget.autoPromptBiometric) return;
+        _maybePromptBiometricOnce();
+      });
+    }
   }
 
   @override
