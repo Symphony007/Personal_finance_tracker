@@ -771,5 +771,72 @@ void main() {
         if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
       }
     });
+
+    test(
+      'BUG-3: + New matching an archived category restores it on Save without creating a duplicate',
+      () async {
+        // Test both InMemory and Drift.
+        final memRepos = await createInMemoryRepositories(clock: fixedClock);
+        addTearDown(memRepos.dispose);
+
+        final tempDir = Directory.systemTemp.createTempSync('koshya_bug3_');
+        addTearDown(() {
+          if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+        });
+        final keyStore = _TestKeyStore();
+        final opened = await openEncryptedKoshyaDatabaseAtFile(
+          dbFile: File(p.join(tempDir.path, 'bug3.sqlite')),
+          keyStore: keyStore,
+          clock: fixedClock,
+        );
+        addTearDown(opened.repositories.dispose);
+
+        for (final (label, repos) in [
+          ('InMemory', memRepos),
+          ('Drift', opened.repositories),
+        ]) {
+          final accounts = await repos.accounts.ensureDefaults();
+          final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
+          final created = await repos.transactions.saveTransaction(
+            TransactionDraft(
+              type: TransactionType.expense,
+              amount: Money.fromRupees(300),
+              occurredOn: fixedClock.today(),
+              accountId: cash.id,
+              note: 'Gym fee',
+            ),
+            newCategory: const NewCategoryInput(name: 'Gym', iconKey: 'tag'),
+          ) as SaveTransactionSuccess;
+          final gym = created.resolvedCategory!;
+          await repos.categories.archiveCategory(gym.id);
+
+          final allCats = await repos.categories
+              .watchCategories(includeArchived: true)
+              .first;
+          final logic = AddTransactionLogic(
+            transactionRepository: repos.transactions,
+            clock: fixedClock,
+            initialAccounts: accounts,
+          );
+          logic.pressKey(AmountKeypadKey.digit(5));
+          logic.pressKey(AmountKeypadKey.digit(0));
+          logic.pressKey(AmountKeypadKey.digit(0));
+          final customRes = logic.setCustomNewCategory(
+            rawName: 'Gym',
+            categories: allCats,
+          );
+          expect(customRes.notice, contains('will restore on Save'), reason: label);
+          final saveRes = await logic.save();
+          expect(saveRes, isA<SaveTransactionSuccess>(), reason: label);
+
+          final afterCats = await repos.categories
+              .watchCategories(includeArchived: true)
+              .first;
+          expect(afterCats, hasLength(1), reason: label);
+          expect(afterCats.single.id, gym.id, reason: label);
+          expect(afterCats.single.isArchived, isFalse, reason: label);
+        }
+      },
+    );
   });
 }

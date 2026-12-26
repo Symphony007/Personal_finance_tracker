@@ -56,12 +56,14 @@ final class ExistingCategorySelected extends SelectedCategory {
     required this.kind,
     required this.name,
     this.iconKey,
+    this.restoreIfArchived = false,
   });
 
   final String categoryId;
   final CategoryKind kind;
   final String name;
   final String? iconKey;
+  final bool restoreIfArchived;
 
   @override
   bool operator ==(Object other) =>
@@ -70,10 +72,12 @@ final class ExistingCategorySelected extends SelectedCategory {
           other.categoryId == categoryId &&
           other.kind == kind &&
           other.name == name &&
-          other.iconKey == iconKey);
+          other.iconKey == iconKey &&
+          other.restoreIfArchived == restoreIfArchived);
 
   @override
-  int get hashCode => Object.hash(categoryId, kind, name, iconKey);
+  int get hashCode =>
+      Object.hash(categoryId, kind, name, iconKey, restoreIfArchived);
 }
 
 /// Pending new category (preset or custom) created ONLY when the transaction is
@@ -896,6 +900,7 @@ class AddTransactionLogic {
             kind: existing.kind,
             name: existing.name,
             iconKey: existing.iconKey,
+            restoreIfArchived: existing.isArchived,
           ),
           categoryNotice: () => notice,
           errorMessage: () => null,
@@ -979,9 +984,22 @@ class AddTransactionLogic {
         case NoCategorySelected():
           categoryId = null;
           newCategory = null;
-        case ExistingCategorySelected(categoryId: final id):
-          categoryId = id;
-          newCategory = null;
+        case ExistingCategorySelected(
+          categoryId: final id,
+          name: final name,
+          iconKey: final iconKey,
+          restoreIfArchived: final restoreIfArchived,
+        ):
+          if (restoreIfArchived) {
+            categoryId = null;
+            newCategory = NewCategoryInput(
+              name: name,
+              iconKey: iconKey ?? kDefaultCustomCategoryIconKey,
+            );
+          } else {
+            categoryId = id;
+            newCategory = null;
+          }
         case PendingNewCategorySelected(:final name, :final iconKey):
           categoryId = null;
           newCategory = NewCategoryInput(
