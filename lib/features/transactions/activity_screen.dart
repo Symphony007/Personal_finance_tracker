@@ -644,121 +644,122 @@ class _ActivityFiltersSheet extends ConsumerWidget {
               KGlassMetrics.bottomHomePad,
             ),
             child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ExcludeSemantics(
-                child: Center(
-                  child: Container(
-                    width: KSize.handleWidth,
-                    height: KSize.handleHeight,
-                    decoration: BoxDecoration(
-                      color: p.silver,
-                      borderRadius: BorderRadius.circular(KRadius.pill),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ExcludeSemantics(
+                  child: Center(
+                    child: Container(
+                      width: KSize.handleWidth,
+                      height: KSize.handleHeight,
+                      decoration: BoxDecoration(
+                        color: p.silver,
+                        borderRadius: BorderRadius.circular(KRadius.pill),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: KSpace.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        'Filters',
-                        style: KText.sectionTitle.copyWith(color: p.ink),
+                const SizedBox(height: KSpace.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          'Filters',
+                          style: KText.sectionTitle.copyWith(color: p.ink),
+                        ),
                       ),
                     ),
-                  ),
-                  if (hasSheetFilter)
-                    KButton(
-                      label: 'Clear',
-                      variant: KButtonVariant.ghost,
-                      onPressed: () {
-                        controller.clearCustomMonth();
-                        controller.clearSmallSpendsFilter();
-                        if (filterState.period != ActivityPeriod.allTime) {
-                          controller.togglePeriod(filterState.period);
-                        }
-                        controller.setCategoryFilter(
-                          const AllCategoriesFilter(),
-                        );
-                      },
-                    ),
-                ],
-              ),
-              const SizedBox(height: KSpace.md),
-              Text(
-                'Period',
-                style: KText.secondary.copyWith(color: p.textSecondary),
-              ),
-              const SizedBox(height: KSpace.sm),
-              Wrap(
-                spacing: KSpace.sm,
-                runSpacing: KSpace.sm,
-                children: [
-                  for (final period in ActivityPeriod.values)
+                    if (hasSheetFilter)
+                      KButton(
+                        label: 'Clear',
+                        variant: KButtonVariant.ghost,
+                        onPressed: () {
+                          controller.clearCustomMonth();
+                          controller.clearSmallSpendsFilter();
+                          if (filterState.period != ActivityPeriod.allTime) {
+                            controller.togglePeriod(filterState.period);
+                          }
+                          controller.setCategoryFilter(
+                            const AllCategoriesFilter(),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: KSpace.md),
+                Text(
+                  'Period',
+                  style: KText.secondary.copyWith(color: p.textSecondary),
+                ),
+                const SizedBox(height: KSpace.sm),
+                Wrap(
+                  spacing: KSpace.sm,
+                  runSpacing: KSpace.sm,
+                  children: [
+                    for (final period in ActivityPeriod.values)
+                      KChip(
+                        label: period.label,
+                        variant: filterState.period == period
+                            ? KChipVariant.selected
+                            : KChipVariant.standard,
+                        onPressed: () => period == ActivityPeriod.allTime
+                            ? (filterState.period != ActivityPeriod.allTime
+                                  ? controller.togglePeriod(filterState.period)
+                                  : null)
+                            : controller.togglePeriod(period),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: KSpace.lg),
+                Text(
+                  'Category',
+                  style: KText.secondary.copyWith(color: p.textSecondary),
+                ),
+                const SizedBox(height: KSpace.sm),
+                Wrap(
+                  spacing: KSpace.sm,
+                  runSpacing: KSpace.sm,
+                  children: [
                     KChip(
-                      label: period.label,
-                      variant: filterState.period == period
+                      label: _categoryLabel(filterState.categoryFilter),
+                      variant:
+                          filterState.categoryFilter is! AllCategoriesFilter
                           ? KChipVariant.selected
                           : KChipVariant.standard,
-                      onPressed: () => period == ActivityPeriod.allTime
-                          ? (filterState.period != ActivityPeriod.allTime
-                                ? controller.togglePeriod(filterState.period)
-                                : null)
-                          : controller.togglePeriod(period),
-                    ),
-                ],
-              ),
-              const SizedBox(height: KSpace.lg),
-              Text(
-                'Category',
-                style: KText.secondary.copyWith(color: p.textSecondary),
-              ),
-              const SizedBox(height: KSpace.sm),
-              Wrap(
-                spacing: KSpace.sm,
-                runSpacing: KSpace.sm,
-                children: [
-                  KChip(
-                    label: _categoryLabel(filterState.categoryFilter),
-                    variant: filterState.categoryFilter is! AllCategoriesFilter
-                        ? KChipVariant.selected
-                        : KChipVariant.standard,
-                    leadingIcon: ExcludeSemantics(
-                      child: KIcon(
-                        filterState.categoryFilter is NeedsCategoryFilter
-                            ? 'needs_category'
-                            : 'tag',
-                        size: KSpace.lg,
+                      leadingIcon: ExcludeSemantics(
+                        child: KIcon(
+                          filterState.categoryFilter is NeedsCategoryFilter
+                              ? 'needs_category'
+                              : 'tag',
+                          size: KSpace.lg,
+                        ),
+                      ),
+                      onPressed: () => unawaited(
+                        _pickCategory(context, ref, filterState.categoryFilter),
                       ),
                     ),
-                    onPressed: () => unawaited(
-                      _pickCategory(context, ref, filterState.categoryFilter),
-                    ),
-                  ),
-                  if (filterState.categoryFilter is! AllCategoriesFilter)
-                    KChip(
-                      label: 'Reset',
-                      onPressed: () => controller.setCategoryFilter(
-                        const AllCategoriesFilter(),
+                    if (filterState.categoryFilter is! AllCategoriesFilter)
+                      KChip(
+                        label: 'Reset',
+                        onPressed: () => controller.setCategoryFilter(
+                          const AllCategoriesFilter(),
+                        ),
                       ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: KSpace.xl),
-              KButton(
-                label: 'Done',
-                fullWidth: true,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
+                  ],
+                ),
+                const SizedBox(height: KSpace.xl),
+                KButton(
+                  label: 'Done',
+                  fullWidth: true,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
     );
   }
 }

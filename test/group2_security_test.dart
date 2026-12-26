@@ -483,63 +483,99 @@ void main() {
       'pending_detections': const [],
     };
 
-    test('rejects oversized profile_name, icon_key, counterparty, and reference', () {
-      final longStr = 'x' * (kMaxBackupStringLength + 1);
+    test(
+      'rejects oversized profile_name, icon_key, counterparty, and reference',
+      () {
+        final longStr = 'x' * (kMaxBackupStringLength + 1);
 
-      final badProfile = basePayload();
-      (badProfile['prefs']! as Map<String, Object?>)['profile_name'] = longStr;
-      expect(
-        parseAndValidateBackupPayload(Uint8List.fromList(utf8.encode(jsonEncode(badProfile)))),
-        isA<BackupOperationFailure<({BackupPayload payload, BackupSummary summary})>>(),
-      );
+        final badProfile = basePayload();
+        (badProfile['prefs']! as Map<String, Object?>)['profile_name'] =
+            longStr;
+        expect(
+          parseAndValidateBackupPayload(
+            Uint8List.fromList(utf8.encode(jsonEncode(badProfile))),
+          ),
+          isA<
+            BackupOperationFailure<
+              ({BackupPayload payload, BackupSummary summary})
+            >
+          >(),
+        );
 
-      final badIcon = basePayload();
-      ((badIcon['categories']! as List).first as Map<String, Object?>)['icon_key'] = longStr;
-      expect(
-        parseAndValidateBackupPayload(Uint8List.fromList(utf8.encode(jsonEncode(badIcon)))),
-        isA<BackupOperationFailure<({BackupPayload payload, BackupSummary summary})>>(),
-      );
+        final badIcon = basePayload();
+        ((badIcon['categories']! as List).first
+                as Map<String, Object?>)['icon_key'] =
+            longStr;
+        expect(
+          parseAndValidateBackupPayload(
+            Uint8List.fromList(utf8.encode(jsonEncode(badIcon))),
+          ),
+          isA<
+            BackupOperationFailure<
+              ({BackupPayload payload, BackupSummary summary})
+            >
+          >(),
+        );
 
-      final badCounterparty = basePayload();
-      badCounterparty['pending_detections'] = [
-        {
-          'id': 'p1',
-          'amount_paise': 100,
-          'direction': 'debit',
-          'occurred_on': '2026-12-26',
-          'counterparty': longStr,
-          'reference': 'ref',
-          'state': 'pending',
-        },
-      ];
-      expect(
-        parseAndValidateBackupPayload(Uint8List.fromList(utf8.encode(jsonEncode(badCounterparty)))),
-        isA<BackupOperationFailure<({BackupPayload payload, BackupSummary summary})>>(),
-      );
+        final badCounterparty = basePayload();
+        badCounterparty['pending_detections'] = [
+          {
+            'id': 'p1',
+            'amount_paise': 100,
+            'direction': 'debit',
+            'occurred_on': '2026-12-26',
+            'counterparty': longStr,
+            'reference': 'ref',
+            'state': 'pending',
+          },
+        ];
+        expect(
+          parseAndValidateBackupPayload(
+            Uint8List.fromList(utf8.encode(jsonEncode(badCounterparty))),
+          ),
+          isA<
+            BackupOperationFailure<
+              ({BackupPayload payload, BackupSummary summary})
+            >
+          >(),
+        );
 
-      final badReference = basePayload();
-      badReference['pending_detections'] = [
-        {
-          'id': 'p1',
-          'amount_paise': 100,
-          'direction': 'debit',
-          'occurred_on': '2026-12-26',
-          'counterparty': 'Shop',
-          'reference': longStr,
-          'state': 'pending',
-        },
-      ];
-      expect(
-        parseAndValidateBackupPayload(Uint8List.fromList(utf8.encode(jsonEncode(badReference)))),
-        isA<BackupOperationFailure<({BackupPayload payload, BackupSummary summary})>>(),
-      );
-    });
+        final badReference = basePayload();
+        badReference['pending_detections'] = [
+          {
+            'id': 'p1',
+            'amount_paise': 100,
+            'direction': 'debit',
+            'occurred_on': '2026-12-26',
+            'counterparty': 'Shop',
+            'reference': longStr,
+            'state': 'pending',
+          },
+        ];
+        expect(
+          parseAndValidateBackupPayload(
+            Uint8List.fromList(utf8.encode(jsonEncode(badReference))),
+          ),
+          isA<
+            BackupOperationFailure<
+              ({BackupPayload payload, BackupSummary summary})
+            >
+          >(),
+        );
+      },
+    );
 
     test('rejects more than kMaxBackupRecordsPerSection keyword_hints or pending_detections while accepting v1.0.0/v1.0.1 payloads', () {
       // Valid v1.0.1 payload still accepted.
       expect(
-        parseAndValidateBackupPayload(Uint8List.fromList(utf8.encode(jsonEncode(basePayload())))),
-        isA<BackupOperationSuccess<({BackupPayload payload, BackupSummary summary})>>(),
+        parseAndValidateBackupPayload(
+          Uint8List.fromList(utf8.encode(jsonEncode(basePayload()))),
+        ),
+        isA<
+          BackupOperationSuccess<
+            ({BackupPayload payload, BackupSummary summary})
+          >
+        >(),
       );
 
       final tooManyHints = basePayload();

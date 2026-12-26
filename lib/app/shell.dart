@@ -256,7 +256,10 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
         _lastTab = selectedTab;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && !_isUserDraggingPager) {
-            _syncPagerToTab(selectedTab, animate: !cameFromSubRoute && !isSubRoute);
+            _syncPagerToTab(
+              selectedTab,
+              animate: !cameFromSubRoute && !isSubRoute,
+            );
           }
         });
       }

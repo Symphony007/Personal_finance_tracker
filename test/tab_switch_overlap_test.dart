@@ -243,12 +243,8 @@ void main() {
             kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
             accountRepositoryProvider.overrideWithValue(repos.accounts),
             categoryRepositoryProvider.overrideWithValue(repos.categories),
-            transactionRepositoryProvider.overrideWithValue(
-              repos.transactions,
-            ),
-            keywordHintRepositoryProvider.overrideWithValue(
-              repos.keywordHints,
-            ),
+            transactionRepositoryProvider.overrideWithValue(repos.transactions),
+            keywordHintRepositoryProvider.overrideWithValue(repos.keywordHints),
           ],
           child: const KoshyaApp(),
         ),

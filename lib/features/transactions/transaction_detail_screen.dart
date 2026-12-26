@@ -270,6 +270,7 @@ class TransactionDetailScreen extends ConsumerWidget {
       }
       final rootOverlay = Overlay.of(context, rootOverlay: true);
       _goBack(context);
+      if (!rootOverlay.mounted) return;
       KToast.show(
         rootOverlay.context,
         overlay: rootOverlay,

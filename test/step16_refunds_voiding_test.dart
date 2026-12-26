@@ -594,7 +594,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byType(SingleChildScrollView).last, findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Drag handle, swipe down or tap to close').last);
+      await tester.tap(
+        find.bySemanticsLabel('Drag handle, swipe down or tap to close').last,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('Close').last);
       await tester.pumpAndSettle();
