@@ -368,15 +368,29 @@ class _CategoryManageSheetState extends State<_CategoryManageSheet> {
       _busy = true;
       _error = null;
     });
-    final res = await widget.categoryRepo.updateCategoryIcon(
-      id: _category.id,
-      iconKey: picked,
-    );
-    if (!mounted) return;
-    if (res is CategoryActionFailure) {
+    final CategoryActionResult res;
+    try {
+      res = await widget.categoryRepo.updateCategoryIcon(
+        id: _category.id,
+        iconKey: picked,
+      );
+    } catch (error) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = res.message;
+        _error = describeStorageWriteError(
+          error,
+          fallback: 'Could not update icon. Nothing was changed.',
+        );
+      });
+      return;
+    }
+    if (!mounted) return;
+    if (res is CategoryActionFailure) {
+      final failure = res;
+      setState(() {
+        _busy = false;
+        _error = failure.message;
       });
       return;
     }
@@ -427,14 +441,30 @@ class _CategoryManageSheetState extends State<_CategoryManageSheet> {
       _error = null;
     });
     final wasArchived = _category.isArchived;
-    final res = wasArchived
-        ? await widget.categoryRepo.unarchiveCategory(_category.id)
-        : await widget.categoryRepo.archiveCategory(_category.id);
-    if (!mounted) return;
-    if (res is CategoryActionFailure) {
+    final CategoryActionResult res;
+    try {
+      res = wasArchived
+          ? await widget.categoryRepo.unarchiveCategory(_category.id)
+          : await widget.categoryRepo.archiveCategory(_category.id);
+    } catch (error) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = res.message;
+        _error = describeStorageWriteError(
+          error,
+          fallback: wasArchived
+              ? 'Could not restore category. Nothing was changed.'
+              : 'Could not archive category. Nothing was changed.',
+        );
+      });
+      return;
+    }
+    if (!mounted) return;
+    if (res is CategoryActionFailure) {
+      final failure = res;
+      setState(() {
+        _busy = false;
+        _error = failure.message;
       });
       return;
     }
@@ -445,9 +475,19 @@ class _CategoryManageSheetState extends State<_CategoryManageSheet> {
 
   Future<void> _openDelete() async {
     if (_busy) return;
-    final exactCount = await widget.categoryRepo.countAllTransactions(
-      _category.id,
-    );
+    final int exactCount;
+    try {
+      exactCount = await widget.categoryRepo.countAllTransactions(_category.id);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = describeStorageWriteError(
+          error,
+          fallback: 'Could not check record count for this category.',
+        );
+      });
+      return;
+    }
     if (!mounted) return;
     final message = await showKoshyaSheet<String>(
       context,
@@ -859,11 +899,22 @@ class _MergeCategorySheetState extends State<_MergeCategorySheet> {
   }
 
   Future<void> _loadExactCount() async {
-    final count = await widget.categoryRepo.countAllTransactions(
-      widget.source.id,
-    );
-    if (mounted) {
-      setState(() => _exactMoveCount = count);
+    try {
+      final count = await widget.categoryRepo.countAllTransactions(
+        widget.source.id,
+      );
+      if (mounted) {
+        setState(() => _exactMoveCount = count);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = describeStorageWriteError(
+            error,
+            fallback: 'Could not check record count for this category.',
+          );
+        });
+      }
     }
   }
 

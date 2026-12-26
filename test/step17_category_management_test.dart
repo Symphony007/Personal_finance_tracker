@@ -838,5 +838,125 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'BUG-9: CategoriesScreen handles throwing icon update and archive calls without freezing',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final repos = await createInMemoryRepositories(clock: fixedClock);
+        addTearDown(repos.dispose);
+        final accounts = await repos.accounts.ensureDefaults();
+        final cash = accounts.firstWhere((a) => a.kind == AccountKind.cash);
+        await repos.transactions.saveTransaction(
+          TransactionDraft(
+            type: TransactionType.expense,
+            amount: Money.fromRupees(200),
+            occurredOn: fixedClock.today(),
+            accountId: cash.id,
+            note: 'Lunch',
+          ),
+          newCategory: const NewCategoryInput(
+            name: 'Food',
+            iconKey: 'food_dining',
+          ),
+        );
+
+        final throwingCatRepo = _ThrowingCategoryRepo(repos.categories);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
+              clockProvider.overrideWithValue(fixedClock),
+              accountRepositoryProvider.overrideWithValue(repos.accounts),
+              categoryRepositoryProvider.overrideWithValue(throwingCatRepo),
+              transactionRepositoryProvider.overrideWithValue(
+                repos.transactions,
+              ),
+              keywordHintRepositoryProvider.overrideWithValue(
+                repos.keywordHints,
+              ),
+            ],
+            child: const KoshyaApp(initialLocation: '/more/categories'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Food'));
+        await tester.pumpAndSettle();
+
+        // Archive throws -> must catch, show error, and leave sheet interactive.
+        await tester.tap(find.text('Archive category'));
+        await tester.pumpAndSettle();
+        expect(find.text('Archive category'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('Could not'), findsOneWidget);
+      },
+    );
   });
+}
+
+class _ThrowingCategoryRepo implements CategoryRepository {
+  _ThrowingCategoryRepo(this._inner);
+
+  final CategoryRepository _inner;
+
+  @override
+  Stream<List<Category>> watchCategories({
+    CategoryKind? kind,
+    bool includeArchived = false,
+  }) => _inner.watchCategories(kind: kind, includeArchived: includeArchived);
+
+  @override
+  Future<Category?> getById(String id) => _inner.getById(id);
+
+  @override
+  Stream<List<CategoryUsage>> watchUsage({
+    CategoryKind? kind,
+    bool includeArchived = false,
+  }) => _inner.watchUsage(kind: kind, includeArchived: includeArchived);
+
+  @override
+  Future<int> countAllTransactions(String categoryId) async {
+    throw StateError('disk full');
+  }
+
+  @override
+  Future<CategoryActionResult> renameCategory({
+    required String id,
+    required String newName,
+  }) => _inner.renameCategory(id: id, newName: newName);
+
+  @override
+  Future<CategoryActionResult> updateCategoryIcon({
+    required String id,
+    required String iconKey,
+  }) async {
+    throw StateError('disk full');
+  }
+
+  @override
+  Future<CategoryActionResult> archiveCategory(String id) async {
+    throw StateError('disk full');
+  }
+
+  @override
+  Future<CategoryActionResult> unarchiveCategory(String id) async {
+    throw StateError('disk full');
+  }
+
+  @override
+  Future<CategoryActionResult> mergeCategories({
+    required String sourceId,
+    required String targetId,
+  }) => _inner.mergeCategories(sourceId: sourceId, targetId: targetId);
+
+  @override
+  Future<CategoryActionResult> deleteCategory({
+    required String id,
+    String? moveToCategoryId,
+  }) => _inner.deleteCategory(id: id, moveToCategoryId: moveToCategoryId);
 }
