@@ -179,6 +179,7 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
   final onboardingRaw = rawPrefs['onboarding_completed'];
   if ((appearanceRaw != null && appearanceRaw is! String) ||
       profileNameRaw is! String ||
+      profileNameRaw.length > kMaxBackupStringLength ||
       onboardingRaw is! bool) {
     return const BackupOperationFailure(
       BackupErrorKind.invalidPayload,
@@ -279,7 +280,9 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
         kind == null ||
         name == null ||
         nameKey == null ||
-        (iconKeyRaw != null && iconKeyRaw is! String) ||
+        (iconKeyRaw != null &&
+            (iconKeyRaw is! String ||
+                iconKeyRaw.length > kMaxBackupStringLength)) ||
         createdAt == null ||
         !archivedAt.ok ||
         categoriesById.containsKey(id) ||
@@ -484,6 +487,12 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
       'Backup keyword hints list is missing.',
     );
   }
+  if (rawHints.length > kMaxBackupRecordsPerSection) {
+    return const BackupOperationFailure(
+      BackupErrorKind.invalidPayload,
+      'Backup contains too many keyword hints to restore safely.',
+    );
+  }
   final hints = <KeywordHint>[];
   final hintKeys = <String>{};
   for (final item in rawHints) {
@@ -522,6 +531,12 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
         'Backup pending detections section is invalid.',
       );
     }
+    if (rawPending.length > kMaxBackupRecordsPerSection) {
+      return const BackupOperationFailure(
+        BackupErrorKind.invalidPayload,
+        'Backup contains too many pending detections to restore safely.',
+      );
+    }
     for (final item in rawPending) {
       if (item is! Map<String, dynamic>) {
         return const BackupOperationFailure(
@@ -546,7 +561,9 @@ parseAndValidateBackupPayload(Uint8List jsonBytes) {
           direction == null ||
           occurredOn == null ||
           counterparty is! String ||
+          counterparty.length > kMaxBackupStringLength ||
           reference is! String ||
+          reference.length > kMaxBackupStringLength ||
           state == null ||
           !pendingIds.add(id)) {
         return const BackupOperationFailure(
