@@ -48,6 +48,7 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
   bool _isUserDraggingPager = false;
   double? _swipePage;
   KoshyaTab _lastTab = KoshyaTab.home;
+  bool _wasSubRoute = false;
   int _warmupStep = 0;
 
   @override
@@ -225,9 +226,7 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
     }
     ref.read(selectedTabProvider.notifier).select(tab);
     context.go(tab.routePath);
-    if (!isSubRoute) {
-      _syncPagerToTab(tab, animate: true);
-    }
+    _syncPagerToTab(tab, animate: !isSubRoute);
   }
 
   static bool _isSubRoutePath(String path) =>
@@ -246,15 +245,18 @@ class _KoshyaShellState extends ConsumerState<KoshyaShell> {
     final effectiveKey = widget.routeKey ?? selectedTab;
     final keyStr = effectiveKey.toString();
     final isSubRoute = _isSubRoutePath(keyStr);
+    final cameFromSubRoute = _wasSubRoute && !isSubRoute;
+    _wasSubRoute = isSubRoute;
     final pages = widget.tabPages;
 
     if (pages != null && pages.isNotEmpty) {
       _warmedTabs.add(selectedTab.index);
-      if (selectedTab != _lastTab && !_isUserDraggingPager) {
+      if ((selectedTab != _lastTab || cameFromSubRoute) &&
+          !_isUserDraggingPager) {
         _lastTab = selectedTab;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && !_isUserDraggingPager) {
-            _syncPagerToTab(selectedTab, animate: !isSubRoute);
+            _syncPagerToTab(selectedTab, animate: !cameFromSubRoute && !isSubRoute);
           }
         });
       }

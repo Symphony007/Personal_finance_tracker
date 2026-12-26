@@ -225,4 +225,54 @@ void main() {
     );
     expect(_maxOpacityForText(tester, 'Insights', within: bar), 1.0);
   });
+
+  testWidgets(
+    'BUG-1: tapping Home tab from a More sub-route switches the PageView to Home',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final repos = await createInMemoryRepositories();
+      addTearDown(repos.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            kEffectsProvider.overrideWith(StaticAmbientEffectsController.new),
+            accountRepositoryProvider.overrideWithValue(repos.accounts),
+            categoryRepositoryProvider.overrideWithValue(repos.categories),
+            transactionRepositoryProvider.overrideWithValue(
+              repos.transactions,
+            ),
+            keywordHintRepositoryProvider.overrideWithValue(
+              repos.keywordHints,
+            ),
+          ],
+          child: const KoshyaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final bar = find.byType(KFloatingTabBar);
+      await tester.tap(
+        find.descendant(of: bar, matching: find.bySemanticsLabel('More')),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Accounts'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(of: bar, matching: find.bySemanticsLabel('Home')),
+      );
+      await tester.pumpAndSettle();
+
+      final pager = tester.widget<PageView>(
+        find.byKey(const ValueKey<String>('k_tab_pager')),
+      );
+      expect(pager.controller!.page, closeTo(0.0, 0.01));
+    },
+  );
 }
