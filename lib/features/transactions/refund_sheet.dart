@@ -21,10 +21,12 @@ Future<void> showRefundSheet(
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final txRepo = container.read(transactionRepositoryProvider);
-  final accounts =
-      container.read(accountsStreamProvider).asData?.value ?? const <Account>[];
   final allAccounts =
-      container.read(allAccountsStreamProvider).asData?.value ?? accounts;
+      container.read(allAccountsStreamProvider).asData?.value ??
+      const <Account>[];
+  final accounts =
+      container.read(accountsStreamProvider).asData?.value ??
+      allAccounts.where((a) => !a.isArchived).toList(growable: false);
   final today = container.read(clockProvider).today();
 
   final otherConfirmedPaise = existingRefunds
